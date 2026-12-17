@@ -1,6 +1,7 @@
 import collections
 import ctypes
 import datetime as dt
+import functools
 import getpass
 import glob
 import json
@@ -32,6 +33,31 @@ PREVIEWS = os.path.join(tempfile.gettempdir(), "claude-launcher-" + getpass.getu
 FZF = shutil.which("fzf") or shutil.which(r"C:\Program Files\fzf\bin\fzf.exe")
 FZF_HELP = "needs fzf 0.63 or newer: https://junegunn.github.io/fzf/installation/"
 
+
+def detect_colors():
+    forced = os.environ.get("CLAUDE_LAUNCHER_COLORS", "")
+    if forced in ("truecolor", "256", "16"):
+        return forced
+    term, program = os.environ.get("TERM", ""), os.environ.get("TERM_PROGRAM", "")
+    if WINDOWS or os.environ.get("COLORTERM") in ("truecolor", "24bit") or os.environ.get("WT_SESSION"):
+        return "truecolor"
+    if program in ("vscode", "iTerm.app", "WezTerm", "ghostty") or any(t in term for t in ("direct", "kitty", "alacritty", "ghostty")):
+        return "truecolor"
+    return "256" if "256" in term else "16"
+
+
+def detect_unicode():
+    forced = os.environ.get("CLAUDE_LAUNCHER_ASCII", "")
+    if forced:
+        return forced == "0"
+    if WINDOWS:
+        return bool(os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM") or os.environ.get("ConEmuANSI"))
+    locale = os.environ.get("LC_ALL") or os.environ.get("LC_CTYPE") or os.environ.get("LANG", "")
+    return os.environ.get("TERM") != "linux" and re.search(r"utf-?8", locale, re.I) is not None
+
+
+COLOR_MODE, UNICODE = detect_colors(), detect_unicode()
+
 PINK, CYAN, PURPLE = (255, 42, 109), (54, 249, 246), (185, 103, 255)
 YELLOW, GREEN, ORANGE = (254, 222, 93), (114, 241, 184), (255, 139, 57)
 LAV, GRID, TEXT, WHITE = (132, 139, 189), (73, 84, 149), (232, 227, 245), (255, 255, 255)
@@ -55,9 +81,10 @@ FONT = {
 }
 
 GITHUB = [
-    "....######....", "..##########..", ".##.######.##.", ".##........##.", "###........###",
-    "###........###", "###........###", "###........###", "####......####", ".#####...####.",
-    "..#.##...###..", "...###...##...", "....#....#....", "..............",
+    "0000258998520000", "0006999999996000", "0079999999999700", "0697258889427960",
+    "2995000000005992", "6992000000002996", "8991000000001998", "9980000000000899",
+    "9980000000000999", "8993000000003998", "6999200000028995", "2998992002899992",
+    "0592371002999950", "0078110000999600", "0005981001995000", "0000471001640000",
 ]
 BRAND = "Barandev"
 
@@ -72,12 +99,52 @@ COLORS = ",".join([
 ])
 
 
+ANSI16 = [(0, 0, 0), (205, 0, 0), (0, 205, 0), (205, 205, 0), (0, 0, 238), (205, 0, 205), (0, 205, 205), (229, 229, 229),
+          (127, 127, 127), (255, 0, 0), (0, 255, 0), (255, 255, 0), (92, 92, 255), (255, 0, 255), (0, 255, 255), (255, 255, 255)]
+CUBE = (0, 95, 135, 175, 215, 255)
+XTERM256 = [(r, g, b) for r in CUBE for g in CUBE for b in CUBE] + [(8 + 10 * i,) * 3 for i in range(24)]
+ASCII = str.maketrans({"▌": "|", "▸": ">", "▶": ">", "◆": "*", "◢": ">", "›": ">", "…": "...", "·": "-", "✖": "x",
+                       "━": "=", "┃": "|", "█": "#", "░": ".", "▒": ":", "▓": "#", "↑": "^", "↓": "v"})
+
+
+def nearest(c, palette):
+    def redmean(p):
+        r = (c[0] + p[0]) / 2
+        return (2 + r / 256) * (c[0] - p[0]) ** 2 + 4 * (c[1] - p[1]) ** 2 + (3 - r / 256) * (c[2] - p[2]) ** 2
+    return min(range(len(palette)), key=lambda i: redmean(palette[i]))
+
+
+@functools.lru_cache(maxsize=65536)
+def color_index(c):
+    return 16 + nearest(c, XTERM256) if COLOR_MODE == "256" else nearest(c, ANSI16)
+
+
+@functools.lru_cache(maxsize=65536)
+def sgr(layer, c):
+    if COLOR_MODE == "truecolor":
+        return "\x1b[%d;2;%d;%d;%dm" % ((layer,) + c)
+    if COLOR_MODE == "256":
+        return "\x1b[%d;5;%dm" % (layer, color_index(c))
+    i = color_index(c)
+    return "\x1b[%dm" % (layer - 8 + i + (52 if i >= 8 else 0))
+
+
 def fg(c):
-    return "\x1b[38;2;%d;%d;%dm" % c
+    return sgr(38, c)
 
 
 def bg(c):
-    return "\x1b[48;2;%d;%d;%dm" % c
+    return sgr(48, c)
+
+
+def plain(s):
+    return s if UNICODE else s.translate(ASCII).encode("ascii", "replace").decode()
+
+
+def fzf_colors():
+    if COLOR_MODE == "truecolor":
+        return COLORS
+    return re.sub(r"#([0-9A-F]{6})", lambda m: str(color_index(tuple(bytes.fromhex(m.group(1))))), COLORS)
 
 
 def mix(a, b, t):
@@ -327,30 +394,33 @@ class Scene:
 
 def draw_icon(px, x0, y0, alpha):
     for y, line in enumerate(GITHUB):
-        for x, c in enumerate(line):
+        for x, a in enumerate(line):
             if not (0 <= y0 + y < len(px) and 0 <= x0 + x < len(px[0])):
                 continue
-            if c == "#":
-                px[y0 + y][x0 + x] = mix(px[y0 + y][x0 + x], ramp(NEON, y / 12), alpha)
-            elif (x - 6.5) ** 2 + (y - 6.5) ** 2 <= 36:
-                px[y0 + y][x0 + x] = mix(px[y0 + y][x0 + x], SHADOW, alpha * 0.9)
+            c = px[y0 + y][x0 + x]
+            if (x - 7.5) ** 2 + (y - 7.5) ** 2 <= 56:
+                c = mix(c, SHADOW, alpha * 0.9)
+            px[y0 + y][x0 + x] = mix(c, ramp(NEON, y / 15), alpha) if int(a) >= 5 else c
+
+
+def icon_cell(top, bottom, tc, bc):
+    if not UNICODE:
+        return bg(mix(tc, bc, 0.5)) + " " if top + bottom >= 9 else "\x1b[49m "
+    if top >= 5 and bottom >= 5:
+        return bg(bc) + fg(tc) + "▀"
+    if top >= 5:
+        return "\x1b[49m" + fg(tc) + "▀"
+    if bottom >= 5:
+        return "\x1b[49m" + fg(bc) + "▄"
+    return "\x1b[49m "
 
 
 def icon_cells():
     lines = []
     for r in range(len(GITHUB) // 2):
-        out = []
-        for top, bottom in zip(GITHUB[2 * r], GITHUB[2 * r + 1]):
-            tc, bc = ramp(NEON, 2 * r / 12), ramp(NEON, (2 * r + 1) / 12)
-            if top == "#" and bottom == "#":
-                out.append(bg(bc) + fg(tc) + "▀")
-            elif top == "#":
-                out.append("\x1b[49m" + fg(tc) + "▀")
-            elif bottom == "#":
-                out.append("\x1b[49m" + fg(bc) + "▄")
-            else:
-                out.append("\x1b[49m ")
-        lines.append("".join(out) + R)
+        tc, bc = ramp(NEON, 2 * r / 15), ramp(NEON, (2 * r + 1) / 15)
+        cells = [icon_cell(int(t), int(b), tc, bc) for t, b in zip(GITHUB[2 * r], GITHUB[2 * r + 1])]
+        lines.append("".join(cells) + R)
     return lines
 
 
@@ -370,7 +440,9 @@ def to_cells(px, rows, w, overlay):
                 b = mix(mix(top[x], bottom[x], 0.5), (0, 0, 0), 0.5)
             else:
                 ch, f, b = "▀", top[x], bottom[x]
-                if f == b:
+                if not UNICODE:
+                    b = mix(f, b, 0.5)
+                if f == b or not UNICODE:
                     ch = " "
             if b != cur_bg:
                 out.append(bg(b))
@@ -403,13 +475,23 @@ MODIFIER_KEYS = {16, 17, 18, 20, 91, 92, 93}
 
 
 def open_console():
-    if not WINDOWS:
-        return open("/dev/tty", "w", encoding="utf-8")
-    con = open("CONOUT$", "w", encoding="utf-8")
-    kernel, handle, mode = ctypes.windll.kernel32, msvcrt.get_osfhandle(con.fileno()), ctypes.c_uint32()
-    if kernel.GetConsoleMode(handle, ctypes.byref(mode)):
-        kernel.SetConsoleMode(handle, mode.value | 4)
-    return con
+    con = open("CONOUT$" if WINDOWS else "/dev/tty", "w", encoding="utf-8")
+    if WINDOWS:
+        kernel, handle, mode = ctypes.windll.kernel32, msvcrt.get_osfhandle(con.fileno()), ctypes.c_uint32()
+        if kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel.SetConsoleMode(handle, mode.value | 4)
+    return con if UNICODE else PlainConsole(con)
+
+
+class PlainConsole:
+    def __init__(self, con):
+        self.con = con
+
+    def write(self, s):
+        self.con.write(plain(s))
+
+    def __getattr__(self, name):
+        return getattr(self.con, name)
 
 
 def console_size(con):
@@ -491,7 +573,7 @@ def intro_frame(scene, t, u, greet, status):
     alphas = [min(max((t - 0.45 - i * 0.07) / 0.18, 0.0), 1.0) for i in range(6)]
     px = scene.pixels(t, ease_out(t), alphas, lift=bob + pan * 2.5, cam=cam)
     if w >= 110 and t > 1.2:
-        draw_icon(px, w - 27, scene.P - 18 - cam, min(1.0, (t - 1.2) / 0.4))
+        draw_icon(px, w - 28, scene.P - 19 - cam, min(1.0, (t - 1.2) / 0.4))
     overlay, shift = {}, cam // 2
     if u > 0.65:
         dark = (u - 0.65) / 0.35
@@ -519,7 +601,7 @@ def animate(con, loader, state):
     if w < 60 or h < 18:
         return
     scene, greet, keys = Scene(w, h - 1), greeting(), ConsoleInput(con)
-    spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+    spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" if UNICODE else "|/-\\"
     con.write("\x1b[?25l\x1b[2J")
     start, closing = time.perf_counter(), None
     try:
@@ -562,7 +644,7 @@ def outro(con, label, title):
     con.write("\x1b[%d;%dH%s%s" % (h // 2, (w - len(title)) // 2 + 1, B, gradient_text(title, NEON)))
     if w >= 60 and h >= 20:
         for i, line in enumerate(icon_cells()):
-            con.write("\x1b[%d;%dH%s" % (h - 8 + i, w - 26, line))
+            con.write("\x1b[%d;%dH%s" % (h - 9 + i, w - 27, line))
         con.write("\x1b[%d;%dH%s%s" % (h - 5, w - 10, B, gradient_text(BRAND, NEON)))
     for k in range(bar + 1):
         cells = "".join(fg(ramp(NEON, i / (bar - 1))) + "█" for i in range(k)) + fg(GRID) + "░" * (bar - k)
@@ -618,10 +700,10 @@ def header(sessions, width):
     else:
         stats = fg(LAV) + "no chats yet  ·  type a folder below to start your first one" + R
     text = ["", "", B + gradient_text("C L A U D E", NEON), "", fg(TEXT) + greeting() + R, stats, "", ""]
-    room = width - 6 - 34 - 3 - 24
+    room = width - 6 - 34 - 3 - 26
     if room < max(visible_len(t) for t in text):
         return "\n".join(a + "   " + t for a, t in zip(art, text))
-    brand = [""] + [line + ("  " + B + gradient_text(BRAND, NEON) if i == 3 else "") for i, line in enumerate(icon_cells())]
+    brand = [line + ("  " + B + gradient_text(BRAND, NEON) if i == 4 else "") for i, line in enumerate(icon_cells())]
     return "\n".join(a + "   " + t + " " * (room - visible_len(t)) + b for a, t, b in zip(art, text, brand))
 
 
@@ -636,22 +718,24 @@ def footer(msg, has_chats=True):
 def fzf_args(head, foot, query, has_chats=True):
     example = r"D:\code\my-project" if WINDOWS else "~/code/my-project"
     if not has_chats:
-        return [
+        args = [
             FZF, "--ansi", "--layout", "reverse", "--style", "full", "--header", head, "--header-first",
             "--footer", foot, "--query", query, "--prompt", "› ", "--info", "hidden",
             "--ghost", "type a folder path, like " + example,
             "--input-label", " NEW CHAT ", "--list-label", " NO CHATS YET ",
-            "--color", COLORS, "--bind", "enter:accept-or-print-query",
+            "--color", fzf_colors(), "--bind", "enter:accept-or-print-query",
         ]
-    return [
-        FZF, "--ansi", "--delimiter", "\t", "--with-nth", "2..", "--layout", "reverse", "--tiebreak", "index",
-        "--style", "full", "--header", head, "--header-first", "--footer", foot, "--query", query,
-        "--prompt", "› ", "--pointer", "▶", "--scrollbar", "┃", "--highlight-line", "--cycle",
-        "--info", "inline-right", "--ghost", "search chats, or type a folder for a new one",
-        "--input-label", " SEARCH ", "--list-label", " RECENT CHATS ", "--preview-label", " DETAILS ",
-        "--preview", ("type" if WINDOWS else "cat") + " {n}.txt", "--preview-window", "right,40%,wrap,<100(down,45%,wrap)",
-        "--color", COLORS, "--bind", "enter:accept-or-print-query",
-    ]
+    else:
+        args = [
+            FZF, "--ansi", "--delimiter", "\t", "--with-nth", "2..", "--layout", "reverse", "--tiebreak", "index",
+            "--style", "full", "--header", head, "--header-first", "--footer", foot, "--query", query,
+            "--prompt", "› ", "--pointer", "▶", "--scrollbar", "┃", "--highlight-line", "--cycle",
+            "--info", "inline-right", "--ghost", "search chats, or type a folder for a new one",
+            "--input-label", " SEARCH ", "--list-label", " RECENT CHATS ", "--preview-label", " DETAILS ",
+            "--preview", ("type" if WINDOWS else "cat") + " {n}.txt", "--preview-window", "right,40%,wrap,<100(down,45%,wrap)",
+            "--color", fzf_colors(), "--bind", "enter:accept-or-print-query",
+        ]
+    return args if UNICODE else [FZF] + [plain(a) for a in args[1:]] + ["--no-unicode"]
 
 
 def main():
@@ -672,8 +756,8 @@ def main():
     os.makedirs(PREVIEWS, exist_ok=True)
     for i, s in enumerate(sessions):
         with open(os.path.join(PREVIEWS, "%d.txt" % i), "w", encoding="utf-8") as f:
-            f.write(preview_text(s, preview_w))
-    rows = "\n".join(list_rows(sessions, (w - preview_w - 6) if w >= 100 else w - 6)) if sessions else ""
+            f.write(plain(preview_text(s, preview_w)))
+    rows = plain("\n".join(list_rows(sessions, (w - preview_w - 6) if w >= 100 else w - 6))) if sessions else ""
     head = header(sessions, w)
     env = {k: v for k, v in os.environ.items() if k not in ("SHELL", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE")}
 

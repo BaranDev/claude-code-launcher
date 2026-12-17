@@ -20,7 +20,7 @@ A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/cla
 - Python 3.10 or newer (standard library only)
 - [fzf](https://junegunn.github.io/fzf/installation/) 0.63 or newer
 - Claude Code, with `claude` on your PATH
-- A truecolor terminal and a font with sextant block glyphs. Cascadia Code (the Windows Terminal default) has them, and kitty, WezTerm, foot and GNOME Terminal draw them on their own.
+- Best in a truecolor, Unicode terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get a fallback: colors drop to 256 or 16, and without a UTF-8 locale every glyph is plain ASCII.
 
 ## Install
 
@@ -73,6 +73,8 @@ Many distributions ship an older fzf. If `fzf --version` shows anything below 0.
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `CLAUDE_LAUNCHER_NAME` | your login name | The name in the greeting |
+| `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`. Set it when the detection guesses wrong |
+| `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
 
 ## How it works
 
@@ -94,3 +96,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as de
 ## License
 
 [MIT](LICENSE). Made by [Barandev](https://github.com/BaranDev).
+
+The pixel GitHub mark is taken from GitHub's own 16 px favicon. GitHub and the GitHub logo are trademarks of GitHub, Inc.

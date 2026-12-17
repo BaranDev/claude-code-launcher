@@ -35,13 +35,13 @@ def setup():
         f.write(json.dumps({"customTitle": "Demo Chat", "gitBranch": "main"}, separators=(",", ":")) + "\n")
 
 
-def run(steps):
+def run(steps, **extra):
     if os.path.exists(T + "/result"):
         os.remove(T + "/result")
     pid, fd = pty.fork()
     if pid == 0:
-        env = dict(os.environ, HOME=T + "/home", PATH=":".join([T + "/bin", os.path.dirname(sys.executable), "/usr/bin", "/bin"]), TERM="xterm-256color",
-                   CLAUDE_LAUNCHER_NAME="Tester")
+        env = dict(os.environ, HOME=T + "/home", PATH=":".join([T + "/bin", os.path.dirname(sys.executable), "/usr/bin", "/bin"]),
+                   **{"TERM": "xterm-256color", "LANG": "C.UTF-8", "COLORTERM": "truecolor", "CLAUDE_LAUNCHER_NAME": "Tester", **extra})
         os.chdir(T)
         script = 'source "%s/claude-launcher.sh"; claude-launcher; echo "SHELL_PWD=$(pwd)"' % REPO
         os.execvpe("bash", ["bash", "-c", script], env)
@@ -83,6 +83,9 @@ def main():
     checks.append(("click skips intro, typed folder starts a new chat", result == "args= pwd=/tmp"))
     text, result = run([(3, b"x"), (2, b"\x1b")])
     checks.append(("esc leaves without starting claude", result is None and "SHELL_PWD=%s" % T in text))
+    text, result = run([(3, b"x"), (2, b"\r")], TERM="linux", LANG="C", COLORTERM="", WT_SESSION="", TERM_PROGRAM="")
+    checks.append(("plain terminal gets 16 colors and ASCII, still resumes",
+                   "\x1b[38;2;" not in text and "\u2580" not in text and "RECENT CHATS" in text and result is not None))
     for name, ok in checks:
         print("%s  %s" % ("PASS" if ok else "FAIL", name))
     return 0 if all(ok for _, ok in checks) else 1
