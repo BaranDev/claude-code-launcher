@@ -106,16 +106,22 @@ ASCII = str.maketrans({"▌": "|", "▸": ">", "▶": ">", "◆": "*", "◢": ">
                        "━": "=", "┃": "|", "█": "#", "░": ".", "▒": ":", "▓": "#", "↑": "^", "↓": "v"})
 
 
-def nearest(c, palette):
-    def redmean(p):
-        r = (c[0] + p[0]) / 2
-        return (2 + r / 256) * (c[0] - p[0]) ** 2 + 4 * (c[1] - p[1]) ** 2 + (3 - r / 256) * (c[2] - p[2]) ** 2
-    return min(range(len(palette)), key=lambda i: redmean(palette[i]))
+def distance(c, p):
+    r = (c[0] + p[0]) / 2
+    return (2 + r / 256) * (c[0] - p[0]) ** 2 + 4 * (c[1] - p[1]) ** 2 + (3 - r / 256) * (c[2] - p[2]) ** 2
+
+
+def xterm256(c):
+    r, g, b = (0 if v < 48 else 1 if v < 115 else (v - 35) // 40 for v in c)
+    cube, gray = 36 * r + 6 * g + b, min(23, max(0, (sum(c) // 3 - 3) // 10))
+    return 16 + cube if distance(c, XTERM256[cube]) <= distance(c, XTERM256[216 + gray]) else 232 + gray
 
 
 @functools.lru_cache(maxsize=65536)
 def color_index(c):
-    return 16 + nearest(c, XTERM256) if COLOR_MODE == "256" else nearest(c, ANSI16)
+    if COLOR_MODE == "256":
+        return xterm256(c)
+    return min(range(16), key=lambda i: distance(c, ANSI16[i]))
 
 
 @functools.lru_cache(maxsize=65536)
