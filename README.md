@@ -1,5 +1,7 @@
 # claude-code-launcher
 
+[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml)
+
 A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). Open your terminal, watch the sun rise over a neon grid, then jump back into any recent chat in its own folder, or start a new one.
 
 ![Launcher intro](assets/demo.gif)
@@ -15,7 +17,7 @@ A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/cla
 
 ## Requirements
 
-- Python 3.8 or newer (standard library only)
+- Python 3.10 or newer (standard library only)
 - [fzf](https://junegunn.github.io/fzf/installation/) 0.63 or newer
 - Claude Code, with `claude` on your PATH
 - A truecolor terminal and a font with sextant block glyphs. Cascadia Code (the Windows Terminal default) has them, and kitty, WezTerm, foot and GNOME Terminal draw them on their own.
@@ -84,6 +86,10 @@ python tools/render-demo.py   # assets/demo.gif
 ```
 
 Both need [Pillow](https://pypi.org/project/pillow/).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

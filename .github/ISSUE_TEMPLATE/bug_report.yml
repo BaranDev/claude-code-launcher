@@ -1,0 +1,20 @@
+name: Bug report
+description: Something in the launcher does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: OS and terminal
+      placeholder: Windows 11 + Windows Terminal 1.24, Ubuntu 24.04 + GNOME Terminal
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Python and fzf versions
+      placeholder: Python 3.12.3, fzf 0.76.0
