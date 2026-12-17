@@ -306,7 +306,7 @@ class Scene:
         for y in range(max(0, int(cy - rad - 3)), min(hz, int(cy + rad + 4))):
             dy = y + 0.5 - cy
             v = (y + 0.5 - (cy - rad)) / (2 * rad)
-            gap = v > 0.3 and (y + t * 6) % self.period < (v - 0.3) / 0.7 * self.period * 0.8
+            gap = rad >= 8 and v > 0.3 and (y + t * 6) % self.period < (v - 0.3) / 0.7 * self.period * 0.8
             sun, row = ramp(SUN, v), px[y]
             for x in range(max(0, int(cx - rad - 4)), min(w, int(cx + rad + 5))):
                 dx = x + 0.5 - cx
