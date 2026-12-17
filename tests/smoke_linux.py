@@ -86,6 +86,10 @@ def main():
     text, result = run([(3, b"x"), (2, b"\r")], TERM="linux", LANG="C", COLORTERM="", WT_SESSION="", TERM_PROGRAM="")
     checks.append(("plain terminal gets 16 colors and ASCII, still resumes",
                    "\x1b[38;2;" not in text and "\u2580" not in text and "RECENT CHATS" in text and result is not None))
+    text, result = run([(3, b"x"), (2, b"\x01"), (1.5, b"\r")])
+    checks.append(("ctrl-a turns animations off", "animations off" in text and result is not None))
+    text, result = run([(2, b"\r")])
+    checks.append(("animations off skips intro and outro", "press any key" not in text and "resuming" not in text and result is not None))
     for name, ok in checks:
         print("%s  %s" % ("PASS" if ok else "FAIL", name))
     return 0 if all(ok for _, ok in checks) else 1

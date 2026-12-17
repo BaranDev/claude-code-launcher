@@ -66,6 +66,7 @@ Many distributions ship an older fzf. If `fzf --version` shows anything below 0.
 | Typing | Filter chats |
 | Enter or double-click | Resume the selected chat in its folder |
 | Folder path + Enter | Start a new chat in that folder |
+| Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher-animations-off` |
 | Esc | Back to the shell |
 
 ## Configuration

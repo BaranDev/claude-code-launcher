@@ -31,6 +31,7 @@ LIMIT = 50
 CLAUDE = os.path.join(os.path.expanduser("~"), ".claude")
 PREVIEWS = os.path.join(tempfile.gettempdir(), "claude-launcher-" + getpass.getuser())
 FZF = shutil.which("fzf") or shutil.which(r"C:\Program Files\fzf\bin\fzf.exe")
+STILL = os.path.join(CLAUDE, "launcher-animations-off")
 FZF_HELP = "needs fzf 0.63 or newer: https://junegunn.github.io/fzf/installation/"
 
 
@@ -713,7 +714,8 @@ def header(sessions, width):
 
 
 def footer(msg, has_chats=True):
-    keys = [("↑↓ wheel", "move"), ("enter / double-click", "resume"), ("type", "filter"), ("folder + enter", "new chat"), ("esc", "shell")]
+    keys = [("↑↓ wheel", "move"), ("enter / double-click", "resume"), ("type", "filter"), ("folder + enter", "new chat"),
+            ("ctrl-a", "animations " + ("off" if os.path.exists(STILL) else "on")), ("esc", "shell")]
     if not has_chats:
         keys = [("folder + enter", "start a chat there"), ("esc", "shell")]
     hints = "   ".join("%s%s%s %s%s%s" % (fg(PINK), k, R, fg(LAV), v, R) for k, v in keys)
@@ -739,17 +741,26 @@ def fzf_args(head, foot, query, has_chats=True):
             "--input-label", " SEARCH ", "--list-label", " RECENT CHATS ", "--preview-label", " DETAILS ",
             "--preview", ("type" if WINDOWS else "cat") + " {n}.txt", "--preview-window", "right,40%,wrap,<100(down,45%,wrap)",
             "--color", fzf_colors(), "--bind", "enter:accept-or-print-query",
+            "--bind", 'ctrl-a:transform-footer("%s" -I "%s" --toggle-animations)' % (sys.executable, os.path.abspath(__file__)),
         ]
     return args if UNICODE else [FZF] + [plain(a) for a in args[1:]] + ["--no-unicode"]
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:] == ["--toggle-animations"]:
+        if os.path.exists(STILL):
+            os.remove(STILL)
+        else:
+            open(STILL, "w").close()
+        print(plain(footer("")))
+        return
     con = open_console()
     state = {}
     loader = threading.Thread(target=lambda: state.update(sessions=load_sessions()), daemon=True)
     loader.start()
-    animate(con, loader, state)
+    if not os.path.exists(STILL):
+        animate(con, loader, state)
     loader.join()
     sessions = state.get("sessions") or []
     if not FZF:
@@ -782,12 +793,14 @@ def main():
             if not os.path.isdir(s["dir"]):
                 msg, query = "folder is gone: %s" % s["dir"], ""
                 continue
-            outro(con, "resuming", s["title"])
+            if not os.path.exists(STILL):
+                outro(con, "resuming", s["title"])
             print("resume\t%s\t%s" % (s["dir"], s["id"]))
             return
         path = os.path.abspath(os.path.expanduser(picked.strip().strip('"')))
         if os.path.isdir(path):
-            outro(con, "new chat in", path)
+            if not os.path.exists(STILL):
+                outro(con, "new chat in", path)
             print("new\t%s\t" % path)
             return
         msg, query = 'no chat or folder matches "%s"' % picked.strip(), picked.strip()
