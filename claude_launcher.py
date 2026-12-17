@@ -81,7 +81,10 @@ FONT = {
     "E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
 }
 
-GITHUB = ["00999900", "09999990", "99000099", "99000099", "99000099", "99900999", "09900990", "00900900"]
+GITHUB = [
+    "0009999000", "0999999990", "0900990090", "9900000099", "9900000099",
+    "9900000099", "9990000999", "0999009990", "0990009990", "0099009000",
+]
 BRAND = "Barandev"
 
 COLORS = ",".join([
@@ -394,9 +397,9 @@ def draw_icon(px, x0, y0, alpha):
             if not (0 <= y0 + y < len(px) and 0 <= x0 + x < len(px[0])):
                 continue
             c = px[y0 + y][x0 + x]
-            if (x - 3.5) ** 2 + (y - 3.5) ** 2 <= 13:
+            if (x - 4.5) ** 2 + (y - 4.5) ** 2 <= 20:
                 c = mix(c, SHADOW, alpha * 0.9)
-            px[y0 + y][x0 + x] = mix(c, ramp(NEON, y / 7), alpha * int(a) / 9)
+            px[y0 + y][x0 + x] = mix(c, ramp(NEON, y / 9), alpha * int(a) / 9)
 
 
 def icon_cell(top, bottom, tc, bc):
@@ -415,7 +418,7 @@ def icon_cell(top, bottom, tc, bc):
 def icon_cells():
     lines = []
     for r in range(len(GITHUB) // 2):
-        tc, bc = ramp(NEON, 2 * r / 7), ramp(NEON, (2 * r + 1) / 7)
+        tc, bc = ramp(NEON, 2 * r / 9), ramp(NEON, (2 * r + 1) / 9)
         cells = [icon_cell(int(t), int(b), tc, bc) for t, b in zip(GITHUB[2 * r], GITHUB[2 * r + 1])]
         lines.append("".join(cells) + R)
     return lines
@@ -570,7 +573,7 @@ def intro_frame(scene, t, u, greet, status):
     alphas = [min(max((t - 0.45 - i * 0.07) / 0.18, 0.0), 1.0) for i in range(6)]
     px = scene.pixels(t, ease_out(t), alphas, lift=bob + pan * 2.5, cam=cam)
     if w >= 110 and t > 1.2:
-        draw_icon(px, w - 21, scene.P - 14 - cam, min(1.0, (t - 1.2) / 0.4))
+        draw_icon(px, w - 23, scene.P - 16 - cam, min(1.0, (t - 1.2) / 0.4))
     overlay, shift = {}, cam // 2
     if u > 0.65:
         dark = (u - 0.65) / 0.35
@@ -641,7 +644,7 @@ def outro(con, label, title):
     con.write("\x1b[%d;%dH%s%s" % (h // 2, (w - len(title)) // 2 + 1, B, gradient_text(title, NEON)))
     if w >= 60 and h >= 20:
         for i, line in enumerate(icon_cells()):
-            con.write("\x1b[%d;%dH%s" % (h - 6 + i, w - 20, line))
+            con.write("\x1b[%d;%dH%s" % (h - 7 + i, w - 22, line))
         con.write("\x1b[%d;%dH%s%s" % (h - 5, w - 10, B, gradient_text(BRAND, NEON)))
     for k in range(bar + 1):
         cells = "".join(fg(ramp(NEON, i / (bar - 1))) + "█" for i in range(k)) + fg(GRID) + "░" * (bar - k)
@@ -697,10 +700,10 @@ def header(sessions, width):
     else:
         stats = fg(LAV) + "no chats yet  ·  type a folder below to start your first one" + R
     text = ["", "", B + gradient_text("C L A U D E", NEON), "", fg(TEXT) + greeting() + R, stats, "", ""]
-    room = width - 6 - 34 - 3 - 18
+    room = width - 6 - 34 - 3 - 20
     if room < max(visible_len(t) for t in text):
         return "\n".join(a + "   " + t for a, t in zip(art, text))
-    brand = ["", ""] + [line + ("  " + B + gradient_text(BRAND, NEON) if i == 1 else "") for i, line in enumerate(icon_cells())] + ["", ""]
+    brand = ["", ""] + [line + ("  " + B + gradient_text(BRAND, NEON) if i == 2 else "") for i, line in enumerate(icon_cells())] + [""]
     return "\n".join(a + "   " + t + " " * (room - visible_len(t)) + b for a, t, b in zip(art, text, brand))
 
 
