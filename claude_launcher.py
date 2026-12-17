@@ -55,9 +55,9 @@ FONT = {
 }
 
 GITHUB = [
-    ".....######.....", "...##########...", ".##.########.##.", ".##..........##.",
-    "###..........###", "###..........###", "###..........###", "####........####",
-    ".#####....#####.", ".##.##....#####.", "...###....###...", ".....#....#.....",
+    "....######....", "..##########..", ".##.######.##.", ".##........##.", "###........###",
+    "###........###", "###........###", "###........###", "####......####", ".#####...####.",
+    "..#.##...###..", "...###...##...", "....#....#....", "..............",
 ]
 BRAND = "Barandev"
 
@@ -325,26 +325,33 @@ class Scene:
                     px[y][x] = mix(px[y][x], c, a)
 
 
-def sextant(bits):
-    special = {0: " ", 21: "▌", 42: "▐", 63: "█"}
-    return special.get(bits) or chr(0x1FB00 + bits - 1 - (bits > 21) - (bits > 42))
-
-
-ICON = [[sextant(sum(1 << (2 * dy + dx) for dy in range(3) for dx in range(2) if GITHUB[3 * r + dy][2 * c + dx] == "#"))
-         for c in range(8)] for r in range(4)]
+def draw_icon(px, x0, y0, alpha):
+    for y, line in enumerate(GITHUB):
+        for x, c in enumerate(line):
+            if not (0 <= y0 + y < len(px) and 0 <= x0 + x < len(px[0])):
+                continue
+            if c == "#":
+                px[y0 + y][x0 + x] = mix(px[y0 + y][x0 + x], ramp(NEON, y / 12), alpha)
+            elif (x - 6.5) ** 2 + (y - 6.5) ** 2 <= 36:
+                px[y0 + y][x0 + x] = mix(px[y0 + y][x0 + x], SHADOW, alpha * 0.9)
 
 
 def icon_cells():
-    return ["".join(fg(ramp(NEON, r / 3)) + ch for ch in row) + R for r, row in enumerate(ICON)]
-
-
-def put_icon(overlay, row, col, alpha):
-    for r, glyphs in enumerate(ICON):
-        color = mix(SHADOW, ramp(NEON, r / 3), alpha)
-        for c, ch in enumerate(glyphs):
-            inside = ((2 * c - 7) / 8) ** 2 + ((3 * r - 4.5) / 6) ** 2 < 0.75
-            if row + r >= 0 and (ch != " " or inside):
-                overlay[(row + r, col + c)] = (ch, color)
+    lines = []
+    for r in range(len(GITHUB) // 2):
+        out = []
+        for top, bottom in zip(GITHUB[2 * r], GITHUB[2 * r + 1]):
+            tc, bc = ramp(NEON, 2 * r / 12), ramp(NEON, (2 * r + 1) / 12)
+            if top == "#" and bottom == "#":
+                out.append(bg(bc) + fg(tc) + "▀")
+            elif top == "#":
+                out.append("\x1b[49m" + fg(tc) + "▀")
+            elif bottom == "#":
+                out.append("\x1b[49m" + fg(bc) + "▄")
+            else:
+                out.append("\x1b[49m ")
+        lines.append("".join(out) + R)
+    return lines
 
 
 def visible_len(s):
@@ -483,6 +490,8 @@ def intro_frame(scene, t, u, greet, status):
     cam = int(pan * scene.P * 1.2)
     alphas = [min(max((t - 0.45 - i * 0.07) / 0.18, 0.0), 1.0) for i in range(6)]
     px = scene.pixels(t, ease_out(t), alphas, lift=bob + pan * 2.5, cam=cam)
+    if w >= 110 and t > 1.2:
+        draw_icon(px, w - 27, scene.P - 18 - cam, min(1.0, (t - 1.2) / 0.4))
     overlay, shift = {}, cam // 2
     if u > 0.65:
         dark = (u - 0.65) / 0.35
@@ -497,10 +506,8 @@ def intro_frame(scene, t, u, greet, status):
         glow = mix(GRID, PINK, 0.5 + 0.5 * math.sin(t * 3))
         prompt = "press any key or click  ▸"
         lines.append((rows - 2, (w - len(prompt)) // 2, prompt, [glow, glow]))
-    if w >= 110 and t > 1.2:
-        put_icon(overlay, rows - 6 - shift, w - 21, min(1.0, (t - 1.2) / 0.4))
     if w >= 110 and t > 1.4:
-        lines.append((rows - 4, w - 11, BRAND, NEON))
+        lines.append((rows - 6, w - 11, BRAND, NEON))
     for row, col, text, stops in lines:
         if row - shift >= 0:
             put_text(overlay, row - shift, col, text, stops)
@@ -555,8 +562,8 @@ def outro(con, label, title):
     con.write("\x1b[%d;%dH%s%s" % (h // 2, (w - len(title)) // 2 + 1, B, gradient_text(title, NEON)))
     if w >= 60 and h >= 20:
         for i, line in enumerate(icon_cells()):
-            con.write("\x1b[%d;%dH%s" % (h - 6 + i, w - 20, line))
-        con.write("\x1b[%d;%dH%s%s" % (h - 4, w - 10, B, gradient_text(BRAND, NEON)))
+            con.write("\x1b[%d;%dH%s" % (h - 8 + i, w - 26, line))
+        con.write("\x1b[%d;%dH%s%s" % (h - 5, w - 10, B, gradient_text(BRAND, NEON)))
     for k in range(bar + 1):
         cells = "".join(fg(ramp(NEON, i / (bar - 1))) + "█" for i in range(k)) + fg(GRID) + "░" * (bar - k)
         con.write("\x1b[%d;%dH%s%s" % (h // 2 + 2, (w - bar) // 2 + 1, cells, R))
@@ -611,10 +618,10 @@ def header(sessions, width):
     else:
         stats = fg(LAV) + "no chats yet  ·  type a folder below to start your first one" + R
     text = ["", "", B + gradient_text("C L A U D E", NEON), "", fg(TEXT) + greeting() + R, stats, "", ""]
-    room = width - 6 - 34 - 3 - 18
+    room = width - 6 - 34 - 3 - 24
     if room < max(visible_len(t) for t in text):
         return "\n".join(a + "   " + t for a, t in zip(art, text))
-    brand = ["", ""] + [line + ("  " + B + gradient_text(BRAND, NEON) if i == 2 else "") for i, line in enumerate(icon_cells())] + ["", ""]
+    brand = [""] + [line + ("  " + B + gradient_text(BRAND, NEON) if i == 3 else "") for i, line in enumerate(icon_cells())]
     return "\n".join(a + "   " + t + " " * (room - visible_len(t)) + b for a, t, b in zip(art, text, brand))
 
 

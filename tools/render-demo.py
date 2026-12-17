@@ -13,7 +13,6 @@ spec.loader.exec_module(launcher)
 COLS, ROWS, CW, CH, FPS = 112, 32, 8, 16, 15
 FONTS = [r"C:\Windows\Fonts\CascadiaMono.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"]
 font = ImageFont.truetype(next(f for f in FONTS if os.path.exists(f)), 13)
-SEXTANT_BITS = {launcher.sextant(v): v for v in range(64)}
 
 
 def render(px, overlay):
@@ -25,14 +24,7 @@ def render(px, overlay):
         top, bottom = px[2 * r][x], px[2 * r + 1][x]
         x0, y0 = x * CW, r * CH
         d.rectangle([x0, y0, x0 + CW - 1, y0 + CH - 1], fill=launcher.mix(launcher.mix(top, bottom, 0.5), (0, 0, 0), 0.5))
-        bits = SEXTANT_BITS.get(ch)
-        if bits is None:
-            d.text((x0, y0), ch, font=font, fill=color)
-            continue
-        for k in range(6):
-            if bits >> k & 1:
-                sx, sy = x0 + (k % 2) * CW // 2, y0 + (k // 2) * CH // 3
-                d.rectangle([sx, sy, sx + CW // 2 - 1, sy + CH // 3 - 1], fill=color)
+        d.text((x0, y0), ch, font=font, fill=color)
     return im
 
 
