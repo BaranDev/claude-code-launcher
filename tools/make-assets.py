@@ -49,26 +49,3 @@ pts = [(70, 80), (128, 128), (70, 176)]
 idr.line(pts, fill=(54, 249, 246, 255), width=22, joint="curve")
 idr.line([(140, 180), (196, 180)], fill=(255, 126, 219, 255), width=22)
 ic.save(os.path.join(D, "icon.png"))
-
-
-import math, struct, wave
-SR = 44100
-def ping(path, notes, vol=0.3, echo=0.28, delay=0.14):
-    out = []
-    for f, start, dur in notes:
-        a, n = int(SR * start), int(SR * dur)
-        out.extend([0.0] * max(0, a + n - len(out)))
-        for i in range(n):
-            t = i / SR
-            ph = 2 * math.pi * f * t
-            s = (2 / math.pi) * math.asin(math.sin(ph)) + 0.25 * math.sin(ph * 2.01) + 0.12 * math.sin(ph * 3.0)
-            env = min(1, i / (SR * 0.004)) * math.exp(-5 * i / n)
-            out[a + i] += s * env * vol
-    d = int(SR * delay)
-    out.extend([0.0] * d * 3)
-    for i in range(d, len(out)):
-        out[i] += out[i - d] * echo
-    with wave.open(path, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32767)) for v in out))
-ping(os.path.join(D, "ask.wav"), [(659.3, 0.0, 0.22), (987.8, 0.09, 0.45)])

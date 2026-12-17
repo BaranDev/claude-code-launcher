@@ -41,7 +41,7 @@ def detect_colors():
     term, program = os.environ.get("TERM", ""), os.environ.get("TERM_PROGRAM", "")
     if WINDOWS or os.environ.get("COLORTERM") in ("truecolor", "24bit") or os.environ.get("WT_SESSION"):
         return "truecolor"
-    if program in ("vscode", "iTerm.app", "WezTerm", "ghostty") or any(t in term for t in ("direct", "kitty", "alacritty", "ghostty")):
+    if program in ("vscode", "iTerm.app", "WezTerm") or any(t in term for t in ("direct", "kitty", "alacritty", "ghostty")):
         return "truecolor"
     return "256" if "256" in term else "16"
 
@@ -51,7 +51,7 @@ def detect_unicode():
     if forced:
         return forced == "0"
     if WINDOWS:
-        return bool(os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM") or os.environ.get("ConEmuANSI"))
+        return bool(os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM"))
     locale = os.environ.get("LC_ALL") or os.environ.get("LC_CTYPE") or os.environ.get("LANG", "")
     return os.environ.get("TERM") != "linux" and re.search(r"utf-?8", locale, re.I) is not None
 
@@ -117,7 +117,6 @@ def xterm256(c):
     return 16 + cube if distance(c, XTERM256[cube]) <= distance(c, XTERM256[216 + gray]) else 232 + gray
 
 
-@functools.lru_cache(maxsize=65536)
 def color_index(c):
     if COLOR_MODE == "256":
         return xterm256(c)
