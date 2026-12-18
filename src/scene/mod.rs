@@ -96,6 +96,10 @@ impl Scene {
         }
     }
 
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+
     pub fn render(&self, skin: &Skin, images: &ImageSet, frame: &Frame) -> Canvas {
         let canvas = Canvas::new(self.w, self.rows * 2, skin.colors.background);
         let mut pen = Pen::new(canvas, &self.stage, frame.t, frame.cam);
@@ -239,7 +243,7 @@ fn draw_layer(
     }
 }
 
-fn darken_canvas(canvas: &mut Canvas, fade: f32) {
+pub fn darken_canvas(canvas: &mut Canvas, fade: f32) {
     if fade <= 0.0 {
         return;
     }

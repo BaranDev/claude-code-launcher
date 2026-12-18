@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+jiff = { version = "0.2.38", default-features = false, features = ["std", "tz-system"] }
 crossterm = { version = "0.29.0", features = ["use-dev-tty"] }
 png = "0.18.1"
 serde = { version = "1.0.230", features = ["derive"] }
