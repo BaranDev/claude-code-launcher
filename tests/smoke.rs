@@ -1,0 +1,374 @@
+#![cfg(unix)]
+
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+use tempfile::TempDir;
+
+const SESSION_ID: &str = "11111111-2222-3333-4444-555555555555";
+const RUN_TIMEOUT: Duration = Duration::from_secs(20);
+const SETTLE_TIME: Duration = Duration::from_secs(3);
+
+type Steps<'a> = &'a [(f32, &'a [u8])];
+type Env<'a> = &'a [(&'a str, &'a str)];
+
+struct Fixture {
+    _guard: TempDir,
+    root: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Fixture {
+        let guard = tempfile::tempdir().unwrap();
+        let root = guard.path().canonicalize().unwrap();
+        let fixture = Fixture {
+            _guard: guard,
+            root,
+        };
+        fixture.write_chat();
+        fixture.write_stub_claude();
+        fixture.write_wrapper_copy();
+        fixture
+    }
+
+    fn home(&self) -> PathBuf {
+        self.root.join("home")
+    }
+
+    fn project(&self) -> PathBuf {
+        self.root.join("proj")
+    }
+
+    fn result_path(&self) -> PathBuf {
+        self.root.join("result")
+    }
+
+    fn write_chat(&self) {
+        let claude = self.home().join(".claude");
+        fs::create_dir_all(self.project()).unwrap();
+        fs::create_dir_all(claude.join("projects/proj")).unwrap();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        let prompts = ["fix the login bug", "add tests for it"];
+        let history: String = prompts
+            .iter()
+            .enumerate()
+            .map(|(index, prompt)| {
+                let entry = serde_json::json!({
+                    "display": prompt,
+                    "project": self.project().to_str().unwrap(),
+                    "timestamp": now - 60000 + index as u64,
+                    "sessionId": SESSION_ID,
+                });
+                format!("{entry}\n")
+            })
+            .collect();
+        fs::write(claude.join("history.jsonl"), history).unwrap();
+        let transcript = serde_json::json!({"customTitle": "Demo Chat", "gitBranch": "main"});
+        fs::write(
+            claude.join(format!("projects/proj/{SESSION_ID}.jsonl")),
+            format!("{transcript}\n"),
+        )
+        .unwrap();
+    }
+
+    fn write_stub_claude(&self) {
+        let bin = self.root.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let script = format!(
+            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\n",
+            self.result_path().display()
+        );
+        let stub = bin.join("claude");
+        fs::write(&stub, script).unwrap();
+        make_executable(&stub);
+    }
+
+    fn write_wrapper_copy(&self) {
+        let wrapper_dir = self.root.join("wrapper");
+        fs::create_dir_all(&wrapper_dir).unwrap();
+        let repo_wrapper = Path::new(env!("CARGO_MANIFEST_DIR")).join("claude-launcher.sh");
+        fs::copy(repo_wrapper, wrapper_dir.join("claude-launcher.sh")).unwrap();
+    }
+
+    fn write_skin(&self, name: &str, skin_toml: &str) {
+        let skin_dir = self.home().join(".claude/launcher/skins").join(name);
+        fs::create_dir_all(&skin_dir).unwrap();
+        fs::write(skin_dir.join("skin.toml"), skin_toml).unwrap();
+    }
+
+    fn build_command(&self, env: Env) -> CommandBuilder {
+        let binary_dir = Path::new(env!("CARGO_BIN_EXE_claude-launcher"))
+            .parent()
+            .unwrap()
+            .display()
+            .to_string();
+        let search_path = [
+            self.root.join("bin").display().to_string(),
+            binary_dir,
+            "/usr/bin".to_string(),
+            "/bin".to_string(),
+        ]
+        .join(":");
+        let mut command = CommandBuilder::new("bash");
+        command.args([
+            "-c",
+            "source \"$1\"; claude-launcher; echo \"SHELL_PWD=$(pwd)\"",
+            "launcher-smoke",
+            self.root
+                .join("wrapper/claude-launcher.sh")
+                .to_str()
+                .unwrap(),
+        ]);
+        command.env_clear();
+        command.env("HOME", self.home());
+        command.env("PATH", search_path);
+        command.env("TERM", "xterm-256color");
+        command.env("LANG", "C.UTF-8");
+        command.env("COLORTERM", "truecolor");
+        command.env("CLAUDE_LAUNCHER_NAME", "Tester");
+        for (key, value) in env {
+            command.env(key, value);
+        }
+        command.cwd(&self.root);
+        command
+    }
+
+    fn run(&self, steps: Steps, env: Env) -> (String, Option<String>) {
+        let _ = fs::remove_file(self.result_path());
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows: 40,
+                cols: 150,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .unwrap();
+        let mut child = pair.slave.spawn_command(self.build_command(env)).unwrap();
+        drop(pair.slave);
+        let mut writer = pair.master.take_writer().unwrap();
+        let chunks = start_reading(pair.master.try_clone_reader().unwrap());
+        let mut output = Vec::new();
+        for (wait, data) in steps {
+            collect_output(&chunks, &mut output, Duration::from_secs_f32(*wait));
+            writer.write_all(data).unwrap();
+            writer.flush().unwrap();
+        }
+        collect_output(&chunks, &mut output, SETTLE_TIME);
+        let deadline = Instant::now() + RUN_TIMEOUT;
+        while child.try_wait().unwrap().is_none() {
+            if Instant::now() > deadline {
+                let _ = child.kill();
+                panic!(
+                    "launcher still running after {RUN_TIMEOUT:?}; output so far: {}",
+                    String::from_utf8_lossy(&output)
+                );
+            }
+            collect_output(&chunks, &mut output, Duration::from_millis(50));
+        }
+        collect_output(&chunks, &mut output, Duration::from_millis(500));
+        drop(writer);
+        drop(pair.master);
+        let result = fs::read_to_string(self.result_path())
+            .ok()
+            .map(|text| text.trim().to_string());
+        (String::from_utf8_lossy(&output).into_owned(), result)
+    }
+}
+
+fn make_executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn start_reading(mut reader: Box<dyn Read + Send>) -> Receiver<Vec<u8>> {
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let mut buffer = [0u8; 65536];
+        while let Ok(count) = reader.read(&mut buffer) {
+            if count == 0 || sender.send(buffer[..count].to_vec()).is_err() {
+                return;
+            }
+        }
+    });
+    receiver
+}
+
+fn collect_output(chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, duration: Duration) {
+    let deadline = Instant::now() + duration;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match chunks.recv_timeout(remaining) {
+            Ok(chunk) => output.extend(chunk),
+            Err(RecvTimeoutError::Timeout) => return,
+            Err(RecvTimeoutError::Disconnected) => {
+                thread::sleep(remaining);
+                return;
+            }
+        }
+    }
+}
+
+fn run(steps: Steps, env: Env) -> (String, Option<String>) {
+    Fixture::new().run(steps, env)
+}
+
+const KEY_X: &[u8] = b"x";
+const ENTER: &[u8] = b"\r";
+const ESC: &[u8] = b"\x1b";
+const CTRL_A: &[u8] = b"\x01";
+const CTRL_C: &[u8] = b"\x03";
+const F1: &[u8] = b"\x1bOP";
+
+#[test]
+fn intro_is_drawn() {
+    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    assert!(text.contains("press any key"));
+}
+
+#[test]
+fn greeting_uses_the_configured_name() {
+    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    assert!(text.contains("Tester"));
+}
+
+#[test]
+fn chat_list_is_shown() {
+    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    assert!(text.contains("RECENT CHATS"));
+}
+
+#[test]
+fn details_pane_is_rendered() {
+    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    assert!(text.contains('◢'));
+}
+
+#[test]
+fn enter_resumes_in_the_chat_folder() {
+    let fixture = Fixture::new();
+    let (_, result) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let expected = format!(
+        "args=--resume {SESSION_ID} pwd={}",
+        fixture.project().display()
+    );
+    assert_eq!(result, Some(expected));
+}
+
+#[test]
+fn shell_stays_in_the_chat_folder() {
+    let fixture = Fixture::new();
+    let (text, _) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    assert!(text.contains(&format!("SHELL_PWD={}", fixture.project().display())));
+}
+
+#[test]
+fn click_skips_the_intro_and_a_typed_folder_starts_a_new_chat() {
+    let (_, result) = run(
+        &[
+            (3.0, b"\x1b[<0;10;10M\x1b[<0;10;10m"),
+            (2.0, b"/tmp"),
+            (0.6, ENTER),
+        ],
+        &[],
+    );
+    assert_eq!(result.as_deref(), Some("args= pwd=/tmp"));
+}
+
+#[test]
+fn esc_leaves_without_starting_claude() {
+    let fixture = Fixture::new();
+    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, ESC)], &[]);
+    assert!(result.is_none());
+    assert!(text.contains(&format!("SHELL_PWD={}", fixture.root.display())));
+}
+
+#[test]
+fn plain_terminal_gets_16_colors_and_ascii() {
+    let (text, result) = run(
+        &[(3.0, KEY_X), (2.0, ENTER)],
+        &[
+            ("TERM", "linux"),
+            ("LANG", "C"),
+            ("COLORTERM", ""),
+            ("WT_SESSION", ""),
+            ("TERM_PROGRAM", ""),
+        ],
+    );
+    assert!(!text.contains("\x1b[38;2;"));
+    assert!(!text.contains('\u{2580}'));
+    assert!(text.contains("RECENT CHATS"));
+    assert!(result.is_some());
+}
+
+#[test]
+fn ctrl_a_turns_animations_off() {
+    let (text, result) = run(&[(3.0, KEY_X), (2.0, CTRL_A), (1.5, ENTER)], &[]);
+    assert!(text.contains("animations off"));
+    assert!(result.is_some());
+}
+
+#[test]
+fn animations_off_skips_the_intro_and_outro() {
+    let fixture = Fixture::new();
+    fixture.run(&[(3.0, KEY_X), (2.0, CTRL_A), (1.5, ENTER)], &[]);
+    let (text, result) = fixture.run(&[(2.0, ENTER)], &[]);
+    assert!(!text.contains("press any key"));
+    assert!(!text.contains("resuming"));
+    assert!(result.is_some());
+}
+
+#[test]
+fn ctrl_c_leaves_like_esc() {
+    let fixture = Fixture::new();
+    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, CTRL_C)], &[]);
+    assert!(result.is_none());
+    assert!(text.contains(&format!("SHELL_PWD={}", fixture.root.display())));
+    let last_hide = text.rfind("\x1b[?25l");
+    let last_show = text.rfind("\x1b[?25h");
+    assert!(last_show.is_some());
+    assert!(last_show > last_hide);
+}
+
+#[test]
+fn prompt_scope_finds_old_prompt() {
+    let (_, result) = run(
+        &[(3.0, KEY_X), (1.5, b" @prompt login bug"), (1.0, ENTER)],
+        &[],
+    );
+    let resumed = result.unwrap_or_default();
+    assert!(resumed.starts_with(&format!("args=--resume {SESSION_ID}")));
+}
+
+#[test]
+fn scope_line_is_visible() {
+    let (text, _) = run(&[(3.0, KEY_X), (2.0, ESC)], &[]);
+    assert!(text.contains("name search enabled"));
+}
+
+#[test]
+#[ignore = "status menu arrives in Task 14"]
+fn status_menu_opens_and_closes() {
+    let (text, _) = run(&[(3.0, KEY_X), (1.0, F1), (1.0, ESC), (1.0, ESC)], &[]);
+    let opened = text.rfind("Platform");
+    assert!(opened.is_some());
+    assert!(text[opened.unwrap()..].contains("RECENT CHATS"));
+}
+
+#[test]
+fn custom_skin_loads() {
+    let fixture = Fixture::new();
+    fixture.write_skin("test", "[text]\nbrand = \"TestBrand\"\n");
+    let (text, _) = fixture.run(
+        &[(3.0, KEY_X), (2.0, ESC)],
+        &[("CLAUDE_LAUNCHER_SKIN", "test")],
+    );
+    assert!(text.contains("TestBrand"));
+}
