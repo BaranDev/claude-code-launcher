@@ -72,6 +72,11 @@ impl Canvas {
         }
     }
 
+    pub fn overlay_at(&self, row: usize, col: usize) -> Option<(&str, Rgb)> {
+        let (glyph, color) = self.overlay.get(&(row, col))?;
+        Some((glyph.as_str(), *color))
+    }
+
     fn append_mark(&mut self, key: Option<(usize, usize)>, mark: char) {
         let Some(key) = key else {
             return;
@@ -157,6 +162,14 @@ mod tests {
         c.set(0, 1, Rgb(0, 0, 255));
         let painter = Painter::new(ColorMode::TrueColor, false);
         assert_eq!(c.to_lines(&painter)[0], "\x1b[48;2;127;0;127m \x1b[0m");
+    }
+
+    #[test]
+    fn overlay_at_reads_back_the_placed_glyph() {
+        let mut c = Canvas::new(3, 2, Rgb(0, 0, 0));
+        c.put_text(0, 1, "A", &[Rgb(1, 2, 3)]);
+        assert_eq!(c.overlay_at(0, 1), Some(("A", Rgb(1, 2, 3))));
+        assert_eq!(c.overlay_at(0, 0), None);
     }
 
     #[test]
