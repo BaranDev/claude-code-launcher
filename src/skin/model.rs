@@ -1,0 +1,406 @@
+use std::path::PathBuf;
+
+use serde::Deserialize;
+
+use crate::color::Rgb;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Skin {
+    pub name: String,
+    pub author: String,
+    pub colors: Colors,
+    pub text: Texts,
+    pub logo: Logo,
+    pub header: Header,
+    pub scene: SceneSettings,
+    pub layers: Vec<Layer>,
+    pub dir: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Colors {
+    pub background: Rgb,
+    pub text: Rgb,
+    pub dim: Rgb,
+    pub accent: Rgb,
+    pub highlight_bg: Rgb,
+    pub border_list: Rgb,
+    pub border_search: Rgb,
+    pub border_details: Rgb,
+    pub border_footer: Rgb,
+    pub label: Rgb,
+    pub pointer: Rgb,
+    pub scrollbar: Rgb,
+    pub ghost: Rgb,
+    pub neon: Vec<Rgb>,
+    pub project: Vec<Rgb>,
+    pub age: [Rgb; 4],
+}
+
+impl Default for Colors {
+    fn default() -> Colors {
+        Colors {
+            background: Rgb(26, 21, 40),
+            text: Rgb(232, 227, 245),
+            dim: Rgb(132, 139, 189),
+            accent: Rgb(255, 42, 109),
+            highlight_bg: Rgb(43, 27, 74),
+            border_list: Rgb(185, 103, 255),
+            border_search: Rgb(255, 42, 109),
+            border_details: Rgb(54, 249, 246),
+            border_footer: Rgb(73, 84, 149),
+            label: Rgb(54, 249, 246),
+            pointer: Rgb(54, 249, 246),
+            scrollbar: Rgb(255, 42, 109),
+            ghost: Rgb(90, 95, 143),
+            neon: vec![Rgb(54, 249, 246), Rgb(185, 103, 255), Rgb(255, 42, 109)],
+            project: vec![
+                Rgb(54, 249, 246),
+                Rgb(255, 42, 109),
+                Rgb(185, 103, 255),
+                Rgb(114, 241, 184),
+                Rgb(254, 222, 93),
+                Rgb(255, 139, 57),
+                Rgb(46, 226, 250),
+            ],
+            age: [
+                Rgb(255, 42, 109),
+                Rgb(254, 222, 93),
+                Rgb(54, 249, 246),
+                Rgb(132, 139, 189),
+            ],
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Texts {
+    pub title: String,
+    pub title_image: Option<String>,
+    pub brand: String,
+    pub greeting_morning: String,
+    pub greeting_afternoon: String,
+    pub greeting_evening: String,
+    pub greeting_night: String,
+}
+
+impl Default for Texts {
+    fn default() -> Texts {
+        Texts {
+            title: "CLAUDE".to_string(),
+            title_image: None,
+            brand: "Barandev".to_string(),
+            greeting_morning: "good morning, {name}".to_string(),
+            greeting_afternoon: "good afternoon, {name}".to_string(),
+            greeting_evening: "good evening, {name}".to_string(),
+            greeting_night: "late night, {name}. let's cook".to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tint {
+    #[default]
+    Neon,
+    None,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Logo {
+    pub file: Option<String>,
+    pub size: u8,
+    pub tint: Tint,
+    pub shadow: bool,
+}
+
+impl Default for Logo {
+    fn default() -> Logo {
+        Logo {
+            file: Some("logo.png".to_string()),
+            size: 10,
+            tint: Tint::Neon,
+            shadow: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Header {
+    pub image: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct SceneSettings {
+    pub horizon: f32,
+}
+
+impl Default for SceneSettings {
+    fn default() -> SceneSettings {
+        SceneSettings { horizon: 0.62 }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Anchor {
+    #[default]
+    TopLeft,
+    Top,
+    TopRight,
+    Left,
+    Center,
+    Right,
+    BottomLeft,
+    Bottom,
+    BottomRight,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(try_from = "RawScale")]
+pub enum Scale {
+    #[default]
+    Pixel,
+    Fit,
+    Fill,
+    Factor(f32),
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RawScale {
+    Name(String),
+    Factor(f32),
+}
+
+impl TryFrom<RawScale> for Scale {
+    type Error = String;
+
+    fn try_from(raw: RawScale) -> Result<Scale, String> {
+        match raw {
+            RawScale::Name(name) if name == "pixel" => Ok(Scale::Pixel),
+            RawScale::Name(name) if name == "fit" => Ok(Scale::Fit),
+            RawScale::Name(name) if name == "fill" => Ok(Scale::Fill),
+            RawScale::Name(name) => Err(format!(
+                "`{name}` is not a scale, use \"pixel\", \"fit\", \"fill\" or a number"
+            )),
+            RawScale::Factor(factor) if factor > 0.0 => Ok(Scale::Factor(factor)),
+            RawScale::Factor(_) => Err("a scale number must be above 0".to_string()),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct ImageLayer {
+    pub file: String,
+    pub anchor: Anchor,
+    pub offset: [i32; 2],
+    pub scale: Scale,
+    pub frames: u32,
+    pub fps: f32,
+    pub scroll: [f32; 2],
+    pub parallax: f32,
+}
+
+impl Default for ImageLayer {
+    fn default() -> ImageLayer {
+        ImageLayer {
+            file: String::new(),
+            anchor: Anchor::TopLeft,
+            offset: [0, 0],
+            scale: Scale::Pixel,
+            frames: 1,
+            fps: 8.0,
+            scroll: [0.0, 0.0],
+            parallax: 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Layer {
+    Sky {
+        #[serde(default = "sky_colors")]
+        colors: Vec<Rgb>,
+    },
+    Stars {
+        #[serde(default = "one")]
+        density: f32,
+        #[serde(default = "star_twinkle")]
+        twinkle: f32,
+        #[serde(default = "sky_parallax")]
+        parallax: f32,
+    },
+    Meteors {
+        #[serde(default = "meteor_interval")]
+        every_s: f32,
+        #[serde(default = "sky_parallax")]
+        parallax: f32,
+    },
+    Sun {
+        #[serde(default = "sun_size")]
+        size: f32,
+        #[serde(default = "yes")]
+        stripes: bool,
+        #[serde(default = "sun_colors")]
+        colors: Vec<Rgb>,
+        #[serde(default = "sun_glow")]
+        glow: Rgb,
+    },
+    Mountains {
+        #[serde(default = "mountain_peaks")]
+        peaks: Vec<[f32; 2]>,
+        #[serde(default = "mountain_color")]
+        color: Rgb,
+        #[serde(default = "mountain_rim")]
+        rim: Rgb,
+    },
+    Horizon {
+        #[serde(default = "horizon_color")]
+        color: Rgb,
+        #[serde(default = "yes")]
+        pulse: bool,
+    },
+    Grid {
+        #[serde(default = "grid_color")]
+        color: Rgb,
+        #[serde(default = "floor_colors")]
+        floor: Vec<Rgb>,
+        #[serde(default = "grid_speed")]
+        speed: f32,
+    },
+    Title,
+    Image(ImageLayer),
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn sky_parallax() -> f32 {
+    0.3
+}
+
+fn sky_colors() -> Vec<Rgb> {
+    vec![
+        Rgb(6, 2, 20),
+        Rgb(22, 7, 52),
+        Rgb(70, 14, 92),
+        Rgb(170, 28, 118),
+    ]
+}
+
+fn star_twinkle() -> f32 {
+    0.45
+}
+
+fn meteor_interval() -> f32 {
+    2.6
+}
+
+fn sun_size() -> f32 {
+    0.14
+}
+
+fn sun_colors() -> Vec<Rgb> {
+    vec![
+        Rgb(255, 238, 112),
+        Rgb(255, 166, 64),
+        Rgb(255, 64, 122),
+        Rgb(205, 32, 196),
+    ]
+}
+
+fn sun_glow() -> Rgb {
+    Rgb(255, 42, 109)
+}
+
+fn mountain_peaks() -> Vec<[f32; 2]> {
+    vec![
+        [0.06, 0.30],
+        [0.17, 0.42],
+        [0.29, 0.22],
+        [0.71, 0.26],
+        [0.83, 0.45],
+        [0.95, 0.30],
+    ]
+}
+
+fn mountain_color() -> Rgb {
+    Rgb(42, 10, 72)
+}
+
+fn mountain_rim() -> Rgb {
+    Rgb(255, 90, 200)
+}
+
+fn horizon_color() -> Rgb {
+    Rgb(255, 120, 215)
+}
+
+fn grid_color() -> Rgb {
+    Rgb(255, 46, 190)
+}
+
+fn floor_colors() -> Vec<Rgb> {
+    vec![Rgb(70, 12, 96), Rgb(18, 5, 40), Rgb(8, 3, 20)]
+}
+
+fn grid_speed() -> f32 {
+    1.6
+}
+
+pub fn default_layers() -> Vec<Layer> {
+    vec![
+        Layer::Sky {
+            colors: sky_colors(),
+        },
+        Layer::Stars {
+            density: one(),
+            twinkle: star_twinkle(),
+            parallax: sky_parallax(),
+        },
+        Layer::Meteors {
+            every_s: meteor_interval(),
+            parallax: sky_parallax(),
+        },
+        Layer::Sun {
+            size: sun_size(),
+            stripes: true,
+            colors: sun_colors(),
+            glow: sun_glow(),
+        },
+        Layer::Mountains {
+            peaks: mountain_peaks(),
+            color: mountain_color(),
+            rim: mountain_rim(),
+        },
+        Layer::Horizon {
+            color: horizon_color(),
+            pulse: true,
+        },
+        Layer::Grid {
+            color: grid_color(),
+            floor: floor_colors(),
+            speed: grid_speed(),
+        },
+        Layer::Title,
+    ]
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkinIssue {
+    pub path: String,
+    pub message: String,
+}

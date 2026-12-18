@@ -1,5 +1,18 @@
+use serde::{Deserialize, Deserializer};
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Rgb(pub u8, pub u8, pub u8);
+
+impl<'de> Deserialize<'de> for Rgb {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Rgb, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Rgb::from_hex(&text).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "`{text}` is not a color, write it like \"#FF2A6D\""
+            ))
+        })
+    }
+}
 
 impl Rgb {
     pub fn from_hex(text: &str) -> Option<Rgb> {

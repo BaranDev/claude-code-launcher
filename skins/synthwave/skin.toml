@@ -1,0 +1,188 @@
+# Synthwave: the default skin of claude-launcher.
+#
+# A skin is this one file plus the PNG pictures it points to, all in one folder.
+# To make your own, run:   claude-launcher skin new my-skin
+# That copies this file into ~/.claude/launcher/skins/my-skin/ so you can edit it.
+#
+# Every key is optional. A key you delete falls back to the default value shown here.
+# Colors are written as "#RRGGBB" in quotes, for example "#FF2A6D".
+# Lines starting with # are comments and are ignored.
+# Mistakes never crash the launcher: a bad value is replaced by the default.
+# Run   claude-launcher skin check my-skin   to see what the launcher complains about.
+
+# Shown in the skins list of the status menu.
+name = "Synthwave"
+author = "BaranDev"
+
+# Version of the skin file format. Leave it at 1.
+format = 1
+
+# Colors used by the chat list, the search bar and the details pane.
+[colors]
+# Terminal background behind everything.
+background = "#1A1528"
+# Normal text.
+text = "#E8E3F5"
+# Quiet text: hints, counts, secondary info.
+dim = "#848BBD"
+# Highlight color for matched letters, the prompt and small marks.
+accent = "#FF2A6D"
+# Background of the selected row in the chat list.
+highlight_bg = "#2B1B4A"
+# Frame colors of the four panels.
+border_list = "#B967FF"
+border_search = "#FF2A6D"
+border_details = "#36F9F6"
+border_footer = "#495495"
+# Panel titles such as DETAILS.
+label = "#36F9F6"
+# The arrow in front of the selected row.
+pointer = "#36F9F6"
+# The scroll bar of the chat list.
+scrollbar = "#FF2A6D"
+# The faint example text shown in an empty search bar.
+ghost = "#5A5F8F"
+# A gradient (any number of colors, at least one) used for the logo and for rules.
+# It runs from top to bottom.
+neon = ["#36F9F6", "#B967FF", "#FF2A6D"]
+# Colors of the little bar in front of each chat. They repeat per project folder,
+# so chats from the same folder share a color.
+project = ["#36F9F6", "#FF2A6D", "#B967FF", "#72F1B8", "#FEDE5D", "#FF8B39", "#2EE2FA"]
+# Exactly four colors for how recent a chat is, in this order:
+# under an hour, under a day, under a week, older.
+age = ["#FF2A6D", "#FEDE5D", "#36F9F6", "#848BBD"]
+
+# Words the launcher shows.
+[text]
+# The big title. In the intro it is drawn with the built-in pixel font
+# (letters A-Z, digits, space and . , ! ? - : ' only, lowercase is drawn as capitals).
+# In the header it is shown letter-spaced, like C L A U D E.
+title = "CLAUDE"
+# Optional: a PNG to draw instead of the pixel-font title, for example "title.png".
+# title_image = "title.png"
+# Small signature shown next to the logo.
+brand = "Barandev"
+# Greetings by time of day. {name} is replaced by your name.
+# Morning is 05:00 to 11:59, afternoon 12:00 to 16:59, evening 17:00 to 21:59, night is the rest.
+greeting_morning = "good morning, {name}"
+greeting_afternoon = "good afternoon, {name}"
+greeting_evening = "good evening, {name}"
+greeting_night = "late night, {name}. let's cook"
+
+# The small picture shown in the header, the intro and the goodbye screen.
+[logo]
+# A PNG in this folder. Any size works, it is shrunk to fit "size". Use "" for no logo.
+file = "logo.png"
+# Longest side in pixels, from 1 to 20.
+size = 10
+# "neon" paints the logo with the neon gradient from [colors].
+# "none" keeps the colors of the PNG.
+tint = "neon"
+# true draws a soft dark disc behind the logo in the intro.
+shadow = true
+
+# The header at the top of the picker shows a small copy of the scene.
+[header]
+# Optional: a PNG to show there instead of the scene, for example "header.png".
+# image = "header.png"
+
+# Scene-wide settings.
+[scene]
+# Where the sky ends and the floor starts, from 0 (top) to 1 (bottom).
+horizon = 0.62
+
+# The scene is a stack of layers drawn in order, back to front.
+# Each layer starts with [[layer]] and a type. The types are:
+#   sky, stars, meteors, sun, mountains, horizon, grid, title, image
+# Reorder, delete or add layers freely. A scene made only of "image" layers is fine.
+
+# A vertical color gradient from the top of the screen down to the horizon.
+[[layer]]
+type = "sky"
+# Colors from top to bottom (any number, at least one).
+colors = ["#060214", "#160734", "#460E5C", "#AA1C76"]
+
+# Twinkling stars in the sky.
+[[layer]]
+type = "stars"
+# How many stars. 1.0 is the default amount, 2.0 is twice as many, 0 is none.
+density = 1.0
+# How strongly the stars blink, from 0 (steady) to 1 (strong).
+twinkle = 0.45
+# How much the layer follows the camera in the closing animation:
+# 0 stays fixed on screen, 1 moves fully with the camera.
+parallax = 0.3
+
+# Shooting stars that cross the sky now and then.
+[[layer]]
+type = "meteors"
+# Seconds between meteors. Larger is rarer.
+every_s = 2.6
+parallax = 0.3
+
+# The rising sun.
+[[layer]]
+type = "sun"
+# Radius as a fraction of the screen width, for example 0.14 is 14 percent.
+size = 0.14
+# true cuts moving stripes into the lower half of the sun (only drawn when the sun is large enough).
+stripes = true
+# Colors from top to bottom.
+colors = ["#FFEE70", "#FFA640", "#FF407A", "#CD20C4"]
+# Color of the soft glow around the sun.
+glow = "#FF2A6D"
+
+# A mountain ridge along the horizon (only drawn on screens at least 60 columns wide).
+[[layer]]
+type = "mountains"
+# Peaks as [position, height] pairs. Position is 0 (left edge) to 1 (right edge),
+# height is a fraction of the sky height. Add or remove pairs to reshape the ridge.
+peaks = [[0.06, 0.30], [0.17, 0.42], [0.29, 0.22], [0.71, 0.26], [0.83, 0.45], [0.95, 0.30]]
+# Body color of the mountains.
+color = "#2A0A48"
+# Color of the bright edge along the top of the ridge.
+rim = "#FF5AC8"
+
+# The glowing line where the sky meets the floor.
+[[layer]]
+type = "horizon"
+color = "#FF78D7"
+# true makes the line pulse gently.
+pulse = true
+
+# The perspective grid floor.
+[[layer]]
+type = "grid"
+# Color of the grid lines.
+color = "#FF2EBE"
+# Floor colors from the horizon down to the bottom.
+floor = ["#460C60", "#120528", "#080314"]
+# How fast the grid scrolls toward you. 0 stops it.
+speed = 1.6
+
+# The CLAUDE title in pixel letters. It fades in during the intro.
+[[layer]]
+type = "title"
+
+# Example of a custom picture layer. Remove the leading # on each line to try it.
+# The PNG must sit in this folder and may not be larger than 2048 x 2048 pixels or 8 MB.
+#
+# [[layer]]
+# type = "image"
+# file = "ship.png"
+# Where the picture sits: top-left, top, top-right, left, center, right,
+# bottom-left, bottom, bottom-right.
+# anchor = "bottom-left"
+# Distance in pixels from that anchor as [x, y].
+# offset = [2, 0]
+# "pixel" keeps one PNG pixel per screen pixel, "fit" scales it to fit the screen,
+# "fill" scales it to cover the screen, or give a number such as 2.0 for a fixed factor.
+# scale = "pixel"
+# Number of animation frames placed side by side in the PNG. 1 means a still picture.
+# frames = 4
+# Animation speed in frames per second.
+# fps = 8
+# Pixels per second the picture drifts as [x, y], for moving clouds and the like.
+# scroll = [0.0, 0.0]
+# 0 stays fixed on screen, 1 moves fully with the camera in the closing animation.
+# parallax = 1.0
