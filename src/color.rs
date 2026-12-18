@@ -34,19 +34,14 @@ pub const ANSI16: [Rgb; 16] = [
     Rgb(255, 255, 255),
 ];
 
-const CUBE_LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
-
 fn palette_entry(index: u8) -> Rgb {
     if index >= 232 {
         let level = 8 + 10 * (index - 232);
         return Rgb(level, level, level);
     }
+    let levels = [0, 95, 135, 175, 215, 255];
     let cube = usize::from(index - 16);
-    Rgb(
-        CUBE_LEVELS[cube / 36],
-        CUBE_LEVELS[cube / 6 % 6],
-        CUBE_LEVELS[cube % 6],
-    )
+    Rgb(levels[cube / 36], levels[cube / 6 % 6], levels[cube % 6])
 }
 
 pub fn redmean(a: Rgb, b: Rgb) -> f32 {
