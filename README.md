@@ -9,20 +9,25 @@ A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/cla
 ## Features
 
 - Animated intro: a rising sun, a chrome title, a scrolling grid and shooting stars. Any key or click moves on.
-- Your 50 most recent Claude Code chats, searchable, with title, age and folder.
+- Your 50 most recent Claude Code chats, searchable by name or by the prompts you typed, with title, age and folder.
 - A details pane for each chat: folder, git branch, model, prompt count, transcript size and the last prompts you typed.
 - Enter or double-click resumes the chat in its own folder. Type a folder path instead to start a new chat there.
-- Runs on Windows (Windows Terminal) and Linux. macOS should work the same way but is untested.
+- Skins: change colors, the logo and the whole scene with a small `skin.toml` and PNG pictures.
+- A status menu (F1) that shows what your terminal supports and lets you pick a skin.
+- Runs on Windows (Windows Terminal), Linux and macOS.
 - Reads your local `~/.claude` history only. Nothing leaves your machine.
+
+Written in Rust: one small binary (under 2 MB) with no runtime to install. It starts in a few milliseconds and idles under 10 MB of memory.
 
 ## Requirements
 
-- Python 3.10 or newer (standard library only)
-- [fzf](https://junegunn.github.io/fzf/installation/) 0.63 or newer
 - Claude Code, with `claude` on your PATH
+- Nothing else to run it. Building from source needs [Rust](https://rustup.rs).
 - Best in a truecolor, Unicode terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get a fallback: colors drop to 256 or 16, and without a UTF-8 locale every glyph is plain ASCII.
 
 ## Install
+
+The installers download the latest release binary into `bin/` and set up your shell. If the download fails, or you pass `-FromSource` / `--from-source`, they build it with `cargo build --release` instead.
 
 ### Windows
 
@@ -32,7 +37,7 @@ cd claude-code-launcher
 .\install.ps1 -Name "YourName"
 ```
 
-The installer installs fzf with winget if it is missing and adds a **Claude** profile and color scheme to Windows Terminal (as a settings fragment, so your `settings.json` is not touched). Restart Windows Terminal and pick **Claude** from the tab dropdown.
+Add `-FromSource` to build it yourself. The installer adds a **Claude** profile and color scheme to Windows Terminal (as a settings fragment, so your `settings.json` is not touched). Restart Windows Terminal and pick **Claude** from the tab dropdown.
 
 For the matching tab bar, add this theme to your Windows Terminal `settings.json` and set `"theme": "Claude"`:
 
@@ -53,9 +58,9 @@ cd claude-code-launcher
 ./install.sh
 ```
 
-The installer adds one `source` line to your `~/.bashrc` or `~/.zshrc`. Open a new terminal and run `claude-launcher`. To use it as your terminal's start command, set the profile command to `bash -ic 'claude-launcher; exec bash'`.
+Add `--from-source` to build it yourself. The installer adds one `source` line to your `~/.bashrc` or `~/.zshrc`. Open a new terminal and run `claude-launcher`. To use it as your terminal's start command, set the profile command to `bash -ic 'claude-launcher; exec bash'`.
 
-Many distributions ship an older fzf. If `fzf --version` shows anything below 0.63, grab a binary from the [fzf releases](https://github.com/junegunn/fzf/releases).
+Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macOS x64.
 
 ## Controls
 
@@ -63,11 +68,34 @@ Many distributions ship an older fzf. If `fzf --version` shows anything below 0.
 | --- | --- |
 | Any key or click | Skip the intro |
 | Up, Down, mouse wheel | Move through chats |
-| Typing | Filter chats |
+| Typing | Search chats |
 | Enter or double-click | Resume the selected chat in its folder |
 | Folder path + Enter | Start a new chat in that folder |
-| Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher-animations-off` |
-| Esc | Back to the shell |
+| F1 (or Ctrl+O) | Open the status menu. Esc closes it |
+| Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher/settings.toml` |
+| Esc or Ctrl+C | Back to the shell |
+
+### Search
+
+The search bar starts with `@name ` already typed. Put a scope token anywhere in the bar to choose what is searched:
+
+| Token | Searches |
+| --- | --- |
+| `@name` | Chat titles and folder names, fuzzy |
+| `@prompt` | Every prompt of each chat. Each word you type must appear in one prompt, in any order |
+
+Use both tokens to search both. With no token, names are searched. A line under the bar shows what is active, for example `name search enabled · prompt search enabled`. Name matches come first, then prompt-only matches, and the details pane shows the prompt that matched.
+
+### Skins
+
+A skin changes the colors, the logo, the greeting texts and the animated scene. The default skin is called synthwave and is built into the binary. Make your own with:
+
+```bash
+claude-launcher skin new my-skin
+claude-launcher skin check my-skin
+```
+
+Then pick it in the status menu (F1). See [SKINS.md](SKINS.md) for a walk-through and the limits.
 
 ## Configuration
 
@@ -76,19 +104,29 @@ Many distributions ship an older fzf. If `fzf --version` shows anything below 0.
 | `CLAUDE_LAUNCHER_NAME` | your login name | The name in the greeting |
 | `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`. Set it when the detection guesses wrong |
 | `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
+| `CLAUDE_LAUNCHER_SKIN` | the skin saved in the status menu | Use this skin for one run |
+
+Settings are saved in `~/.claude/launcher/settings.toml`, your skins live in `~/.claude/launcher/skins/` and converted pictures are cached in `~/.claude/launcher/cache/`. An old `~/.claude/launcher-animations-off` file is migrated into the settings on the first run.
 
 ## How it works
 
-`claude_launcher.py` draws the intro, reads `~/.claude/history.jsonl` and the chat transcripts, and runs fzf for the list. It prints your pick, and a small wrapper (`claude-launcher.ps1` on Windows, the `claude-launcher` shell function on Linux and macOS) changes into the folder and starts `claude`, so you stay in that folder after Claude Code exits.
+The `claude-launcher` binary draws the intro, reads `~/.claude/history.jsonl` and the chat transcripts, and runs the picker. It prints your pick on stdout, and a small wrapper (`claude-launcher.ps1` on Windows, the `claude-launcher` shell function on Linux and macOS) changes into the folder and starts `claude`, so you stay in that folder after Claude Code exits.
 
-## Regenerating the images
+## Building from source
 
 ```bash
-python tools/make-assets.py   # terminal background and profile icon
-python tools/render-demo.py   # assets/demo.gif
+cargo build --release
+cargo test
 ```
 
-Both need [Pillow](https://pypi.org/project/pillow/).
+The picture generators are Rust examples:
+
+```bash
+cargo run --release --example make_assets   # terminal background and profile icon
+cargo run --release --example render_demo   # assets/demo.gif
+```
+
+`cargo test --release --test budgets -- --ignored --nocapture` measures start time, memory, frame time, binary size and search time against the budgets.
 
 ## Contributing
 
@@ -98,4 +136,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as de
 
 [MIT](LICENSE). Made by [Barandev](https://github.com/BaranDev).
 
-The pixel GitHub mark is taken from GitHub's own 16 px favicon. GitHub and the GitHub logo are trademarks of GitHub, Inc.
+The pixel GitHub mark comes from GitHub's own favicon. GitHub and the GitHub logo are trademarks of GitHub, Inc.
