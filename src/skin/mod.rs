@@ -1,3 +1,4 @@
+mod active;
 pub mod cache;
 pub mod image;
 mod model;
@@ -16,6 +17,7 @@ pub use model::{
     Tint,
 };
 
+pub use active::load_active_skin;
 pub use image::{ImageSet, Rgba, Sprite};
 
 const MAX_LAYERS: usize = 32;

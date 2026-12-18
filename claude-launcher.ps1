@@ -1,7 +1,9 @@
 # Windows entry point. Runs the picker, then starts claude in the chosen folder
 # from this shell so the folder change sticks after claude exits.
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$pick = python -I (Join-Path $PSScriptRoot "claude_launcher.py")
+$bundled = Join-Path $PSScriptRoot "bin\claude-launcher.exe"
+$launcher = if (Test-Path -LiteralPath $bundled) { $bundled } else { "claude-launcher" }
+$pick = & $launcher
 if (-not $pick) { return }
 $kind, $dir, $id = "$pick" -split "`t"
 Set-Location -LiteralPath $dir

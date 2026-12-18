@@ -1,0 +1,107 @@
+use std::fs;
+use std::path::Path;
+
+use toml::Table;
+
+use super::{Skin, SkinIssue, builtin_skin, parse_skin};
+
+const BUILTIN_NAME: &str = "synthwave";
+
+fn fall_back(path: &str, message: String) -> (Skin, Vec<SkinIssue>) {
+    let issue = SkinIssue {
+        path: path.to_string(),
+        message,
+    };
+    (builtin_skin(), vec![issue])
+}
+
+fn is_unsafe_name(name: &str) -> bool {
+    name.is_empty() || name.contains(['/', '\\']) || name.contains("..")
+}
+
+fn load_skin_file(folder: &Path) -> (Skin, Vec<SkinIssue>) {
+    let file = folder.join("skin.toml");
+    let text = match fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(error) => {
+            return fall_back("skin.toml", format!("the file cannot be read: {error}"));
+        }
+    };
+    if let Err(error) = text.parse::<Table>() {
+        let message = format!("the file is not valid TOML: {}", error.message());
+        return fall_back("skin.toml", message);
+    }
+    parse_skin(&text, Some(folder.to_path_buf()))
+}
+
+pub fn load_active_skin(name: &str, launcher_dir: &Path) -> (Skin, Vec<SkinIssue>) {
+    if is_unsafe_name(name) {
+        return fall_back("skin", format!("`{name}` is not a valid skin name"));
+    }
+    let folder = launcher_dir.join("skins").join(name);
+    if folder.join("skin.toml").exists() {
+        return load_skin_file(&folder);
+    }
+    if name == BUILTIN_NAME {
+        return (builtin_skin(), Vec::new());
+    }
+    fall_back("skin", format!("no skin named `{name}` was found"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write_skin(launcher: &Path, name: &str, text: &str) {
+        let folder = launcher.join("skins").join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("skin.toml"), text).unwrap();
+    }
+
+    #[test]
+    fn broken_user_skin_falls_back_to_builtin() {
+        let launcher = tempfile::tempdir().unwrap();
+        write_skin(launcher.path(), "broken", "name = [");
+        let (skin, issues) = load_active_skin("broken", launcher.path());
+        assert_eq!(skin, builtin_skin());
+        assert_eq!(issues.len(), 1);
+        assert!(issues[0].message.contains("not valid TOML"));
+    }
+
+    #[test]
+    fn user_skin_loads_with_its_folder() {
+        let launcher = tempfile::tempdir().unwrap();
+        write_skin(launcher.path(), "mine", "name = \"Mine\"");
+        let (skin, issues) = load_active_skin("mine", launcher.path());
+        assert_eq!(skin.name, "Mine");
+        assert_eq!(skin.dir, Some(launcher.path().join("skins").join("mine")));
+        assert!(issues.is_empty());
+    }
+
+    #[test]
+    fn builtin_name_needs_no_folder() {
+        let launcher = tempfile::tempdir().unwrap();
+        let (skin, issues) = load_active_skin("synthwave", launcher.path());
+        assert_eq!(skin, builtin_skin());
+        assert!(issues.is_empty());
+    }
+
+    #[test]
+    fn unknown_name_falls_back_with_issue() {
+        let launcher = tempfile::tempdir().unwrap();
+        let (skin, issues) = load_active_skin("nope", launcher.path());
+        assert_eq!(skin, builtin_skin());
+        assert_eq!(issues.len(), 1);
+    }
+
+    #[test]
+    fn rejects_names_that_leave_the_skins_folder() {
+        let launcher = tempfile::tempdir().unwrap();
+        write_skin(launcher.path(), "ok", "name = \"Ok\"");
+        for name in ["..", "../ok", "a/b", "a\\b", "", "x..y"] {
+            let (skin, issues) = load_active_skin(name, launcher.path());
+            assert_eq!(skin, builtin_skin(), "{name}");
+            assert_eq!(issues.len(), 1, "{name}");
+        }
+    }
+}
