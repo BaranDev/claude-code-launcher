@@ -30,13 +30,14 @@ fn list_hints(has_chats: bool, has_animations: bool) -> Vec<Hint> {
     }
     vec![
         make_hint("↑↓ wheel", "move", 1),
-        make_hint("enter / double-click", "resume", 7),
+        make_hint("enter / double-click", "resume", 8),
         make_hint("type", "filter", 0),
-        make_hint("ctrl+n", "new chat", 3),
+        make_hint("ctrl+r", "rename", 3),
+        make_hint("ctrl+n", "new chat", 4),
         make_hint("ctrl-a", animations, 2),
-        make_hint("F1", "status", 4),
-        make_hint("ctrl+o", "settings", 5),
-        make_hint("esc", "shell", 6),
+        make_hint("F1", "status", 5),
+        make_hint("ctrl+o", "settings", 6),
+        make_hint("esc", "shell", 7),
     ]
 }
 
@@ -64,7 +65,18 @@ pub(super) fn pick_hints(
         true => folder_hints(has_chats),
         false => list_hints(has_chats, has_animations),
     };
-    while !hints.is_empty() && measure_hints(&hints) + 1 > width {
+    fit_hints(&mut hints, width);
+    hints
+}
+
+pub(super) fn pick_rename_hints(width: usize) -> Vec<Hint> {
+    let mut hints = vec![make_hint("enter", "save", 1), make_hint("esc", "cancel", 2)];
+    fit_hints(&mut hints, width);
+    hints
+}
+
+fn fit_hints(hints: &mut Vec<Hint>, width: usize) {
+    while !hints.is_empty() && measure_hints(hints) + 1 > width {
         let lowest = hints
             .iter()
             .enumerate()
@@ -72,7 +84,6 @@ pub(super) fn pick_hints(
             .map_or(0, |(index, _)| index);
         hints.remove(lowest);
     }
-    hints
 }
 
 fn measure_hints(hints: &[Hint]) -> usize {

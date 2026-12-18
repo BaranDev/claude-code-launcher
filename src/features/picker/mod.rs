@@ -8,23 +8,20 @@ mod layout;
 mod panels;
 mod paths;
 mod query_window;
+mod rename;
 mod render;
+mod run;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::panel::StatusContext;
 use crate::chats::Chat;
-use crate::scene::ImageSet;
 use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
-use crate::settings::Settings;
-use crate::skin::{Skin, SkinIssue};
-use crate::term::input::{Input, poll_input};
-use crate::term::session::Session;
-use crate::term::{Caps, ColorMode, Painter};
+use crate::term::Caps;
+use crate::term::input::Input;
 
 pub use crate::ui::Rect;
 pub use complete::Suggestions;
@@ -35,9 +32,10 @@ use layout::find_first_visible_row;
 pub use paths::resolve_folder;
 
 use super::{Feature, Support};
-use layout::compute_layout;
 pub use layout::{Layout, Mode, layout_for};
+use rename::RenameState;
 pub use render::render_picker;
+pub use run::{load_header_images, run_picker};
 
 const NAME_TOKEN: &str = "@name ";
 const FOLDER_TOKEN: &str = "@folder ";
@@ -66,11 +64,14 @@ pub struct Picker {
     pub scroll: usize,
     pub hits: Vec<Hit>,
     pub message: Option<String>,
+    pub is_notice: bool,
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
+    rename: Option<RenameState>,
+    saved_title: Option<(usize, String)>,
     home: PathBuf,
     dismissed: Option<(usize, usize)>,
     searcher: Searcher,
@@ -96,7 +97,7 @@ impl Feature for Picker {
     }
 }
 
-fn is_control_shortcut(key: &KeyEvent) -> bool {
+pub(super) fn is_control_shortcut(key: &KeyEvent) -> bool {
     key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT)
 }
 
@@ -117,11 +118,14 @@ impl Picker {
             scroll: 0,
             hits: Vec::new(),
             message: None,
+            is_notice: false,
             last_click: None,
             has_animations: true,
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
+            rename: None,
+            saved_title: None,
             home: PathBuf::new(),
             dismissed: None,
             searcher: Searcher::new(),
@@ -166,8 +170,10 @@ impl Picker {
                 self.handle_key(key, chats, home, is_popup_open)
             }
             Input::Click { col, row } => {
+                self.rename = None;
                 self.handle_click(usize::from(col), usize::from(row), chats, layout, home)
             }
+            Input::Wheel(_) if self.is_renaming() => Action::None,
             Input::Wheel(step) => self.move_selection(isize::from(step)),
             Input::Resize(..) => Action::Redraw,
         };
@@ -187,8 +193,11 @@ impl Picker {
         home: &Path,
         is_popup_open: bool,
     ) -> Action {
+        if self.is_renaming() {
+            return self.handle_rename_key(key, chats);
+        }
         if is_control_shortcut(&key) {
-            return self.handle_shortcut(key.code, chats);
+            return self.handle_shortcut(key.code, chats, is_popup_open);
         }
         if is_popup_open && let Some(action) = self.handle_popup_key(key.code, chats) {
             return action;
@@ -248,7 +257,7 @@ impl Picker {
         Action::Redraw
     }
 
-    fn handle_shortcut(&mut self, code: KeyCode, chats: &[Chat]) -> Action {
+    fn handle_shortcut(&mut self, code: KeyCode, chats: &[Chat], is_popup_open: bool) -> Action {
         let KeyCode::Char(letter) = code else {
             return Action::None;
         };
@@ -256,6 +265,8 @@ impl Picker {
             'c' => Action::Done(Outcome::Leave),
             'o' => Action::OpenSettings,
             'n' => self.toggle_folder_view(chats),
+            'r' if is_popup_open => Action::None,
+            'r' => self.start_rename(chats),
             'a' => {
                 self.has_animations = !self.has_animations;
                 Action::Redraw
@@ -338,7 +349,7 @@ impl Picker {
             });
         }
         self.reset_query(chats);
-        self.message = Some(format!("folder is gone: {}", chat.dir));
+        self.show_error(format!("folder is gone: {}", chat.dir));
         Action::Redraw
     }
 
@@ -348,7 +359,7 @@ impl Picker {
             return Action::None;
         }
         let Some(dir) = resolve_folder(&typed, home) else {
-            self.message = Some(format!("no chat or folder matches \"{typed}\""));
+            self.show_error(format!("no chat or folder matches \"{typed}\""));
             return Action::Redraw;
         };
         Action::Done(Outcome::NewChat {
@@ -412,85 +423,9 @@ impl Picker {
     }
 }
 
-pub fn load_header_images(
-    skin: &Skin,
-    mode: ColorMode,
-    cache_dir: &Path,
-) -> (ImageSet, Vec<SkinIssue>) {
-    ImageSet::load_for_header(skin, mode, 34, 8, cache_dir)
-}
-
-pub fn run_picker(
-    session: &mut Session,
-    chats: &[Chat],
-    skin: &Skin,
-    images: &ImageSet,
-    settings: &mut Settings,
-    name: &str,
-    status: &StatusContext,
-) -> Outcome {
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
-    let home = std::env::home_dir().unwrap_or_default();
-    let now = jiff::Zoned::now();
-    let has_chats = !chats.is_empty();
-    let mut picker = Picker::new();
-    picker.has_animations = settings.animations;
-    home.clone_into(&mut picker.home);
-    picker.open(chats);
-    let mut size = (0, 0);
-    let mut header = Vec::new();
-    let mut needs_draw = true;
-    loop {
-        let current_size = session.size();
-        if current_size != size {
-            size = current_size;
-            let header_width = size.0.saturating_sub(4);
-            header = header_lines(
-                chats,
-                skin,
-                images,
-                &painter,
-                header_width,
-                name,
-                now.hour() as u8,
-                now.date(),
-            );
-            session.clear();
-            needs_draw = true;
-        }
-        let layout = compute_layout(picker.message.is_some(), size, has_chats);
-        if needs_draw {
-            let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-            session.draw_rows(&rows, 0);
-            needs_draw = false;
-        }
-        let Some(input) = poll_input(Duration::from_millis(500)) else {
-            continue;
-        };
-        let action = picker.handle(input, chats, &layout, &home);
-        panels::save_animations_change(&mut picker, settings, status.launcher_dir);
-        match action {
-            Action::Done(outcome) => return outcome,
-            Action::Redraw => needs_draw = true,
-            Action::OpenStatus | Action::OpenSettings => {
-                let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-                let Some(first) = panels::Panel::from_action(&action) else {
-                    continue;
-                };
-                let switched = panels::run_panels(session, &rows, skin, status, settings, first);
-                picker.has_animations = settings.animations;
-                session.clear();
-                needs_draw = true;
-                if let Some(skin_name) = switched {
-                    return Outcome::SwitchSkin(skin_name);
-                }
-            }
-            Action::None => {}
-        }
-    }
-}
-
 #[cfg(test)]
 mod folder_tests;
+#[cfg(test)]
+mod rename_tests;
 #[cfg(test)]
 mod tests;

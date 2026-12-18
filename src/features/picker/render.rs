@@ -12,7 +12,7 @@ use super::complete::find_popup_area;
 use super::folder_rows::{
     build_folder_line, draw_folder_details, pick_ghost_text, pick_list_labels,
 };
-use super::hints::pick_hints;
+use super::hints::{pick_hints, pick_rename_hints};
 use super::layout::{Layout, Mode, find_first_visible_row};
 use super::query_window::find_query_window;
 
@@ -96,6 +96,10 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
         draw_header_box(screen, view, rect, header);
     }
     let (search_label, list_label) = pick_list_labels(view.is_folder_view(), view.has_chats());
+    let search_label = match view.picker.is_renaming() {
+        true => " RENAME ",
+        false => search_label,
+    };
     let search_box = BoxStyle {
         border: colors.border_search,
         label: search_label,
@@ -166,7 +170,9 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
     let mut line = Line::new(view.painter, width);
     let info = format!("{}/{}", view.picker.hits.len(), view.chats.len());
     let info_room = text::width(&info) + 2;
-    let has_info = view.has_chats() && !view.is_folder_view() && width >= info_room + 3 + 4;
+    let is_renaming = view.picker.is_renaming();
+    let has_info =
+        view.has_chats() && !view.is_folder_view() && !is_renaming && width >= info_room + 3 + 4;
     let area = match has_info {
         true => width - info_room,
         false => width,
@@ -174,11 +180,8 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
     line.push("", " ");
     line.push(&view.fg(colors.accent), "›");
     line.push("", " ");
-    let window = find_query_window(
-        &view.picker.query,
-        view.picker.cursor,
-        area.saturating_sub(line.count_used_cells()),
-    );
+    let (edited, cursor) = view.picker.edited_text();
+    let window = find_query_window(edited, cursor, area.saturating_sub(line.count_used_cells()));
     let query_style = format!("{}{BOLD}", view.fg(colors.pointer));
     line.push_within(
         &query_style,
@@ -195,7 +198,7 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
         &window.after,
         area.saturating_sub(line.count_used_cells()),
     );
-    if view.query.text.is_empty() {
+    if view.query.text.is_empty() && !is_renaming {
         let ghost = pick_ghost_text(view.has_chats(), view.is_folder_view());
         line.push_within(
             &view.fg(colors.ghost),
@@ -453,18 +456,25 @@ fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     let style = format!("{}{BOLD}", view.fg(view.colors.accent));
     let mut line = Line::new(view.painter, rect.w);
     line.push("", " ");
-    line.push(&style, "✖ ");
+    let mark = match view.picker.is_notice {
+        true => "✔ ",
+        false => "✖ ",
+    };
+    line.push(&style, mark);
     line.push(&style, message);
     screen.put_line(rect.x, rect.y, line);
 }
 
 fn build_footer_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
-    let hints = pick_hints(
-        view.is_folder_view(),
-        view.has_chats(),
-        view.picker.has_animations,
-        width,
-    );
+    let hints = match view.picker.is_renaming() {
+        true => pick_rename_hints(width),
+        false => pick_hints(
+            view.is_folder_view(),
+            view.has_chats(),
+            view.picker.has_animations,
+            width,
+        ),
+    };
     let mut line = Line::new(view.painter, width);
     let key_style = view.fg(view.colors.accent);
     let action_style = view.fg(view.colors.dim);

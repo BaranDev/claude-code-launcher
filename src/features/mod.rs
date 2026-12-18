@@ -59,6 +59,22 @@ impl Feature for PromptSearch {
     }
 }
 
+pub struct RenameChats;
+
+impl Feature for RenameChats {
+    fn name(&self) -> &'static str {
+        "Rename chats"
+    }
+
+    fn notes(&self) -> Vec<String> {
+        vec!["ctrl+r renames the highlighted chat, like /rename".to_string()]
+    }
+
+    fn support(&self, _caps: &Caps, _size: (usize, usize)) -> Support {
+        Support::Full
+    }
+}
+
 pub struct Skins;
 
 impl Feature for Skins {
@@ -97,6 +113,7 @@ pub fn all_features() -> Vec<Box<dyn Feature>> {
         Box::new(outro::Outro),
         Box::new(MouseSupport),
         Box::new(PromptSearch),
+        Box::new(RenameChats),
         Box::new(Skins),
         Box::new(ImageLayers),
     ]
@@ -134,6 +151,7 @@ mod tests {
                 "Outro animation",
                 "Mouse",
                 "Prompt search",
+                "Rename chats",
                 "Skins",
                 "Image layers"
             ]
@@ -175,6 +193,12 @@ mod tests {
         );
         let unicode = caps_with(&[("CLAUDE_LAUNCHER_ASCII", "0")], true);
         assert_eq!(ImageLayers.support(&unicode, (120, 30)), Support::Full);
+    }
+
+    #[test]
+    fn rename_chats_is_always_full() {
+        let caps = caps_with(&[("TERM", "linux")], false);
+        assert_eq!(RenameChats.support(&caps, (1, 1)), Support::Full);
     }
 
     #[test]

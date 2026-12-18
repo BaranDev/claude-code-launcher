@@ -61,8 +61,8 @@ pub(super) fn save_animations_change(
         return;
     }
     settings.animations = picker.has_animations;
-    picker.message = settings
-        .save(launcher_dir)
-        .err()
-        .map(|error| describe_save_failure(launcher_dir, &error));
+    picker.message = None;
+    if let Err(error) = settings.save(launcher_dir) {
+        picker.show_error(describe_save_failure(launcher_dir, &error));
+    }
 }

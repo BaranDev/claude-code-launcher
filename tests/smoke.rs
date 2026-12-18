@@ -250,6 +250,7 @@ const ENTER: &[u8] = b"\r";
 const ESC: &[u8] = b"\x1b";
 const CTRL_A: &[u8] = b"\x01";
 const CTRL_O: &[u8] = b"\x0f";
+const CTRL_R: &[u8] = b"\x12";
 
 #[test]
 fn intro_is_drawn() {
@@ -389,6 +390,37 @@ fn ctrl_o_in_status_opens_settings() {
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     assert!(settings.contains("animations = false"), "{settings}");
+}
+
+#[test]
+fn ctrl_r_renames_and_the_title_survives_a_restart() {
+    let fixture = Fixture::new();
+    let (text, result) = fixture.run(
+        &[
+            (3.0, KEY_X),
+            (1.0, CTRL_R),
+            (1.0, b"Zeta"),
+            (1.0, ENTER),
+            (1.0, ESC),
+        ],
+        &[],
+    );
+    assert!(strip_escapes(&text).contains("RENAME"));
+    assert_eq!(result, None);
+    let transcript = fixture
+        .home()
+        .join(format!(".claude/projects/proj/{SESSION_ID}.jsonl"));
+    let written = fs::read_to_string(transcript).unwrap();
+    assert!(
+        written.contains("\"customTitle\":\"Demo ChatZeta\""),
+        "{written}"
+    );
+    assert!(
+        written.contains("\"agentName\":\"Demo ChatZeta\""),
+        "{written}"
+    );
+    let (text, _) = fixture.run(&[(3.0, KEY_X), (2.0, ESC)], &[]);
+    assert!(strip_escapes(&text).contains("Demo ChatZeta"));
 }
 
 #[test]

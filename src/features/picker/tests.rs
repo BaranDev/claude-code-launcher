@@ -5,6 +5,8 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::*;
 use crate::chats::Chat;
+use crate::scene::ImageSet;
+use crate::settings::Settings;
 use crate::skin::builtin_skin;
 use crate::term::{BOLD, ColorMode, Painter};
 use crate::text;
@@ -22,6 +24,7 @@ pub(super) fn chat(title: &str, dir: &str, prompts: &[&str]) -> Chat {
         count: prompts.len(),
         prompts: prompts.iter().map(|p| p.to_string()).collect(),
         prompts_lower: prompts.iter().map(|p| p.to_lowercase()).collect(),
+        transcript: std::path::PathBuf::new(),
     }
 }
 

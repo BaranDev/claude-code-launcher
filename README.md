@@ -71,6 +71,7 @@ Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macO
 | Typing | Search chats |
 | `@` | Open a list of search scopes (`@name`, `@prompt`, `@folder`). Up and Down choose, Tab or Enter inserts the token, Esc closes only the list, a click on a row inserts it |
 | Enter or double-click | Resume the selected chat in its folder |
+| Ctrl+R | Rename the highlighted chat. The search bar becomes a rename field with the current title; Enter saves, Esc cancels. It saves the name the way Claude Code's own `/rename` does, so `claude --resume` and Claude Code show it too. Does nothing in the folders view |
 | Ctrl+N | Open the folders view to start a new chat. The folder of the highlighted chat is preselected. Ctrl+N or Esc goes back to the chat list |
 | Enter or double-click in the folders view | Start a new chat in that folder |
 | Tab in the folders view | Open the highlighted folder, so its subfolders are listed |

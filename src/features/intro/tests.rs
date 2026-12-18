@@ -154,6 +154,7 @@ fn sample_chat() -> Chat {
         count: 0,
         prompts: Vec::new(),
         prompts_lower: Vec::new(),
+        transcript: std::path::PathBuf::new(),
     }
 }
 

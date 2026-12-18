@@ -14,6 +14,7 @@ fn chat(title: &str, leaf: &str, prompts: &[&str]) -> Chat {
         count: prompts.len(),
         prompts: prompts.iter().map(|p| p.to_string()).collect(),
         prompts_lower: prompts.iter().map(|p| p.to_lowercase()).collect(),
+        transcript: std::path::PathBuf::new(),
     }
 }
 

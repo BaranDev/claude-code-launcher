@@ -118,7 +118,7 @@ fn run_picker_until_done(
     session: &mut Session,
     settings: &mut Settings,
     folders: &Folders,
-    chats: &[Chat],
+    chats: &mut [Chat],
     name: &str,
     first_skin: (Skin, Vec<SkinIssue>),
 ) -> PickerEnd {
@@ -159,7 +159,7 @@ fn run_session(
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
     let has_animations = settings.animations;
-    let chats = play_intro_when_enabled(
+    let mut chats = play_intro_when_enabled(
         &mut session,
         &first_skin.0,
         &receiver,
@@ -167,7 +167,14 @@ fn run_session(
         folders,
         has_animations,
     );
-    let end = run_picker_until_done(&mut session, settings, folders, &chats, &name, first_skin);
+    let end = run_picker_until_done(
+        &mut session,
+        settings,
+        folders,
+        &mut chats,
+        &name,
+        first_skin,
+    );
     if let Some((label, title)) = describe_outro(&end.outcome, &chats).filter(|_| end.animations) {
         play_outro(&mut session, label, &title, &end.skin, &end.images);
     }
@@ -232,6 +239,7 @@ mod tests {
             count: 0,
             prompts: Vec::new(),
             prompts_lower: Vec::new(),
+            transcript: std::path::PathBuf::new(),
         }
     }
 

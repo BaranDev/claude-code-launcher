@@ -7,6 +7,7 @@ use super::tests::{
 };
 use super::*;
 use crate::skin::builtin_skin;
+use crate::term::{ColorMode, Painter};
 use crate::text;
 
 fn type_at(picker: &mut Picker, typed: &str, chats: &[Chat], layout: &Layout, home: &Path) {
