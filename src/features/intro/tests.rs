@@ -135,3 +135,50 @@ fn intro_support() {
     );
     assert_eq!(Intro.name(), "intro");
 }
+
+#[test]
+fn system_time_zone_is_available() {
+    assert!(jiff::tz::TimeZone::try_system().is_ok());
+}
+
+fn sample_chat() -> Chat {
+    Chat {
+        id: "id".to_string(),
+        dir: "dir".to_string(),
+        leaf: "leaf".to_string(),
+        ts_ms: 0,
+        title: "title".to_string(),
+        branch: None,
+        model: None,
+        size: 0,
+        count: 0,
+        prompts: Vec::new(),
+        prompts_lower: Vec::new(),
+    }
+}
+
+#[test]
+fn loading_reports_loaded_chats() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    sender.send(vec![sample_chat()]).unwrap();
+    let mut loading = Loading::new();
+    loading.poll(&receiver);
+    assert!(matches!(loading.into_chat_load(), ChatLoad::Loaded(chats) if chats.len() == 1));
+}
+
+#[test]
+fn loading_stays_pending_while_the_sender_lives() {
+    let (_sender, receiver) = std::sync::mpsc::channel::<Vec<Chat>>();
+    let mut loading = Loading::new();
+    loading.poll(&receiver);
+    assert!(matches!(loading.into_chat_load(), ChatLoad::Pending));
+}
+
+#[test]
+fn loading_reports_a_lost_loader() {
+    let (sender, receiver) = std::sync::mpsc::channel::<Vec<Chat>>();
+    drop(sender);
+    let mut loading = Loading::new();
+    loading.poll(&receiver);
+    assert!(matches!(loading.into_chat_load(), ChatLoad::Lost));
+}

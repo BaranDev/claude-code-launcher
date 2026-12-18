@@ -248,7 +248,28 @@ struct Loading {
     is_open: bool,
 }
 
+pub enum ChatLoad {
+    Loaded(Vec<Chat>),
+    Pending,
+    Lost,
+}
+
 impl Loading {
+    fn new() -> Loading {
+        Loading {
+            chats: None,
+            is_open: true,
+        }
+    }
+
+    fn into_chat_load(self) -> ChatLoad {
+        match (self.chats, self.is_open) {
+            (Some(chats), _) => ChatLoad::Loaded(chats),
+            (None, true) => ChatLoad::Pending,
+            (None, false) => ChatLoad::Lost,
+        }
+    }
+
     fn poll(&mut self, receiver: &Receiver<Vec<Chat>>) {
         if self.chats.is_some() || !self.is_open {
             return;
@@ -298,15 +319,12 @@ pub fn play_intro(
     chats: &Receiver<Vec<Chat>>,
     name: &str,
     cache_dir: &Path,
-) -> Option<Vec<Chat>> {
-    let mut loading = Loading {
-        chats: None,
-        is_open: true,
-    };
+) -> ChatLoad {
+    let mut loading = Loading::new();
     let size = session.size();
     if is_too_small(size) {
         loading.poll(chats);
-        return loading.chats;
+        return loading.into_chat_load();
     }
     let greet = greeting(&skin.text, name, read_local_hour());
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
@@ -359,7 +377,7 @@ pub fn play_intro(
     }
     session.clear();
     loading.poll(chats);
-    loading.chats
+    loading.into_chat_load()
 }
 
 #[cfg(test)]
