@@ -10,6 +10,7 @@ use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
+use crate::features::tab_status::refresh_hooks_file;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Skin, SkinIssue, load_skin};
@@ -216,7 +217,12 @@ pub fn run() -> Outcome {
             (Outcome::Leave, None)
         }
     };
-    for warning in migration_warning.into_iter().chain(save_warning) {
+    let hooks_warning = refresh_hooks_file(&folders.launcher, settings.tab_status);
+    let warnings = migration_warning
+        .into_iter()
+        .chain(save_warning)
+        .chain(hooks_warning);
+    for warning in warnings {
         eprintln!("{warning}");
     }
     outcome

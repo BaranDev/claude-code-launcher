@@ -5,4 +5,15 @@ $pick = & $launcher
 if (-not $pick) { return }
 $kind, $dir, $id = "$pick" -split "`t"
 Set-Location -LiteralPath $dir
-if ($kind -eq "resume") { claude --resume $id } else { claude }
+$claudeArgs = @()
+if ($kind -eq "resume") { $claudeArgs = @("--resume", $id) }
+$tabHooks = Join-Path $HOME ".claude\launcher\tab-hooks.json"
+if (-not (Test-Path -LiteralPath $tabHooks)) { claude @claudeArgs; return }
+$env:CLAUDE_CODE_DISABLE_TERMINAL_TITLE = "1"
+try { claude --settings $tabHooks @claudeArgs }
+finally {
+  Remove-Item Env:CLAUDE_CODE_DISABLE_TERMINAL_TITLE -ErrorAction SilentlyContinue
+  $esc = [char]27
+  $bel = [char]7
+  [Console]::Out.Write("$esc]9;4;0;0$bel$esc]2;$bel")
+}

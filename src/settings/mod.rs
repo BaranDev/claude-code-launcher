@@ -13,6 +13,7 @@ const FILE_NAME: &str = "settings.toml";
 pub struct Settings {
     pub skin: String,
     pub animations: bool,
+    pub tab_status: bool,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -27,6 +28,7 @@ impl Default for Settings {
         Settings {
             skin: "synthwave".to_string(),
             animations: true,
+            tab_status: true,
         }
     }
 }
@@ -79,6 +81,7 @@ mod tests {
         let changed = Settings {
             skin: "retro".to_string(),
             animations: false,
+            tab_status: false,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);

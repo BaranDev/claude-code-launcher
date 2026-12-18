@@ -5,6 +5,7 @@ pub mod panel;
 pub mod picker;
 pub mod settings_panel;
 pub mod status;
+pub mod tab_status;
 
 use crate::search::scopes::SCOPES;
 use crate::term::{Caps, ColorMode};
@@ -114,6 +115,7 @@ pub fn all_features() -> Vec<Box<dyn Feature>> {
         Box::new(MouseSupport),
         Box::new(PromptSearch),
         Box::new(RenameChats),
+        Box::new(tab_status::TabStatus),
         Box::new(Skins),
         Box::new(ImageLayers),
     ]
@@ -152,6 +154,7 @@ mod tests {
                 "Mouse",
                 "Prompt search",
                 "Rename chats",
+                "Tab status",
                 "Skins",
                 "Image layers"
             ]

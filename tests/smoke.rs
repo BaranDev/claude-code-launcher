@@ -31,6 +31,7 @@ impl Fixture {
             root,
         };
         fixture.write_chat();
+        fixture.write_tab_status_off();
         fixture.write_stub_claude();
         fixture.write_wrapper_copy();
         fixture
@@ -96,12 +97,23 @@ impl Fixture {
         .unwrap();
     }
 
+    fn write_tab_status_off(&self) {
+        let launcher = self.home().join(".claude/launcher");
+        fs::create_dir_all(&launcher).unwrap();
+        fs::write(launcher.join("settings.toml"), "tab_status = false\n").unwrap();
+    }
+
+    fn env_result_path(&self) -> PathBuf {
+        self.root.join("env_result")
+    }
+
     fn write_stub_claude(&self) {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\n",
-            self.result_path().display()
+            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n",
+            self.result_path().display(),
+            self.env_result_path().display()
         );
         let stub = bin.join("claude");
         fs::write(&stub, script).unwrap();
@@ -535,4 +547,57 @@ fn strip_escapes(text: &str) -> String {
         chars.next();
     }
     plain
+}
+
+#[test]
+fn hook_subcommand_prints_terminal_sequence() {
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_claude-launcher"))
+        .arg("hook")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let input = serde_json::json!({"hook_event_name": "Stop", "cwd": "/work/demo"});
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let parsed: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let sequence = parsed["terminalSequence"].as_str().unwrap();
+    assert!(sequence.contains("9;4;2;100"));
+    assert!(sequence.contains("! demo"));
+}
+
+#[test]
+fn sh_wrapper_passes_settings_and_env_when_hooks_file_exists() {
+    let fixture = Fixture::new();
+    fs::remove_file(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
+    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let hooks = fixture.home().join(".claude/launcher/tab-hooks.json");
+    assert!(hooks.is_file());
+    let expected = format!(
+        "args=--settings {} --resume {SESSION_ID} pwd={}",
+        hooks.display(),
+        fixture.project().display()
+    );
+    assert_eq!(result, Some(expected));
+    let env_result = fs::read_to_string(fixture.env_result_path()).unwrap();
+    assert_eq!(env_result.trim(), "title_off=1");
+    assert!(text.contains("\x1b]9;4;0;0\x07\x1b]2;\x07"));
+}
+
+#[test]
+fn turning_tab_status_off_removes_the_hooks_file_and_the_flags() {
+    let fixture = Fixture::new();
+    let hooks = fixture.home().join(".claude/launcher/tab-hooks.json");
+    fs::write(&hooks, "{}").unwrap();
+    let (_, result) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    assert!(!hooks.exists());
+    assert!(result.unwrap().starts_with("args=--resume "));
 }

@@ -1,6 +1,7 @@
 use std::io::{self, Write};
 
 use crate::app::{find_launcher_dir, read_active_skin_name};
+use crate::features::tab_status::hook::run_hook;
 use crate::skin::{check_skin, new_skin};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -9,6 +10,7 @@ pub enum Command {
     Version,
     CheckSkin(Option<String>),
     NewSkin(String),
+    Hook,
     Usage,
 }
 
@@ -20,6 +22,7 @@ pub fn parse_args(args: &[String]) -> Command {
         ["skin", "check"] => Command::CheckSkin(None),
         ["skin", "check", name] => Command::CheckSkin(Some(name.to_string())),
         ["skin", "new", name] => Command::NewSkin(name.to_string()),
+        ["hook"] => Command::Hook,
         _ => Command::Usage,
     }
 }
@@ -58,6 +61,15 @@ fn run_skin_new(name: &str) -> i32 {
     }
 }
 
+fn run_hook_command() -> i32 {
+    let mut stdout = io::stdout().lock();
+    if let Some(line) = run_hook(&mut io::stdin().lock()) {
+        let _ = writeln!(stdout, "{line}");
+    }
+    let _ = stdout.flush();
+    0
+}
+
 pub fn run_command(command: Command) -> i32 {
     match command {
         Command::Launch => 0,
@@ -67,6 +79,7 @@ pub fn run_command(command: Command) -> i32 {
         }
         Command::CheckSkin(name) => run_skin_check(name),
         Command::NewSkin(name) => run_skin_new(&name),
+        Command::Hook => run_hook_command(),
         Command::Usage => {
             eprintln!(
                 "usage:
@@ -116,6 +129,12 @@ mod tests {
         );
         assert_eq!(parse(&["skin", "new"]), Command::Usage);
         assert_eq!(parse(&["skin", "new", "a", "b"]), Command::Usage);
+    }
+
+    #[test]
+    fn hook_takes_no_arguments() {
+        assert_eq!(parse(&["hook"]), Command::Hook);
+        assert_eq!(parse(&["hook", "x"]), Command::Usage);
     }
 
     #[test]

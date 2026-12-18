@@ -143,6 +143,10 @@ fn find_last_plain(text: &str, key: &str, min_length: usize) -> Option<String> {
     None
 }
 
+pub fn read_custom_title(path: &Path) -> Option<String> {
+    read_transcript_tail(path)?.title
+}
+
 fn read_transcript_tail(path: &Path) -> Option<TranscriptTail> {
     let mut file = fs::File::open(path).ok()?;
     let size = file.metadata().ok()?.len();
@@ -199,7 +203,7 @@ fn extract_session_id(line: &str) -> Option<&str> {
     (body.as_bytes().get(length) == Some(&b'"') && !id.is_empty()).then_some(id)
 }
 
-fn find_leaf(dir: &str) -> String {
+pub fn find_leaf(dir: &str) -> String {
     let trimmed = dir.trim_end_matches(['\\', '/']);
     let leaf = trimmed.rsplit(['\\', '/']).next().unwrap_or("");
     if leaf.is_empty() {

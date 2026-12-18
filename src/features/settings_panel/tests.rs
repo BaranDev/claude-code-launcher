@@ -126,6 +126,8 @@ fn up_down_skip_headings() {
     assert!(skin_row.contains("synthwave"), "{skin_row}");
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, switch_count - 1);
+    assert!(pointer_row(&rig).contains("Tab status"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Animations"));
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, switch_count + 1);

@@ -10,5 +10,17 @@ claude-launcher() {
   [ -n "$pick" ] || return 0
   IFS=$'\t' read -r kind dir id <<< "$pick"
   cd -- "$dir" || return
-  if [ "$kind" = resume ]; then claude --resume "$id"; else claude; fi
+  local tab_hooks="$HOME/.claude/launcher/tab-hooks.json"
+  if [ ! -f "$tab_hooks" ]; then
+    if [ "$kind" = resume ]; then claude --resume "$id"; else claude; fi
+    return
+  fi
+  if [ "$kind" = resume ]; then
+    CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 claude --settings "$tab_hooks" --resume "$id"
+  else
+    CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 claude --settings "$tab_hooks"
+  fi
+  local claude_status=$?
+  printf '\033]9;4;0;0\007\033]2;\007' 2>/dev/null > /dev/tty
+  return $claude_status
 }

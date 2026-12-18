@@ -14,6 +14,7 @@ A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/cla
 - Enter or double-click resumes the chat in its own folder. Type a folder path instead to start a new chat there.
 - Skins: change colors, the logo and the whole scene with a small `skin.toml` and PNG pictures.
 - A status menu (F1) that shows what your terminal supports, and a settings panel (Ctrl+O) with on/off switches and the skin list.
+- A waiting mark on the terminal tab: a red ring on the tab icon and a `!` in the title while Claude waits for you (see Tab status).
 - Runs on Windows (Windows Terminal), Linux and macOS.
 - Reads your local `~/.claude` history only. Nothing leaves your machine.
 
@@ -107,6 +108,20 @@ claude-launcher skin check my-skin
 ```
 
 Then pick it in the settings panel (Ctrl+O). See [SKINS.md](SKINS.md) for a walk-through and the limits.
+
+### Tab status
+
+For chats started from the launcher, the tab shows what Claude is doing:
+
+| State | Ring | Title |
+| --- | --- | --- |
+| working | spinning | `<chat name>` |
+| your turn | red | `! <chat name>` |
+| needs approval | red | `! approve <tool> · <chat name>` |
+| asking a question | red | `! question · <chat name>` |
+| turn failed | red | `! error · <chat name>` |
+
+The launcher writes `~/.claude/launcher/tab-hooks.json` on every run and the wrapper starts `claude --settings` with it, so your own `settings.json` is never touched and your own hooks keep working. The wrapper also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for that one `claude` process, so Claude Code does not overwrite the title, and it clears the ring and the title when `claude` exits. The chat name is the title from Ctrl+R or `/rename`, else the start of your first prompt, else the folder name. It is on by default; turn it off with the Tab status switch in the settings panel (Ctrl+O), which removes the file. The hook is the launcher binary itself (`claude-launcher hook`), a few milliseconds per call, and it never fails a Claude session. The launcher skips the file, and F1 says why, when its own path contains a quote, backtick, dollar sign or backslash.
 
 ## Configuration
 
