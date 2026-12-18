@@ -20,7 +20,7 @@ pub struct Intro;
 
 impl Feature for Intro {
     fn name(&self) -> &'static str {
-        "intro"
+        "Intro animation"
     }
 
     fn support(&self, caps: &Caps, size: (usize, usize)) -> Support {

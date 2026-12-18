@@ -9,8 +9,10 @@ use crate::chats::{Chat, load_chats};
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::outro::play_outro;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
+use crate::features::status::StatusContext;
+use crate::scene::ImageSet;
 use crate::settings::{Settings, describe_save_failure};
-use crate::skin::{Skin, load_active_skin};
+use crate::skin::{Skin, SkinIssue, load_active_skin};
 use crate::term::detect_caps;
 use crate::term::session::Session;
 
@@ -85,7 +87,7 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
             Some(("resuming", title))
         }
         Outcome::NewChat { dir } => Some(("new chat in", dir.clone())),
-        Outcome::Leave => None,
+        Outcome::SwitchSkin(_) | Outcome::Leave => None,
     }
 }
 
@@ -104,32 +106,90 @@ fn play_intro_when_enabled(
     collect_chats(load, receiver)
 }
 
+struct PickerEnd {
+    outcome: Outcome,
+    skin: Skin,
+    images: ImageSet,
+    animations: bool,
+    warning: Option<String>,
+}
+
+fn run_picker_until_done(
+    session: &mut Session,
+    settings: &mut Settings,
+    folders: &Folders,
+    chats: &[Chat],
+    name: &str,
+    first_skin: (Skin, Vec<SkinIssue>),
+) -> PickerEnd {
+    let (mut skin, mut skin_issues) = first_skin;
+    let mut active_skin = skin_name(settings);
+    let mut animations = settings.animations;
+    let mut warning = None;
+    loop {
+        let (images, _image_issues) =
+            load_header_images(&skin, session.caps.colors, &folders.cache);
+        let status = StatusContext {
+            launcher_dir: &folders.launcher,
+            active_skin: &active_skin,
+            skin_issues: &skin_issues,
+        };
+        let outcome = run_picker(
+            session,
+            chats,
+            &skin,
+            &images,
+            &mut animations,
+            name,
+            &status,
+        );
+        let saved = save_toggled_animations(settings, animations, &folders.launcher);
+        warning = warning.or(saved);
+        let Outcome::SwitchSkin(chosen) = outcome else {
+            return PickerEnd {
+                outcome,
+                skin,
+                images,
+                animations,
+                warning,
+            };
+        };
+        let saved = save_chosen_skin(settings, &chosen, &folders.launcher);
+        warning = warning.or(saved);
+        (skin, skin_issues) = load_active_skin(&chosen, &folders.launcher);
+        active_skin = chosen;
+    }
+}
+
 fn run_session(
     mut session: Session,
     settings: &mut Settings,
     folders: &Folders,
 ) -> (Outcome, Option<String>) {
-    let (skin, _issues) = load_active_skin(&skin_name(settings), &folders.launcher);
+    let first_skin = load_active_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
     let has_animations = settings.animations;
     let chats = play_intro_when_enabled(
         &mut session,
-        &skin,
+        &first_skin.0,
         &receiver,
         &name,
         folders,
         has_animations,
     );
-    let (images, _image_issues) = load_header_images(&skin, session.caps.colors, &folders.cache);
-    let mut animations = settings.animations;
-    let outcome = run_picker(&mut session, &chats, &skin, &images, &mut animations, &name);
-    let warning = save_toggled_animations(settings, animations, &folders.launcher);
-    if let Some((label, title)) = describe_outro(&outcome, &chats).filter(|_| animations) {
-        play_outro(&mut session, label, &title, &skin, &images);
+    let end = run_picker_until_done(&mut session, settings, folders, &chats, &name, first_skin);
+    if let Some((label, title)) = describe_outro(&end.outcome, &chats).filter(|_| end.animations) {
+        play_outro(&mut session, label, &title, &end.skin, &end.images);
     }
     drain_pending_input();
-    (outcome, warning)
+    (end.outcome, end.warning)
+}
+
+fn save_chosen_skin(settings: &mut Settings, skin: &str, launcher_dir: &Path) -> Option<String> {
+    settings.skin = skin.to_string();
+    let error = settings.save(launcher_dir).err()?;
+    Some(describe_save_failure(launcher_dir, &error))
 }
 
 fn save_toggled_animations(
@@ -222,6 +282,26 @@ mod tests {
         let warning = save_toggled_animations(&mut settings, false, &blocked).unwrap();
         assert!(warning.starts_with("claude-launcher: could not save settings to "));
         assert!(!settings.animations);
+    }
+
+    #[test]
+    fn chosen_skin_is_saved() {
+        let root = tempfile::tempdir().unwrap();
+        let mut settings = Settings::default();
+        assert_eq!(save_chosen_skin(&mut settings, "mine", root.path()), None);
+        let claude = tempfile::tempdir().unwrap();
+        assert_eq!(Settings::load(root.path(), claude.path()).skin, "mine");
+    }
+
+    #[test]
+    fn failed_skin_save_gives_a_warning() {
+        let root = tempfile::tempdir().unwrap();
+        let blocked = root.path().join("file");
+        std::fs::write(&blocked, "").unwrap();
+        let mut settings = Settings::default();
+        let warning = save_chosen_skin(&mut settings, "mine", &blocked).unwrap();
+        assert!(warning.starts_with("claude-launcher: could not save settings to "));
+        assert_eq!(settings.skin, "mine");
     }
 
     #[test]

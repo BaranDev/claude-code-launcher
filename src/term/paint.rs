@@ -18,7 +18,8 @@ fn ascii_glyph(glyph: char) -> char {
         '▸' | '▶' | '◢' | '›' => '>',
         '◆' => '*',
         '·' => '-',
-        '✖' => 'x',
+        '✓' => '+',
+        '✗' | '✖' => 'x',
         '━' => '=',
         '█' | '▓' => '#',
         '░' => '.',
@@ -106,12 +107,12 @@ mod tests {
     #[test]
     fn plain_maps_glyphs() {
         assert_eq!(
-            Painter::new(ColorMode::Palette16, false).plain("▶ a·b…✓"),
+            Painter::new(ColorMode::Palette16, false).plain("▶ a·b…★"),
             "> a-b...?"
         );
         assert_eq!(
-            Painter::new(ColorMode::Palette16, true).plain("▶ a·b…✓"),
-            "▶ a·b…✓"
+            Painter::new(ColorMode::Palette16, true).plain("▶ a·b…★"),
+            "▶ a·b…★"
         );
     }
 }

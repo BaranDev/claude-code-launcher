@@ -133,7 +133,7 @@ fn intro_support() {
         Intro.support(&caps_with(&[("CLAUDE_LAUNCHER_COLORS", "16")]), (120, 30)),
         Support::Fallback("16 colors, gradients are banded".to_string())
     );
-    assert_eq!(Intro.name(), "intro");
+    assert_eq!(Intro.name(), "Intro animation");
 }
 
 #[test]

@@ -359,7 +359,6 @@ fn scope_line_is_visible() {
 }
 
 #[test]
-#[ignore = "status menu arrives in Task 14"]
 fn status_menu_opens_and_closes() {
     let (text, _) = run(
         &[(3.0, KEY_X), (1.0, b"\x1bOP"), (1.0, ESC), (1.0, ESC)],

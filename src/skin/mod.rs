@@ -1,5 +1,6 @@
 mod active;
 pub mod cache;
+mod entry;
 pub mod image;
 mod model;
 #[cfg(test)]
@@ -18,6 +19,7 @@ pub use model::{
 };
 
 pub use active::load_active_skin;
+pub use entry::SkinEntry;
 pub use image::{ImageSet, Rgba, Sprite};
 
 const MAX_LAYERS: usize = 32;

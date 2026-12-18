@@ -7,17 +7,20 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::status::{StatusContext, run_status};
 use crate::chats::Chat;
 use crate::scene::ImageSet;
 use crate::search::{Hit, Searcher, parse_query};
 use crate::skin::{Skin, SkinIssue};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
-use crate::term::{ColorMode, Painter};
+use crate::term::{Caps, ColorMode, Painter};
 
 pub use crate::ui::Rect;
 pub use header::header_lines;
 use layout::find_first_visible_row;
+
+use super::{Feature, Support};
 pub use layout::{Layout, Mode, layout_for};
 pub use render::render_picker;
 
@@ -27,6 +30,7 @@ const NAME_TOKEN: &str = "@name ";
 pub enum Outcome {
     Resume { dir: String, id: String },
     NewChat { dir: String },
+    SwitchSkin(String),
     Leave,
 }
 
@@ -53,6 +57,20 @@ pub struct Picker {
 impl Default for Picker {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl Feature for Picker {
+    fn name(&self) -> &'static str {
+        "Chat list"
+    }
+
+    fn support(&self, _caps: &Caps, size: (usize, usize)) -> Support {
+        match layout_for(size.0, size.1, true).mode {
+            Mode::TooSmall => Support::Unavailable("terminal too small".to_string()),
+            Mode::Plain => Support::Fallback("plain list in a small terminal".to_string()),
+            Mode::Framed => Support::Full,
+        }
     }
 }
 
@@ -319,6 +337,7 @@ pub fn run_picker(
     images: &ImageSet,
     animations: &mut bool,
     name: &str,
+    status: &StatusContext,
 ) -> Outcome {
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
     let home = std::env::home_dir().unwrap_or_default();
@@ -362,7 +381,18 @@ pub fn run_picker(
         match action {
             Action::Done(outcome) => return outcome,
             Action::Redraw => needs_draw = true,
-            Action::None | Action::OpenStatus => {}
+            Action::OpenStatus => {
+                let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
+                let result = run_status(session, &rows, skin, status, *animations);
+                *animations = result.animations;
+                picker.has_animations = result.animations;
+                session.clear();
+                needs_draw = true;
+                if let Some(skin_name) = result.skin_changed {
+                    return Outcome::SwitchSkin(skin_name);
+                }
+            }
+            Action::None => {}
         }
     }
 }

@@ -4,9 +4,29 @@ use crate::color::{Rgb, ramp};
 use crate::scene::{ImageSet, logo_cells};
 use crate::skin::{Skin, Tint};
 use crate::term::session::Session;
-use crate::term::{BOLD, Painter};
+use crate::term::{BOLD, Caps, ColorMode, Painter};
 use crate::text;
 use crate::ui::{Line, Screen};
+
+use super::{Feature, Support};
+
+pub struct Outro;
+
+impl Feature for Outro {
+    fn name(&self) -> &'static str {
+        "Outro animation"
+    }
+
+    fn support(&self, caps: &Caps, size: (usize, usize)) -> Support {
+        if size.0 < 60 || size.1 < 20 {
+            return Support::Fallback("the logo is hidden in a small terminal".to_string());
+        }
+        if caps.colors == ColorMode::Palette16 {
+            return Support::Fallback("16 colors, gradients are banded".to_string());
+        }
+        Support::Full
+    }
+}
 
 const BAR_CELLS: usize = 36;
 

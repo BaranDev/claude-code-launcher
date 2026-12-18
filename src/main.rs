@@ -5,7 +5,7 @@ fn protocol_line(outcome: &Outcome) -> Option<String> {
     match outcome {
         Outcome::Resume { dir, id } => Some(format!("resume\t{dir}\t{id}")),
         Outcome::NewChat { dir } => Some(format!("new\t{dir}\t")),
-        Outcome::Leave => None,
+        Outcome::SwitchSkin(_) | Outcome::Leave => None,
     }
 }
 
@@ -34,5 +34,6 @@ mod tests {
             Some("new\t/tmp\t".into())
         );
         assert_eq!(protocol_line(&Outcome::Leave), None);
+        assert_eq!(protocol_line(&Outcome::SwitchSkin("x".into())), None);
     }
 }

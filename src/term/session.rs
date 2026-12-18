@@ -44,6 +44,13 @@ impl Session {
         let _ = self.out.flush();
     }
 
+    pub fn draw_block(&mut self, rows: &[String], left: usize, top: usize) {
+        for (offset, row) in rows.iter().enumerate() {
+            let _ = write!(self.out, "\x1b[{};{}H{}", top + offset + 1, left + 1, row);
+        }
+        let _ = self.out.flush();
+    }
+
     pub fn clear(&mut self) {
         let _ = write!(self.out, "\x1b[2J\x1b[H");
         let _ = self.out.flush();

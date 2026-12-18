@@ -5,9 +5,26 @@ use crate::chats::{Chat, format_age, format_size};
 use crate::color::Rgb;
 use crate::search::Via;
 use crate::skin::{Colors, Skin};
-use crate::term::{BOLD, Painter};
+use crate::term::{BOLD, Caps, Painter};
 use crate::text;
 use crate::ui::Line;
+
+use super::{Feature, Support};
+
+pub struct Details;
+
+impl Feature for Details {
+    fn name(&self) -> &'static str {
+        "Details pane"
+    }
+
+    fn support(&self, _caps: &Caps, size: (usize, usize)) -> Support {
+        if size.0 < 40 || size.1 < 16 {
+            return Support::Unavailable("terminal too small for the details pane".to_string());
+        }
+        Support::Full
+    }
+}
 
 fn pick_palette_color(colors: &Colors, slot: usize) -> Rgb {
     if colors.project.is_empty() {
