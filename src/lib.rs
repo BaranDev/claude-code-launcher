@@ -7,3 +7,4 @@ pub mod search;
 pub mod skin;
 pub mod term;
 pub mod text;
+pub mod ui;

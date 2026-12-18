@@ -1,5 +1,6 @@
+mod header;
 mod layout;
-pub(crate) mod render;
+mod render;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -14,9 +15,11 @@ use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 
+pub use crate::ui::Rect;
+pub use header::header_lines;
 use layout::find_first_visible_row;
-pub use layout::{Layout, Mode, Rect, layout_for};
-pub use render::{header_lines, render_picker};
+pub use layout::{Layout, Mode, layout_for};
+pub use render::render_picker;
 
 const NAME_TOKEN: &str = "@name ";
 

@@ -3,11 +3,11 @@ use jiff::tz::TimeZone;
 
 use crate::chats::{Chat, format_age, format_size};
 use crate::color::Rgb;
-use crate::features::picker::render::Line;
 use crate::search::Via;
 use crate::skin::{Colors, Skin};
 use crate::term::{BOLD, Painter};
 use crate::text;
+use crate::ui::Line;
 
 fn pick_palette_color(colors: &Colors, slot: usize) -> Rgb {
     if colors.project.is_empty() {

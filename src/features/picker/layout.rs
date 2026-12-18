@@ -1,37 +1,12 @@
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Rect {
-    pub x: usize,
-    pub y: usize,
-    pub w: usize,
-    pub h: usize,
-}
+use crate::ui::Rect;
 
-impl Rect {
-    pub fn inner(&self) -> Rect {
-        Rect {
-            x: self.x + 1,
-            y: self.y + 1,
-            w: self.w.saturating_sub(2),
-            h: self.h.saturating_sub(2),
-        }
+fn lift_bottom(rect: Rect, floor: usize) -> Rect {
+    if rect.bottom() != floor {
+        return rect;
     }
-
-    pub fn bottom(&self) -> usize {
-        self.y + self.h
-    }
-
-    pub fn contains(&self, col: usize, row: usize) -> bool {
-        (self.x..self.x + self.w).contains(&col) && (self.y..self.bottom()).contains(&row)
-    }
-
-    fn lift_bottom_from(self, floor: usize) -> Rect {
-        if self.bottom() != floor {
-            return self;
-        }
-        Rect {
-            h: self.h.saturating_sub(1),
-            ..self
-        }
+    Rect {
+        h: rect.h.saturating_sub(1),
+        ..rect
     }
 }
 
@@ -70,8 +45,8 @@ impl Layout {
             return self;
         }
         let floor = self.footer.y;
-        self.list = self.list.lift_bottom_from(floor);
-        self.details = self.details.map(|details| details.lift_bottom_from(floor));
+        self.list = lift_bottom(self.list, floor);
+        self.details = self.details.map(|details| lift_bottom(details, floor));
         self.message = Some(Rect {
             x: 0,
             y: floor.saturating_sub(1),
