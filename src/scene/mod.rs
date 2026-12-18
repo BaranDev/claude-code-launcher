@@ -1,18 +1,15 @@
 mod font;
 mod layers;
+pub mod logo;
 
 use crate::canvas::Canvas;
 use crate::color::{Rgb, mix, ramp};
-use crate::skin::{Layer, Skin};
+use crate::skin::{Anchor, ImageLayer, Layer, Skin, Sprite};
 
+pub use crate::skin::ImageSet;
 pub use font::title_width;
 use layers::{Pen, Stage};
-
-#[derive(Default)]
-pub struct Converted;
-
-#[derive(Default)]
-pub struct ImageSet(pub Vec<Option<Converted>>);
+pub use logo::{draw_logo, logo_cells};
 
 pub struct Frame {
     pub t: f32,
@@ -99,16 +96,41 @@ impl Scene {
         }
     }
 
-    pub fn render(&self, skin: &Skin, _images: &ImageSet, frame: &Frame) -> Canvas {
+    pub fn render(&self, skin: &Skin, images: &ImageSet, frame: &Frame) -> Canvas {
         let canvas = Canvas::new(self.w, self.rows * 2, skin.colors.background);
         let mut pen = Pen::new(canvas, &self.stage, frame.t, frame.cam);
-        for (layer, prepared) in skin.layers.iter().zip(&self.prepared) {
-            draw_layer(&mut pen, skin, frame, layer, prepared);
+        match &images.header {
+            Some(sprite) => draw_header_image(&mut pen, sprite),
+            None => self.draw_layers(&mut pen, skin, images, frame),
         }
         let mut canvas = pen.into_canvas();
         darken_canvas(&mut canvas, frame.fade);
         canvas
     }
+
+    fn draw_layers(&self, pen: &mut Pen, skin: &Skin, images: &ImageSet, frame: &Frame) {
+        for (index, (layer, prepared)) in skin.layers.iter().zip(&self.prepared).enumerate() {
+            let sprite = images.layers.get(index).and_then(Option::as_ref);
+            let art = Art {
+                sprite,
+                title: images.title.as_ref(),
+            };
+            draw_layer(pen, skin, frame, layer, prepared, &art);
+        }
+    }
+}
+
+struct Art<'a> {
+    sprite: Option<&'a Sprite>,
+    title: Option<&'a Sprite>,
+}
+
+fn draw_header_image(pen: &mut Pen, sprite: &Sprite) {
+    let layer = ImageLayer {
+        anchor: Anchor::Center,
+        ..ImageLayer::default()
+    };
+    pen.draw_image(sprite, &layer);
 }
 
 fn prepare_layer(layer: &Layer, stage: &Stage) -> Prepared {
@@ -162,7 +184,14 @@ fn make_ridge(stage: &Stage, peaks: &[[f32; 2]]) -> Vec<usize> {
         .collect()
 }
 
-fn draw_layer(pen: &mut Pen, skin: &Skin, frame: &Frame, layer: &Layer, prepared: &Prepared) {
+fn draw_layer(
+    pen: &mut Pen,
+    skin: &Skin,
+    frame: &Frame,
+    layer: &Layer,
+    prepared: &Prepared,
+    art: &Art,
+) {
     match (layer, prepared) {
         (Layer::Sky { .. }, Prepared::SkyRows(rows)) => pen.draw_sky(rows),
         (
@@ -193,12 +222,19 @@ fn draw_layer(pen: &mut Pen, skin: &Skin, frame: &Frame, layer: &Layer, prepared
         (Layer::Grid { color, speed, .. }, Prepared::FloorRows(floor)) => {
             pen.draw_grid(floor, *color, skin.colors.accent, *speed)
         }
-        (Layer::Title { chrome }, _) => pen.draw_title(
-            &skin.text.title,
-            chrome,
-            skin.colors.shadow,
-            &frame.title_alpha,
-        ),
+        (Layer::Title { chrome }, _) => match art.title {
+            Some(sprite) => pen.draw_title_image(sprite, &frame.title_alpha),
+            None => pen.draw_title(
+                &skin.text.title,
+                chrome,
+                skin.colors.shadow,
+                &frame.title_alpha,
+            ),
+        },
+        (Layer::Image(layer), _) => art
+            .sprite
+            .iter()
+            .for_each(|sprite| pen.draw_image(sprite, layer)),
         _ => {}
     }
 }

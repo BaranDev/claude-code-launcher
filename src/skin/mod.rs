@@ -1,4 +1,8 @@
+pub mod cache;
+pub mod image;
 mod model;
+#[cfg(test)]
+mod test_png;
 
 use std::path::{Component, Path, PathBuf};
 
@@ -11,6 +15,8 @@ pub use model::{
     Anchor, Colors, Header, ImageLayer, Layer, Logo, Scale, SceneSettings, Skin, SkinIssue, Texts,
     Tint,
 };
+
+pub use image::{ImageSet, Rgba, Sprite};
 
 const MAX_LAYERS: usize = 32;
 const MAX_LOGO_SIZE: u8 = 20;

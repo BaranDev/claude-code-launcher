@@ -2,6 +2,7 @@ use super::font::{GLYPH_PITCH, GLYPH_WIDTH, glyph, title_width};
 use super::{Frame, Rng, Star};
 use crate::canvas::Canvas;
 use crate::color::{Rgb, mix, ramp};
+use crate::skin::{Anchor, ImageLayer, Rgba, Sprite};
 
 const WHITE: Rgb = Rgb(255, 255, 255);
 
@@ -25,6 +26,56 @@ impl Stage {
             scale: if w >= 90 && p >= 56 { 2 } else { 1 },
         }
     }
+}
+
+fn frame_index(count: usize, fps: f32, t: f32) -> usize {
+    if count <= 1 || fps <= 0.0 {
+        return 0;
+    }
+    (t * fps).max(0.0) as usize % count
+}
+
+fn anchored_origin(
+    anchor: Anchor,
+    area: (isize, isize),
+    size: (isize, isize),
+    offset: [i32; 2],
+) -> (isize, isize) {
+    let (across, down) = match anchor {
+        Anchor::TopLeft => (0, 0),
+        Anchor::Top => (1, 0),
+        Anchor::TopRight => (2, 0),
+        Anchor::Left => (0, 1),
+        Anchor::Center => (1, 1),
+        Anchor::Right => (2, 1),
+        Anchor::BottomLeft => (0, 2),
+        Anchor::Bottom => (1, 2),
+        Anchor::BottomRight => (2, 2),
+    };
+    (
+        (area.0 - size.0) * across / 2 + offset[0] as isize,
+        (area.1 - size.1) * down / 2 + offset[1] as isize,
+    )
+}
+
+fn tile_origins(origin: isize, speed: f32, t: f32, extent: isize, area: isize) -> Vec<isize> {
+    if speed == 0.0 {
+        return vec![origin];
+    }
+    let extent = extent.max(1);
+    let shift = (speed * t).floor() as isize;
+    let first = (origin + shift).rem_euclid(extent) - extent;
+    (0..)
+        .map(|tile| first + tile * extent)
+        .take_while(|start| *start < area)
+        .collect()
+}
+
+fn mean_alpha(alphas: &[f32]) -> f32 {
+    if alphas.is_empty() {
+        return 1.0;
+    }
+    (alphas.iter().sum::<f32>() / alphas.len() as f32).min(1.0)
 }
 
 pub(super) struct Pen<'a> {
@@ -251,6 +302,58 @@ impl<'a> Pen<'a> {
             let x = (cx + j as f32 * spacing) as isize;
             if (0..self.stage.w as isize).contains(&x) {
                 self.paint(x, y, self.cam, line);
+            }
+        }
+    }
+
+    pub fn draw_image(&mut self, sprite: &Sprite, layer: &ImageLayer) {
+        let index = frame_index(sprite.frames.len(), layer.fps, self.t);
+        let Some(pixels) = sprite.frames.get(index) else {
+            return;
+        };
+        let area = (self.stage.w as isize, self.canvas.h as isize);
+        let size = (sprite.w as isize, sprite.h as isize);
+        let (left, top) = anchored_origin(layer.anchor, area, size, layer.offset);
+        let top = top - self.parallax_shift(layer.parallax);
+        let columns = tile_origins(left, layer.scroll[0], self.t, size.0, area.0);
+        let rows = tile_origins(top, layer.scroll[1], self.t, size.1, area.1);
+        for row in &rows {
+            for column in &columns {
+                self.blit(sprite, pixels, (*column, *row), 1.0);
+            }
+        }
+    }
+
+    pub fn draw_title_image(&mut self, sprite: &Sprite, alphas: &[f32]) {
+        let (Some(pixels), alpha) = (sprite.frames.first(), mean_alpha(alphas)) else {
+            return;
+        };
+        if alpha <= 0.0 {
+            return;
+        }
+        let left = (self.stage.w as isize - sprite.w as isize) / 2;
+        let top = ((self.stage.hz as f32 * 0.05) as isize).max(1) - ((1.0 - alpha) * 6.0) as isize;
+        self.blit(sprite, pixels, (left, top - self.cam), alpha);
+    }
+
+    fn blit(&mut self, sprite: &Sprite, pixels: &[Rgba], origin: (isize, isize), opacity: f32) {
+        let (width, height) = (sprite.w as isize, sprite.h as isize);
+        let columns = (-origin.0).max(0)..(self.canvas.w as isize - origin.0).min(width);
+        let rows = (-origin.1).max(0)..(self.canvas.h as isize - origin.1).min(height);
+        for y in rows {
+            for x in columns.clone() {
+                let pixel = pixels[(y * width + x) as usize];
+                if pixel.3 == 0 {
+                    continue;
+                }
+                let coverage = f32::from(pixel.3) / 255.0 * opacity;
+                let color = Rgb(pixel.0, pixel.1, pixel.2);
+                self.canvas.blend(
+                    (origin.0 + x) as usize,
+                    (origin.1 + y) as usize,
+                    color,
+                    coverage,
+                );
             }
         }
     }

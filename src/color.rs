@@ -47,7 +47,7 @@ pub const ANSI16: [Rgb; 16] = [
     Rgb(255, 255, 255),
 ];
 
-fn palette_entry(index: u8) -> Rgb {
+pub fn palette_entry(index: u8) -> Rgb {
     if index >= 232 {
         let level = 8 + 10 * (index - 232);
         return Rgb(level, level, level);
