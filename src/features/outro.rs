@@ -57,7 +57,7 @@ fn build_backdrop(
     let label_text = format!("▶ {label}");
     let mut label_line = Line::new(painter, text::width(&label_text));
     label_line.push(&painter.fg(skin.colors.dim), &label_text);
-    let label_column = center_column(w, label_line.count_free_cells());
+    let label_column = center_column(w, text::width(&label_text));
     screen.put_line(label_column, (h / 2).saturating_sub(2), label_line);
     let title = text::clip(title, w.saturating_sub(8));
     let mut title_line = Line::new(painter, text::width(&title));
@@ -147,6 +147,21 @@ mod tests {
         for row in &rows {
             assert_eq!(text::width(&visible(row)), 80);
         }
+    }
+
+    #[test]
+    fn label_starts_at_the_centered_column() {
+        let skin = builtin_skin();
+        let rows = build_backdrop(
+            "resuming",
+            "t",
+            &skin,
+            &ImageSet::default(),
+            &painter(),
+            (80, 24),
+        );
+        let start = visible(&rows[10]).chars().position(|glyph| glyph == '▶');
+        assert_eq!(start, Some(35));
     }
 
     #[test]

@@ -9,12 +9,10 @@ use crate::chats::{Chat, load_chats};
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::outro::play_outro;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
-use crate::settings::Settings;
+use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Skin, load_active_skin};
 use crate::term::detect_caps;
 use crate::term::session::Session;
-
-const CHAT_LIMIT: usize = 50;
 
 struct Folders {
     claude: PathBuf,
@@ -26,20 +24,23 @@ fn read_env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-fn find_home_dir() -> PathBuf {
+fn find_home_dir() -> Option<PathBuf> {
     let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    read_env(variable).map(PathBuf::from).unwrap_or_default()
+    read_env(variable)
+        .map(PathBuf::from)
+        .or_else(std::env::home_dir)
+        .filter(|home| !home.as_os_str().is_empty())
 }
 
-fn find_folders() -> Folders {
-    let claude = find_home_dir().join(".claude");
+fn find_folders() -> Option<Folders> {
+    let claude = find_home_dir()?.join(".claude");
     let launcher = claude.join("launcher");
     let cache = launcher.join("cache");
-    Folders {
+    Some(Folders {
         claude,
         launcher,
         cache,
-    }
+    })
 }
 
 fn find_display_name() -> String {
@@ -53,7 +54,7 @@ fn start_chat_loading(claude_dir: &Path) -> Receiver<Vec<Chat>> {
     let (sender, receiver) = mpsc::channel();
     let claude_dir = claude_dir.to_path_buf();
     thread::spawn(move || {
-        let _ = sender.send(load_chats(&claude_dir, CHAT_LIMIT));
+        let _ = sender.send(load_chats(&claude_dir, 50));
     });
     receiver
 }
@@ -103,7 +104,11 @@ fn play_intro_when_enabled(
     collect_chats(load, receiver)
 }
 
-fn run_session(mut session: Session, settings: &mut Settings, folders: &Folders) -> Outcome {
+fn run_session(
+    mut session: Session,
+    settings: &mut Settings,
+    folders: &Folders,
+) -> (Outcome, Option<String>) {
     let (skin, _issues) = load_active_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
@@ -119,15 +124,25 @@ fn run_session(mut session: Session, settings: &mut Settings, folders: &Folders)
     let (images, _image_issues) = load_header_images(&skin, session.caps.colors, &folders.cache);
     let mut animations = settings.animations;
     let outcome = run_picker(&mut session, &chats, &skin, &images, &mut animations, &name);
-    if animations != settings.animations {
-        settings.animations = animations;
-        let _ = settings.save(&folders.launcher);
-    }
+    let warning = save_toggled_animations(settings, animations, &folders.launcher);
     if let Some((label, title)) = describe_outro(&outcome, &chats).filter(|_| animations) {
         play_outro(&mut session, label, &title, &skin, &images);
     }
     drain_pending_input();
-    outcome
+    (outcome, warning)
+}
+
+fn save_toggled_animations(
+    settings: &mut Settings,
+    animations: bool,
+    launcher_dir: &Path,
+) -> Option<String> {
+    if animations == settings.animations {
+        return None;
+    }
+    settings.animations = animations;
+    let error = settings.save(launcher_dir).err()?;
+    Some(describe_save_failure(launcher_dir, &error))
 }
 
 fn skin_name(settings: &Settings) -> String {
@@ -136,15 +151,23 @@ fn skin_name(settings: &Settings) -> String {
 
 pub fn run() -> Outcome {
     let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows));
-    let folders = find_folders();
-    let mut settings = Settings::load(&folders.launcher, &folders.claude);
-    match Session::open(caps) {
+    let Some(folders) = find_folders() else {
+        eprintln!("claude-launcher: could not find your home folder");
+        return Outcome::Leave;
+    };
+    let (mut settings, migration_warning) =
+        Settings::load_with_warning(&folders.launcher, &folders.claude);
+    let (outcome, save_warning) = match Session::open(caps) {
         Ok(session) => run_session(session, &mut settings, &folders),
         Err(error) => {
             eprintln!("claude-launcher: no terminal available ({error})");
-            Outcome::Leave
+            (Outcome::Leave, None)
         }
+    };
+    for warning in migration_warning.into_iter().chain(save_warning) {
+        eprintln!("{warning}");
     }
+    outcome
 }
 
 #[cfg(test)]
@@ -188,6 +211,28 @@ mod tests {
             Some(("new chat in", "/tmp".to_string()))
         );
         assert_eq!(describe_outro(&Outcome::Leave, &[]), None);
+    }
+
+    #[test]
+    fn failed_animation_save_gives_a_warning() {
+        let root = tempfile::tempdir().unwrap();
+        let blocked = root.path().join("file");
+        std::fs::write(&blocked, "").unwrap();
+        let mut settings = Settings::default();
+        let warning = save_toggled_animations(&mut settings, false, &blocked).unwrap();
+        assert!(warning.starts_with("claude-launcher: could not save settings to "));
+        assert!(!settings.animations);
+    }
+
+    #[test]
+    fn unchanged_animations_are_not_saved() {
+        let root = tempfile::tempdir().unwrap();
+        let mut settings = Settings::default();
+        assert_eq!(
+            save_toggled_animations(&mut settings, true, root.path()),
+            None
+        );
+        assert!(!root.path().join("settings.toml").exists());
     }
 
     #[test]

@@ -5,8 +5,6 @@ use toml::Table;
 
 use super::{Skin, SkinIssue, builtin_skin, parse_skin};
 
-const BUILTIN_NAME: &str = "synthwave";
-
 fn fall_back(path: &str, message: String) -> (Skin, Vec<SkinIssue>) {
     let issue = SkinIssue {
         path: path.to_string(),
@@ -42,7 +40,7 @@ pub fn load_active_skin(name: &str, launcher_dir: &Path) -> (Skin, Vec<SkinIssue
     if folder.join("skin.toml").exists() {
         return load_skin_file(&folder);
     }
-    if name == BUILTIN_NAME {
+    if name == "synthwave" {
         return (builtin_skin(), Vec::new());
     }
     fall_back("skin", format!("no skin named `{name}` was found"))
