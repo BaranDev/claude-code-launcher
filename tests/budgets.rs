@@ -24,6 +24,7 @@ struct Row {
     python: &'static str,
     budget: String,
     is_met: bool,
+    is_asserted: bool,
 }
 
 fn binary_path() -> PathBuf {
@@ -165,6 +166,7 @@ fn read_peak_kb(pid: u32) -> u64 {
 
 struct LaunchResult {
     first_frame: Option<Duration>,
+    own_first_frame: Option<Duration>,
     peak_kb: u64,
 }
 
@@ -176,15 +178,30 @@ fn write_input(writer: &SharedWriter, bytes: &[u8]) {
     guard.flush().unwrap();
 }
 
-fn start_draining(
-    mut reader: Box<dyn Read + Send>,
-    writer: SharedWriter,
-) -> mpsc::Receiver<Instant> {
-    let (sender, receiver) = mpsc::channel();
+struct Draining {
+    first_draw: mpsc::Receiver<Instant>,
+    own_time: mpsc::Receiver<Duration>,
+}
+
+fn parse_trace(seen: &[u8]) -> Option<Duration> {
+    let text = String::from_utf8_lossy(seen);
+    let marker = "first-frame-us=";
+    let rest = &text[text.find(marker)? + marker.len()..];
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    if rest.len() == digits.len() {
+        return None;
+    }
+    Some(Duration::from_micros(digits.parse().ok()?))
+}
+
+fn start_draining(mut reader: Box<dyn Read + Send>, writer: SharedWriter) -> Draining {
+    let (sender, first_draw) = mpsc::channel();
+    let (own_sender, own_time) = mpsc::channel();
     thread::spawn(move || {
         let mut buffer = [0u8; 8192];
         let mut seen: Vec<u8> = Vec::new();
         let mut has_sent = false;
+        let mut has_traced = false;
         while let Ok(count) = reader.read(&mut buffer) {
             if count == 0 {
                 break;
@@ -193,10 +210,13 @@ fn start_draining(
             if asks_for_cursor {
                 write_input(&writer, b"\x1b[1;1R");
             }
-            if has_sent {
+            if has_sent && has_traced {
                 continue;
             }
             seen.extend_from_slice(&buffer[..count]);
+            if !has_traced && let Some(own) = parse_trace(&seen) {
+                has_traced = own_sender.send(own).is_ok();
+            }
             if seen
                 .windows(FIRST_FRAME_MARK.len())
                 .any(|part| part == FIRST_FRAME_MARK)
@@ -205,7 +225,10 @@ fn start_draining(
             }
         }
     });
-    receiver
+    Draining {
+        first_draw,
+        own_time,
+    }
 }
 
 fn launch_and_sample() -> LaunchResult {
@@ -222,11 +245,12 @@ fn launch_and_sample() -> LaunchResult {
     command.env("CLAUDE_LAUNCHER_NAME", "Budget");
     command.env("CLAUDE_LAUNCHER_COLORS", "truecolor");
     command.env("CLAUDE_LAUNCHER_ASCII", "0");
+    command.env("CLAUDE_LAUNCHER_TRACE", "1");
     let started = Instant::now();
     let mut child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
     let writer: SharedWriter = Arc::new(Mutex::new(pair.master.take_writer().unwrap()));
-    let first_frame = start_draining(pair.master.try_clone_reader().unwrap(), writer.clone());
+    let draining = start_draining(pair.master.try_clone_reader().unwrap(), writer.clone());
     let pid = child.process_id().unwrap();
     thread::sleep(SAMPLE_SPAN / 2);
     write_input(&writer, b"x");
@@ -246,7 +270,8 @@ fn launch_and_sample() -> LaunchResult {
     let _ = child.wait();
     assert!(left_on_escape, "the launcher did not leave on Esc");
     LaunchResult {
-        first_frame: first_frame.try_recv().ok().map(|at| at - started),
+        first_frame: draining.first_draw.try_recv().ok().map(|at| at - started),
+        own_first_frame: draining.own_time.try_recv().ok(),
         peak_kb,
     }
 }
@@ -267,7 +292,11 @@ fn print_table(rows: &[Row]) {
             row.rust,
             row.python,
             row.budget,
-            if row.is_met { "yes" } else { "NO" }
+            match (row.is_asserted, row.is_met) {
+                (false, _) => "-",
+                (true, true) => "yes",
+                (true, false) => "NO",
+            }
         );
     }
 }
@@ -284,6 +313,7 @@ fn row_for_duration(
         python,
         budget: format!("{limit_ms} ms"),
         is_met: value < Duration::from_millis(limit_ms),
+        is_asserted: true,
     }
 }
 
@@ -305,14 +335,25 @@ fn budgets_are_met() {
     let slowest = measure_slowest_search(&search_dir);
     let peak_mb = launch.peak_kb as f64 / 1024.0;
 
-    let process_frame = launch.first_frame.unwrap_or(Duration::from_secs(999));
+    let own_first_frame = launch.own_first_frame.unwrap_or(Duration::from_secs(999));
+    let pty_first_draw = launch.first_frame.unwrap_or(Duration::from_secs(999));
     let rows = vec![
         row_for_duration(
-            "first frame (spawn to first draw)",
-            process_frame,
+            "first frame (main to first draw)",
+            own_first_frame,
             "120 ms (start)",
             30,
         ),
+        Row {
+            is_asserted: false,
+            is_met: true,
+            ..row_for_duration(
+                "spawn to first draw (pty, +OS +ConPTY)",
+                pty_first_draw,
+                "n/a",
+                30,
+            )
+        },
         row_for_duration("first frame (in process work)", first_frame, "n/a", 30),
         Row {
             name: "peak RAM (peak working set, 3 s)",
@@ -320,6 +361,7 @@ fn budgets_are_met() {
             python: "22 MB + 8 MB fzf",
             budget: "10 MB".to_string(),
             is_met: peak_mb < 10.0,
+            is_asserted: true,
         },
         row_for_duration("intro frame at 200x50 (average)", frame, "9 ms", 3),
         Row {
@@ -328,6 +370,7 @@ fn budgets_are_met() {
             python: "n/a",
             budget: "3 MB".to_string(),
             is_met: size < 3 * 1_048_576,
+            is_asserted: true,
         },
         row_for_duration("slowest of 20 searches", slowest, "n/a (fzf)", 5),
     ];

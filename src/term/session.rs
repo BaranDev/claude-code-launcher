@@ -1,7 +1,8 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
-use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Once, OnceLock};
+use std::time::Instant;
 
 use crossterm::cursor::Hide;
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
@@ -12,6 +13,27 @@ use super::Caps;
 
 static MOUSE_ENABLED: AtomicBool = AtomicBool::new(false);
 static HOOK_INSTALLED: Once = Once::new();
+static START: OnceLock<Instant> = OnceLock::new();
+static FIRST_FRAME_REPORTED: AtomicBool = AtomicBool::new(false);
+
+pub fn start_clock() {
+    START.get_or_init(Instant::now);
+}
+
+fn report_first_frame() {
+    if FIRST_FRAME_REPORTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let Some(start) = START.get() else {
+        return;
+    };
+    if std::env::var_os("CLAUDE_LAUNCHER_TRACE").is_some() {
+        eprintln!(
+            "claude-launcher-trace first-frame-us={}",
+            start.elapsed().as_micros()
+        );
+    }
+}
 
 pub struct Session {
     out: BufWriter<File>,
@@ -42,6 +64,7 @@ impl Session {
             let _ = write!(self.out, "\x1b[{};1H{}", top + offset + 1, row);
         }
         let _ = self.out.flush();
+        report_first_frame();
     }
 
     pub fn draw_block(&mut self, rows: &[String], left: usize, top: usize) {
