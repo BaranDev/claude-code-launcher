@@ -464,6 +464,15 @@ fn tidy_layer(mut layer: Layer, path: &str, issues: &mut Vec<SkinIssue>) -> Laye
 }
 
 fn tidy_image(image: &mut ImageLayer, path: &str, issues: &mut Vec<SkinIssue>) {
+    if let Scale::Factor(factor) = image.scale
+        && factor > 64.0
+    {
+        issues.push(issue(
+            &join_path(path, "scale"),
+            format!("{factor} is too large, using 64"),
+        ));
+        image.scale = Scale::Factor(64.0);
+    }
     let frames = image.frames.clamp(1, 64);
     if frames != image.frames {
         issues.push(issue(
@@ -582,6 +591,17 @@ mod tests {
             panic!("expected an image layer");
         };
         assert_eq!(image.scale, Scale::Pixel);
+    }
+
+    #[test]
+    fn huge_scale_factors_are_capped_with_an_issue() {
+        let text = "[[layer]]\ntype = \"image\"\nfile = \"a.png\"\nscale = 1000\n";
+        let (skin, issues) = parse_skin(text, None);
+        issue_for(&issues, "layer[0].scale");
+        let Layer::Image(image) = &skin.layers[0] else {
+            panic!("expected an image layer");
+        };
+        assert_eq!(image.scale, Scale::Factor(64.0));
     }
 
     #[test]

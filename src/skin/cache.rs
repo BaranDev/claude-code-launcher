@@ -1,6 +1,7 @@
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use crate::skin::image::{Rgba, Sprite};
 use crate::term::ColorMode;
@@ -24,8 +25,46 @@ pub fn cache_key(bytes: &[u8], w: usize, h: usize, mode: ColorMode) -> String {
     )
 }
 
+pub fn prune_cache(dir: &Path, max_bytes: u64, max_tmp_age: Duration) {
+    let _ = try_prune_cache(dir, max_bytes, max_tmp_age);
+}
+
+fn try_prune_cache(dir: &Path, max_bytes: u64, max_tmp_age: Duration) -> io::Result<()> {
+    let now = SystemTime::now();
+    let mut entries: Vec<(SystemTime, u64, PathBuf)> = Vec::new();
+    for entry in fs::read_dir(dir)?.flatten() {
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        let modified = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+        let path = entry.path();
+        match path.extension().and_then(|extension| extension.to_str()) {
+            Some("tmp") if now.duration_since(modified).unwrap_or_default() > max_tmp_age => {
+                let _ = fs::remove_file(&path);
+            }
+            Some("bin") => entries.push((modified, metadata.len(), path)),
+            _ => {}
+        }
+    }
+    entries.sort_by_key(|(modified, _, _)| *modified);
+    let mut total: u64 = entries.iter().map(|(_, length, _)| length).sum();
+    for (_, length, path) in entries {
+        if total <= max_bytes {
+            break;
+        }
+        if fs::remove_file(&path).is_ok() {
+            total -= length;
+        }
+    }
+    Ok(())
+}
+
 pub fn read_cached(dir: &Path, key: &str) -> Option<Sprite> {
-    let bytes = fs::read(dir.join(format!("{key}.bin"))).ok()?;
+    let path = dir.join(format!("{key}.bin"));
+    if fs::metadata(&path).ok()?.len() > 64 * 1024 * 1024 + 12 {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
     parse_sprite(&bytes)
 }
 
@@ -172,5 +211,60 @@ mod tests {
         std::fs::write(&blocker, "a file, not a folder").unwrap();
         write_cached(&blocker, "key", &sample_sprite());
         assert_eq!(read_cached(&blocker, "key"), None);
+    }
+
+    fn write_file_aged(dir: &std::path::Path, name: &str, bytes: usize, age_secs: u64) {
+        let path = dir.join(name);
+        std::fs::write(&path, vec![0_u8; bytes]).unwrap();
+        let modified = std::time::SystemTime::now() - std::time::Duration::from_secs(age_secs);
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+    }
+
+    #[test]
+    fn prune_deletes_the_least_recently_modified_entries_first() {
+        let dir = tempfile::tempdir().unwrap();
+        write_file_aged(dir.path(), "old.bin", 10, 300);
+        write_file_aged(dir.path(), "middle.bin", 10, 200);
+        write_file_aged(dir.path(), "new.bin", 10, 100);
+        prune_cache(dir.path(), 25, std::time::Duration::from_secs(3600));
+        assert!(!dir.path().join("old.bin").exists());
+        assert!(dir.path().join("middle.bin").exists());
+        assert!(dir.path().join("new.bin").exists());
+        prune_cache(dir.path(), 5, std::time::Duration::from_secs(3600));
+        assert!(!dir.path().join("middle.bin").exists());
+        assert!(!dir.path().join("new.bin").exists());
+    }
+
+    #[test]
+    fn prune_leaves_a_cache_under_the_limit_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        write_file_aged(dir.path(), "a.bin", 10, 300);
+        write_file_aged(dir.path(), "b.bin", 10, 100);
+        prune_cache(dir.path(), 20, std::time::Duration::from_secs(3600));
+        assert!(dir.path().join("a.bin").exists());
+        assert!(dir.path().join("b.bin").exists());
+    }
+
+    #[test]
+    fn prune_deletes_only_temp_files_older_than_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        write_file_aged(dir.path(), "stale.tmp", 10, 7200);
+        write_file_aged(dir.path(), "fresh.tmp", 10, 60);
+        write_file_aged(dir.path(), "notes.txt", 10, 7200);
+        prune_cache(dir.path(), 1000, std::time::Duration::from_secs(3600));
+        assert!(!dir.path().join("stale.tmp").exists());
+        assert!(dir.path().join("fresh.tmp").exists());
+        assert!(dir.path().join("notes.txt").exists());
+    }
+
+    #[test]
+    fn prune_on_a_missing_folder_is_silent() {
+        let dir = tempfile::tempdir().unwrap();
+        prune_cache(&dir.path().join("absent"), 10, std::time::Duration::ZERO);
     }
 }

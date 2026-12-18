@@ -31,7 +31,7 @@ pub fn draw_logo(
     y: i32,
     alpha: f32,
     tint: &[Rgb],
-    shadow: bool,
+    shadow: Option<Rgb>,
 ) {
     let Some(pixels) = logo.frames.first() else {
         return;
@@ -46,8 +46,9 @@ pub fn draw_logo(
             };
             let mut color = canvas.get(cell_x, cell_y);
             let distance_squared = (px as f32 - center_x).powi(2) + (py as f32 - center_y).powi(2);
-            if shadow && distance_squared <= radius_squared {
-                color = mix(color, Rgb(14, 3, 30), alpha * 0.9);
+            let disc_color = shadow.filter(|_| distance_squared <= radius_squared);
+            if let Some(disc_color) = disc_color {
+                color = mix(color, disc_color, alpha * 0.9);
             }
             let coverage = f32::from(pixels[py * logo.w + px].3) / 255.0;
             let ink = pick_logo_color(logo, tint, px, py);
@@ -121,6 +122,7 @@ mod tests {
         "0099009000",
     ];
     const BACKDROP: Rgb = Rgb(26, 21, 40);
+    const SHADOW: Rgb = Rgb(14, 3, 30);
     const WHITE: Rgba = Rgba(255, 255, 255, 255);
 
     fn github_logo() -> Sprite {
@@ -239,7 +241,7 @@ mod tests {
     #[test]
     fn draw_logo_tints_rows_with_the_gradient() {
         let mut canvas = blank_canvas();
-        draw_logo(&mut canvas, &github_logo(), 3, 4, 1.0, &neon(), false);
+        draw_logo(&mut canvas, &github_logo(), 3, 4, 1.0, &neon(), None);
         assert_eq!(canvas.get(3 + 3, 4), ramp(&neon(), 0.0));
         assert_eq!(canvas.get(3 + 1, 4 + 3), ramp(&neon(), 3.0 / 9.0));
         assert_eq!(canvas.get(3, 4), BACKDROP);
@@ -253,14 +255,22 @@ mod tests {
             h: 1,
             frames: vec![vec![Rgba(10, 200, 30, 255)]],
         };
-        draw_logo(&mut canvas, &logo, 5, 5, 1.0, &[], false);
+        draw_logo(&mut canvas, &logo, 5, 5, 1.0, &[], None);
         assert_eq!(canvas.get(5, 5), Rgb(10, 200, 30));
     }
 
     #[test]
     fn alpha_zero_leaves_the_canvas_alone() {
         let mut canvas = blank_canvas();
-        draw_logo(&mut canvas, &github_logo(), 3, 4, 0.0, &neon(), true);
+        draw_logo(
+            &mut canvas,
+            &github_logo(),
+            3,
+            4,
+            0.0,
+            &neon(),
+            Some(SHADOW),
+        );
         for y in 0..20 {
             for x in 0..20 {
                 assert_eq!(canvas.get(x, y), BACKDROP);
@@ -272,8 +282,16 @@ mod tests {
     fn shadow_darkens_a_disc_behind_the_mark() {
         let mut with_shadow = blank_canvas();
         let mut without = blank_canvas();
-        draw_logo(&mut with_shadow, &github_logo(), 5, 5, 1.0, &neon(), true);
-        draw_logo(&mut without, &github_logo(), 5, 5, 1.0, &neon(), false);
+        draw_logo(
+            &mut with_shadow,
+            &github_logo(),
+            5,
+            5,
+            1.0,
+            &neon(),
+            Some(SHADOW),
+        );
+        draw_logo(&mut without, &github_logo(), 5, 5, 1.0, &neon(), None);
         assert_eq!(without.get(5 + 4, 5 + 5), BACKDROP);
         let Rgb(r, g, b) = with_shadow.get(5 + 4, 5 + 5);
         assert!(r < BACKDROP.0 && g < BACKDROP.1, "{r} {g} {b}");
@@ -281,10 +299,36 @@ mod tests {
     }
 
     #[test]
+    fn the_shadow_uses_the_color_it_is_given() {
+        let mut canvas = blank_canvas();
+        let red = Rgb(200, 0, 0);
+        draw_logo(&mut canvas, &github_logo(), 5, 5, 1.0, &neon(), Some(red));
+        let Rgb(r, g, b) = canvas.get(5 + 4, 5 + 5);
+        assert_eq!((r, g), (182, 2));
+        assert!((3..=4).contains(&b), "{b}");
+    }
+
+    #[test]
     fn drawing_past_the_edges_is_clipped() {
         let mut canvas = blank_canvas();
-        draw_logo(&mut canvas, &github_logo(), -3, -3, 1.0, &neon(), true);
-        draw_logo(&mut canvas, &github_logo(), 15, 15, 1.0, &neon(), true);
+        draw_logo(
+            &mut canvas,
+            &github_logo(),
+            -3,
+            -3,
+            1.0,
+            &neon(),
+            Some(SHADOW),
+        );
+        draw_logo(
+            &mut canvas,
+            &github_logo(),
+            15,
+            15,
+            1.0,
+            &neon(),
+            Some(SHADOW),
+        );
         draw_logo(
             &mut canvas,
             &github_logo(),
@@ -292,7 +336,7 @@ mod tests {
             i32::MIN,
             1.0,
             &neon(),
-            true,
+            Some(SHADOW),
         );
     }
 }

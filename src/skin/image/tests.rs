@@ -551,3 +551,104 @@ fn layers_are_quantized_to_the_color_mode() {
     let Rgba(r, g, b, _) = images.layers[0].as_ref().unwrap().frames[0][0];
     assert!(ANSI16.contains(&Rgb(r, g, b)));
 }
+
+#[test]
+fn scaled_size_follows_each_scale() {
+    assert_eq!(scaled_size(Scale::Pixel, 200, 100, 34, 16), (200, 100));
+    assert_eq!(
+        scaled_size(Scale::Factor(1000.0), 1, 1, 34, 16),
+        (1000, 1000)
+    );
+    assert_eq!(
+        scaled_size(Scale::Factor(100_000.0), 4, 4, 34, 16),
+        (2048, 2048)
+    );
+    assert_eq!(scaled_size(Scale::Fit, 200, 100, 34, 16), (32, 16));
+    assert_eq!(scaled_size(Scale::Fit, 4, 2, 34, 16), (32, 16));
+    assert_eq!(scaled_size(Scale::Fill, 200, 100, 34, 16), (34, 17));
+}
+
+#[test]
+fn a_tiny_sheet_scaled_up_is_charged_for_its_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    write_file(dir.path(), "dust.png", &encode_solid(64, 1, [1, 1, 1, 255]));
+    let mut layer = image_layer("dust.png");
+    layer.frames = 64;
+    layer.scale = Scale::Factor(1000.0);
+    let (images, issues) = load_in(&skin_in(dir.path(), vec![layer]), cache.path());
+    assert!(images.layers[0].is_none());
+    assert!(issues[0].message.contains("64 MB"), "{issues:?}");
+    let written = std::fs::read_dir(cache.path()).unwrap().count();
+    assert_eq!(written, 0);
+}
+
+#[test]
+fn cache_hits_count_against_the_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    write_file(dir.path(), "dust.png", &encode_solid(64, 1, [1, 1, 1, 255]));
+    let layers: Vec<ImageLayer> = (0..3)
+        .map(|_| {
+            let mut layer = image_layer("dust.png");
+            layer.frames = 64;
+            layer.scale = Scale::Factor(300.0);
+            layer
+        })
+        .collect();
+    let skin = skin_in(dir.path(), layers);
+    for _ in 0..2 {
+        let (images, issues) = load_in(&skin, cache.path());
+        assert!(images.layers[1].is_some());
+        assert!(images.layers[2].is_none());
+        assert!(issues[0].message.contains("64 MB"), "{issues:?}");
+    }
+}
+
+#[test]
+fn cache_entries_do_not_depend_on_the_terminal_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    write_file(dir.path(), "ship.png", &encode_solid(4, 4, [1, 2, 3, 255]));
+    write_file(
+        dir.path(),
+        "logo.png",
+        &encode_solid(16, 16, [9, 9, 9, 255]),
+    );
+    let mut skin = skin_in(dir.path(), vec![image_layer("ship.png")]);
+    skin.logo.file = Some("logo.png".to_string());
+    for (w, rows) in [(34, 8), (50, 12), (120, 30)] {
+        ImageSet::load(&skin, ColorMode::TrueColor, w, rows, cache.path());
+    }
+    let entries = std::fs::read_dir(cache.path()).unwrap().count();
+    assert_eq!(entries, 2);
+}
+
+#[test]
+fn a_load_prunes_stale_temp_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    write_file(dir.path(), "ship.png", &encode_solid(2, 2, [1, 2, 3, 255]));
+    let stale = cache.path().join("killed.tmp");
+    std::fs::write(&stale, "half a write").unwrap();
+    let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+    std::fs::File::options()
+        .write(true)
+        .open(&stale)
+        .unwrap()
+        .set_modified(two_hours_ago)
+        .unwrap();
+    load_in(
+        &skin_in(dir.path(), vec![image_layer("ship.png")]),
+        cache.path(),
+    );
+    assert!(!stale.exists());
+}
+
+#[test]
+fn a_directory_named_like_a_png_is_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("ship.png")).unwrap();
+    let error = load_sprite(&dir.path().join("ship.png"), 1).unwrap_err();
+    assert!(error.contains("not a regular file"), "{error}");
+}

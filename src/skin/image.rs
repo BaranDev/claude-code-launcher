@@ -1,16 +1,18 @@
-use std::fs;
-use std::io::Cursor;
+use std::fs::{self, File};
+use std::io::{Cursor, Read};
 use std::path::Path;
+use std::time::Duration;
 
 use png::{ColorType, Decoder, Transformations};
 
-use super::cache::{cache_key, fnv1a, read_cached, write_cached};
+use super::cache::{cache_key, fnv1a, prune_cache, read_cached, write_cached};
 use super::{Layer, Scale, Skin, SkinIssue, resolve_skin_path};
 use crate::color::{ANSI16, Rgb, ansi16, palette_entry, xterm256};
 use crate::term::ColorMode;
 
 const MAX_DIMENSION: usize = 2048;
 const MAX_FRAMES: u32 = 64;
+const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgba(pub u8, pub u8, pub u8, pub u8);
@@ -36,17 +38,33 @@ fn read_file_name(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
+fn explain_file_size(name: &str, size: u64) -> String {
+    format!(
+        "{name} is {:.1} MB, the limit is 8 MB. Make it smaller in your editor.",
+        size as f64 / (1024.0 * 1024.0)
+    )
+}
+
 fn read_png_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let name = read_file_name(path);
     let unreadable = |error: std::io::Error| format!("{name} could not be read: {error}");
-    let size = fs::metadata(path).map_err(unreadable)?.len();
-    if size > 8 * 1024 * 1024 {
-        return Err(format!(
-            "{name} is {:.1} MB, the limit is 8 MB. Make it smaller in your editor.",
-            size as f64 / (1024.0 * 1024.0)
-        ));
+    let metadata = fs::metadata(path).map_err(unreadable)?;
+    if !metadata.is_file() {
+        return Err(format!("{name} is not a regular file"));
     }
-    fs::read(path).map_err(unreadable)
+    if metadata.len() > MAX_FILE_BYTES {
+        return Err(explain_file_size(&name, metadata.len()));
+    }
+    let mut bytes = Vec::new();
+    File::open(path)
+        .map_err(unreadable)?
+        .take(MAX_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(unreadable)?;
+    match bytes.len() as u64 > MAX_FILE_BYTES {
+        true => Err(explain_file_size(&name, bytes.len() as u64)),
+        false => Ok(bytes),
+    }
 }
 
 fn explain_png_error(name: &str, error: png::DecodingError) -> String {
@@ -209,45 +227,104 @@ fn crop_centered(sprite: &Sprite, box_w: usize, box_h: usize) -> Sprite {
     Sprite { w, h, frames }
 }
 
-fn contain_sprite(sprite: &Sprite, box_w: usize, box_h: usize) -> Sprite {
-    let (w, h) = (sprite.w, sprite.h);
-    match box_w * h <= box_h * w {
-        true => resize_sprite(sprite, box_w, h * box_w / w),
-        false => resize_sprite(sprite, w * box_h / h, box_h),
+fn scaled_size(scale: Scale, w: usize, h: usize, box_w: usize, box_h: usize) -> (usize, usize) {
+    if w == 0 || h == 0 {
+        return (w, h);
     }
-}
-
-fn cover_sprite(sprite: &Sprite, box_w: usize, box_h: usize) -> Sprite {
-    let (w, h) = (sprite.w, sprite.h);
-    let covered = match box_w * h <= box_h * w {
-        true => resize_sprite(sprite, (w * box_h).div_ceil(h), box_h),
-        false => resize_sprite(sprite, box_w, (h * box_w).div_ceil(w)),
+    let (box_w, box_h) = (box_w.max(1), box_h.max(1));
+    let box_is_narrower = box_w * h <= box_h * w;
+    let (scaled_w, scaled_h) = match scale {
+        Scale::Pixel => (w, h),
+        Scale::Factor(factor) => (
+            (w as f32 * factor).round() as usize,
+            (h as f32 * factor).round() as usize,
+        ),
+        Scale::Fit if box_is_narrower => (box_w, h * box_w / w),
+        Scale::Fit => (w * box_h / h, box_h),
+        Scale::Fill if box_is_narrower => ((w * box_h).div_ceil(h), box_h),
+        Scale::Fill => (box_w, (h * box_w).div_ceil(w)),
     };
-    crop_centered(&covered, box_w, box_h)
+    (
+        scaled_w.clamp(1, MAX_DIMENSION),
+        scaled_h.clamp(1, MAX_DIMENSION),
+    )
 }
 
 pub fn fit_sprite(sprite: &Sprite, scale: Scale, box_w: usize, box_h: usize) -> Sprite {
-    if sprite.w == 0 || sprite.h == 0 {
+    if sprite.w == 0 || sprite.h == 0 || scale == Scale::Pixel {
         return sprite.clone();
     }
-    let (box_w, box_h) = (box_w.max(1), box_h.max(1));
+    let (scaled_w, scaled_h) = scaled_size(scale, sprite.w, sprite.h, box_w, box_h);
+    let scaled = resize_sprite(sprite, scaled_w, scaled_h);
     match scale {
-        Scale::Pixel => sprite.clone(),
-        Scale::Factor(factor) => resize_sprite(
-            sprite,
-            (sprite.w as f32 * factor).round() as usize,
-            (sprite.h as f32 * factor).round() as usize,
-        ),
-        Scale::Fit => contain_sprite(sprite, box_w, box_h),
-        Scale::Fill => cover_sprite(sprite, box_w, box_h),
+        Scale::Fill => crop_centered(&scaled, box_w.max(1), box_h.max(1)),
+        _ => scaled,
     }
 }
 
-fn shrink_to_fit(sprite: Sprite, box_w: usize, box_h: usize) -> Sprite {
-    if sprite.w <= box_w && sprite.h <= box_h {
-        return sprite;
+#[derive(Clone, Copy, Debug)]
+struct Treatment {
+    scale: Scale,
+    should_shrink_pixels: bool,
+    box_w: usize,
+    box_h: usize,
+    is_logo: bool,
+}
+
+impl Treatment {
+    fn pick_scale(&self, w: usize, h: usize) -> Scale {
+        let fits = w <= self.box_w && h <= self.box_h;
+        match (self.scale, self.should_shrink_pixels, fits) {
+            (Scale::Pixel, true, false) => Scale::Fit,
+            (scale, _, _) => scale,
+        }
     }
-    fit_sprite(&sprite, Scale::Fit, box_w, box_h)
+
+    fn compute_scaled_size(&self, w: usize, h: usize) -> (usize, usize) {
+        scaled_size(self.pick_scale(w, h), w, h, self.box_w, self.box_h)
+    }
+
+    fn compute_output_size(&self, w: usize, h: usize) -> (usize, usize) {
+        let (scaled_w, scaled_h) = self.compute_scaled_size(w, h);
+        match self.pick_scale(w, h) {
+            Scale::Fill => (
+                scaled_w.min(self.box_w.max(1)),
+                scaled_h.min(self.box_h.max(1)),
+            ),
+            _ => (scaled_w, scaled_h),
+        }
+    }
+
+    fn compute_budget_bytes(&self, sheet_w: usize, h: usize, frames: u32) -> u64 {
+        let frames = u64::from(frames).max(1);
+        let (scaled_w, scaled_h) = self.compute_scaled_size(sheet_w / frames as usize, h);
+        let output = scaled_w as u64 * scaled_h as u64 * frames * 4;
+        output.max((sheet_w * h * 4) as u64)
+    }
+
+    fn describe_variant(&self, w: usize, h: usize, frames: u32) -> String {
+        let scale_name = match self.pick_scale(w, h) {
+            Scale::Pixel => "pixel",
+            Scale::Factor(_) => "factor",
+            Scale::Fit => "fit",
+            Scale::Fill => "fill",
+        };
+        format!("{scale_name}|{}|{frames}", self.is_logo)
+    }
+
+    fn arrange(&self, sprite: Sprite) -> Sprite {
+        match self.pick_scale(sprite.w, sprite.h) {
+            Scale::Pixel => sprite,
+            scale => fit_sprite(&sprite, scale, self.box_w, self.box_h),
+        }
+    }
+
+    fn finish(&self, sprite: Sprite, mode: ColorMode) -> Sprite {
+        match self.is_logo {
+            true => threshold_alpha(sprite),
+            false => quantize_sprite(&sprite, mode),
+        }
+    }
 }
 
 fn snap_color(color: Rgb, mode: ColorMode) -> Rgb {
@@ -282,25 +359,11 @@ pub fn quantize_sprite(sprite: &Sprite, mode: ColorMode) -> Sprite {
     }
 }
 
-fn reduce_logo(logo: Sprite, size: usize) -> Sprite {
-    let mut reduced = shrink_to_fit(logo, size, size);
-    for pixel in reduced.frames.iter_mut().flatten() {
+fn threshold_alpha(mut sprite: Sprite) -> Sprite {
+    for pixel in sprite.frames.iter_mut().flatten() {
         pixel.3 = if pixel.3 >= 100 { 255 } else { 0 };
     }
-    reduced
-}
-
-fn arrange_layer(
-    sprite: Sprite,
-    scale: Scale,
-    should_shrink_pixels: bool,
-    box_w: usize,
-    box_h: usize,
-) -> Sprite {
-    match (scale, should_shrink_pixels) {
-        (Scale::Pixel, true) => shrink_to_fit(sprite, box_w, box_h),
-        _ => fit_sprite(&sprite, scale, box_w, box_h),
-    }
+    sprite
 }
 
 struct Importer<'a> {
@@ -331,8 +394,7 @@ impl Importer<'_> {
         }
     }
 
-    fn spend_decoded_bytes(&mut self, name: &str, w: usize, h: usize) -> Result<(), String> {
-        let needed = (w * h * 4) as u64;
+    fn spend_decoded_bytes(&mut self, name: &str, needed: u64) -> Result<(), String> {
         if needed > self.bytes_left {
             return Err(format!(
                 "{name} would take this skin past 64 MB of decoded pixels. Use fewer or smaller images."
@@ -347,21 +409,28 @@ impl Importer<'_> {
         name: &str,
         bytes: &[u8],
         frames: u32,
-        variant: &str,
-        convert: impl FnOnce(Sprite) -> Sprite,
+        treatment: Treatment,
     ) -> Result<Sprite, String> {
         let (w, h) = read_png_size(name, bytes)?;
         check_frames(name, w, frames)?;
-        self.spend_decoded_bytes(name, w, h)?;
-        let base = cache_key(bytes, self.box_w, self.box_h, self.mode);
+        self.spend_decoded_bytes(name, treatment.compute_budget_bytes(w, h, frames))?;
+        let frame_w = w / frames as usize;
+        let (out_w, out_h) = treatment.compute_output_size(frame_w, h);
+        let key_mode = match treatment.is_logo {
+            true => ColorMode::TrueColor,
+            false => self.mode,
+        };
+        let variant = treatment.describe_variant(frame_w, h, frames);
         let key = format!(
-            "{base}-{:x}",
-            fnv1a(format!("{variant}|{frames}").as_bytes())
+            "{}-{:x}",
+            cache_key(bytes, out_w, out_h, key_mode),
+            fnv1a(variant.as_bytes())
         );
         if let Some(hit) = read_cached(self.cache_dir, &key) {
             return Ok(hit);
         }
-        let sprite = convert(decode_sprite(name, bytes, w, h, frames)?);
+        let decoded = decode_sprite(name, bytes, w, h, frames)?;
+        let sprite = treatment.finish(treatment.arrange(decoded), self.mode);
         write_cached(self.cache_dir, &key, &sprite);
         Ok(sprite)
     }
@@ -370,68 +439,77 @@ impl Importer<'_> {
         &mut self,
         file: &str,
         frames: u32,
-        variant: &str,
-        convert: impl FnOnce(Sprite) -> Sprite,
+        treatment: Treatment,
     ) -> Result<Sprite, String> {
         let dir = self
             .dir
             .ok_or_else(|| format!("`{file}` cannot load because this skin has no folder"))?;
         let path = resolve_skin_path(dir, file)?;
         let bytes = read_png_bytes(&path)?;
-        self.convert_bytes(&read_file_name(&path), &bytes, frames, variant, convert)
+        self.convert_bytes(&read_file_name(&path), &bytes, frames, treatment)
     }
 
     fn import_layer(&mut self, index: usize, layer: &Layer, is_header: bool) -> Option<Sprite> {
         let Layer::Image(image) = layer else {
             return None;
         };
-        let (scale, mode) = (image.scale, self.mode);
-        let (box_w, box_h) = (self.box_w, self.box_h);
-        let variant = format!("layer:{scale:?}:{is_header}");
-        let result = self.convert_file(&image.file, image.frames, &variant, move |sprite| {
-            quantize_sprite(&arrange_layer(sprite, scale, is_header, box_w, box_h), mode)
-        });
+        let treatment = Treatment {
+            scale: image.scale,
+            should_shrink_pixels: is_header,
+            box_w: self.box_w,
+            box_h: self.box_h,
+            is_logo: false,
+        };
+        let result = self.convert_file(&image.file, image.frames, treatment);
         self.record(&format!("layer[{index}].file"), result)
     }
 
     fn import_logo(&mut self, skin: &Skin) -> Option<Sprite> {
         let file = skin.logo.file.as_deref()?;
         let size = usize::from(skin.logo.size);
-        let variant = format!("logo:{size}");
-        let reduce = move |sprite| reduce_logo(sprite, size);
+        let treatment = Treatment {
+            scale: Scale::Pixel,
+            should_shrink_pixels: true,
+            box_w: size,
+            box_h: size,
+            is_logo: true,
+        };
         let embedded: &[u8] = include_bytes!("../../skins/synthwave/logo.png");
         if self.dir.is_none() {
-            let result = self.convert_bytes("logo.png", embedded, 1, &variant, reduce);
+            let result = self.convert_bytes("logo.png", embedded, 1, treatment);
             return self.record("logo.file", result);
         }
-        match self.convert_file(file, 1, &variant, reduce) {
+        match self.convert_file(file, 1, treatment) {
             Ok(sprite) => Some(sprite),
             Err(message) => {
                 self.report("logo.file", message);
-                let result = self.convert_bytes("logo.png", embedded, 1, &variant, reduce);
+                let result = self.convert_bytes("logo.png", embedded, 1, treatment);
                 self.record("logo.file", result)
             }
         }
     }
 
+    fn import_art(&mut self, file: &str, path: &str, box_h: usize) -> Option<Sprite> {
+        let treatment = Treatment {
+            scale: Scale::Pixel,
+            should_shrink_pixels: true,
+            box_w: self.box_w,
+            box_h,
+            is_logo: false,
+        };
+        let result = self.convert_file(file, 1, treatment);
+        self.record(path, result)
+    }
+
     fn import_header(&mut self, skin: &Skin) -> Option<Sprite> {
         let file = skin.header.image.as_deref()?;
-        let (mode, box_w, box_h) = (self.mode, self.box_w, self.box_h);
-        let result = self.convert_file(file, 1, "header", move |sprite| {
-            quantize_sprite(&shrink_to_fit(sprite, box_w, box_h), mode)
-        });
-        self.record("header.image", result)
+        self.import_art(file, "header.image", self.box_h)
     }
 
     fn import_title(&mut self, skin: &Skin) -> Option<Sprite> {
         let file = skin.text.title_image.as_deref()?;
-        let (mode, box_w) = (self.mode, self.box_w);
         let box_h = ((self.box_h as f32 * skin.scene.horizon * 0.5) as usize).max(1);
-        let variant = format!("title:{box_h}");
-        let result = self.convert_file(file, 1, &variant, move |sprite| {
-            quantize_sprite(&shrink_to_fit(sprite, box_w, box_h), mode)
-        });
-        self.record("text.title_image", result)
+        self.import_art(file, "text.title_image", box_h)
     }
 }
 
@@ -485,6 +563,7 @@ impl ImageSet {
             false => None,
         };
         let title = importer.import_title(skin);
+        prune_cache(cache_dir, 64 * 1024 * 1024, Duration::from_secs(3600));
         let images = ImageSet {
             layers,
             logo,
