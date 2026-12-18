@@ -1,0 +1,121 @@
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+pub fn width(s: &str) -> usize {
+    UnicodeWidthStr::width(s)
+}
+
+fn char_width(c: char) -> usize {
+    UnicodeWidthChar::width(c).unwrap_or(0)
+}
+
+fn take_cells(s: &str, cells: usize) -> String {
+    let mut used = 0;
+    let mut taken = String::new();
+    for c in s.chars() {
+        used += char_width(c);
+        if used > cells {
+            break;
+        }
+        taken.push(c);
+    }
+    taken
+}
+
+pub fn clip(s: &str, cells: usize) -> String {
+    if width(s) <= cells {
+        return s.to_string();
+    }
+    if cells == 0 {
+        return String::new();
+    }
+    let mut clipped = take_cells(s, cells - 1);
+    clipped.push('…');
+    clipped
+}
+
+fn split_long_word(word: &str, cells: usize) -> Vec<String> {
+    let mut pieces = Vec::new();
+    let mut rest = word;
+    while !rest.is_empty() {
+        let piece = take_cells(rest, cells.max(1));
+        let piece = if piece.is_empty() {
+            rest.chars().take(1).collect()
+        } else {
+            piece
+        };
+        rest = &rest[piece.len()..];
+        pieces.push(piece);
+    }
+    pieces
+}
+
+fn fill_lines(s: &str, cells: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut current = String::new();
+    for word in s.split_whitespace() {
+        for piece in split_long_word(word, cells) {
+            let joined = width(&current) + 1 + width(&piece);
+            if current.is_empty() {
+                current = piece;
+            } else if joined <= cells {
+                current.push(' ');
+                current.push_str(&piece);
+            } else {
+                lines.push(std::mem::replace(&mut current, piece));
+            }
+        }
+    }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    lines
+}
+
+fn end_with_ellipsis(line: &str, cells: usize) -> String {
+    let mut words: Vec<&str> = line.split(' ').collect();
+    while words.len() > 1 && width(&words.join(" ")) + 2 > cells {
+        words.pop();
+    }
+    let kept = clip(&words.join(" "), cells.saturating_sub(2));
+    format!("{kept} …")
+}
+
+pub fn wrap(s: &str, cells: usize, max_lines: usize) -> Vec<String> {
+    let mut lines = fill_lines(s, cells);
+    if lines.len() <= max_lines {
+        return lines;
+    }
+    lines.truncate(max_lines);
+    if let Some(last) = lines.pop() {
+        lines.push(end_with_ellipsis(&last, cells));
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clip_counts_cell_width() {
+        assert_eq!(clip("hello", 5), "hello");
+        assert_eq!(clip("hello world", 6), "hello…");
+        assert_eq!(width(&clip("日本語のチャット", 7)), 7);
+        assert_eq!(clip("ok🎉🎉", 4), "ok…");
+    }
+
+    #[test]
+    fn wrap_limits_lines() {
+        assert_eq!(wrap("aa bb cc dd ee", 5, 2), vec!["aa bb", "cc …"]);
+    }
+
+    #[test]
+    fn wrap_keeps_short_text_whole() {
+        assert_eq!(wrap("aa bb cc", 20, 3), vec!["aa bb cc"]);
+    }
+
+    #[test]
+    fn wrap_breaks_words_longer_than_a_line() {
+        assert_eq!(wrap("abcdefgh", 3, 5), vec!["abc", "def", "gh"]);
+    }
+}

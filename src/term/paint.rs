@@ -34,6 +34,10 @@ impl Painter {
         Painter { mode, unicode }
     }
 
+    pub fn is_unicode(&self) -> bool {
+        self.unicode
+    }
+
     fn paint(&self, layer: u8, color: Rgb) -> String {
         match self.mode {
             ColorMode::TrueColor => format!("\x1b[{layer};2;{};{};{}m", color.0, color.1, color.2),
