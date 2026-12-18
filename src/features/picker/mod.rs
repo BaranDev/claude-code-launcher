@@ -474,7 +474,9 @@ pub fn run_picker(
             Action::Redraw => needs_draw = true,
             Action::OpenStatus | Action::OpenSettings => {
                 let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-                let first = panels::find_first_panel(&action);
+                let Some(first) = panels::Panel::from_action(&action) else {
+                    continue;
+                };
                 let switched = panels::run_panels(session, &rows, skin, status, settings, first);
                 picker.has_animations = settings.animations;
                 session.clear();

@@ -981,14 +981,18 @@ fn ctrl_a_change_is_saved_once_it_happens() {
 }
 
 #[test]
-fn footer_hints_fit_every_width_and_include_settings() {
-    for width in [20, 40, 60, 80, 120] {
+fn footer_hints_fit_every_width_and_drop_status_before_settings() {
+    for width in 1..=200 {
         let hints = hints::pick_hints(false, true, true, width);
         let used: usize = hints
             .iter()
-            .map(|hint| crate::text::width(hint.key) + 1 + crate::text::width(&hint.action) + 3)
-            .sum();
-        assert!(used <= width + 2, "{width}");
+            .map(|hint| crate::text::width(hint.key) + 1 + crate::text::width(&hint.action))
+            .sum::<usize>()
+            + 3 * hints.len().saturating_sub(1);
+        assert!(hints.is_empty() || used < width, "{width}");
+        let has_key = |key: &str| hints.iter().any(|hint| hint.key == key);
+        assert!(!has_key("F1") || has_key("ctrl+o"), "{width}");
+        assert!(!has_key("ctrl+o") || has_key("esc"), "{width}");
     }
     let wide = hints::pick_hints(false, true, true, 200);
     assert!(wide.iter().any(|hint| hint.key == "ctrl+o"));

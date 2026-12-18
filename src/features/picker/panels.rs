@@ -14,10 +14,26 @@ pub(super) enum Panel {
     Settings,
 }
 
-pub(super) fn find_first_panel(action: &Action) -> Panel {
-    match action {
-        Action::OpenSettings => Panel::Settings,
-        _ => Panel::Status,
+impl Panel {
+    pub(super) fn from_action(action: &Action) -> Option<Panel> {
+        match action {
+            Action::OpenStatus => Some(Panel::Status),
+            Action::OpenSettings => Some(Panel::Settings),
+            Action::None | Action::Redraw | Action::Done(_) => None,
+        }
+    }
+}
+
+fn run_status_first(
+    session: &mut Session,
+    backdrop: &[String],
+    skin: &Skin,
+    launcher_dir: &Path,
+    first: Panel,
+) -> StatusExit {
+    match first {
+        Panel::Status => run_status(session, backdrop, skin, launcher_dir),
+        Panel::Settings => StatusExit::OpenSettings,
     }
 }
 
@@ -29,11 +45,9 @@ pub(super) fn run_panels(
     settings: &mut Settings,
     first: Panel,
 ) -> Option<String> {
-    if first == Panel::Status {
-        let exit = run_status(session, backdrop, skin, context.launcher_dir);
-        if exit == StatusExit::Closed {
-            return None;
-        }
+    let exit = run_status_first(session, backdrop, skin, context.launcher_dir, first);
+    if exit == StatusExit::Closed {
+        return None;
     }
     run_settings(session, backdrop, skin, context, settings).skin_changed
 }
