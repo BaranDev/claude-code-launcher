@@ -162,8 +162,8 @@ impl Fixture {
                 let _ = child.kill();
                 let _ = child.wait();
                 panic!(
-                    "could not write to the launcher ({error}); output so far: {}",
-                    String::from_utf8_lossy(&output)
+                    "could not write to the launcher ({error}); last output: {}",
+                    describe_tail(&output)
                 );
             }
         }
@@ -174,8 +174,8 @@ impl Fixture {
                 let _ = child.kill();
                 let _ = child.wait();
                 panic!(
-                    "launcher still running after {RUN_TIMEOUT:?}; output so far: {}",
-                    String::from_utf8_lossy(&output)
+                    "launcher still running after {RUN_TIMEOUT:?}; last output: {}",
+                    describe_tail(&output)
                 );
             }
             collect_output(&chunks, &mut output, Duration::from_millis(50));
@@ -378,4 +378,12 @@ fn custom_skin_loads() {
         &[("CLAUDE_LAUNCHER_SKIN", "test")],
     );
     assert!(text.contains("TestBrand"));
+}
+
+fn describe_tail(output: &[u8]) -> String {
+    let start = output.len().saturating_sub(2000);
+    format!(
+        "{:?}",
+        String::from_utf8_lossy(&output[start..]).into_owned()
+    )
 }
