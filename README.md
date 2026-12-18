@@ -69,9 +69,12 @@ Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macO
 | Any key or click | Skip the intro |
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search chats |
-| `@` | Open a list of search scopes (`@name`, `@prompt`). Up and Down choose, Tab or Enter inserts the token, Esc closes only the list, a click on a row inserts it |
+| `@` | Open a list of search scopes (`@name`, `@prompt`, `@folder`). Up and Down choose, Tab or Enter inserts the token, Esc closes only the list, a click on a row inserts it |
 | Enter or double-click | Resume the selected chat in its folder |
-| Folder path + Enter | Start a new chat in that folder |
+| Ctrl+N | Open the folders view to start a new chat. The folder of the highlighted chat is preselected. Ctrl+N or Esc goes back to the chat list |
+| Enter or double-click in the folders view | Start a new chat in that folder |
+| Tab in the folders view | Open the highlighted folder, so its subfolders are listed |
+| Folder path + Enter | Start a new chat in that folder (still works from the chat list when no chat matches) |
 | F1 (or Ctrl+O) | Open the status menu. Esc closes it |
 | Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher/settings.toml` |
 | Esc or Ctrl+C | Back to the shell |
@@ -84,8 +87,13 @@ The search bar starts with `@name ` already typed. Put a scope token anywhere in
 | --- | --- |
 | `@name` | Chat titles and folder names, fuzzy |
 | `@prompt` | Every prompt of each chat. Each word you type must appear in one prompt, in any order |
+| `@folder` | Folders instead of chats, to start a new chat. `@name` and `@prompt` are ignored while it is in the bar |
 
 Type `@` and a list of the available scopes opens under the bar; keep typing to filter it. Tokens already in the bar are not offered again. Use both tokens to search both. With no token, names are searched. A line under the bar shows what is active, for example `name search enabled · prompt search enabled`. Name matches come first, then prompt-only matches, and the details pane shows the prompt that matched.
+
+### New chat
+
+Press Ctrl+N (or type `@folder`) to list the folders of your recent chats, newest first, with how many chats each has. Type to filter them. Type a path (`~/code`, `D:\work`, `./app`, quotes allowed) and the list shows that folder and its subfolders from disk instead. Tab opens the highlighted folder so you can walk down the tree, Enter starts a new chat in the highlighted folder, and Esc goes back to the chat list. The details pane shows the folder, how many chats it has, when it was last used and its latest chat titles. With no chats at all the launcher opens in this view.
 
 ### Skins
 

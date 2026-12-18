@@ -129,7 +129,7 @@ mod tests {
     #[test]
     fn at_sign_lists_all_scopes() {
         let found = at_end("@").unwrap();
-        assert_eq!(tokens(&found), vec!["@name", "@prompt"]);
+        assert_eq!(tokens(&found), vec!["@name", "@prompt", "@folder"]);
         assert_eq!((found.start, found.end, found.selected), (0, 1, 0));
     }
 
@@ -156,8 +156,12 @@ mod tests {
 
     #[test]
     fn present_token_is_not_offered_again() {
-        assert_eq!(tokens(&at_end("@name foo @").unwrap()), vec!["@prompt"]);
-        assert!(at_end("@name @prompt @").is_none());
+        assert_eq!(
+            tokens(&at_end("@name foo @").unwrap()),
+            vec!["@prompt", "@folder"]
+        );
+        assert_eq!(tokens(&at_end("@name @prompt @").unwrap()), vec!["@folder"]);
+        assert!(at_end("@name @prompt @folder @").is_none());
     }
 
     #[test]

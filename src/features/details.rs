@@ -3,6 +3,7 @@ use jiff::tz::TimeZone;
 
 use crate::chats::{Chat, format_age, format_size};
 use crate::color::Rgb;
+use crate::features::picker::folders::{FolderRow, find_dir_key};
 use crate::search::Via;
 use crate::skin::{Colors, Skin};
 use crate::term::{BOLD, Caps, Painter};
@@ -207,6 +208,67 @@ impl<'a> Pane<'a> {
         }
     }
 
+    fn add_folder_summary(&mut self, row: &FolderRow, now_ms: i64) {
+        let colors = self.colors;
+        let inner = self.width.saturating_sub(4);
+        self.add_blank();
+        for part in text::wrap(&row.dir, inner.max(1), 3) {
+            let mut path = self.start_line();
+            path.push("", "  ");
+            path.push_gradient_within(BOLD, &part, &colors.neon, inner);
+            self.add(path);
+        }
+        let mut rule = self.start_line();
+        rule.push("", "  ");
+        rule.push_gradient("", &"━".repeat(inner), &pick_rule_stops(colors));
+        self.add(rule);
+        self.add_blank();
+        let (count_text, last_text) = match (row.chats, row.last_ms) {
+            (0, _) | (_, None) => ("no chats here yet".to_string(), None),
+            (1, Some(last)) => ("1 chat here".to_string(), Some(last)),
+            (many, Some(last)) => (format!("{many} chats here"), Some(last)),
+        };
+        let mut facts = vec![("chats", count_text, pick_palette_color(colors, 0))];
+        if let Some(last) = last_text {
+            let age = format!(
+                "{} ago  ·  {}",
+                format_age(now_ms, last),
+                format_local_time(last)
+            );
+            facts.push(("last use", age, pick_palette_color(colors, 4)));
+        }
+        for (key, value, color) in facts {
+            let mut line = self.start_line();
+            line.push("", "  ");
+            line.push(&self.painter.fg(colors.accent), "◢");
+            line.push("", " ");
+            line.push(&self.painter.fg(colors.dim), &format!("{key:<9}"));
+            line.push(&self.painter.fg(color), &value);
+            self.add(line);
+        }
+    }
+
+    fn add_folder_chat_titles(&mut self, row: &FolderRow, chats: &[Chat]) {
+        let key = find_dir_key(&row.dir);
+        let mut here: Vec<&Chat> = chats
+            .iter()
+            .filter(|chat| find_dir_key(&chat.dir) == key)
+            .collect();
+        if here.is_empty() {
+            return;
+        }
+        here.sort_by_key(|chat| std::cmp::Reverse(chat.ts_ms));
+        self.add_blank();
+        self.add_heading("░▒▓ RECENT CHATS");
+        let style = self.painter.fg(self.colors.text);
+        for chat in here.iter().take(5) {
+            let mut line = self.start_prompt_line(0);
+            let free = line.count_free_cells();
+            line.push_within(&style, &chat.title, free);
+            self.add(line);
+        }
+    }
+
     fn add_recent_prompts(&mut self, chat: &Chat) {
         self.add_blank();
         self.add_heading("░▒▓ RECENT PROMPTS");
@@ -247,6 +309,25 @@ pub fn details_lines(
     pane.add_matched_prompt(chat, via, words);
     pane.add_summary(chat, now_ms);
     pane.add_recent_prompts(chat);
+    pane.lines
+}
+
+pub fn folder_details_lines(
+    row: &FolderRow,
+    chats: &[Chat],
+    width: usize,
+    skin: &Skin,
+    painter: &Painter,
+    now_ms: i64,
+) -> Vec<String> {
+    let mut pane = Pane {
+        painter,
+        colors: &skin.colors,
+        width,
+        lines: Vec::new(),
+    };
+    pane.add_folder_summary(row, now_ms);
+    pane.add_folder_chat_titles(row, chats);
     pane.lines
 }
 

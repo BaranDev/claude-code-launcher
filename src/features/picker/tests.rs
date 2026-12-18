@@ -9,7 +9,7 @@ use crate::skin::builtin_skin;
 use crate::term::{BOLD, ColorMode, Painter};
 use crate::text;
 
-fn chat(title: &str, dir: &str, prompts: &[&str]) -> Chat {
+pub(super) fn chat(title: &str, dir: &str, prompts: &[&str]) -> Chat {
     Chat {
         id: format!("{title}-0123456789"),
         dir: dir.to_string(),
@@ -25,7 +25,7 @@ fn chat(title: &str, dir: &str, prompts: &[&str]) -> Chat {
     }
 }
 
-fn chats_in(root: &Path, names: &[&str]) -> Vec<Chat> {
+pub(super) fn chats_in(root: &Path, names: &[&str]) -> Vec<Chat> {
     names
         .iter()
         .map(|name| {
@@ -36,7 +36,7 @@ fn chats_in(root: &Path, names: &[&str]) -> Vec<Chat> {
         .collect()
 }
 
-fn sample_chats() -> Vec<Chat> {
+pub(super) fn sample_chats() -> Vec<Chat> {
     vec![
         chat(
             "VEE Frontend Chat",
@@ -52,19 +52,19 @@ fn sample_chats() -> Vec<Chat> {
     ]
 }
 
-fn key(code: KeyCode) -> Input {
+pub(super) fn key(code: KeyCode) -> Input {
     Input::Key(KeyEvent::new(code, KeyModifiers::NONE))
 }
 
-fn ctrl(letter: char) -> Input {
+pub(super) fn ctrl(letter: char) -> Input {
     Input::Key(KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL))
 }
 
-fn truecolor() -> Painter {
+pub(super) fn truecolor() -> Painter {
     Painter::new(ColorMode::TrueColor, true)
 }
 
-fn visible_text(line: &str) -> String {
+pub(super) fn visible_text(line: &str) -> String {
     let mut text = String::new();
     let mut in_escape = false;
     for glyph in line.chars() {
@@ -78,19 +78,19 @@ fn visible_text(line: &str) -> String {
     text
 }
 
-fn open_picker(chats: &[Chat]) -> Picker {
+pub(super) fn open_picker(chats: &[Chat]) -> Picker {
     let mut picker = Picker::new();
     picker.update_hits(chats);
     picker
 }
 
-fn type_text(picker: &mut Picker, typed: &str, chats: &[Chat], layout: &Layout) {
+pub(super) fn type_text(picker: &mut Picker, typed: &str, chats: &[Chat], layout: &Layout) {
     for letter in typed.chars() {
         picker.handle(key(KeyCode::Char(letter)), chats, layout, Path::new("/"));
     }
 }
 
-fn screen_text(picker: &Picker, chats: &[Chat], w: usize, h: usize) -> String {
+pub(super) fn screen_text(picker: &Picker, chats: &[Chat], w: usize, h: usize) -> String {
     let skin = builtin_skin();
     let layout = layout_for(w, h, !chats.is_empty());
     render_picker(picker, chats, &skin, &[], &layout, &truecolor())
@@ -689,7 +689,7 @@ fn press(picker: &mut Picker, code: KeyCode, chats: &[Chat], layout: &Layout) ->
 fn typing_at_opens_the_popup_and_typing_filters_it() {
     let chats = sample_chats();
     let (mut picker, layout) = fresh_query_popup(&chats);
-    assert_eq!(picker.suggestions.as_ref().map(|s| s.items.len()), Some(2));
+    assert_eq!(picker.suggestions.as_ref().map(|s| s.items.len()), Some(3));
     type_text(&mut picker, "pr", &chats, &layout);
     assert_eq!(picker.suggestions.as_ref().map(|s| s.items.len()), Some(1));
     type_text(&mut picker, "x", &chats, &layout);
@@ -775,7 +775,11 @@ fn up_down_move_inside_popup() {
     press(&mut picker, KeyCode::Down, &chats, &layout);
     assert_eq!(selected_item(&picker), 1);
     press(&mut picker, KeyCode::Down, &chats, &layout);
+    assert_eq!(selected_item(&picker), 2);
+    press(&mut picker, KeyCode::Down, &chats, &layout);
     assert_eq!(selected_item(&picker), 0);
+    press(&mut picker, KeyCode::Up, &chats, &layout);
+    assert_eq!(selected_item(&picker), 2);
     press(&mut picker, KeyCode::Up, &chats, &layout);
     assert_eq!(selected_item(&picker), 1);
     assert_eq!(picker.selected, selected_chat);

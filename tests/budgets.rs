@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use claude_launcher::chats::load_chats;
 use claude_launcher::features::intro::intro_frame;
+use claude_launcher::features::picker::folders::FolderList;
 use claude_launcher::scene::{ImageSet, Scene};
 use claude_launcher::search::{Searcher, parse_query};
 use claude_launcher::skin::builtin_skin;
@@ -130,6 +131,29 @@ fn measure_slowest_search(claude_dir: &Path) -> Duration {
         let hits = searcher.search(&chats, &query);
         slowest = slowest.max(started.elapsed());
         assert!(hits.len() <= chats.len());
+    }
+    slowest
+}
+
+fn measure_slowest_folder_refresh(claude_dir: &Path) -> Duration {
+    let chats = load_chats(claude_dir, 50);
+    let home = claude_dir.parent().unwrap_or(claude_dir);
+    let typed = [
+        "",
+        "pro",
+        "project-3",
+        "~",
+        "~/",
+        "~/.claude",
+        "~/.claude/pro",
+        "/work/pro",
+    ];
+    let mut folders = FolderList::new();
+    let mut slowest = Duration::ZERO;
+    for index in 0..20 {
+        let started = Instant::now();
+        folders.refresh(&chats, typed[index % typed.len()], home);
+        slowest = slowest.max(started.elapsed());
     }
     slowest
 }
@@ -333,6 +357,7 @@ fn budgets_are_met() {
         }
     };
     let slowest = measure_slowest_search(&search_dir);
+    let slowest_folders = measure_slowest_folder_refresh(&search_dir);
     let peak_mb = launch.peak_kb as f64 / 1024.0;
 
     let own_first_frame = launch.own_first_frame.unwrap_or(Duration::from_secs(999));
@@ -373,6 +398,7 @@ fn budgets_are_met() {
             is_asserted: true,
         },
         row_for_duration("slowest of 20 searches", slowest, "n/a (fzf)", 5),
+        row_for_duration("slowest of 20 folder refreshes", slowest_folders, "n/a", 5),
     ];
     print_table(&rows);
     println!("search ran on: {history_source}");

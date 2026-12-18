@@ -11,6 +11,7 @@ use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use tempfile::TempDir;
 
 const SESSION_ID: &str = "11111111-2222-3333-4444-555555555555";
+const OLDER_SESSION_ID: &str = "66666666-7777-8888-9999-000000000000";
 const RUN_TIMEOUT: Duration = Duration::from_secs(20);
 
 type Steps<'a> = &'a [(f32, &'a [u8])];
@@ -43,30 +44,40 @@ impl Fixture {
         self.root.join("proj")
     }
 
+    fn older_project(&self) -> PathBuf {
+        self.root.join("older proj")
+    }
+
     fn result_path(&self) -> PathBuf {
         self.root.join("result")
     }
 
     fn write_chat(&self) {
         let claude = self.home().join(".claude");
-        fs::create_dir_all(self.project()).unwrap();
+        fs::create_dir_all(self.project().join("inner")).unwrap();
+        fs::create_dir_all(self.older_project()).unwrap();
         fs::create_dir_all(claude.join("projects/proj")).unwrap();
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis() as u64;
         let prompts = ["fix the login bug", "add tests for it"];
-        let history: String = prompts
+        let chats = [
+            (OLDER_SESSION_ID, self.older_project(), 120_000),
+            (SESSION_ID, self.project(), 60_000),
+        ];
+        let history: String = chats
             .iter()
-            .enumerate()
-            .map(|(index, prompt)| {
-                let entry = serde_json::json!({
-                    "display": prompt,
-                    "project": self.project().to_str().unwrap(),
-                    "timestamp": now - 60000 + index as u64,
-                    "sessionId": SESSION_ID,
-                });
-                format!("{entry}\n")
+            .flat_map(|(session, project, age)| {
+                prompts.iter().enumerate().map(move |(index, prompt)| {
+                    let entry = serde_json::json!({
+                        "display": prompt,
+                        "project": project.to_str().unwrap(),
+                        "timestamp": now - age + index as u64,
+                        "sessionId": session,
+                    });
+                    format!("{entry}\n")
+                })
             })
             .collect();
         fs::write(claude.join("history.jsonl"), history).unwrap();
@@ -74,6 +85,13 @@ impl Fixture {
         fs::write(
             claude.join(format!("projects/proj/{SESSION_ID}.jsonl")),
             format!("{transcript}\n"),
+        )
+        .unwrap();
+        fs::create_dir_all(claude.join("projects/older")).unwrap();
+        let older = serde_json::json!({"customTitle": "Older Chat"});
+        fs::write(
+            claude.join(format!("projects/older/{OLDER_SESSION_ID}.jsonl")),
+            format!("{older}\n"),
         )
         .unwrap();
     }
@@ -365,6 +383,36 @@ fn at_sign_autocomplete_adds_prompt_scope() {
         &[],
     );
     assert!(strip_escapes(&text).contains("prompt search enabled"));
+}
+
+#[test]
+fn ctrl_n_enter_starts_new_chat_in_highlighted_folder() {
+    let fixture = Fixture::new();
+    let (_, result) = fixture.run(
+        &[(3.0, KEY_X), (2.0, b"\x1b[B"), (0.5, b"\x0e"), (0.5, ENTER)],
+        &[],
+    );
+    let expected = format!("args= pwd={}", fixture.older_project().display());
+    assert_eq!(result, Some(expected));
+}
+
+#[test]
+fn at_folder_tab_walks_into_a_folder() {
+    let fixture = Fixture::new();
+    let (text, result) = fixture.run(
+        &[
+            (3.0, KEY_X),
+            (1.0, b"@fo"),
+            (0.5, b"\t"),
+            (0.5, b"\t"),
+            (0.5, b"\x1b[B"),
+            (0.5, ENTER),
+        ],
+        &[],
+    );
+    assert!(strip_escapes(&text).contains("FOLDERS"));
+    let expected = format!("args= pwd={}/inner", fixture.project().display());
+    assert_eq!(result, Some(expected));
 }
 
 #[test]

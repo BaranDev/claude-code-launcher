@@ -1,4 +1,7 @@
 mod complete;
+mod folder_rows;
+mod folder_view;
+pub mod folders;
 mod header;
 mod layout;
 mod render;
@@ -21,6 +24,7 @@ use crate::term::{Caps, ColorMode, Painter};
 pub use crate::ui::Rect;
 pub use complete::Suggestions;
 use complete::{accept_suggestion, find_byte_at, find_popup_area, find_suggestions};
+use folders::FolderList;
 pub use header::header_lines;
 use layout::find_first_visible_row;
 
@@ -29,6 +33,7 @@ pub use layout::{Layout, Mode, layout_for};
 pub use render::render_picker;
 
 const NAME_TOKEN: &str = "@name ";
+const FOLDER_TOKEN: &str = "@folder ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -56,6 +61,9 @@ pub struct Picker {
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
     pub suggestions: Option<Suggestions>,
+    pub folders: FolderList,
+    pub is_folder_view: bool,
+    home: PathBuf,
     dismissed: Option<(usize, usize)>,
     searcher: Searcher,
 }
@@ -104,13 +112,21 @@ impl Picker {
             last_click: None,
             has_animations: true,
             suggestions: None,
+            folders: FolderList::new(),
+            is_folder_view: false,
+            home: PathBuf::new(),
             dismissed: None,
             searcher: Searcher::new(),
         }
     }
 
     pub fn update_hits(&mut self, chats: &[Chat]) {
-        self.hits = self.searcher.search(chats, &parse_query(&self.query));
+        let query = parse_query(&self.query);
+        self.is_folder_view = query.folders;
+        self.hits = match query.folders {
+            true => self.search_folders(chats),
+            false => self.searcher.search(chats, &query),
+        };
         self.selected = 0;
         self.scroll = 0;
         self.refresh_suggestions();
@@ -135,6 +151,7 @@ impl Picker {
     }
 
     pub fn handle(&mut self, input: Input, chats: &[Chat], layout: &Layout, home: &Path) -> Action {
+        home.clone_into(&mut self.home);
         let action = match input {
             Input::Key(key) => {
                 let is_popup_open = self.is_popup_visible(layout);
@@ -163,7 +180,7 @@ impl Picker {
         is_popup_open: bool,
     ) -> Action {
         if is_control_shortcut(&key) {
-            return self.handle_shortcut(key.code);
+            return self.handle_shortcut(key.code, chats);
         }
         if is_popup_open && let Some(action) = self.handle_popup_key(key.code, chats) {
             return action;
@@ -179,7 +196,8 @@ impl Picker {
             KeyCode::Up => self.move_selection(-1),
             KeyCode::Down => self.move_selection(1),
             KeyCode::Enter => self.choose_selected(chats, home),
-            KeyCode::Esc => Action::Done(Outcome::Leave),
+            KeyCode::Tab => self.open_selected_folder(chats),
+            KeyCode::Esc => self.go_back(chats),
             KeyCode::F(1) => Action::OpenStatus,
             _ => Action::None,
         }
@@ -222,13 +240,14 @@ impl Picker {
         Action::Redraw
     }
 
-    fn handle_shortcut(&mut self, code: KeyCode) -> Action {
+    fn handle_shortcut(&mut self, code: KeyCode, chats: &[Chat]) -> Action {
         let KeyCode::Char(letter) = code else {
             return Action::None;
         };
         match letter.to_ascii_lowercase() {
             'c' => Action::Done(Outcome::Leave),
             'o' => Action::OpenStatus,
+            'n' => self.toggle_folder_view(chats),
             'a' => {
                 self.has_animations = !self.has_animations;
                 Action::Redraw
@@ -291,6 +310,9 @@ impl Picker {
     }
 
     fn choose_selected(&mut self, chats: &[Chat], home: &Path) -> Action {
+        if self.is_folder_view {
+            return self.choose_folder(home);
+        }
         match self.hits.get(self.selected) {
             Some(hit) => self.resume_chat(hit.index, chats),
             None => self.start_new_chat(home),
@@ -382,7 +404,7 @@ impl Picker {
     }
 }
 
-fn expand_home(typed: &str, home: &Path) -> PathBuf {
+pub(super) fn expand_home(typed: &str, home: &Path) -> PathBuf {
     if typed == "~" {
         return home.to_path_buf();
     }
@@ -435,7 +457,8 @@ pub fn run_picker(
     let has_chats = !chats.is_empty();
     let mut picker = Picker::new();
     picker.has_animations = *animations;
-    picker.update_hits(chats);
+    home.clone_into(&mut picker.home);
+    picker.open(chats);
     let mut size = (0, 0);
     let mut header = Vec::new();
     let mut needs_draw = true;
@@ -487,5 +510,7 @@ pub fn run_picker(
     }
 }
 
+#[cfg(test)]
+mod folder_tests;
 #[cfg(test)]
 mod tests;

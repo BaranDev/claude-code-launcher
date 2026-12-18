@@ -9,6 +9,7 @@ use crate::ui::{BoxStyle, Line, Rect, Screen};
 
 use super::Picker;
 use super::complete::find_popup_area;
+use super::folder_rows::{build_folder_line, draw_folder_details};
 use super::layout::{Layout, Mode, find_first_visible_row};
 
 struct View<'a> {
@@ -86,9 +87,10 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
     if let Some(rect) = layout.header {
         draw_header_box(screen, view, rect, header);
     }
-    let (search_label, list_label) = match view.has_chats() {
-        true => (" SEARCH ", " RECENT CHATS "),
-        false => (" NEW CHAT ", " NO CHATS YET "),
+    let (search_label, list_label) = match (view.query.folders, view.has_chats()) {
+        (true, _) => (" NEW CHAT ", " FOLDERS "),
+        (false, true) => (" SEARCH ", " RECENT CHATS "),
+        (false, false) => (" NEW CHAT ", " NO CHATS YET "),
     };
     let search_box = BoxStyle {
         border: colors.border_search,
@@ -155,7 +157,10 @@ fn draw_header_box(screen: &mut Screen, view: &View, rect: Rect, header: &[Strin
     }
 }
 
-fn pick_ghost_text(has_chats: bool) -> String {
+fn pick_ghost_text(has_chats: bool, is_folder_view: bool) -> String {
+    if is_folder_view {
+        return "pick a folder below, or type a path".to_string();
+    }
     if has_chats {
         return "search chats, or type a folder for a new one".to_string();
     }
@@ -203,7 +208,7 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
     let mut line = Line::new(view.painter, width);
     let info = format!("{}/{}", view.picker.hits.len(), view.chats.len());
     let info_room = text::width(&info) + 2;
-    let has_info = view.has_chats() && width >= info_room + 3 + 4;
+    let has_info = view.has_chats() && !view.query.folders && width >= info_room + 3 + 4;
     let area = match has_info {
         true => width - info_room,
         false => width,
@@ -233,7 +238,7 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
         area.saturating_sub(line.count_used_cells()),
     );
     if view.query.text.is_empty() {
-        let ghost = pick_ghost_text(view.has_chats());
+        let ghost = pick_ghost_text(view.has_chats(), view.query.folders);
         line.push_within(
             &view.fg(colors.ghost),
             &ghost,
@@ -290,7 +295,7 @@ fn draw_scope_line(screen: &mut Screen, view: &View, rect: Rect, indent: usize) 
     screen.put_line(rect.x, rect.y, line);
 }
 
-fn pick_age_color(colors: &Colors, now_ms: i64, ts_ms: i64) -> Rgb {
+pub(super) fn pick_age_color(colors: &Colors, now_ms: i64, ts_ms: i64) -> Rgb {
     match (now_ms - ts_ms) / 1000 {
         ..3600 => colors.age[0],
         3600..86400 => colors.age[1],
@@ -414,7 +419,7 @@ fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
         .unwrap_or(0)
         .min(16);
     let row_w = area.w - 1;
-    let has_name_query = view.query.names && !view.query.text.is_empty();
+    let has_name_query = view.query.names && !view.query.folders && !view.query.text.is_empty();
     let mut letter_finder = has_name_query.then(Searcher::new);
     for row in 0..area.h {
         let index = first + row;
@@ -423,6 +428,14 @@ fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
             .get(index)
             .and_then(|hit| view.chats.get(hit.index).map(|chat| (hit.via, chat)));
         let line = match found {
+            _ if view.query.folders => build_folder_line(
+                view.picker,
+                view.colors,
+                view.painter,
+                view.now_ms,
+                index,
+                row_w,
+            ),
             Some((via, chat)) => {
                 let letters = find_row_letters(&mut letter_finder, via, chat, &view.query);
                 let is_selected = index == picker.selected;
@@ -440,6 +453,17 @@ fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
 }
 
 fn draw_details(screen: &mut Screen, view: &View, area: Rect) {
+    if view.query.folders {
+        return draw_folder_details(
+            screen,
+            view.picker,
+            view.chats,
+            view.skin,
+            view.painter,
+            view.now_ms,
+            area,
+        );
+    }
     let Some(hit) = view.picker.hits.get(view.picker.selected) else {
         return;
     };
@@ -503,10 +527,20 @@ fn list_hints(has_chats: bool, has_animations: bool) -> Vec<Hint> {
         make_hint("↑↓ wheel", "move", 1),
         make_hint("enter / double-click", "resume", 6),
         make_hint("type", "filter", 0),
-        make_hint("folder + enter", "new chat", 3),
+        make_hint("ctrl+n", "new chat", 3),
         make_hint("ctrl-a", animations, 2),
         make_hint("F1", "status", 4),
         make_hint("esc", "shell", 5),
+    ]
+}
+
+fn folder_hints() -> Vec<Hint> {
+    vec![
+        make_hint("↑↓ wheel", "move", 0),
+        make_hint("enter", "new chat here", 4),
+        make_hint("tab", "open folder", 3),
+        make_hint("esc", "back", 2),
+        make_hint("type", "filter", 1),
     ]
 }
 
@@ -519,7 +553,10 @@ fn measure_hints(hints: &[Hint]) -> usize {
 }
 
 fn build_footer_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
-    let mut hints = list_hints(view.has_chats(), view.picker.has_animations);
+    let mut hints = match view.query.folders {
+        true => folder_hints(),
+        false => list_hints(view.has_chats(), view.picker.has_animations),
+    };
     while !hints.is_empty() && measure_hints(&hints) + 1 > width {
         let lowest = hints
             .iter()

@@ -27,6 +27,17 @@ fn token_position_does_not_matter() {
 }
 
 #[test]
+fn folder_token_sets_folders_and_keeps_other_flags_parsed() {
+    let q = parse_query("@folder @prompt @name code");
+    assert!(q.folders && q.prompts && q.names);
+    assert_eq!(q.text, "code");
+    assert!(!q.enables(ScopeKind::Name) && !q.enables(ScopeKind::Prompt));
+    assert!(q.enables(ScopeKind::Folder));
+    assert_eq!(scope_line(&q), "folder search enabled");
+    assert!(!parse_query("@name x").folders);
+}
+
+#[test]
 fn no_token_means_name_search() {
     let q = parse_query("vee");
     assert!(q.names && !q.prompts);

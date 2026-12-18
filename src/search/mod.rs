@@ -15,6 +15,7 @@ pub struct Query {
     pub text: String,
     pub names: bool,
     pub prompts: bool,
+    pub folders: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,11 +39,13 @@ pub struct Searcher {
 pub fn parse_query(q: &str) -> Query {
     let mut has_name_token = false;
     let mut has_prompt_token = false;
+    let mut has_folder_token = false;
     let mut kept: Vec<&str> = Vec::new();
     for word in q.split_whitespace() {
         match find_scope(word).map(|scope| scope.kind) {
             Some(ScopeKind::Name) => has_name_token = true,
             Some(ScopeKind::Prompt) => has_prompt_token = true,
+            Some(ScopeKind::Folder) => has_folder_token = true,
             None => kept.push(word),
         }
     }
@@ -53,14 +56,16 @@ pub fn parse_query(q: &str) -> Query {
         text,
         names: has_name_token || !has_prompt_token,
         prompts: has_prompt_token,
+        folders: has_folder_token,
     }
 }
 
 impl Query {
     pub fn enables(&self, kind: ScopeKind) -> bool {
         match kind {
-            ScopeKind::Name => self.names,
-            ScopeKind::Prompt => self.prompts,
+            ScopeKind::Folder => self.folders,
+            ScopeKind::Name => self.names && !self.folders,
+            ScopeKind::Prompt => self.prompts && !self.folders,
         }
     }
 }

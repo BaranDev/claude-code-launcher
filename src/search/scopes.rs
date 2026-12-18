@@ -2,6 +2,7 @@
 pub enum ScopeKind {
     Name,
     Prompt,
+    Folder,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,7 +13,7 @@ pub struct Scope {
     pub hint: &'static str,
 }
 
-pub const SCOPES: [Scope; 2] = [
+pub const SCOPES: [Scope; 3] = [
     Scope {
         kind: ScopeKind::Name,
         token: "@name",
@@ -24,6 +25,12 @@ pub const SCOPES: [Scope; 2] = [
         token: "@prompt",
         label: "prompt search",
         hint: "match words in your prompts",
+    },
+    Scope {
+        kind: ScopeKind::Folder,
+        token: "@folder",
+        label: "folder search",
+        hint: "start a new chat in a folder",
     },
 ];
 
@@ -52,5 +59,15 @@ mod tests {
         assert!(find_scope("@pro").is_none());
         assert!(find_scope("name").is_none());
         assert!(find_scope("").is_none());
+    }
+
+    #[test]
+    fn folder_scope_is_found_and_offered() {
+        let scope = find_scope("@Folder").unwrap();
+        assert_eq!(scope.kind, ScopeKind::Folder);
+        assert_eq!(scope.label, "folder search");
+        assert_eq!(scope.hint, "start a new chat in a folder");
+        assert_eq!(SCOPES.len(), 3);
+        assert!(SCOPES.iter().any(|item| item.kind == ScopeKind::Folder));
     }
 }
