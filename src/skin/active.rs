@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use toml::Table;
 
@@ -13,7 +13,12 @@ fn make_issue(path: &str, message: String) -> SkinIssue {
 }
 
 fn is_unsafe_name(name: &str) -> bool {
-    name.is_empty() || name.contains(['/', '\\']) || name.contains("..")
+    let mut parts = Path::new(name).components();
+    let is_single_name = matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    );
+    !is_single_name || name.contains(['/', '\\', ':']) || name.contains("..")
 }
 
 fn load_skin_file(folder: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
@@ -101,7 +106,7 @@ mod tests {
     fn rejects_names_that_leave_the_skins_folder() {
         let launcher = tempfile::tempdir().unwrap();
         write_skin(launcher.path(), "ok", "name = \"Ok\"");
-        for name in ["..", "../ok", "a/b", "a\\b", "", "x..y"] {
+        for name in ["..", "../ok", "a/b", "a\\b", "", "x..y", "C:x", "C:", ":x"] {
             let (skin, issues) = load_skin(name, launcher.path());
             assert_eq!(skin, builtin_skin(), "{name}");
             assert_eq!(issues.len(), 1, "{name}");

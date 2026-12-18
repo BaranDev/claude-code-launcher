@@ -7,7 +7,7 @@ use crate::color::{Rgb, mix, ramp};
 use crate::skin::{Anchor, ImageLayer, Layer, Skin, Sprite};
 
 pub use crate::skin::ImageSet;
-pub use font::title_width;
+pub use font::{has_glyph, title_width};
 use layers::{Pen, Stage};
 pub use logo::{draw_logo, logo_cells};
 

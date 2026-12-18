@@ -9,10 +9,9 @@ use super::{
     SkinIssue, Sprite, Tint, builtin_skin, resolve_skin_path, try_load_skin,
 };
 use crate::color::Rgb;
-use crate::scene::logo_cells;
+use crate::scene::{has_glyph, logo_cells};
 use crate::term::{ColorMode, Painter};
 
-const MAX_SCANNED_FOLDERS: usize = 200;
 const MAX_NAME_LENGTH: usize = 40;
 const SCREEN_COLUMNS: usize = 200;
 const SCREEN_PIXEL_ROWS: usize = 100;
@@ -48,11 +47,11 @@ fn find_skin_folder_names(launcher_dir: &Path) -> Vec<String> {
     };
     let mut names: Vec<String> = listing
         .flatten()
-        .take(MAX_SCANNED_FOLDERS)
         .filter(|found| found.path().join("skin.toml").is_file())
         .filter_map(|found| found.file_name().into_string().ok())
         .collect();
     names.sort();
+    names.truncate(200);
     names
 }
 
@@ -78,7 +77,30 @@ pub fn list_skins(launcher_dir: &Path) -> Vec<SkinEntry> {
 
 fn is_valid_new_name(name: &str) -> bool {
     let is_allowed = |glyph: char| glyph.is_ascii_alphanumeric() || glyph == '-' || glyph == '_';
-    (1..=MAX_NAME_LENGTH).contains(&name.chars().count()) && name.chars().all(is_allowed)
+    (1..=MAX_NAME_LENGTH).contains(&name.chars().count())
+        && name.chars().all(is_allowed)
+        && !is_device_name(name)
+}
+
+fn is_device_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let numbered = |prefix: &str| {
+        lower
+            .strip_prefix(prefix)
+            .is_some_and(|rest| matches!(rest.as_bytes(), [b'1'..=b'9']))
+    };
+    matches!(lower.as_str(), "con" | "nul" | "aux" | "prn") || numbered("com") || numbered("lpt")
+}
+
+fn create_skin_folder(folder: &Path, files: &[(&str, &[u8])]) -> io::Result<()> {
+    fs::create_dir(folder)?;
+    let written = files
+        .iter()
+        .try_for_each(|(name, bytes)| fs::write(folder.join(name), bytes));
+    if written.is_err() {
+        let _ = fs::remove_dir_all(folder);
+    }
+    written
 }
 
 pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
@@ -94,9 +116,11 @@ pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
     }
     let unwritable = |error: io::Error| format!("could not create {}: {error}", folder.display());
     fs::create_dir_all(&skins_dir).map_err(unwritable)?;
-    fs::create_dir(&folder).map_err(unwritable)?;
-    fs::write(folder.join("skin.toml"), BUILTIN_SKIN_TOML).map_err(unwritable)?;
-    fs::write(folder.join("logo.png"), BUILTIN_LOGO_PNG).map_err(unwritable)?;
+    let files: [(&str, &[u8]); 2] = [
+        ("skin.toml", BUILTIN_SKIN_TOML.as_bytes()),
+        ("logo.png", BUILTIN_LOGO_PNG),
+    ];
+    create_skin_folder(&folder, &files).map_err(unwritable)?;
     Ok(folder)
 }
 
@@ -186,9 +210,18 @@ fn describe_image(image: &CheckedImage) -> String {
             pluralize(count_colors(sprite), "color"),
         ),
         Err(message) => format!(
-            "{} ({}): {message} It will be skipped.",
-            image.label, image.file
+            "{} ({}): {message} {}",
+            image.label,
+            image.file,
+            describe_fallback(image)
         ),
+    }
+}
+
+fn describe_fallback(image: &CheckedImage) -> &'static str {
+    match image.label == "logo" {
+        true => "The built-in logo is used instead.",
+        false => "It will be skipped.",
     }
 }
 
@@ -213,6 +246,25 @@ fn warn_about_size(image: &CheckedImage) -> Option<String> {
         )),
         _ => None,
     }
+}
+
+fn warn_about_title(skin: &Skin) -> Option<String> {
+    let mut missing: Vec<char> = skin
+        .text
+        .title
+        .chars()
+        .filter(|glyph| !has_glyph(*glyph))
+        .collect();
+    missing.sort();
+    missing.dedup();
+    if missing.is_empty() {
+        return None;
+    }
+    let listed: Vec<String> = missing.iter().map(|glyph| format!("`{glyph}`")).collect();
+    Some(format!(
+        "The title has characters the 5x7 font does not have, so they draw as blanks: {}. Use letters, digits, space or . , ! ? - : '",
+        listed.join(" ")
+    ))
 }
 
 fn shrink_for_preview(sprite: &Sprite, columns: usize) -> Sprite {
@@ -288,6 +340,7 @@ fn write_report(
     write_previews(skin, &images, out)?;
     let mut notes: Vec<String> = issues.iter().map(ToString::to_string).collect();
     notes.extend(images.iter().filter_map(warn_about_size));
+    notes.extend(warn_about_title(skin));
     match notes.is_empty() {
         true => writeln!(out, "\nNo problems found.")?,
         false => writeln!(out, "\nThings to fix:")?,
@@ -477,5 +530,67 @@ mod tests {
             write_skin(launcher.path(), &format!("s{index:03}"), "");
         }
         assert_eq!(list_skins(launcher.path()).len(), 201);
+    }
+
+    #[test]
+    fn check_warns_about_title_characters_without_a_glyph() {
+        let launcher = tempfile::tempdir().unwrap();
+        write_skin(launcher.path(), "odd", "[text]\ntitle = \"Hi @ there #\"");
+        let (code, text) = run_check("odd", launcher.path());
+        assert_eq!(code, 0);
+        assert!(text.contains("draw as blanks"), "{text}");
+        assert!(text.contains('@') && text.contains('#'), "{text}");
+        let (_, clean) = run_check("synthwave", launcher.path());
+        assert!(!clean.contains("draw as blanks"), "{clean}");
+    }
+
+    #[test]
+    fn check_says_a_bad_logo_falls_back_to_the_builtin_logo() {
+        let launcher = tempfile::tempdir().unwrap();
+        write_skin(launcher.path(), "nologo", "[logo]\nfile = \"gone.png\"");
+        let (code, text) = run_check("nologo", launcher.path());
+        assert_eq!(code, 0);
+        assert!(text.contains("built-in logo"), "{text}");
+        assert!(!text.contains("will be skipped"), "{text}");
+    }
+
+    #[test]
+    fn new_skin_refuses_windows_device_names() {
+        let launcher = tempfile::tempdir().unwrap();
+        for name in ["con", "NUL", "Aux", "prn", "com1", "COM9", "lpt1", "Lpt9"] {
+            assert!(new_skin(name, launcher.path()).is_err(), "{name}");
+        }
+        assert!(new_skin("com10", launcher.path()).is_ok());
+        assert!(new_skin("console", launcher.path()).is_ok());
+    }
+
+    #[test]
+    fn failed_skin_creation_removes_the_half_written_folder() {
+        let launcher = tempfile::tempdir().unwrap();
+        let folder = launcher.path().join("skins").join("half");
+        let files: [(&str, &[u8]); 2] = [("skin.toml", b"name = \"x\""), ("missing/logo.png", b"")];
+        assert!(create_skin_folder(&folder, &files).is_err());
+        assert!(!folder.exists());
+    }
+
+    #[test]
+    fn list_filters_before_it_truncates() {
+        let launcher = tempfile::tempdir().unwrap();
+        for index in 0..5 {
+            fs::create_dir_all(
+                launcher
+                    .path()
+                    .join("skins")
+                    .join(format!("a-stray{index}")),
+            )
+            .unwrap();
+        }
+        for index in 0..205 {
+            write_skin(launcher.path(), &format!("s{index:03}"), "");
+        }
+        let entries = list_skins(launcher.path());
+        assert_eq!(entries.len(), 201);
+        assert_eq!(entries[1].name, "s000");
+        assert_eq!(entries[200].name, "s199");
     }
 }

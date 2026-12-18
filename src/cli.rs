@@ -3,12 +3,6 @@ use std::io::{self, Write};
 use crate::app::{find_launcher_dir, read_active_skin_name};
 use crate::skin::{check_skin, new_skin};
 
-const USAGE: &str = "usage:
-  claude-launcher                    open the launcher
-  claude-launcher --version          print the version
-  claude-launcher skin check [name]  check a skin (default: the active skin)
-  claude-launcher skin new <name>    create a skin to edit";
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
     Launch,
@@ -74,7 +68,13 @@ pub fn run_command(command: Command) -> i32 {
         Command::CheckSkin(name) => run_skin_check(name),
         Command::NewSkin(name) => run_skin_new(&name),
         Command::Usage => {
-            eprintln!("{USAGE}");
+            eprintln!(
+                "usage:
+  claude-launcher                    open the launcher
+  claude-launcher --version          print the version
+  claude-launcher skin check [name]  check a skin (default: the active skin)
+  claude-launcher skin new <name>    create a skin to edit"
+            );
             2
         }
     }

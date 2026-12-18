@@ -136,6 +136,10 @@ pub fn glyph(ch: char) -> [&'static str; 7] {
     }
 }
 
+pub fn has_glyph(ch: char) -> bool {
+    ch == ' ' || glyph(ch) != ["....."; 7]
+}
+
 pub fn title_width(text: &str, scale: usize) -> usize {
     let letters = text.chars().count();
     (letters * GLYPH_PITCH).saturating_sub(GLYPH_PITCH - GLYPH_WIDTH) * scale
