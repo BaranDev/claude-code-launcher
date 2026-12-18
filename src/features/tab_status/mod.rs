@@ -48,6 +48,7 @@ fn build_hooks_json(command: &str) -> Value {
         ("UserPromptSubmit", None),
         ("PostToolUse", Some("*")),
         ("Stop", None),
+        ("Interrupt", None),
         ("StopFailure", None),
         ("PermissionRequest", Some("*")),
         ("PreToolUse", Some("AskUserQuestion")),
@@ -168,6 +169,7 @@ mod tests {
         assert_eq!(
             events,
             [
+                "Interrupt",
                 "PermissionRequest",
                 "PostToolUse",
                 "PreToolUse",

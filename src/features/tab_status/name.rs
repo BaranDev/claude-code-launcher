@@ -38,7 +38,7 @@ fn cut_to_cells(text: &str) -> String {
     format!("{}…", head[..end].trim_end())
 }
 
-fn shorten_name(text: &str) -> Option<String> {
+pub fn shorten_name(text: &str) -> Option<String> {
     let line = text.lines().find(|line| !line.trim().is_empty())?;
     let collapsed = line.split_whitespace().collect::<Vec<_>>().join(" ");
     Some(cut_to_cells(&collapsed))

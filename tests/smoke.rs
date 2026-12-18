@@ -589,6 +589,7 @@ fn sh_wrapper_passes_settings_and_env_when_hooks_file_exists() {
     assert_eq!(result, Some(expected));
     let env_result = fs::read_to_string(fixture.env_result_path()).unwrap();
     assert_eq!(env_result.trim(), "title_off=1");
+    assert!(text.contains("\x1b]9;4;0;0\x07\x1b]2;Demo Chat\x07"));
     assert!(text.contains("\x1b]9;4;0;0\x07\x1b]2;\x07"));
 }
 

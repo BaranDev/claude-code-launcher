@@ -5,17 +5,20 @@ use std::time::Duration;
 
 use crossterm::event;
 
+use crate::chats::find_leaf;
 use crate::chats::{Chat, load_chats};
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
+use crate::features::tab_status::hook::{TabState, build_sequence};
+use crate::features::tab_status::name::shorten_name;
 use crate::features::tab_status::refresh_hooks_file;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::detect_caps;
-use crate::term::session::Session;
+use crate::term::session::{Session, write_to_console};
 
 struct Folders {
     claude: PathBuf,
@@ -92,6 +95,18 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
     }
 }
 
+fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
+    let raw = match outcome {
+        Outcome::Resume { id, dir } => chats
+            .iter()
+            .find(|chat| &chat.id == id)
+            .map_or_else(|| find_leaf(dir), |chat| chat.title.clone()),
+        Outcome::NewChat { dir } => find_leaf(dir),
+        Outcome::SwitchSkin(_) | Outcome::Leave => return None,
+    };
+    shorten_name(&raw)
+}
+
 fn play_intro_when_enabled(
     session: &mut Session,
     skin: &Skin,
@@ -155,7 +170,7 @@ fn run_session(
     mut session: Session,
     settings: &mut Settings,
     folders: &Folders,
-) -> (Outcome, Option<String>) {
+) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
@@ -180,7 +195,8 @@ fn run_session(
         play_outro(&mut session, label, &title, &end.skin, &end.images);
     }
     drain_pending_input();
-    (end.outcome, end.warning)
+    let tab_name = find_tab_name(&end.outcome, &chats);
+    (end.outcome, end.warning, tab_name)
 }
 
 fn save_chosen_skin(settings: &mut Settings, skin: &str, launcher_dir: &Path) -> Option<String> {
@@ -210,13 +226,16 @@ pub fn run() -> Outcome {
     };
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
-    let (outcome, save_warning) = match Session::open(caps) {
+    let (outcome, save_warning, tab_name) = match Session::open(caps) {
         Ok(session) => run_session(session, &mut settings, &folders),
         Err(error) => {
             eprintln!("claude-launcher: no terminal available ({error})");
-            (Outcome::Leave, None)
+            (Outcome::Leave, None, None)
         }
     };
+    if let Some(name) = tab_name.filter(|_| settings.tab_status) {
+        write_to_console(build_sequence(&TabState::Quiet, &name).as_bytes());
+    }
     let hooks_warning = refresh_hooks_file(&folders.launcher, settings.tab_status);
     let warnings = migration_warning
         .into_iter()
@@ -260,6 +279,21 @@ mod tests {
             describe_outro(&outcome, &chats),
             Some(("resuming", "second".to_string()))
         );
+    }
+
+    #[test]
+    fn tab_name_is_the_chat_title_or_the_folder_leaf() {
+        let resume = Outcome::Resume {
+            dir: "/x".into(),
+            id: "b".into(),
+        };
+        let chats = [chat("b", "second\nline")];
+        assert_eq!(find_tab_name(&resume, &chats), Some("second".to_string()));
+        let new_chat = Outcome::NewChat {
+            dir: "/work/demo".into(),
+        };
+        assert_eq!(find_tab_name(&new_chat, &[]), Some("demo".to_string()));
+        assert_eq!(find_tab_name(&Outcome::Leave, &[]), None);
     }
 
     #[test]

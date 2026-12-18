@@ -91,6 +91,13 @@ fn open_console_device() -> io::Result<File> {
     OpenOptions::new().write(true).open(path)
 }
 
+pub fn write_to_console(bytes: &[u8]) {
+    let Ok(mut device) = open_console_device() else {
+        return;
+    };
+    let _ = device.write_all(bytes);
+}
+
 fn restore_device() {
     let Ok(device) = open_console_device() else {
         return;
