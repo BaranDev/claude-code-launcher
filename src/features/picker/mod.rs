@@ -20,7 +20,7 @@ use crate::term::{Caps, ColorMode, Painter};
 
 pub use crate::ui::Rect;
 pub use complete::Suggestions;
-use complete::{accept_suggestion, find_popup_area, find_suggestions};
+use complete::{accept_suggestion, find_byte_at, find_popup_area, find_suggestions};
 pub use header::header_lines;
 use layout::find_first_visible_row;
 
@@ -237,15 +237,8 @@ impl Picker {
         }
     }
 
-    fn find_byte_at(&self, char_index: usize) -> usize {
-        self.query
-            .char_indices()
-            .nth(char_index)
-            .map_or(self.query.len(), |(byte, _)| byte)
-    }
-
     fn insert_char(&mut self, letter: char, chats: &[Chat]) -> Action {
-        let at = self.find_byte_at(self.cursor);
+        let at = find_byte_at(&self.query, self.cursor);
         self.query.insert(at, letter);
         self.cursor += 1;
         self.change_query(chats)
@@ -260,7 +253,7 @@ impl Picker {
     }
 
     fn delete_at_cursor(&mut self, chats: &[Chat]) -> Action {
-        let at = self.find_byte_at(self.cursor);
+        let at = find_byte_at(&self.query, self.cursor);
         if at >= self.query.len() {
             return Action::None;
         }

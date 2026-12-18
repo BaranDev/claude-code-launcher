@@ -3,8 +3,6 @@ use crate::search::scopes::{SCOPES, Scope, find_scope};
 use crate::text;
 use crate::ui::Rect;
 
-const SEARCH_TEXT_OFFSET: usize = 3;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Suggestions {
     pub start: usize,
@@ -13,7 +11,7 @@ pub struct Suggestions {
     pub selected: usize,
 }
 
-fn find_byte_at(query: &str, char_index: usize) -> usize {
+pub(super) fn find_byte_at(query: &str, char_index: usize) -> usize {
     query
         .char_indices()
         .nth(char_index)
@@ -63,21 +61,20 @@ pub fn find_suggestions(query: &str, cursor: usize) -> Option<Suggestions> {
 }
 
 impl Suggestions {
-    pub fn token_width(&self) -> usize {
+    fn find_widest(&self, pick_text: fn(&Scope) -> &'static str) -> usize {
         self.items
             .iter()
-            .map(|scope| text::width(scope.token))
+            .map(|scope| text::width(pick_text(scope)))
             .max()
             .unwrap_or(0)
     }
 
+    pub fn token_width(&self) -> usize {
+        self.find_widest(|scope| scope.token)
+    }
+
     fn find_popup_size(&self) -> (usize, usize) {
-        let hint_width = self
-            .items
-            .iter()
-            .map(|scope| text::width(scope.hint))
-            .max()
-            .unwrap_or(0);
+        let hint_width = self.find_widest(|scope| scope.hint);
         (self.token_width() + hint_width + 6, self.items.len() + 2)
     }
 }
@@ -96,7 +93,7 @@ pub fn find_popup_area(suggestions: &Suggestions, query: &str, layout: &Layout) 
         Mode::Framed => layout.search.inner(),
         _ => layout.search,
     };
-    let anchor = search.x + SEARCH_TEXT_OFFSET + text::width(&query[..suggestions.start]);
+    let anchor = (search.x + 3 + text::width(&query[..suggestions.start])).saturating_sub(2);
     Some(Rect {
         x: anchor.min(layout.w - width),
         y: top,

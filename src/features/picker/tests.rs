@@ -852,7 +852,7 @@ fn popup_is_left_aligned_with_the_word_and_clamped_to_the_screen() {
         .unwrap();
     let top_line = lines[hint_row - 1];
     assert_eq!(
-        text::width(&top_line[..top_line.find('╭').unwrap()]),
+        text::width(&top_line[..top_line.find('╭').unwrap()]) + 2,
         word_col
     );
 
@@ -877,7 +877,12 @@ fn popup_shows_ascii_in_a_plain_terminal() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(text.contains("@prompt  match words in your prompts"));
-    assert!(text.is_ascii() || !text.contains('╭'));
+    assert!(!text.contains('╭'));
+    let popup_row = text
+        .lines()
+        .find(|line| line.contains("@prompt  match"))
+        .unwrap();
+    assert!(popup_row.contains('|'));
 }
 
 #[test]
@@ -886,9 +891,6 @@ fn enter_resumes_when_the_popup_does_not_fit() {
     let chats = chats_in(root.path(), &["a@b"]);
     let mut picker = open_picker(&chats);
     let tiny = layout_for(19, 10, true);
-    type_text(&mut picker, "@p", &chats, &tiny);
-    picker.query = "@name ".to_string();
-    picker.cursor = 6;
     type_text(&mut picker, "@", &chats, &tiny);
     assert!(picker.suggestions.is_some());
     let action = press(&mut picker, KeyCode::Enter, &chats, &tiny);
@@ -928,4 +930,17 @@ fn renders_every_size_with_the_popup_open() {
             }
         }
     }
+}
+
+#[test]
+fn stray_fragments_hide_while_the_popup_is_open() {
+    let chats = sample_chats();
+    let (mut picker, layout) = open_popup(&chats, "@p");
+    let open = screen_text(&picker, &chats, 120, 40);
+    assert!(!open.contains("name search"));
+    assert!(!open.contains("RECENT"));
+    press(&mut picker, KeyCode::Esc, &chats, &layout);
+    let closed = screen_text(&picker, &chats, 120, 40);
+    assert!(closed.contains("name search enabled"));
+    assert!(closed.contains("RECENT CHATS"));
 }

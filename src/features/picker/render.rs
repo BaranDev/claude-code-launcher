@@ -18,6 +18,7 @@ struct View<'a> {
     skin: &'a Skin,
     painter: &'a Painter,
     query: Query,
+    popup: Option<Rect>,
     now_ms: i64,
 }
 
@@ -50,6 +51,10 @@ pub fn render_picker(
         skin,
         painter,
         query: parse_query(&p.query),
+        popup: p
+            .suggestions
+            .as_ref()
+            .and_then(|suggestions| find_popup_area(suggestions, &p.query, layout)),
         now_ms: read_now_ms(),
     };
     let mut screen = Screen::new(layout.w, layout.h);
@@ -58,7 +63,7 @@ pub fn render_picker(
         Mode::Plain => draw_plain(&mut screen, &view, layout),
         Mode::Framed => draw_framed(&mut screen, &view, layout, header),
     }
-    draw_suggestions(&mut screen, &view, layout);
+    draw_suggestions(&mut screen, &view);
     screen.into_lines()
 }
 
@@ -96,7 +101,10 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
     draw_scope_line(screen, view, layout.scope, 4);
     let list_box = BoxStyle {
         border: colors.border_list,
-        label: list_label,
+        label: match view.popup {
+            Some(_) => "",
+            None => list_label,
+        },
         label_color: colors.accent,
     };
     screen.draw_box(view.painter, layout.list, &list_box);
@@ -239,11 +247,8 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
     line
 }
 
-fn draw_suggestions(screen: &mut Screen, view: &View, layout: &Layout) {
-    let Some(suggestions) = &view.picker.suggestions else {
-        return;
-    };
-    let Some(rect) = find_popup_area(suggestions, &view.picker.query, layout) else {
+fn draw_suggestions(screen: &mut Screen, view: &View) {
+    let (Some(suggestions), Some(rect)) = (&view.picker.suggestions, view.popup) else {
         return;
     };
     let colors = view.colors;
@@ -276,7 +281,7 @@ fn draw_suggestions(screen: &mut Screen, view: &View, layout: &Layout) {
 }
 
 fn draw_scope_line(screen: &mut Screen, view: &View, rect: Rect, indent: usize) {
-    if !view.has_chats() || rect.h == 0 {
+    if !view.has_chats() || rect.h == 0 || view.popup.is_some() {
         return;
     }
     let mut line = Line::new(view.painter, rect.w);
