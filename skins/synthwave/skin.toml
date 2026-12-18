@@ -42,7 +42,9 @@ pointer = "#36F9F6"
 scrollbar = "#FF2A6D"
 # The faint example text shown in an empty search bar.
 ghost = "#5A5F8F"
-# A gradient (any number of colors, at least one) used for the logo and for rules.
+# The dark color of drop shadows: behind the title letters and behind the logo disc.
+shadow = "#0E031E"
+# A gradient (any number of colors, at least one; an empty list is ignored) used for the logo and for rules.
 # It runs from top to bottom.
 neon = ["#36F9F6", "#B967FF", "#FF2A6D"]
 # Colors of the little bar in front of each chat. They repeat per project folder,
@@ -89,6 +91,7 @@ shadow = true
 # Scene-wide settings.
 [scene]
 # Where the sky ends and the floor starts, from 0 (top) to 1 (bottom).
+# Values outside that range are pulled back into it.
 horizon = 0.62
 
 # The scene is a stack of layers drawn in order, back to front.
@@ -106,6 +109,7 @@ colors = ["#060214", "#160734", "#460E5C", "#AA1C76"]
 [[layer]]
 type = "stars"
 # How many stars. 1.0 is the default amount, 2.0 is twice as many, 0 is none.
+# Allowed 0 to 10.
 density = 1.0
 # How strongly the stars blink, from 0 (steady) to 1 (strong).
 twinkle = 0.45
@@ -116,7 +120,7 @@ parallax = 0.3
 # Shooting stars that cross the sky now and then.
 [[layer]]
 type = "meteors"
-# Seconds between meteors. Larger is rarer.
+# Seconds between meteors. Larger is rarer. Allowed 0.1 to 3600.
 every_s = 2.6
 parallax = 0.3
 
@@ -124,6 +128,7 @@ parallax = 0.3
 [[layer]]
 type = "sun"
 # Radius as a fraction of the screen width, for example 0.14 is 14 percent.
+# Allowed 0.01 to 1.
 size = 0.14
 # true cuts moving stripes into the lower half of the sun (only drawn when the sun is large enough).
 stripes = true
@@ -157,12 +162,14 @@ type = "grid"
 color = "#FF2EBE"
 # Floor colors from the horizon down to the bottom.
 floor = ["#460C60", "#120528", "#080314"]
-# How fast the grid scrolls toward you. 0 stops it.
+# How fast the grid scrolls toward you. 0 stops it. Allowed 0 to 20.
 speed = 1.6
 
 # The CLAUDE title in pixel letters. It fades in during the intro.
 [[layer]]
 type = "title"
+# Colors of the letters from top to bottom (any number, at least one).
+chrome = ["#36F9F6", "#D2FAFF", "#FFFFFF", "#FF2A6D", "#FF8B39"]
 
 # Example of a custom picture layer. Remove the leading # on each line to try it.
 # The PNG must sit in this folder and may not be larger than 2048 x 2048 pixels or 8 MB.
@@ -179,8 +186,9 @@ type = "title"
 # "fill" scales it to cover the screen, or give a number such as 2.0 for a fixed factor.
 # scale = "pixel"
 # Number of animation frames placed side by side in the PNG. 1 means a still picture.
+# Allowed 1 to 64.
 # frames = 4
-# Animation speed in frames per second.
+# Animation speed in frames per second. Allowed 1 to 60.
 # fps = 8
 # Pixels per second the picture drifts as [x, y], for moving clouds and the like.
 # scroll = [0.0, 0.0]

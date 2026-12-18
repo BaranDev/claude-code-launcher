@@ -33,6 +33,7 @@ pub struct Colors {
     pub pointer: Rgb,
     pub scrollbar: Rgb,
     pub ghost: Rgb,
+    pub shadow: Rgb,
     pub neon: Vec<Rgb>,
     pub project: Vec<Rgb>,
     pub age: [Rgb; 4],
@@ -54,6 +55,7 @@ impl Default for Colors {
             pointer: Rgb(54, 249, 246),
             scrollbar: Rgb(255, 42, 109),
             ghost: Rgb(90, 95, 143),
+            shadow: Rgb(14, 3, 30),
             neon: vec![Rgb(54, 249, 246), Rgb(185, 103, 255), Rgb(255, 42, 109)],
             project: vec![
                 Rgb(54, 249, 246),
@@ -189,7 +191,9 @@ impl TryFrom<RawScale> for Scale {
             RawScale::Name(name) => Err(format!(
                 "`{name}` is not a scale, use \"pixel\", \"fit\", \"fill\" or a number"
             )),
-            RawScale::Factor(factor) if factor > 0.0 => Ok(Scale::Factor(factor)),
+            RawScale::Factor(factor) if factor.is_finite() && factor > 0.0 => {
+                Ok(Scale::Factor(factor))
+            }
             RawScale::Factor(_) => Err("a scale number must be above 0".to_string()),
         }
     }
@@ -231,7 +235,7 @@ pub enum Layer {
         colors: Vec<Rgb>,
     },
     Stars {
-        #[serde(default = "one")]
+        #[serde(default = "default_star_density")]
         density: f32,
         #[serde(default = "star_twinkle")]
         twinkle: f32,
@@ -247,7 +251,7 @@ pub enum Layer {
     Sun {
         #[serde(default = "sun_size")]
         size: f32,
-        #[serde(default = "yes")]
+        #[serde(default = "default_enabled")]
         stripes: bool,
         #[serde(default = "sun_colors")]
         colors: Vec<Rgb>,
@@ -265,7 +269,7 @@ pub enum Layer {
     Horizon {
         #[serde(default = "horizon_color")]
         color: Rgb,
-        #[serde(default = "yes")]
+        #[serde(default = "default_enabled")]
         pulse: bool,
     },
     Grid {
@@ -276,15 +280,18 @@ pub enum Layer {
         #[serde(default = "grid_speed")]
         speed: f32,
     },
-    Title,
+    Title {
+        #[serde(default = "chrome_colors")]
+        chrome: Vec<Rgb>,
+    },
     Image(ImageLayer),
 }
 
-fn one() -> f32 {
+fn default_star_density() -> f32 {
     1.0
 }
 
-fn yes() -> bool {
+fn default_enabled() -> bool {
     true
 }
 
@@ -292,7 +299,7 @@ fn sky_parallax() -> f32 {
     0.3
 }
 
-fn sky_colors() -> Vec<Rgb> {
+pub fn sky_colors() -> Vec<Rgb> {
     vec![
         Rgb(6, 2, 20),
         Rgb(22, 7, 52),
@@ -313,7 +320,7 @@ fn sun_size() -> f32 {
     0.14
 }
 
-fn sun_colors() -> Vec<Rgb> {
+pub fn sun_colors() -> Vec<Rgb> {
     vec![
         Rgb(255, 238, 112),
         Rgb(255, 166, 64),
@@ -353,8 +360,18 @@ fn grid_color() -> Rgb {
     Rgb(255, 46, 190)
 }
 
-fn floor_colors() -> Vec<Rgb> {
+pub fn floor_colors() -> Vec<Rgb> {
     vec![Rgb(70, 12, 96), Rgb(18, 5, 40), Rgb(8, 3, 20)]
+}
+
+pub fn chrome_colors() -> Vec<Rgb> {
+    vec![
+        Rgb(54, 249, 246),
+        Rgb(210, 250, 255),
+        Rgb(255, 255, 255),
+        Rgb(255, 42, 109),
+        Rgb(255, 139, 57),
+    ]
 }
 
 fn grid_speed() -> f32 {
@@ -367,7 +384,7 @@ pub fn default_layers() -> Vec<Layer> {
             colors: sky_colors(),
         },
         Layer::Stars {
-            density: one(),
+            density: default_star_density(),
             twinkle: star_twinkle(),
             parallax: sky_parallax(),
         },
@@ -395,7 +412,9 @@ pub fn default_layers() -> Vec<Layer> {
             floor: floor_colors(),
             speed: grid_speed(),
         },
-        Layer::Title,
+        Layer::Title {
+            chrome: chrome_colors(),
+        },
     ]
 }
 
