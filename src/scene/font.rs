@@ -1,7 +1,4 @@
-const BLANK: [&str; 7] = ["....."; 7];
-
 pub const GLYPH_WIDTH: usize = 5;
-pub const GLYPH_HEIGHT: usize = 7;
 pub const GLYPH_PITCH: usize = 7;
 
 pub fn glyph(ch: char) -> [&'static str; 7] {
@@ -135,7 +132,7 @@ pub fn glyph(ch: char) -> [&'static str; 7] {
         '\'' => [
             "..#..", "..#..", ".#...", ".....", ".....", ".....", ".....",
         ],
-        _ => BLANK,
+        _ => ["....."; 7],
     }
 }
 

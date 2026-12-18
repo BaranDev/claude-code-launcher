@@ -1,4 +1,4 @@
-use super::font::{GLYPH_HEIGHT, GLYPH_PITCH, GLYPH_WIDTH, glyph, title_width};
+use super::font::{GLYPH_PITCH, GLYPH_WIDTH, glyph, title_width};
 use super::{Frame, Rng, Star};
 use crate::canvas::Canvas;
 use crate::color::{Rgb, mix, ramp};
@@ -273,7 +273,7 @@ impl<'a> Pen<'a> {
                 self.blend(x + 1, y + 1, self.cam, shadow, alpha * 0.85);
             }
             for (x, y, v) in &points {
-                let base = ramp(chrome, *v as f32 / (GLYPH_HEIGHT * scale - 1) as f32);
+                let base = ramp(chrome, *v as f32 / (7 * scale - 1) as f32);
                 let glint = 1.0 - (*x as f32 - sweep).abs() / (3 * scale) as f32;
                 let color = if glint > 0.0 {
                     mix(base, WHITE, glint * 0.7)
