@@ -12,7 +12,6 @@ use tempfile::TempDir;
 
 const SESSION_ID: &str = "11111111-2222-3333-4444-555555555555";
 const RUN_TIMEOUT: Duration = Duration::from_secs(20);
-const SETTLE_TIME: Duration = Duration::from_secs(3);
 
 type Steps<'a> = &'a [(f32, &'a [u8])];
 type Env<'a> = &'a [(&'a str, &'a str)];
@@ -158,14 +157,22 @@ impl Fixture {
         let mut output = Vec::new();
         for (wait, data) in steps {
             collect_output(&chunks, &mut output, Duration::from_secs_f32(*wait));
-            writer.write_all(data).unwrap();
-            writer.flush().unwrap();
+            let sent = writer.write_all(data).and_then(|()| writer.flush());
+            if let Err(error) = sent {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!(
+                    "could not write to the launcher ({error}); output so far: {}",
+                    String::from_utf8_lossy(&output)
+                );
+            }
         }
-        collect_output(&chunks, &mut output, SETTLE_TIME);
+        collect_output(&chunks, &mut output, Duration::from_secs(3));
         let deadline = Instant::now() + RUN_TIMEOUT;
         while child.try_wait().unwrap().is_none() {
             if Instant::now() > deadline {
                 let _ = child.kill();
+                let _ = child.wait();
                 panic!(
                     "launcher still running after {RUN_TIMEOUT:?}; output so far: {}",
                     String::from_utf8_lossy(&output)
@@ -224,8 +231,6 @@ const KEY_X: &[u8] = b"x";
 const ENTER: &[u8] = b"\r";
 const ESC: &[u8] = b"\x1b";
 const CTRL_A: &[u8] = b"\x01";
-const CTRL_C: &[u8] = b"\x03";
-const F1: &[u8] = b"\x1bOP";
 
 #[test]
 fn intro_is_drawn() {
@@ -328,7 +333,7 @@ fn animations_off_skips_the_intro_and_outro() {
 #[test]
 fn ctrl_c_leaves_like_esc() {
     let fixture = Fixture::new();
-    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, CTRL_C)], &[]);
+    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, b"\x03")], &[]);
     assert!(result.is_none());
     assert!(text.contains(&format!("SHELL_PWD={}", fixture.root.display())));
     let last_hide = text.rfind("\x1b[?25l");
@@ -356,7 +361,10 @@ fn scope_line_is_visible() {
 #[test]
 #[ignore = "status menu arrives in Task 14"]
 fn status_menu_opens_and_closes() {
-    let (text, _) = run(&[(3.0, KEY_X), (1.0, F1), (1.0, ESC), (1.0, ESC)], &[]);
+    let (text, _) = run(
+        &[(3.0, KEY_X), (1.0, b"\x1bOP"), (1.0, ESC), (1.0, ESC)],
+        &[],
+    );
     let opened = text.rfind("Platform");
     assert!(opened.is_some());
     assert!(text[opened.unwrap()..].contains("RECENT CHATS"));
