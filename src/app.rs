@@ -70,7 +70,7 @@ fn collect_chats(load: ChatLoad, receiver: &Receiver<Vec<Chat>>) -> Vec<Chat> {
 }
 
 fn drain_pending_input() {
-    while event::poll(Duration::ZERO).unwrap_or(false) {
+    while event::poll(Duration::from_millis(1)).unwrap_or(false) {
         if event::read().is_err() {
             return;
         }

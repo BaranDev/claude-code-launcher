@@ -292,7 +292,7 @@ impl Loading {
 
 fn has_close_request() -> bool {
     let mut requested = false;
-    while let Some(input) = poll_input(Duration::ZERO) {
+    while let Some(input) = poll_input(Duration::from_millis(1)) {
         requested |= matches!(input, Input::Key(_) | Input::Click { .. });
     }
     requested
