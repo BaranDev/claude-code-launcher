@@ -8,6 +8,7 @@ use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
 
 use super::Picker;
+use super::complete::find_popup_area;
 use super::layout::{Layout, Mode, find_first_visible_row};
 
 struct View<'a> {
@@ -57,6 +58,7 @@ pub fn render_picker(
         Mode::Plain => draw_plain(&mut screen, &view, layout),
         Mode::Framed => draw_framed(&mut screen, &view, layout, header),
     }
+    draw_suggestions(&mut screen, &view, layout);
     screen.into_lines()
 }
 
@@ -237,13 +239,49 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
     line
 }
 
+fn draw_suggestions(screen: &mut Screen, view: &View, layout: &Layout) {
+    let Some(suggestions) = &view.picker.suggestions else {
+        return;
+    };
+    let Some(rect) = find_popup_area(suggestions, &view.picker.query, layout) else {
+        return;
+    };
+    let colors = view.colors;
+    screen.clear_area(rect);
+    screen.draw_box(
+        view.painter,
+        rect,
+        &BoxStyle {
+            border: colors.border_search,
+            label: "",
+            label_color: colors.border_search,
+        },
+    );
+    let inner = rect.inner();
+    let token_width = suggestions.token_width();
+    for (row, scope) in suggestions.items.iter().enumerate() {
+        let mut line = Line::new(view.painter, inner.w);
+        if row == suggestions.selected {
+            line = line.on_background(colors.highlight_bg);
+        }
+        line.push("", " ");
+        line.push(
+            &format!("{}{BOLD}", view.fg(colors.pointer)),
+            &format!("{:<token_width$}", scope.token),
+        );
+        line.push("", "  ");
+        line.push(&view.fg(colors.dim), scope.hint);
+        screen.put_line(inner.x, inner.y + row, line);
+    }
+}
+
 fn draw_scope_line(screen: &mut Screen, view: &View, rect: Rect, indent: usize) {
     if !view.has_chats() || rect.h == 0 {
         return;
     }
     let mut line = Line::new(view.painter, rect.w);
     line.pad_to(indent);
-    line.push(&view.fg(view.colors.dim), scope_line(&view.query));
+    line.push(&view.fg(view.colors.dim), &scope_line(&view.query));
     screen.put_line(rect.x, rect.y, line);
 }
 

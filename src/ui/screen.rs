@@ -1,5 +1,5 @@
 use crate::color::Rgb;
-use crate::term::{BOLD, Painter};
+use crate::term::{BOLD, Painter, RESET};
 use crate::text;
 
 use super::line::Line;
@@ -73,6 +73,86 @@ struct Piece {
     text: String,
 }
 
+fn is_reset_sequence(sequence: &str) -> bool {
+    sequence == RESET || sequence == "\x1b[m"
+}
+
+fn read_escape_sequence(glyphs: &mut std::str::Chars) -> String {
+    let mut sequence = String::from("\x1b");
+    for code in glyphs.by_ref() {
+        sequence.push(code);
+        if code.is_ascii_alphabetic() {
+            break;
+        }
+    }
+    sequence
+}
+
+fn slice_cells(painted: &str, from: usize, to: usize) -> String {
+    let mut kept = String::new();
+    let mut style = String::new();
+    let mut column = 0;
+    let mut filled = from;
+    let mut is_style_open = false;
+    let mut glyphs = painted.chars();
+    while let Some(glyph) = glyphs.next() {
+        if glyph == '\x1b' {
+            let sequence = read_escape_sequence(&mut glyphs);
+            match is_reset_sequence(&sequence) {
+                true => style.clear(),
+                false => style.push_str(&sequence),
+            }
+            if is_style_open {
+                kept.push_str(&sequence);
+            }
+            continue;
+        }
+        let glyph_width = text::char_width(glyph);
+        let is_inside = column >= from && column + glyph_width <= to;
+        let is_mark_of_kept = glyph_width == 0 && column > from && column <= to;
+        if is_inside {
+            kept.push_str(&" ".repeat(column - filled));
+            filled = column + glyph_width;
+        }
+        if is_inside || is_mark_of_kept {
+            if !is_style_open {
+                kept.push_str(&style);
+                is_style_open = true;
+            }
+            kept.push(glyph);
+        }
+        column += glyph_width;
+    }
+    if is_style_open && !style.is_empty() {
+        kept.push_str(RESET);
+    }
+    kept.push_str(&" ".repeat(to.saturating_sub(filled)));
+    kept
+}
+
+fn cut_piece(piece: Piece, hole_start: usize, hole_end: usize) -> Vec<Piece> {
+    let piece_end = piece.x + piece.width;
+    if piece_end <= hole_start || piece.x >= hole_end {
+        return vec![piece];
+    }
+    let mut remains = Vec::new();
+    if piece.x < hole_start {
+        remains.push(Piece {
+            x: piece.x,
+            width: hole_start - piece.x,
+            text: slice_cells(&piece.text, 0, hole_start - piece.x),
+        });
+    }
+    if piece_end > hole_end {
+        remains.push(Piece {
+            x: hole_end,
+            width: piece_end - hole_end,
+            text: slice_cells(&piece.text, hole_end - piece.x, piece.width),
+        });
+    }
+    remains
+}
+
 pub struct Screen {
     w: usize,
     rows: Vec<Vec<Piece>>,
@@ -107,6 +187,16 @@ impl Screen {
             return;
         };
         row.push(Piece { x, width, text });
+    }
+
+    pub fn clear_area(&mut self, rect: Rect) {
+        for row in self.rows.iter_mut().skip(rect.y).take(rect.h) {
+            let pieces = std::mem::take(row);
+            *row = pieces
+                .into_iter()
+                .flat_map(|piece| cut_piece(piece, rect.x, rect.x + rect.w))
+                .collect();
+        }
     }
 
     pub fn put_line(&mut self, x: usize, y: usize, line: Line) {
@@ -214,6 +304,40 @@ mod tests {
         screen.put(2, 0, 2, "xx".to_string());
         screen.put(5, 0, 3, "far".to_string());
         assert_eq!(screen.into_lines(), vec![" aa b ".to_string()]);
+    }
+
+    #[test]
+    fn clear_area_cuts_a_wide_piece_and_keeps_both_sides_styled() {
+        let mut screen = Screen::new(10, 2);
+        screen.put(0, 0, 10, "\x1b[31mabcdefghij\x1b[0m".to_string());
+        screen.put(0, 1, 10, "klmnopqrst".to_string());
+        screen.clear_area(Rect {
+            x: 3,
+            y: 0,
+            w: 4,
+            h: 1,
+        });
+        screen.put(3, 0, 4, "WXYZ".to_string());
+        let lines = screen.into_lines();
+        assert_eq!(
+            lines[0],
+            "\x1b[31mabc\x1b[0mWXYZ\x1b[31mhij\x1b[0m".to_string()
+        );
+        assert_eq!(lines[1], "klmnopqrst");
+    }
+
+    #[test]
+    fn clear_area_pads_a_split_wide_glyph_with_blanks() {
+        let mut screen = Screen::new(6, 1);
+        screen.put(0, 0, 6, "日本語".to_string());
+        screen.clear_area(Rect {
+            x: 1,
+            y: 0,
+            w: 2,
+            h: 1,
+        });
+        let line = visible_text(&screen.into_lines()[0]);
+        assert_eq!(text::width(&line), 6);
     }
 
     #[test]

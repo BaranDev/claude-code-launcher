@@ -69,6 +69,7 @@ Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macO
 | Any key or click | Skip the intro |
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search chats |
+| `@` | Open a list of search scopes (`@name`, `@prompt`). Up and Down choose, Tab or Enter inserts the token, Esc closes only the list, a click on a row inserts it |
 | Enter or double-click | Resume the selected chat in its folder |
 | Folder path + Enter | Start a new chat in that folder |
 | F1 (or Ctrl+O) | Open the status menu. Esc closes it |
@@ -84,7 +85,7 @@ The search bar starts with `@name ` already typed. Put a scope token anywhere in
 | `@name` | Chat titles and folder names, fuzzy |
 | `@prompt` | Every prompt of each chat. Each word you type must appear in one prompt, in any order |
 
-Use both tokens to search both. With no token, names are searched. A line under the bar shows what is active, for example `name search enabled · prompt search enabled`. Name matches come first, then prompt-only matches, and the details pane shows the prompt that matched.
+Type `@` and a list of the available scopes opens under the bar; keep typing to filter it. Tokens already in the bar are not offered again. Use both tokens to search both. With no token, names are searched. A line under the bar shows what is active, for example `name search enabled · prompt search enabled`. Name matches come first, then prompt-only matches, and the details pane shows the prompt that matched.
 
 ### Skins
 

@@ -1,3 +1,4 @@
+mod complete;
 mod header;
 mod layout;
 mod render;
@@ -10,6 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::status::{StatusContext, run_status};
 use crate::chats::Chat;
 use crate::scene::ImageSet;
+use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
 use crate::skin::{Skin, SkinIssue};
 use crate::term::input::{Input, poll_input};
@@ -17,6 +19,8 @@ use crate::term::session::Session;
 use crate::term::{Caps, ColorMode, Painter};
 
 pub use crate::ui::Rect;
+pub use complete::Suggestions;
+use complete::{accept_suggestion, find_popup_area, find_suggestions};
 pub use header::header_lines;
 use layout::find_first_visible_row;
 
@@ -51,6 +55,8 @@ pub struct Picker {
     pub message: Option<String>,
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
+    pub suggestions: Option<Suggestions>,
+    dismissed: Option<(usize, usize)>,
     searcher: Searcher,
 }
 
@@ -78,14 +84,10 @@ fn is_control_shortcut(key: &KeyEvent) -> bool {
     key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT)
 }
 
-fn is_scope_token(word: &str) -> bool {
-    word.eq_ignore_ascii_case("@name") || word.eq_ignore_ascii_case("@prompt")
-}
-
 fn strip_scope_tokens(query: &str) -> String {
     let kept: Vec<&str> = query
         .split(' ')
-        .filter(|word| !is_scope_token(word))
+        .filter(|word| find_scope(word).is_none())
         .collect();
     kept.join(" ").trim().to_string()
 }
@@ -101,6 +103,8 @@ impl Picker {
             message: None,
             last_click: None,
             has_animations: true,
+            suggestions: None,
+            dismissed: None,
             searcher: Searcher::new(),
         }
     }
@@ -109,11 +113,33 @@ impl Picker {
         self.hits = self.searcher.search(chats, &parse_query(&self.query));
         self.selected = 0;
         self.scroll = 0;
+        self.refresh_suggestions();
+    }
+
+    fn refresh_suggestions(&mut self) {
+        let found = find_suggestions(&self.query, self.cursor);
+        let span = found.as_ref().map(|found| (found.start, found.end));
+        if span == self.dismissed {
+            self.suggestions = None;
+            return;
+        }
+        self.dismissed = None;
+        self.suggestions = found;
+    }
+
+    fn is_popup_visible(&self, layout: &Layout) -> bool {
+        let Some(suggestions) = &self.suggestions else {
+            return false;
+        };
+        find_popup_area(suggestions, &self.query, layout).is_some()
     }
 
     pub fn handle(&mut self, input: Input, chats: &[Chat], layout: &Layout, home: &Path) -> Action {
         let action = match input {
-            Input::Key(key) => self.handle_key(key, chats, home),
+            Input::Key(key) => {
+                let is_popup_open = self.is_popup_visible(layout);
+                self.handle_key(key, chats, home, is_popup_open)
+            }
             Input::Click { col, row } => {
                 self.handle_click(usize::from(col), usize::from(row), chats, layout, home)
             }
@@ -129,9 +155,18 @@ impl Picker {
         action
     }
 
-    fn handle_key(&mut self, key: KeyEvent, chats: &[Chat], home: &Path) -> Action {
+    fn handle_key(
+        &mut self,
+        key: KeyEvent,
+        chats: &[Chat],
+        home: &Path,
+        is_popup_open: bool,
+    ) -> Action {
         if is_control_shortcut(&key) {
             return self.handle_shortcut(key.code);
+        }
+        if is_popup_open && let Some(action) = self.handle_popup_key(key.code, chats) {
+            return action;
         }
         match key.code {
             KeyCode::Char(letter) => self.insert_char(letter, chats),
@@ -148,6 +183,43 @@ impl Picker {
             KeyCode::F(1) => Action::OpenStatus,
             _ => Action::None,
         }
+    }
+
+    fn handle_popup_key(&mut self, code: KeyCode, chats: &[Chat]) -> Option<Action> {
+        match code {
+            KeyCode::Up => Some(self.move_suggestion(-1)),
+            KeyCode::Down => Some(self.move_suggestion(1)),
+            KeyCode::Tab | KeyCode::Enter => Some(self.apply_suggestion(chats)),
+            KeyCode::Esc => Some(self.dismiss_suggestions()),
+            _ => None,
+        }
+    }
+
+    fn move_suggestion(&mut self, step: isize) -> Action {
+        let Some(suggestions) = &mut self.suggestions else {
+            return Action::None;
+        };
+        let count = suggestions.items.len() as isize;
+        suggestions.selected = (suggestions.selected as isize + step).rem_euclid(count) as usize;
+        Action::Redraw
+    }
+
+    fn apply_suggestion(&mut self, chats: &[Chat]) -> Action {
+        let Some(suggestions) = self.suggestions.take() else {
+            return Action::None;
+        };
+        let (query, cursor) = accept_suggestion(&self.query, &suggestions);
+        self.query = query;
+        self.cursor = cursor;
+        self.change_query(chats)
+    }
+
+    fn dismiss_suggestions(&mut self) -> Action {
+        self.dismissed = self
+            .suggestions
+            .take()
+            .map(|suggestions| (suggestions.start, suggestions.end));
+        Action::Redraw
     }
 
     fn handle_shortcut(&mut self, code: KeyCode) -> Action {
@@ -198,6 +270,7 @@ impl Picker {
 
     fn move_cursor_to(&mut self, position: usize) -> Action {
         self.cursor = position.min(self.query.chars().count());
+        self.refresh_suggestions();
         Action::Redraw
     }
 
@@ -260,6 +333,25 @@ impl Picker {
         })
     }
 
+    fn find_popup_rect(&self, layout: &Layout) -> Option<Rect> {
+        let suggestions = self.suggestions.as_ref()?;
+        find_popup_area(suggestions, &self.query, layout)
+    }
+
+    fn click_suggestion(&mut self, popup_row: usize, chats: &[Chat]) -> Action {
+        let Some(suggestions) = &mut self.suggestions else {
+            return Action::None;
+        };
+        let Some(index) = popup_row.checked_sub(1) else {
+            return Action::None;
+        };
+        if index >= suggestions.items.len() {
+            return Action::None;
+        }
+        suggestions.selected = index;
+        self.apply_suggestion(chats)
+    }
+
     fn handle_click(
         &mut self,
         col: usize,
@@ -268,6 +360,11 @@ impl Picker {
         layout: &Layout,
         home: &Path,
     ) -> Action {
+        if let Some(popup) = self.find_popup_rect(layout)
+            && popup.contains(col, row)
+        {
+            return self.click_suggestion(row - popup.y, chats);
+        }
         let area = layout.list_area();
         if !area.contains(col, row) {
             return Action::None;

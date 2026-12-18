@@ -203,6 +203,15 @@ impl<'a> MenuBuilder<'a> {
         for feature in self.input.features {
             let support = feature.support(self.input.caps, self.size);
             self.push_feature(feature.name(), name_width, &support);
+            self.push_notes(&feature.notes());
+        }
+    }
+
+    fn push_notes(&mut self, notes: &[String]) {
+        for note in notes {
+            let mut line = self.start_line();
+            line.push(&self.style(self.input.colors.dim), &format!("      {note}"));
+            self.push_line(line);
         }
     }
 

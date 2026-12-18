@@ -359,6 +359,15 @@ fn scope_line_is_visible() {
 }
 
 #[test]
+fn at_sign_autocomplete_adds_prompt_scope() {
+    let (text, _) = run(
+        &[(3.0, KEY_X), (1.0, b" @pr"), (1.0, b"\t"), (1.0, ESC)],
+        &[],
+    );
+    assert!(strip_escapes(&text).contains("prompt search enabled"));
+}
+
+#[test]
 fn status_menu_opens_and_closes() {
     let (text, _) = run(
         &[(3.0, KEY_X), (1.0, b"\x1bOP"), (1.0, ESC), (1.0, ESC)],

@@ -664,3 +664,268 @@ fn header_thumbnail_hides_the_title() {
     let without_title = header_lines(&[], &untitled, &images, &painter, 120, "x", 9, today);
     assert_eq!(with_title, without_title);
 }
+
+fn open_popup(chats: &[Chat], typed: &str) -> (Picker, Layout) {
+    let layout = layout_for(120, 40, true);
+    let mut picker = open_picker(chats);
+    type_text(&mut picker, typed, chats, &layout);
+    (picker, layout)
+}
+
+fn fresh_query_popup(chats: &[Chat]) -> (Picker, Layout) {
+    let layout = layout_for(120, 40, true);
+    let mut picker = open_picker(chats);
+    picker.query = String::new();
+    picker.cursor = 0;
+    type_text(&mut picker, "@", chats, &layout);
+    (picker, layout)
+}
+
+fn press(picker: &mut Picker, code: KeyCode, chats: &[Chat], layout: &Layout) -> Action {
+    picker.handle(key(code), chats, layout, Path::new("/"))
+}
+
+#[test]
+fn typing_at_opens_the_popup_and_typing_filters_it() {
+    let chats = sample_chats();
+    let (mut picker, layout) = fresh_query_popup(&chats);
+    assert_eq!(picker.suggestions.as_ref().map(|s| s.items.len()), Some(2));
+    type_text(&mut picker, "pr", &chats, &layout);
+    assert_eq!(picker.suggestions.as_ref().map(|s| s.items.len()), Some(1));
+    type_text(&mut picker, "x", &chats, &layout);
+    assert!(picker.suggestions.is_none());
+}
+
+#[test]
+fn enter_accepts_suggestion_instead_of_resuming() {
+    let root = tempfile::tempdir().unwrap();
+    let chats = chats_in(root.path(), &["alpha", "beta"]);
+    let (mut picker, layout) = open_popup(&chats, "@p");
+    let action = press(&mut picker, KeyCode::Enter, &chats, &layout);
+    assert_eq!(action, Action::Redraw);
+    assert_eq!(picker.query, "@name @prompt ");
+    assert_eq!(picker.cursor, 14);
+    assert!(picker.suggestions.is_none());
+}
+
+#[test]
+fn enter_resumes_again_once_the_popup_is_closed() {
+    let root = tempfile::tempdir().unwrap();
+    let chats = chats_in(root.path(), &["alpha", "beta"]);
+    let (mut picker, layout) = open_popup(&chats, "@p");
+    press(&mut picker, KeyCode::Enter, &chats, &layout);
+    picker.query = "@name ".to_string();
+    picker.cursor = 6;
+    picker.update_hits(&chats);
+    let action = press(&mut picker, KeyCode::Enter, &chats, &layout);
+    assert!(matches!(action, Action::Done(Outcome::Resume { .. })));
+}
+
+#[test]
+fn tab_accepts() {
+    let chats = sample_chats();
+    let (mut picker, layout) = open_popup(&chats, "@pr");
+    press(&mut picker, KeyCode::Tab, &chats, &layout);
+    assert_eq!(picker.query, "@name @prompt ");
+    assert_eq!(picker.cursor, 14);
+    assert!(picker.suggestions.is_none());
+}
+
+#[test]
+fn tab_does_nothing_without_a_popup() {
+    let chats = sample_chats();
+    let layout = layout_for(120, 40, true);
+    let mut picker = open_picker(&chats);
+    assert_eq!(
+        press(&mut picker, KeyCode::Tab, &chats, &layout),
+        Action::None
+    );
+    assert_eq!(picker.query, "@name ");
+}
+
+#[test]
+fn esc_closes_popup_then_leaves() {
+    let chats = sample_chats();
+    let (mut picker, layout) = open_popup(&chats, "@p");
+    assert_eq!(
+        press(&mut picker, KeyCode::Esc, &chats, &layout),
+        Action::Redraw
+    );
+    assert!(picker.suggestions.is_none());
+    assert_eq!(picker.query, "@name @p");
+    press(&mut picker, KeyCode::Left, &chats, &layout);
+    press(&mut picker, KeyCode::Right, &chats, &layout);
+    assert!(picker.suggestions.is_none());
+    type_text(&mut picker, "r", &chats, &layout);
+    assert!(picker.suggestions.is_some());
+    press(&mut picker, KeyCode::Esc, &chats, &layout);
+    assert_eq!(
+        press(&mut picker, KeyCode::Esc, &chats, &layout),
+        Action::Done(Outcome::Leave)
+    );
+}
+
+#[test]
+fn up_down_move_inside_popup() {
+    let chats = sample_chats();
+    let (mut picker, layout) = fresh_query_popup(&chats);
+    let selected_chat = picker.selected;
+    let selected_item = |picker: &Picker| picker.suggestions.as_ref().unwrap().selected;
+    assert_eq!(selected_item(&picker), 0);
+    press(&mut picker, KeyCode::Down, &chats, &layout);
+    assert_eq!(selected_item(&picker), 1);
+    press(&mut picker, KeyCode::Down, &chats, &layout);
+    assert_eq!(selected_item(&picker), 0);
+    press(&mut picker, KeyCode::Up, &chats, &layout);
+    assert_eq!(selected_item(&picker), 1);
+    assert_eq!(picker.selected, selected_chat);
+    press(&mut picker, KeyCode::Tab, &chats, &layout);
+    assert_eq!(picker.query, "@prompt ");
+}
+
+#[test]
+fn click_on_suggestion_accepts() {
+    let chats = sample_chats();
+    let (mut picker, layout) = fresh_query_popup(&chats);
+    let screen = screen_text(&picker, &chats, 120, 40);
+    let (row, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.contains("match words in your prompts"))
+        .unwrap();
+    let col = text::width(&line[..line.find("@prompt").unwrap()]);
+    let click = Input::Click {
+        col: col as u16,
+        row: row as u16,
+    };
+    picker.handle(click, &chats, &layout, Path::new("/"));
+    assert_eq!(picker.query, "@prompt ");
+    assert!(picker.suggestions.is_none());
+}
+
+#[test]
+fn click_outside_the_popup_leaves_it_open_and_the_list_alone() {
+    let chats = sample_chats();
+    let (mut picker, layout) = fresh_query_popup(&chats);
+    let list = layout.list_area();
+    picker.handle(
+        Input::Click {
+            col: (layout.w - 2) as u16,
+            row: (list.y + 1) as u16,
+        },
+        &chats,
+        &layout,
+        Path::new("/"),
+    );
+    assert_eq!(picker.query, "@");
+}
+
+#[test]
+fn popup_renders_under_search_box() {
+    let chats = sample_chats();
+    let (picker, _) = open_popup(&chats, "@p");
+    let screen = screen_text(&picker, &chats, 120, 40);
+    let lines: Vec<&str> = screen.lines().collect();
+    let search_row = lines.iter().position(|line| line.contains('›')).unwrap();
+    let hint_row = lines
+        .iter()
+        .position(|line| line.contains("@prompt  match words in your prompts"))
+        .unwrap();
+    assert_eq!(hint_row, search_row + 3);
+    assert!(lines[hint_row - 1].contains('╭'));
+    assert!(lines[hint_row + 1].contains('╰'));
+    assert!(!screen.contains("match chat titles and folders"));
+    assert!(screen.contains("DETAILS"));
+}
+
+#[test]
+fn popup_is_left_aligned_with_the_word_and_clamped_to_the_screen() {
+    let chats = sample_chats();
+    let (picker, _) = open_popup(&chats, "@p");
+    let screen = screen_text(&picker, &chats, 120, 40);
+    let lines: Vec<&str> = screen.lines().collect();
+    let search_line = lines.iter().find(|line| line.contains('›')).unwrap();
+    let word_col = text::width(&search_line[..search_line.rfind('@').unwrap()]);
+    let hint_row = lines
+        .iter()
+        .position(|line| line.contains("@prompt  match"))
+        .unwrap();
+    let top_line = lines[hint_row - 1];
+    assert_eq!(
+        text::width(&top_line[..top_line.find('╭').unwrap()]),
+        word_col
+    );
+
+    let mut narrow = open_picker(&chats);
+    let layout = layout_for(24, 20, true);
+    type_text(&mut narrow, "x x x x x x x @p", &chats, &layout);
+    let rows = screen_text(&narrow, &chats, 24, 20);
+    for line in rows.lines() {
+        assert_eq!(text::width(line), 24);
+    }
+}
+
+#[test]
+fn popup_shows_ascii_in_a_plain_terminal() {
+    let chats = sample_chats();
+    let (picker, layout) = open_popup(&chats, "@p");
+    let painter = Painter::new(ColorMode::Palette16, false);
+    let rows = render_picker(&picker, &chats, &builtin_skin(), &[], &layout, &painter);
+    let text: String = rows
+        .iter()
+        .map(|row| visible_text(row))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("@prompt  match words in your prompts"));
+    assert!(text.is_ascii() || !text.contains('╭'));
+}
+
+#[test]
+fn enter_resumes_when_the_popup_does_not_fit() {
+    let root = tempfile::tempdir().unwrap();
+    let chats = chats_in(root.path(), &["a@b"]);
+    let mut picker = open_picker(&chats);
+    let tiny = layout_for(19, 10, true);
+    type_text(&mut picker, "@p", &chats, &tiny);
+    picker.query = "@name ".to_string();
+    picker.cursor = 6;
+    type_text(&mut picker, "@", &chats, &tiny);
+    assert!(picker.suggestions.is_some());
+    let action = press(&mut picker, KeyCode::Enter, &chats, &tiny);
+    assert!(matches!(action, Action::Done(Outcome::Resume { .. })));
+}
+
+#[test]
+fn renders_every_size_with_the_popup_open() {
+    let skin = builtin_skin();
+    let chats = sample_chats();
+    let images = ImageSet::default();
+    let today = jiff::civil::date(2026, 12, 18);
+    for (painter, step) in [
+        (truecolor(), 1),
+        (Painter::new(ColorMode::Palette16, false), 3),
+    ] {
+        for w in (1..=220).step_by(step) {
+            let header = header_lines(&chats, &skin, &images, &painter, w, "Baran", 14, today);
+            for h in 1..=60 {
+                for query in ["@", "@name x @p", "日本語 @"] {
+                    let mut picker = open_picker(&chats);
+                    picker.query = query.to_string();
+                    picker.cursor = query.chars().count();
+                    picker.update_hits(&chats);
+                    picker.message = (h % 2 == 0).then(|| "folder is gone".to_string());
+                    let layout = layout_for(w, h, true);
+                    let layout = match picker.message {
+                        Some(_) => layout.with_message_row(),
+                        None => layout,
+                    };
+                    let rows = render_picker(&picker, &chats, &skin, &header, &layout, &painter);
+                    assert_eq!(rows.len(), h, "rows at {w}x{h}");
+                    for row in &rows {
+                        assert_eq!(text::width(&visible_text(row)), w, "width at {w}x{h}");
+                    }
+                }
+            }
+        }
+    }
+}

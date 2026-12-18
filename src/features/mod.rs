@@ -4,6 +4,7 @@ pub mod outro;
 pub mod picker;
 pub mod status;
 
+use crate::search::scopes::SCOPES;
 use crate::term::{Caps, ColorMode};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,6 +17,10 @@ pub enum Support {
 pub trait Feature {
     fn name(&self) -> &'static str;
     fn support(&self, caps: &Caps, size: (usize, usize)) -> Support;
+
+    fn notes(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 pub struct MouseSupport;
@@ -38,6 +43,13 @@ pub struct PromptSearch;
 impl Feature for PromptSearch {
     fn name(&self) -> &'static str {
         "Prompt search"
+    }
+
+    fn notes(&self) -> Vec<String> {
+        SCOPES
+            .iter()
+            .map(|scope| format!("{}  {}", scope.token, scope.hint))
+            .collect()
     }
 
     fn support(&self, _caps: &Caps, _size: (usize, usize)) -> Support {
@@ -169,6 +181,16 @@ mod tests {
             PromptSearch.support(&caps_with(&[], true), (1, 1)),
             Support::Full
         );
+    }
+
+    #[test]
+    fn prompt_search_notes_list_every_scope() {
+        let notes = PromptSearch.notes();
+        assert_eq!(notes.len(), SCOPES.len());
+        for (note, scope) in notes.iter().zip(SCOPES.iter()) {
+            assert!(note.starts_with(scope.token));
+            assert!(note.contains(scope.hint));
+        }
     }
 
     #[test]
