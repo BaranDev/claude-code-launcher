@@ -935,7 +935,7 @@ fn renders_every_size_with_the_popup_open() {
 #[test]
 fn stray_fragments_hide_while_the_popup_is_open() {
     let chats = sample_chats();
-    let (mut picker, layout) = open_popup(&chats, "@p");
+    let (mut picker, layout) = open_popup(&chats, "visual @pr");
     let open = screen_text(&picker, &chats, 120, 40);
     assert!(!open.contains("name search"));
     assert!(!open.contains("RECENT"));
