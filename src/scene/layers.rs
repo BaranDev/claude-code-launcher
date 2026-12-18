@@ -28,7 +28,7 @@ impl Stage {
     }
 }
 
-fn frame_index(count: usize, fps: f32, t: f32) -> usize {
+fn choose_frame(count: usize, fps: f32, t: f32) -> usize {
     if count <= 1 || fps <= 0.0 {
         return 0;
     }
@@ -58,7 +58,7 @@ fn anchored_origin(
     )
 }
 
-fn tile_origins(origin: isize, speed: f32, t: f32, extent: isize, area: isize) -> Vec<isize> {
+fn list_tile_origins(origin: isize, speed: f32, t: f32, extent: isize, area: isize) -> Vec<isize> {
     if speed == 0.0 {
         return vec![origin];
     }
@@ -71,7 +71,7 @@ fn tile_origins(origin: isize, speed: f32, t: f32, extent: isize, area: isize) -
         .collect()
 }
 
-fn mean_alpha(alphas: &[f32]) -> f32 {
+fn compute_mean_alpha(alphas: &[f32]) -> f32 {
     if alphas.is_empty() {
         return 1.0;
     }
@@ -307,7 +307,7 @@ impl<'a> Pen<'a> {
     }
 
     pub fn draw_image(&mut self, sprite: &Sprite, layer: &ImageLayer) {
-        let index = frame_index(sprite.frames.len(), layer.fps, self.t);
+        let index = choose_frame(sprite.frames.len(), layer.fps, self.t);
         let Some(pixels) = sprite.frames.get(index) else {
             return;
         };
@@ -315,17 +315,17 @@ impl<'a> Pen<'a> {
         let size = (sprite.w as isize, sprite.h as isize);
         let (left, top) = anchored_origin(layer.anchor, area, size, layer.offset);
         let top = top - self.parallax_shift(layer.parallax);
-        let columns = tile_origins(left, layer.scroll[0], self.t, size.0, area.0);
-        let rows = tile_origins(top, layer.scroll[1], self.t, size.1, area.1);
+        let columns = list_tile_origins(left, layer.scroll[0], self.t, size.0, area.0);
+        let rows = list_tile_origins(top, layer.scroll[1], self.t, size.1, area.1);
         for row in &rows {
             for column in &columns {
-                self.blit(sprite, pixels, (*column, *row), 1.0);
+                self.draw_pixels(sprite, pixels, (*column, *row), 1.0);
             }
         }
     }
 
     pub fn draw_title_image(&mut self, sprite: &Sprite, alphas: &[f32]) {
-        let (Some(pixels), alpha) = (sprite.frames.first(), mean_alpha(alphas)) else {
+        let (Some(pixels), alpha) = (sprite.frames.first(), compute_mean_alpha(alphas)) else {
             return;
         };
         if alpha <= 0.0 {
@@ -333,10 +333,16 @@ impl<'a> Pen<'a> {
         }
         let left = (self.stage.w as isize - sprite.w as isize) / 2;
         let top = ((self.stage.hz as f32 * 0.05) as isize).max(1) - ((1.0 - alpha) * 6.0) as isize;
-        self.blit(sprite, pixels, (left, top - self.cam), alpha);
+        self.draw_pixels(sprite, pixels, (left, top - self.cam), alpha);
     }
 
-    fn blit(&mut self, sprite: &Sprite, pixels: &[Rgba], origin: (isize, isize), opacity: f32) {
+    fn draw_pixels(
+        &mut self,
+        sprite: &Sprite,
+        pixels: &[Rgba],
+        origin: (isize, isize),
+        opacity: f32,
+    ) {
         let (width, height) = (sprite.w as isize, sprite.h as isize);
         let columns = (-origin.0).max(0)..(self.canvas.w as isize - origin.0).min(width);
         let rows = (-origin.1).max(0)..(self.canvas.h as isize - origin.1).min(height);

@@ -3,14 +3,20 @@ use crate::color::{Rgb, mix, ramp};
 use crate::skin::Sprite;
 use crate::term::{Painter, RESET};
 
-fn canvas_cell(canvas: &Canvas, x: i32, y: i32, dx: usize, dy: usize) -> Option<(usize, usize)> {
+fn find_canvas_cell(
+    canvas: &Canvas,
+    x: i32,
+    y: i32,
+    dx: usize,
+    dy: usize,
+) -> Option<(usize, usize)> {
     let cell_x = i64::from(x) + dx as i64;
     let cell_y = i64::from(y) + dy as i64;
     let inside = (0..canvas.w as i64).contains(&cell_x) && (0..canvas.h as i64).contains(&cell_y);
     inside.then_some((cell_x as usize, cell_y as usize))
 }
 
-fn logo_color(logo: &Sprite, tint: &[Rgb], x: usize, y: usize) -> Rgb {
+fn pick_logo_color(logo: &Sprite, tint: &[Rgb], x: usize, y: usize) -> Rgb {
     if !tint.is_empty() {
         return ramp(tint, y as f32 / (logo.h.max(2) - 1) as f32);
     }
@@ -35,7 +41,7 @@ pub fn draw_logo(
     let radius_squared = (logo.w * logo.h) as f32 / 5.0;
     for py in 0..logo.h {
         for px in 0..logo.w {
-            let Some((cell_x, cell_y)) = canvas_cell(canvas, x, y, px, py) else {
+            let Some((cell_x, cell_y)) = find_canvas_cell(canvas, x, y, px, py) else {
                 continue;
             };
             let mut color = canvas.get(cell_x, cell_y);
@@ -44,17 +50,17 @@ pub fn draw_logo(
                 color = mix(color, Rgb(14, 3, 30), alpha * 0.9);
             }
             let coverage = f32::from(pixels[py * logo.w + px].3) / 255.0;
-            let ink = logo_color(logo, tint, px, py);
+            let ink = pick_logo_color(logo, tint, px, py);
             canvas.set(cell_x, cell_y, mix(color, ink, alpha * coverage));
         }
     }
 }
 
-fn ink_at(logo: &Sprite, tint: &[Rgb], x: usize, y: usize) -> Option<Rgb> {
+fn find_ink_at(logo: &Sprite, tint: &[Rgb], x: usize, y: usize) -> Option<Rgb> {
     if y >= logo.h || logo.frames[0][y * logo.w + x].3 == 0 {
         return None;
     }
-    Some(logo_color(logo, tint, x, y))
+    Some(pick_logo_color(logo, tint, x, y))
 }
 
 fn ascii_cell(top: Option<Rgb>, bottom: Option<Rgb>, backdrop: Rgb, painter: &Painter) -> String {
@@ -85,8 +91,8 @@ pub fn logo_cells(logo: &Sprite, tint: &[Rgb], backdrop: Rgb, painter: &Painter)
         .map(|row| {
             let cells: String = (0..logo.w)
                 .map(|x| {
-                    let top = ink_at(logo, tint, x, row * 2);
-                    let bottom = ink_at(logo, tint, x, row * 2 + 1);
+                    let top = find_ink_at(logo, tint, x, row * 2);
+                    let bottom = find_ink_at(logo, tint, x, row * 2 + 1);
                     logo_cell(top, bottom, backdrop, painter)
                 })
                 .collect();
