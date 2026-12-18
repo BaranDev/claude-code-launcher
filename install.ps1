@@ -1,15 +1,42 @@
-# Adds a "Claude" profile and color scheme to Windows Terminal that opens the launcher.
-# Usage: .\install.ps1 [-Name "YourName"]
-param([string]$Name)
+# Installs the launcher binary into bin\ (release download, or a local cargo build) and adds a "Claude"
+# profile and color scheme to Windows Terminal that opens it.
+# Usage: .\install.ps1 [-Name "YourName"] [-FromSource]
+param([string]$Name, [switch]$FromSource)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+$target = "x86_64-pc-windows-msvc"
+$releaseUrl = "https://github.com/BaranDev/claude-code-launcher/releases/latest/download/claude-launcher-$target.exe"
+$binDir = Join-Path $root "bin"
+$binary = Join-Path $binDir "claude-launcher.exe"
 
-foreach ($tool in "python", "claude") {
-    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Write-Warning "$tool not found on PATH" }
+function Install-FromRelease {
+    try {
+        Invoke-WebRequest -Uri $releaseUrl -OutFile $binary -UseBasicParsing
+        return $true
+    } catch {
+        Write-Warning "Could not download $releaseUrl ($($_.Exception.Message))"
+        Remove-Item -LiteralPath $binary -Force -ErrorAction SilentlyContinue
+        return $false
+    }
 }
-if (-not (Get-Command fzf -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files\fzf\bin\fzf.exe")) {
-    winget install --id junegunn.fzf --exact
+
+function Install-FromSource {
+    if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+        throw "cargo was not found. Install Rust from https://rustup.rs and run this script again, or download a release binary into $binDir."
+    }
+    Push-Location $root
+    try {
+        cargo build --release
+        if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
+    } finally {
+        Pop-Location
+    }
+    Copy-Item -LiteralPath (Join-Path $root "target\release\claude-launcher.exe") -Destination $binary -Force
 }
+
+New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+if ($FromSource -or -not (Install-FromRelease)) { Install-FromSource }
+if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Write-Warning "claude not found on PATH" }
 if ($Name) { [Environment]::SetEnvironmentVariable("CLAUDE_LAUNCHER_NAME", $Name, "User") }
 
 $shell = Get-Command pwsh -ErrorAction SilentlyContinue
