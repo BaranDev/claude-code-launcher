@@ -12,7 +12,7 @@ use crate::features::picker::{Outcome, load_header_images, run_picker};
 use crate::features::status::StatusContext;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, describe_save_failure};
-use crate::skin::{Skin, SkinIssue, load_active_skin};
+use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::detect_caps;
 use crate::term::session::Session;
 
@@ -156,7 +156,7 @@ fn run_picker_until_done(
         };
         let saved = save_chosen_skin(settings, &chosen, &folders.launcher);
         warning = warning.or(saved);
-        (skin, skin_issues) = load_active_skin(&chosen, &folders.launcher);
+        (skin, skin_issues) = load_skin(&chosen, &folders.launcher);
         active_skin = chosen;
     }
 }
@@ -166,7 +166,7 @@ fn run_session(
     settings: &mut Settings,
     folders: &Folders,
 ) -> (Outcome, Option<String>) {
-    let first_skin = load_active_skin(&skin_name(settings), &folders.launcher);
+    let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
     let has_animations = settings.animations;
@@ -207,6 +207,15 @@ fn save_toggled_animations(
 
 fn skin_name(settings: &Settings) -> String {
     read_env("CLAUDE_LAUNCHER_SKIN").unwrap_or_else(|| settings.skin.clone())
+}
+
+pub fn find_launcher_dir() -> Option<PathBuf> {
+    find_folders().map(|folders| folders.launcher)
+}
+
+pub fn read_active_skin_name(launcher_dir: &Path) -> String {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    skin_name(&Settings::load(launcher_dir, claude_dir))
 }
 
 pub fn run() -> Outcome {

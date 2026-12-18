@@ -6,7 +6,7 @@ use std::time::Duration;
 use png::{ColorType, Decoder, Transformations};
 
 use super::cache::{cache_key, fnv1a, prune_cache, read_cached, write_cached};
-use super::{Layer, Scale, Skin, SkinIssue, resolve_skin_path};
+use super::{BUILTIN_LOGO_PNG, Layer, Scale, Skin, SkinIssue, resolve_skin_path};
 use crate::color::{ANSI16, Rgb, ansi16, palette_entry, xterm256};
 use crate::term::ColorMode;
 
@@ -180,9 +180,13 @@ fn decode_sprite(
 pub fn load_sprite(path: &Path, frames: u32) -> Result<Sprite, String> {
     let name = read_file_name(path);
     let bytes = read_png_bytes(path)?;
-    let (w, h) = read_png_size(&name, &bytes)?;
-    check_frames(&name, w, frames)?;
-    decode_sprite(&name, &bytes, w, h, frames)
+    load_sprite_bytes(&name, &bytes, frames)
+}
+
+pub fn load_sprite_bytes(name: &str, bytes: &[u8], frames: u32) -> Result<Sprite, String> {
+    let (w, h) = read_png_size(name, bytes)?;
+    check_frames(name, w, frames)?;
+    decode_sprite(name, bytes, w, h, frames)
 }
 
 fn resize_sprite(sprite: &Sprite, new_w: usize, new_h: usize) -> Sprite {
@@ -474,7 +478,7 @@ impl Importer<'_> {
             box_h: size,
             is_logo: true,
         };
-        let embedded: &[u8] = include_bytes!("../../skins/synthwave/logo.png");
+        let embedded = BUILTIN_LOGO_PNG;
         if self.dir.is_none() {
             let result = self.convert_bytes("logo.png", embedded, 1, treatment);
             return self.record("logo.file", result);

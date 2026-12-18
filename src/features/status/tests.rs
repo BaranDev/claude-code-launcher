@@ -311,19 +311,47 @@ fn backdrop_rows_are_dimmed_through_resets() {
 }
 
 #[test]
-fn known_skins_list_builtin_and_active() {
-    let skin = builtin_skin();
-    let only_builtin = list_known_skins("synthwave", &skin, &[]);
-    assert_eq!(only_builtin.len(), 1);
-    assert!(only_builtin[0].builtin);
-    assert_eq!(only_builtin[0].name, "synthwave");
+fn menu_skins_add_a_missing_active_skin_with_its_issues() {
+    let launcher = tempfile::tempdir().unwrap();
     let issue = SkinIssue {
         path: "skin".to_string(),
         message: "no skin named `mine` was found".to_string(),
     };
-    let with_active = list_known_skins("mine", &skin, std::slice::from_ref(&issue));
-    assert_eq!(with_active.len(), 2);
-    assert_eq!(with_active[1].name, "mine");
-    assert!(!with_active[1].builtin);
-    assert_eq!(with_active[1].issues, vec![issue]);
+    let context = StatusContext {
+        launcher_dir: launcher.path(),
+        active_skin: "mine",
+        skin_issues: std::slice::from_ref(&issue),
+    };
+    let skins = list_menu_skins(&context);
+    assert_eq!(skins.len(), 2);
+    assert!(skins[0].builtin);
+    assert_eq!(skins[1].name, "mine");
+    assert_eq!(skins[1].issues, vec![issue]);
+}
+
+#[test]
+fn menu_skins_do_not_repeat_an_installed_active_skin() {
+    let launcher = tempfile::tempdir().unwrap();
+    let folder = launcher.path().join("skins").join("mine");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("skin.toml"), "author = \"Me\"").unwrap();
+    let context = StatusContext {
+        launcher_dir: launcher.path(),
+        active_skin: "mine",
+        skin_issues: &[],
+    };
+    let names: Vec<String> = list_menu_skins(&context)
+        .into_iter()
+        .map(|entry| entry.name)
+        .collect();
+    assert_eq!(names, ["synthwave", "mine"]);
+}
+
+#[test]
+fn overriding_skin_is_marked_in_the_menu() {
+    let caps = caps_with(&[]);
+    let mut overriding = entry("synthwave", Vec::new());
+    overriding.builtin = false;
+    let text = menu_text(&caps, (100, 40), &[overriding], 0);
+    assert!(text.contains("(overrides built-in)"), "{text}");
 }

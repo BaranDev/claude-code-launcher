@@ -423,3 +423,12 @@ pub struct SkinIssue {
     pub path: String,
     pub message: String,
 }
+
+impl std::fmt::Display for SkinIssue {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.path.is_empty() {
+            true => write!(formatter, "{}", self.message),
+            false => write!(formatter, "{}: {}", self.path, self.message),
+        }
+    }
+}

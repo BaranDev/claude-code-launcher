@@ -1,5 +1,6 @@
 mod active;
 pub mod cache;
+mod commands;
 mod entry;
 pub mod image;
 mod model;
@@ -18,7 +19,8 @@ pub use model::{
     Tint,
 };
 
-pub use active::load_active_skin;
+pub use active::{load_skin, try_load_skin};
+pub use commands::{check_skin, list_skins, new_skin};
 pub use entry::SkinEntry;
 pub use image::{ImageSet, Rgba, Sprite};
 
@@ -36,8 +38,12 @@ const LAYER_TYPES: [&str; 9] = [
     "image",
 ];
 
+pub const BUILTIN_SKIN_NAME: &str = "synthwave";
+pub const BUILTIN_SKIN_TOML: &str = include_str!("../../skins/synthwave/skin.toml");
+pub const BUILTIN_LOGO_PNG: &[u8] = include_bytes!("../../skins/synthwave/logo.png");
+
 pub fn builtin_skin() -> Skin {
-    parse_skin(include_str!("../../skins/synthwave/skin.toml"), None).0
+    parse_skin(BUILTIN_SKIN_TOML, None).0
 }
 
 pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue>) {
@@ -526,7 +532,7 @@ mod tests {
 
     #[test]
     fn builtin_skin_parses_without_issues() {
-        let (skin, issues) = parse_skin(include_str!("../../skins/synthwave/skin.toml"), None);
+        let (skin, issues) = parse_skin(BUILTIN_SKIN_TOML, None);
         assert!(issues.is_empty(), "{issues:?}");
         assert_eq!(skin.layers.len(), 8);
     }

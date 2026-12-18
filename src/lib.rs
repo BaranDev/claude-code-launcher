@@ -1,6 +1,7 @@
 pub mod app;
 pub mod canvas;
 pub mod chats;
+pub mod cli;
 pub mod color;
 pub mod features;
 pub mod scene;

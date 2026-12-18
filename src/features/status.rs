@@ -6,14 +6,12 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::{Feature, Support, all_features};
 use crate::color::Rgb;
 use crate::settings::Settings;
-use crate::skin::{Colors, Skin, SkinEntry, SkinIssue, builtin_skin};
+use crate::skin::{Colors, Skin, SkinEntry, SkinIssue, list_skins};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 use crate::term::{BOLD, Caps, ColorMode, Painter, RESET, Source};
 use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
-
-const BUILTIN_SKIN: &str = "synthwave";
 
 pub struct StatusInput<'a> {
     pub caps: &'a Caps,
@@ -62,31 +60,18 @@ struct Menu {
     selected_line: usize,
 }
 
-pub fn list_known_skins(active_name: &str, skin: &Skin, issues: &[SkinIssue]) -> Vec<SkinEntry> {
-    let builtin = builtin_skin();
-    let builtin_entry = SkinEntry {
-        name: BUILTIN_SKIN.to_string(),
-        author: builtin.author.clone(),
-        builtin: true,
-        issues: Vec::new(),
-    };
-    if active_name == BUILTIN_SKIN {
-        return vec![SkinEntry {
-            issues: issues.to_vec(),
-            ..builtin_entry
-        }];
+fn list_menu_skins(context: &StatusContext) -> Vec<SkinEntry> {
+    let mut skins = list_skins(context.launcher_dir);
+    if skins.iter().any(|entry| entry.name == context.active_skin) {
+        return skins;
     }
-    let author = match *skin == builtin {
-        true => String::new(),
-        false => skin.author.clone(),
-    };
-    let active_entry = SkinEntry {
-        name: active_name.to_string(),
-        author,
+    skins.push(SkinEntry {
+        name: context.active_skin.to_string(),
+        author: String::new(),
         builtin: false,
-        issues: issues.to_vec(),
-    };
-    vec![builtin_entry, active_entry]
+        issues: context.skin_issues.to_vec(),
+    });
+    skins
 }
 
 fn describe_source(source: Source) -> &'static str {
@@ -289,6 +274,9 @@ impl<'a> MenuBuilder<'a> {
         if entry.builtin {
             line.push(&self.style(colors.dim), "  built-in");
         }
+        if entry.overrides_builtin() {
+            line.push(&self.style(colors.dim), "  (overrides built-in)");
+        }
         if entry.name == self.input.settings.skin {
             line.push(&self.style(colors.label), "  active");
         }
@@ -296,7 +284,7 @@ impl<'a> MenuBuilder<'a> {
         let Some(issue) = entry.issues.first() else {
             return;
         };
-        let reason = describe_issue(issue);
+        let reason = issue.to_string();
         for part in text::wrap(&reason, self.width.saturating_sub(6), 2) {
             let mut detail = self.start_line();
             detail.push(&self.style(colors.accent), &format!("    ✗ {part}"));
@@ -342,13 +330,6 @@ impl<'a> MenuBuilder<'a> {
             lines: self.lines,
             selected_line: self.selected_line,
         }
-    }
-}
-
-fn describe_issue(issue: &SkinIssue) -> String {
-    match issue.path.is_empty() {
-        true => issue.message.clone(),
-        false => format!("{}: {}", issue.path, issue.message),
     }
 }
 
@@ -502,7 +483,7 @@ pub fn run_status(
     animations: bool,
 ) -> StatusResult {
     let features = all_features();
-    let skins = list_known_skins(context.active_skin, skin, context.skin_issues);
+    let skins = list_menu_skins(context);
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
     let caps = session.caps.clone();
     let opened_size = session.size();

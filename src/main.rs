@@ -1,4 +1,5 @@
 use claude_launcher::app;
+use claude_launcher::cli::{Command, parse_args, run_command};
 use claude_launcher::features::picker::Outcome;
 
 fn protocol_line(outcome: &Outcome) -> Option<String> {
@@ -9,10 +10,18 @@ fn protocol_line(outcome: &Outcome) -> Option<String> {
     }
 }
 
-fn main() {
+fn launch() {
     let outcome = app::run();
     if let Some(line) = protocol_line(&outcome) {
         println!("{line}");
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match parse_args(&args) {
+        Command::Launch => launch(),
+        command => std::process::exit(run_command(command)),
     }
 }
 
