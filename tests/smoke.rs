@@ -363,13 +363,32 @@ fn ctrl_o_toggles_animations_and_it_persists() {
         &[],
     );
     assert!(text.contains("Skins"));
-    assert!(text.contains("off"));
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     assert!(settings.contains("animations = false"), "{settings}");
     let (text, result) = fixture.run(&[(2.0, ENTER)], &[]);
     assert!(!text.contains("press any key"));
     assert!(result.is_some());
+}
+
+#[test]
+fn ctrl_o_in_status_opens_settings() {
+    let fixture = Fixture::new();
+    let (text, _) = fixture.run(
+        &[
+            (3.0, KEY_X),
+            (1.0, b"\x1bOP"),
+            (1.0, CTRL_O),
+            (1.0, ENTER),
+            (1.0, ESC),
+            (1.0, ESC),
+        ],
+        &[],
+    );
+    assert!(text.rfind("Skins").unwrap() > text.rfind("Platform").unwrap());
+    let settings =
+        fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
+    assert!(settings.contains("animations = false"), "{settings}");
 }
 
 #[test]

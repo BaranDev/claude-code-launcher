@@ -443,6 +443,7 @@ fn chat_list_labels_and_count() {
     assert!(screen.contains("▶"));
     assert!(screen.contains("search chats, or type a folder for a new one"));
     assert!(screen.contains("F1 status"));
+    assert!(screen.contains("ctrl+o settings"));
 }
 
 #[test]
@@ -947,4 +948,48 @@ fn stray_fragments_hide_while_the_popup_is_open() {
     let closed = screen_text(&picker, &chats, 120, 40);
     assert!(closed.contains("name search enabled"));
     assert!(closed.contains("RECENT CHATS"));
+}
+
+#[test]
+fn ctrl_a_save_failure_is_reported_once_in_the_picker() {
+    let root = tempfile::tempdir().unwrap();
+    let blocked = root.path().join("file");
+    std::fs::write(&blocked, "").unwrap();
+    let mut picker = Picker::new();
+    let mut settings = Settings::default();
+    panels::save_animations_change(&mut picker, &mut settings, &blocked);
+    assert_eq!(picker.message, None);
+    picker.has_animations = false;
+    panels::save_animations_change(&mut picker, &mut settings, &blocked);
+    let message = picker.message.take().unwrap();
+    assert!(message.starts_with("claude-launcher: could not save settings to "));
+    assert!(!settings.animations);
+    panels::save_animations_change(&mut picker, &mut settings, &blocked);
+    assert_eq!(picker.message, None);
+}
+
+#[test]
+fn ctrl_a_change_is_saved_once_it_happens() {
+    let root = tempfile::tempdir().unwrap();
+    let mut picker = Picker::new();
+    let mut settings = Settings::default();
+    picker.has_animations = false;
+    panels::save_animations_change(&mut picker, &mut settings, root.path());
+    assert_eq!(picker.message, None);
+    let claude = tempfile::tempdir().unwrap();
+    assert!(!Settings::load(root.path(), claude.path()).animations);
+}
+
+#[test]
+fn footer_hints_fit_every_width_and_include_settings() {
+    for width in [20, 40, 60, 80, 120] {
+        let hints = hints::pick_hints(false, true, true, width);
+        let used: usize = hints
+            .iter()
+            .map(|hint| crate::text::width(hint.key) + 1 + crate::text::width(&hint.action) + 3)
+            .sum();
+        assert!(used <= width + 2, "{width}");
+    }
+    let wide = hints::pick_hints(false, true, true, 200);
+    assert!(wide.iter().any(|hint| hint.key == "ctrl+o"));
 }

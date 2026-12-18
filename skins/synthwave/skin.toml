@@ -10,7 +10,7 @@
 # Mistakes never crash the launcher: a bad value is replaced by the default.
 # Run   claude-launcher skin check my-skin   to see what the launcher complains about.
 
-# Shown in the skins list of the status menu.
+# Shown in the skins list of the settings panel (Ctrl+O).
 name = "Synthwave"
 author = "BaranDev"
 

@@ -78,6 +78,14 @@ impl Layout {
     }
 }
 
+pub fn compute_layout(has_message: bool, size: (usize, usize), has_chats: bool) -> Layout {
+    let layout = layout_for(size.0, size.1, has_chats);
+    match has_message {
+        true => layout.with_message_row(),
+        false => layout,
+    }
+}
+
 pub fn layout_for(w: usize, h: usize, has_chats: bool) -> Layout {
     if w < 20 || h < 6 {
         return build_too_small_layout(w, h);

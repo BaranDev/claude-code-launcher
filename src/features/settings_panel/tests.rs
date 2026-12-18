@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::*;
-use crate::features::status::StatusContext;
+use crate::features::panel::StatusContext;
 use crate::settings::switches::SWITCHES;
 use crate::skin::{SkinEntry, SkinIssue, builtin_skin};
 use crate::term::{ColorMode, Painter};
@@ -221,7 +221,6 @@ fn renders_every_size_without_panic() {
         for width in 1..=120 {
             for height in 1..=40 {
                 for selected in [0, SWITCHES.len(), SWITCHES.len() + skins.len() + 3] {
-                    settings_lines(&input, (width, height), selected);
                     let placed = place_settings_box(&input, (width, height), selected);
                     assert!(placed.rows.len() <= height);
                     assert!(placed.top + placed.rows.len() <= height.max(1));
@@ -304,7 +303,8 @@ fn skin_rows_show_active_issues_and_override() {
         painter: &painter,
         message: None,
     };
-    let text = settings_lines(&input, (100, 40), 0)
+    let text = place_settings_box(&input, (100, 40), 0)
+        .rows
         .iter()
         .map(|line| visible_text(line))
         .collect::<Vec<_>>()

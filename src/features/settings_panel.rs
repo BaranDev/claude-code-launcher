@@ -4,10 +4,9 @@ use std::time::Duration;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::panel::{
-    Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
+    Footer, PlacedBox, Rows, StatusContext, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
-use super::status::StatusContext;
 use crate::color::Rgb;
 use crate::settings::switches::{SWITCHES, flip_animations};
 use crate::settings::{Settings, describe_save_failure};
@@ -179,15 +178,6 @@ impl<'a> PanelBuilder<'a> {
         self.push_skins();
         self.rows
     }
-}
-
-pub fn settings_lines(input: &SettingsInput, size: (usize, usize), selected: usize) -> Vec<String> {
-    if is_too_small(size) {
-        return place_too_small_message(input.painter, input.colors, size.0, SUBJECT).rows;
-    }
-    PanelBuilder::new(input, size, selected)
-        .build()
-        .into_lines()
 }
 
 pub fn place_settings_box(

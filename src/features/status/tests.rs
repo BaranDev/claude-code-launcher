@@ -207,15 +207,18 @@ fn up_and_down_scroll_the_facts() {
 }
 
 #[test]
-fn escape_f1_ctrl_o_and_ctrl_c_close_the_menu() {
+fn escape_f1_and_ctrl_c_close_and_ctrl_o_opens_settings() {
     let mut state = StatusState::default();
     for code in [KeyCode::Esc, KeyCode::F(1)] {
         assert_eq!(handle_status_key(&mut state, key(code)), StatusStep::Close);
     }
-    for letter in ['o', 'c'] {
-        let event = KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL);
-        assert_eq!(handle_status_key(&mut state, event), StatusStep::Close);
-    }
+    let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    assert_eq!(handle_status_key(&mut state, ctrl_c), StatusStep::Close);
+    let ctrl_o = KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL);
+    assert_eq!(
+        handle_status_key(&mut state, ctrl_o),
+        StatusStep::OpenSettings
+    );
     assert_eq!(
         handle_status_key(&mut state, key(KeyCode::Char('z'))),
         StatusStep::Stay

@@ -5,6 +5,7 @@ pub mod folders;
 mod header;
 mod hints;
 mod layout;
+mod panels;
 mod paths;
 mod query_window;
 mod render;
@@ -14,8 +15,7 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::settings_panel::run_settings;
-use super::status::{StatusContext, run_status};
+use super::panel::StatusContext;
 use crate::chats::Chat;
 use crate::scene::ImageSet;
 use crate::search::scopes::find_scope;
@@ -35,6 +35,7 @@ use layout::find_first_visible_row;
 pub use paths::resolve_folder;
 
 use super::{Feature, Support};
+use layout::compute_layout;
 pub use layout::{Layout, Mode, layout_for};
 pub use render::render_picker;
 
@@ -419,14 +420,6 @@ pub fn load_header_images(
     ImageSet::load_for_header(skin, mode, 34, 8, cache_dir)
 }
 
-fn compute_layout(picker: &Picker, size: (usize, usize), has_chats: bool) -> Layout {
-    let layout = layout_for(size.0, size.1, has_chats);
-    match picker.message {
-        Some(_) => layout.with_message_row(),
-        None => layout,
-    }
-}
-
 pub fn run_picker(
     session: &mut Session,
     chats: &[Chat],
@@ -465,7 +458,7 @@ pub fn run_picker(
             session.clear();
             needs_draw = true;
         }
-        let layout = compute_layout(&picker, size, has_chats);
+        let layout = compute_layout(picker.message.is_some(), size, has_chats);
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.draw_rows(&rows, 0);
@@ -475,23 +468,18 @@ pub fn run_picker(
             continue;
         };
         let action = picker.handle(input, chats, &layout, &home);
-        settings.animations = picker.has_animations;
+        panels::save_animations_change(&mut picker, settings, status.launcher_dir);
         match action {
             Action::Done(outcome) => return outcome,
             Action::Redraw => needs_draw = true,
-            Action::OpenStatus => {
+            Action::OpenStatus | Action::OpenSettings => {
                 let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-                run_status(session, &rows, skin, status.launcher_dir);
-                session.clear();
-                needs_draw = true;
-            }
-            Action::OpenSettings => {
-                let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-                let result = run_settings(session, &rows, skin, status, settings);
+                let first = panels::find_first_panel(&action);
+                let switched = panels::run_panels(session, &rows, skin, status, settings, first);
                 picker.has_animations = settings.animations;
                 session.clear();
                 needs_draw = true;
-                if let Some(skin_name) = result.skin_changed {
+                if let Some(skin_name) = switched {
                     return Outcome::SwitchSkin(skin_name);
                 }
             }

@@ -24,17 +24,19 @@ fn list_hints(has_chats: bool, has_animations: bool) -> Vec<Hint> {
             make_hint("ctrl+n", "new chat", 3),
             make_hint("ctrl-a", animations, 1),
             make_hint("F1", "status", 2),
-            make_hint("esc", "shell", 4),
+            make_hint("ctrl+o", "settings", 4),
+            make_hint("esc", "shell", 5),
         ];
     }
     vec![
         make_hint("↑↓ wheel", "move", 1),
-        make_hint("enter / double-click", "resume", 6),
+        make_hint("enter / double-click", "resume", 7),
         make_hint("type", "filter", 0),
         make_hint("ctrl+n", "new chat", 3),
         make_hint("ctrl-a", animations, 2),
         make_hint("F1", "status", 4),
-        make_hint("esc", "shell", 5),
+        make_hint("ctrl+o", "settings", 5),
+        make_hint("esc", "shell", 6),
     ]
 }
 

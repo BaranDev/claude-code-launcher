@@ -8,8 +8,8 @@ use crossterm::event;
 use crate::chats::{Chat, load_chats};
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::outro::play_outro;
+use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
-use crate::features::status::StatusContext;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Skin, SkinIssue, load_skin};
@@ -133,10 +133,7 @@ fn run_picker_until_done(
             active_skin: &active_skin,
             skin_issues: &skin_issues,
         };
-        let before = settings.clone();
         let outcome = run_picker(session, chats, &skin, &images, settings, name, &status);
-        let saved = save_changed_settings(settings, &before, &folders.launcher);
-        warning = warning.or(saved);
         let Outcome::SwitchSkin(chosen) = outcome else {
             return PickerEnd {
                 outcome,
@@ -180,18 +177,6 @@ fn run_session(
 
 fn save_chosen_skin(settings: &mut Settings, skin: &str, launcher_dir: &Path) -> Option<String> {
     settings.skin = skin.to_string();
-    let error = settings.save(launcher_dir).err()?;
-    Some(describe_save_failure(launcher_dir, &error))
-}
-
-fn save_changed_settings(
-    settings: &Settings,
-    before: &Settings,
-    launcher_dir: &Path,
-) -> Option<String> {
-    if settings == before {
-        return None;
-    }
     let error = settings.save(launcher_dir).err()?;
     Some(describe_save_failure(launcher_dir, &error))
 }
@@ -274,20 +259,6 @@ mod tests {
     }
 
     #[test]
-    fn failed_settings_save_gives_a_warning() {
-        let root = tempfile::tempdir().unwrap();
-        let blocked = root.path().join("file");
-        std::fs::write(&blocked, "").unwrap();
-        let before = Settings::default();
-        let settings = Settings {
-            animations: false,
-            ..Settings::default()
-        };
-        let warning = save_changed_settings(&settings, &before, &blocked).unwrap();
-        assert!(warning.starts_with("claude-launcher: could not save settings to "));
-    }
-
-    #[test]
     fn chosen_skin_is_saved() {
         let root = tempfile::tempdir().unwrap();
         let mut settings = Settings::default();
@@ -305,17 +276,6 @@ mod tests {
         let warning = save_chosen_skin(&mut settings, "mine", &blocked).unwrap();
         assert!(warning.starts_with("claude-launcher: could not save settings to "));
         assert_eq!(settings.skin, "mine");
-    }
-
-    #[test]
-    fn unchanged_settings_are_not_saved() {
-        let root = tempfile::tempdir().unwrap();
-        let settings = Settings::default();
-        assert_eq!(
-            save_changed_settings(&settings, &Settings::default(), root.path()),
-            None
-        );
-        assert!(!root.path().join("settings.toml").exists());
     }
 
     #[test]

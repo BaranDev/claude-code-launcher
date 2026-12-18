@@ -1,9 +1,17 @@
+use std::path::Path;
+
 use crate::color::Rgb;
-use crate::skin::Colors;
+use crate::skin::{Colors, SkinIssue};
 use crate::term::session::Session;
 use crate::term::{BOLD, Painter, RESET};
 use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
+
+pub struct StatusContext<'a> {
+    pub launcher_dir: &'a Path,
+    pub active_skin: &'a str,
+    pub skin_issues: &'a [SkinIssue],
+}
 
 pub struct PlacedBox {
     pub rows: Vec<String>,

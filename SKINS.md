@@ -69,11 +69,11 @@ claude-launcher skin check my-skin
 
 The report lists each image with its size and frames, shows a small preview in truecolor, 256 and 16 colors, and warns about mistakes such as an unknown key, a picture larger than the screen, or title letters the pixel font cannot draw. It exits with a non-zero code when the skin cannot load, so you can use it in scripts and CI.
 
-## 6. Pick it in the status menu
+## 6. Pick it in the settings panel
 
-Start `claude-launcher` and press F1 (or Ctrl+O). Under **Skins**, move to `my-skin` and press Enter. The skin is applied live and saved to `~/.claude/launcher/settings.toml`. To try a skin for one run only, set `CLAUDE_LAUNCHER_SKIN=my-skin`.
+Start `claude-launcher` and press Ctrl+O. Under **Skins**, move to `my-skin` and press Enter. The skin is applied live and saved to `~/.claude/launcher/settings.toml`. To try a skin for one run only, set `CLAUDE_LAUNCHER_SKIN=my-skin`.
 
-If a skin is broken, the menu lists it with the reason, and the launcher falls back to the built-in default.
+If a skin is broken, the panel lists it with the reason, and the launcher falls back to the built-in default.
 
 ## Limits
 

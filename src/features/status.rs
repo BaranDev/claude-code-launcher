@@ -9,7 +9,7 @@ use super::panel::{
 };
 use super::{Feature, Support, all_features};
 use crate::color::Rgb;
-use crate::skin::{Colors, Skin, SkinIssue};
+use crate::skin::{Colors, Skin};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 use crate::term::{Caps, ColorMode, Painter, Source};
@@ -25,12 +25,6 @@ pub struct StatusInput<'a> {
     pub painter: &'a Painter,
 }
 
-pub struct StatusContext<'a> {
-    pub launcher_dir: &'a Path,
-    pub active_skin: &'a str,
-    pub skin_issues: &'a [SkinIssue],
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StatusState {
     pub scroll: usize,
@@ -41,6 +35,13 @@ pub enum StatusStep {
     Stay,
     Redraw,
     Close,
+    OpenSettings,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusExit {
+    Closed,
+    OpenSettings,
 }
 
 fn describe_source(source: Source) -> &'static str {
@@ -244,7 +245,8 @@ pub fn place_status_box(input: &StatusInput, size: (usize, usize), scroll: usize
 
 fn handle_control_key(code: KeyCode) -> StatusStep {
     match code {
-        KeyCode::Char('c' | 'o') => StatusStep::Close,
+        KeyCode::Char('c') => StatusStep::Close,
+        KeyCode::Char('o') => StatusStep::OpenSettings,
         _ => StatusStep::Stay,
     }
 }
@@ -266,7 +268,12 @@ pub fn handle_status_key(state: &mut StatusState, key: KeyEvent) -> StatusStep {
     }
 }
 
-pub fn run_status(session: &mut Session, backdrop: &[String], skin: &Skin, launcher_dir: &Path) {
+pub fn run_status(
+    session: &mut Session,
+    backdrop: &[String],
+    skin: &Skin,
+    launcher_dir: &Path,
+) -> StatusExit {
     let features = all_features();
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
     let caps = session.caps.clone();
@@ -282,7 +289,7 @@ pub fn run_status(session: &mut Session, backdrop: &[String], skin: &Skin, launc
     let mut needs_draw = true;
     loop {
         if session.size() != opened_size {
-            return;
+            return StatusExit::Closed;
         }
         if needs_draw {
             let placed = place_status_box(&input, opened_size, state.scroll);
@@ -302,7 +309,8 @@ pub fn run_status(session: &mut Session, backdrop: &[String], skin: &Skin, launc
         match step {
             StatusStep::Stay => {}
             StatusStep::Redraw => needs_draw = true,
-            StatusStep::Close => return,
+            StatusStep::Close => return StatusExit::Closed,
+            StatusStep::OpenSettings => return StatusExit::OpenSettings,
         }
     }
 }
