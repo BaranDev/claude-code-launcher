@@ -4,7 +4,7 @@ pub fn width(s: &str) -> usize {
     UnicodeWidthStr::width(s)
 }
 
-fn char_width(c: char) -> usize {
+pub fn char_width(c: char) -> usize {
     UnicodeWidthChar::width(c).unwrap_or(0)
 }
 
