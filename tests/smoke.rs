@@ -377,7 +377,7 @@ fn custom_skin_loads() {
         &[(3.0, KEY_X), (2.0, ESC)],
         &[("CLAUDE_LAUNCHER_SKIN", "test")],
     );
-    assert!(text.contains("TestBrand"));
+    assert!(strip_escapes(&text).contains("TestBrand"));
 }
 
 fn describe_tail(output: &[u8]) -> String {
@@ -386,4 +386,21 @@ fn describe_tail(output: &[u8]) -> String {
         "{:?}",
         String::from_utf8_lossy(&output[start..]).into_owned()
     )
+}
+
+fn strip_escapes(text: &str) -> String {
+    let mut plain = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(character) = chars.next() {
+        if character != '\x1b' {
+            plain.push(character);
+            continue;
+        }
+        if chars.next_if_eq(&'[').is_none() {
+            continue;
+        }
+        while chars.next_if(|next| !next.is_ascii_alphabetic()).is_some() {}
+        chars.next();
+    }
+    plain
 }
