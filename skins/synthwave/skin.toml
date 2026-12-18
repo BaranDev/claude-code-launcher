@@ -48,7 +48,9 @@ shadow = "#0E031E"
 # It runs from top to bottom.
 neon = ["#36F9F6", "#B967FF", "#FF2A6D"]
 # Colors of the little bar in front of each chat. They repeat per project folder,
-# so chats from the same folder share a color.
+# so chats from the same folder share a color. The details pane borrows them too:
+# the 1st for the prompt count, the 3rd for the model and slash commands,
+# the 4th for the branch and the 5th for when the chat was last active.
 project = ["#36F9F6", "#FF2A6D", "#B967FF", "#72F1B8", "#FEDE5D", "#FF8B39", "#2EE2FA"]
 # Exactly four colors for how recent a chat is, in this order:
 # under an hour, under a day, under a week, older.

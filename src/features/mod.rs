@@ -1,4 +1,6 @@
+pub mod details;
 pub mod intro;
+pub mod picker;
 
 use crate::term::Caps;
 

@@ -8,7 +8,7 @@ pub fn char_width(c: char) -> usize {
     UnicodeWidthChar::width(c).unwrap_or(0)
 }
 
-fn take_cells(s: &str, cells: usize) -> String {
+pub fn take_cells(s: &str, cells: usize) -> String {
     let mut used = 0;
     let mut taken = String::new();
     for c in s.chars() {

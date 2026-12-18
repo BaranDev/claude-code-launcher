@@ -1,0 +1,367 @@
+mod layout;
+pub(crate) mod render;
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use crate::chats::Chat;
+use crate::scene::ImageSet;
+use crate::search::{Hit, Searcher, parse_query};
+use crate::skin::{Skin, SkinIssue};
+use crate::term::input::{Input, poll_input};
+use crate::term::session::Session;
+use crate::term::{ColorMode, Painter};
+
+use layout::find_first_visible_row;
+pub use layout::{Layout, Mode, Rect, layout_for};
+pub use render::{header_lines, render_picker};
+
+const NAME_TOKEN: &str = "@name ";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Resume { dir: String, id: String },
+    NewChat { dir: String },
+    Leave,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Action {
+    None,
+    Redraw,
+    Done(Outcome),
+    OpenStatus,
+}
+
+pub struct Picker {
+    pub query: String,
+    pub cursor: usize,
+    pub selected: usize,
+    pub scroll: usize,
+    pub hits: Vec<Hit>,
+    pub message: Option<String>,
+    pub last_click: Option<(Instant, usize)>,
+    pub has_animations: bool,
+    searcher: Searcher,
+}
+
+impl Default for Picker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn is_control_shortcut(key: &KeyEvent) -> bool {
+    key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT)
+}
+
+fn is_scope_token(word: &str) -> bool {
+    word.eq_ignore_ascii_case("@name") || word.eq_ignore_ascii_case("@prompt")
+}
+
+fn strip_scope_tokens(query: &str) -> String {
+    let kept: Vec<&str> = query
+        .split(' ')
+        .filter(|word| !is_scope_token(word))
+        .collect();
+    kept.join(" ").trim().to_string()
+}
+
+impl Picker {
+    pub fn new() -> Picker {
+        Picker {
+            query: NAME_TOKEN.to_string(),
+            cursor: NAME_TOKEN.chars().count(),
+            selected: 0,
+            scroll: 0,
+            hits: Vec::new(),
+            message: None,
+            last_click: None,
+            has_animations: true,
+            searcher: Searcher::new(),
+        }
+    }
+
+    pub fn update_hits(&mut self, chats: &[Chat]) {
+        self.hits = self.searcher.search(chats, &parse_query(&self.query));
+        self.selected = 0;
+        self.scroll = 0;
+    }
+
+    pub fn handle(&mut self, input: Input, chats: &[Chat], layout: &Layout, home: &Path) -> Action {
+        let action = match input {
+            Input::Key(key) => self.handle_key(key, chats, home),
+            Input::Click { col, row } => {
+                self.handle_click(usize::from(col), usize::from(row), chats, layout, home)
+            }
+            Input::Wheel(step) => self.move_selection(isize::from(step)),
+            Input::Resize(..) => Action::Redraw,
+        };
+        self.scroll = find_first_visible_row(
+            self.scroll,
+            self.selected,
+            layout.list_area().h,
+            self.hits.len(),
+        );
+        action
+    }
+
+    fn handle_key(&mut self, key: KeyEvent, chats: &[Chat], home: &Path) -> Action {
+        if is_control_shortcut(&key) {
+            return self.handle_shortcut(key.code);
+        }
+        match key.code {
+            KeyCode::Char(letter) => self.insert_char(letter, chats),
+            KeyCode::Backspace => self.delete_before_cursor(chats),
+            KeyCode::Delete => self.delete_at_cursor(chats),
+            KeyCode::Left => self.move_cursor_to(self.cursor.saturating_sub(1)),
+            KeyCode::Right => self.move_cursor_to(self.cursor + 1),
+            KeyCode::Home => self.move_cursor_to(0),
+            KeyCode::End => self.move_cursor_to(usize::MAX),
+            KeyCode::Up => self.move_selection(-1),
+            KeyCode::Down => self.move_selection(1),
+            KeyCode::Enter => self.choose_selected(chats, home),
+            KeyCode::Esc => Action::Done(Outcome::Leave),
+            KeyCode::F(1) => Action::OpenStatus,
+            _ => Action::None,
+        }
+    }
+
+    fn handle_shortcut(&mut self, code: KeyCode) -> Action {
+        let KeyCode::Char(letter) = code else {
+            return Action::None;
+        };
+        match letter.to_ascii_lowercase() {
+            'c' => Action::Done(Outcome::Leave),
+            'o' => Action::OpenStatus,
+            'a' => {
+                self.has_animations = !self.has_animations;
+                Action::Redraw
+            }
+            _ => Action::None,
+        }
+    }
+
+    fn find_byte_at(&self, char_index: usize) -> usize {
+        self.query
+            .char_indices()
+            .nth(char_index)
+            .map_or(self.query.len(), |(byte, _)| byte)
+    }
+
+    fn insert_char(&mut self, letter: char, chats: &[Chat]) -> Action {
+        let at = self.find_byte_at(self.cursor);
+        self.query.insert(at, letter);
+        self.cursor += 1;
+        self.change_query(chats)
+    }
+
+    fn delete_before_cursor(&mut self, chats: &[Chat]) -> Action {
+        if self.cursor == 0 {
+            return Action::None;
+        }
+        self.cursor -= 1;
+        self.delete_at_cursor(chats)
+    }
+
+    fn delete_at_cursor(&mut self, chats: &[Chat]) -> Action {
+        let at = self.find_byte_at(self.cursor);
+        if at >= self.query.len() {
+            return Action::None;
+        }
+        self.query.remove(at);
+        self.change_query(chats)
+    }
+
+    fn move_cursor_to(&mut self, position: usize) -> Action {
+        self.cursor = position.min(self.query.chars().count());
+        Action::Redraw
+    }
+
+    fn change_query(&mut self, chats: &[Chat]) -> Action {
+        self.message = None;
+        self.update_hits(chats);
+        Action::Redraw
+    }
+
+    fn reset_query(&mut self, chats: &[Chat]) {
+        self.query = NAME_TOKEN.to_string();
+        self.cursor = NAME_TOKEN.chars().count();
+        self.update_hits(chats);
+    }
+
+    fn move_selection(&mut self, step: isize) -> Action {
+        let count = self.hits.len();
+        if count == 0 {
+            return Action::None;
+        }
+        let moved = (self.selected as isize + step).rem_euclid(count as isize);
+        self.selected = moved as usize;
+        Action::Redraw
+    }
+
+    fn choose_selected(&mut self, chats: &[Chat], home: &Path) -> Action {
+        match self.hits.get(self.selected) {
+            Some(hit) => self.resume_chat(hit.index, chats),
+            None => self.start_new_chat(home),
+        }
+    }
+
+    fn resume_chat(&mut self, index: usize, chats: &[Chat]) -> Action {
+        let Some(chat) = chats.get(index) else {
+            return Action::None;
+        };
+        if Path::new(&chat.dir).is_dir() {
+            return Action::Done(Outcome::Resume {
+                dir: chat.dir.clone(),
+                id: chat.id.clone(),
+            });
+        }
+        self.reset_query(chats);
+        self.message = Some(format!("folder is gone: {}", chat.dir));
+        Action::Redraw
+    }
+
+    fn start_new_chat(&mut self, home: &Path) -> Action {
+        let typed = strip_scope_tokens(&self.query);
+        if typed.is_empty() {
+            return Action::None;
+        }
+        let Some(dir) = resolve_folder(&typed, home) else {
+            self.message = Some(format!("no chat or folder matches \"{typed}\""));
+            return Action::Redraw;
+        };
+        Action::Done(Outcome::NewChat {
+            dir: dir.to_string_lossy().into_owned(),
+        })
+    }
+
+    fn handle_click(
+        &mut self,
+        col: usize,
+        row: usize,
+        chats: &[Chat],
+        layout: &Layout,
+        home: &Path,
+    ) -> Action {
+        let area = layout.list_area();
+        if !area.contains(col, row) {
+            return Action::None;
+        }
+        let first = find_first_visible_row(self.scroll, self.selected, area.h, self.hits.len());
+        let index = first + (row - area.y);
+        if index >= self.hits.len() {
+            return Action::None;
+        }
+        let now = Instant::now();
+        let is_double_click = self.last_click.is_some_and(|(at, clicked)| {
+            clicked == index && now.duration_since(at) <= Duration::from_millis(400)
+        });
+        self.scroll = first;
+        self.selected = index;
+        if is_double_click {
+            self.last_click = None;
+            return self.choose_selected(chats, home);
+        }
+        self.last_click = Some((now, index));
+        Action::Redraw
+    }
+}
+
+fn expand_home(typed: &str, home: &Path) -> PathBuf {
+    if typed == "~" {
+        return home.to_path_buf();
+    }
+    match typed
+        .strip_prefix("~/")
+        .or_else(|| typed.strip_prefix("~\\"))
+    {
+        Some(rest) => home.join(rest),
+        None => PathBuf::from(typed),
+    }
+}
+
+pub fn resolve_folder(input: &str, home: &Path) -> Option<PathBuf> {
+    let typed = input.trim().trim_matches(['"', '\'']).trim();
+    if typed.is_empty() {
+        return None;
+    }
+    let folder = std::path::absolute(expand_home(typed, home)).ok()?;
+    folder.is_dir().then_some(folder)
+}
+
+pub fn load_header_images(
+    skin: &Skin,
+    mode: ColorMode,
+    cache_dir: &Path,
+) -> (ImageSet, Vec<SkinIssue>) {
+    ImageSet::load_for_header(skin, mode, 34, 8, cache_dir)
+}
+
+fn compute_layout(picker: &Picker, size: (usize, usize), has_chats: bool) -> Layout {
+    let layout = layout_for(size.0, size.1, has_chats);
+    match picker.message {
+        Some(_) => layout.with_message_row(),
+        None => layout,
+    }
+}
+
+pub fn run_picker(
+    session: &mut Session,
+    chats: &[Chat],
+    skin: &Skin,
+    images: &ImageSet,
+    animations: &mut bool,
+    name: &str,
+) -> Outcome {
+    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let home = std::env::home_dir().unwrap_or_default();
+    let now = jiff::Zoned::now();
+    let has_chats = !chats.is_empty();
+    let mut picker = Picker::new();
+    picker.has_animations = *animations;
+    picker.update_hits(chats);
+    let mut size = (0, 0);
+    let mut header = Vec::new();
+    let mut needs_draw = true;
+    loop {
+        let current_size = session.size();
+        if current_size != size {
+            size = current_size;
+            let header_width = size.0.saturating_sub(4);
+            header = header_lines(
+                chats,
+                skin,
+                images,
+                &painter,
+                header_width,
+                name,
+                now.hour() as u8,
+                now.date(),
+            );
+            session.clear();
+            needs_draw = true;
+        }
+        let layout = compute_layout(&picker, size, has_chats);
+        if needs_draw {
+            let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
+            session.draw_rows(&rows, 0);
+            needs_draw = false;
+        }
+        let Some(input) = poll_input(Duration::from_millis(500)) else {
+            continue;
+        };
+        let action = picker.handle(input, chats, &layout, &home);
+        *animations = picker.has_animations;
+        match action {
+            Action::Done(outcome) => return outcome,
+            Action::Redraw => needs_draw = true,
+            Action::None | Action::OpenStatus => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
