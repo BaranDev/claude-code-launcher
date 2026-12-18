@@ -47,13 +47,34 @@ impl Layout {
         let floor = self.footer.y;
         self.list = lift_bottom(self.list, floor);
         self.details = self.details.map(|details| lift_bottom(details, floor));
-        self.message = Some(Rect {
-            x: 0,
+        self.footer = Rect {
             y: floor.saturating_sub(1),
-            w: self.w,
-            h: 1,
-        });
+            h: self.footer.h + 1,
+            ..self.footer
+        };
+        self.message = Some(self.find_message_row());
         self
+    }
+
+    fn find_message_row(&self) -> Rect {
+        match self.mode {
+            Mode::Framed => Rect {
+                h: 1,
+                ..self.footer.inner()
+            },
+            _ => make_row_rect(self.footer.y, self.w),
+        }
+    }
+
+    pub fn find_hints_row(&self) -> Rect {
+        match self.mode {
+            Mode::Framed => Rect {
+                y: self.footer.bottom().saturating_sub(2),
+                h: 1,
+                ..self.footer.inner()
+            },
+            _ => make_row_rect(self.footer.bottom().saturating_sub(1), self.w),
+        }
     }
 }
 
@@ -61,7 +82,7 @@ pub fn layout_for(w: usize, h: usize, has_chats: bool) -> Layout {
     if w < 20 || h < 6 {
         return build_too_small_layout(w, h);
     }
-    if w < 40 || h < 10 {
+    if w < 40 || h < 12 {
         return build_plain_layout(w, h);
     }
     build_framed_layout(w, h, has_chats)
@@ -120,7 +141,12 @@ fn build_framed_layout(w: usize, h: usize, has_chats: bool) -> Layout {
         h: 3,
     };
     let scope = make_row_rect(search.bottom(), w);
-    let footer = make_row_rect(h - 1, w);
+    let footer = Rect {
+        x: 0,
+        y: h - 3,
+        w,
+        h: 3,
+    };
     let body = Rect {
         x: 0,
         y: scope.bottom(),

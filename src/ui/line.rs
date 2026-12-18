@@ -39,6 +39,24 @@ fn fit_text(painter: &Painter, text: &str, cells: usize) -> String {
     format!("{kept}...")
 }
 
+fn count_kept_chars(painter: &Painter, text: &str, fitted: &str, cells: usize) -> usize {
+    let count = fitted.chars().count();
+    let is_clipped = text::width(&painter.plain(&remove_control_chars(text))) > cells;
+    let ellipsis = match (is_clipped, painter.is_unicode()) {
+        (false, _) => "",
+        (true, true) => "…",
+        (true, false) => "...",
+    };
+    match fitted.ends_with(ellipsis) {
+        true => count - ellipsis.chars().count(),
+        false => count,
+    }
+}
+
+fn is_marked_at(index: usize, kept: usize, letters: &[usize]) -> bool {
+    index < kept && letters.contains(&index)
+}
+
 fn copy_escape_sequence(glyphs: &mut Chars, clipped: &mut String) {
     for code in glyphs.by_ref() {
         clipped.push(code);
@@ -117,6 +135,27 @@ impl<'a> Line<'a> {
         self.out.push_str(RESET);
     }
 
+    pub fn push_marked(&mut self, styles: [&str; 2], text: &str, letters: &[usize], cells: usize) {
+        let cells = cells.min(self.count_free_cells());
+        let fitted = fit_text(self.painter, text, cells);
+        let kept = count_kept_chars(self.painter, text, &fitted, cells);
+        let glyphs: Vec<char> = fitted.chars().collect();
+        let mut start = 0;
+        while start < glyphs.len() {
+            let is_marked = is_marked_at(start, kept, letters);
+            let end = (start..glyphs.len())
+                .find(|&at| is_marked_at(at, kept, letters) != is_marked)
+                .unwrap_or(glyphs.len());
+            let run: String = glyphs[start..end].iter().collect();
+            self.out.push_str(&self.base);
+            self.out.push_str(styles[usize::from(is_marked)]);
+            self.out.push_str(&run);
+            self.out.push_str(RESET);
+            start = end;
+        }
+        self.used += text::width(&fitted);
+    }
+
     pub fn push_gradient(&mut self, style: &str, text: &str, stops: &[Rgb]) {
         self.push_gradient_within(style, text, stops, self.count_free_cells());
     }
@@ -131,8 +170,10 @@ impl<'a> Line<'a> {
         self.out.push_str(&self.base);
         self.out.push_str(style);
         for (index, glyph) in fitted.chars().enumerate() {
-            self.out
-                .push_str(&self.painter.fg(ramp(stops, index as f32 / last)));
+            if text::char_width(glyph) > 0 {
+                self.out
+                    .push_str(&self.painter.fg(ramp(stops, index as f32 / last)));
+            }
             self.out.push(glyph);
         }
         self.out.push_str(RESET);
@@ -198,6 +239,43 @@ mod tests {
         line.push("", "ab");
         assert_eq!(line.count_free_cells(), 4);
         assert_eq!(line.finish(), format!("ab{RESET}    {RESET}"));
+    }
+
+    #[test]
+    fn gradient_keeps_zero_width_marks_with_their_base() {
+        let painter = unicode();
+        let mut line = Line::new(&painter, 10);
+        line.push_gradient("", "❤\u{FE0F}e\u{301}x", &[Rgb(255, 0, 0), Rgb(0, 0, 255)]);
+        let raw = line.finish();
+        assert!(raw.contains("❤\u{FE0F}"), "{raw:?}");
+        assert!(raw.contains("e\u{301}"), "{raw:?}");
+    }
+
+    #[test]
+    fn marked_letters_take_the_second_style() {
+        let painter = unicode();
+        let mut line = Line::new(&painter, 4);
+        line.push_marked(["<p>", "<m>"], "abcd", &[1, 2], 4);
+        assert_eq!(line.finish(), format!("<p>a{RESET}<m>bc{RESET}<p>d{RESET}"));
+    }
+
+    #[test]
+    fn marked_text_clips_with_an_unmarked_ellipsis() {
+        let painter = unicode();
+        let mut line = Line::new(&painter, 9);
+        line.push_marked(["<p>", "<m>"], "abcdef", &[1, 3, 4, 5], 4);
+        assert_eq!(line.count_used_cells(), 4);
+        assert!(
+            line.finish()
+                .starts_with(&format!("<p>a{RESET}<m>b{RESET}<p>c…{RESET}"))
+        );
+        let ascii = ascii();
+        let mut plain = Line::new(&ascii, 5);
+        plain.push_marked(["<p>", "<m>"], "abcdef", &[1, 2], 5);
+        assert_eq!(
+            plain.finish(),
+            format!("<p>a{RESET}<m>b{RESET}<p>...{RESET}")
+        );
     }
 
     #[test]

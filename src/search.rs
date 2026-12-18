@@ -4,6 +4,7 @@ use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use crate::chats::Chat;
+use crate::text;
 
 #[derive(Clone, Debug)]
 pub struct Query {
@@ -66,6 +67,44 @@ fn find_matching_prompt(chat: &Chat, words: &[String]) -> Option<usize> {
         .position(|prompt| words.iter().all(|word| prompt.contains(word.as_str())))
 }
 
+fn list_unit_starts(label: &str, is_grapheme_haystack: bool) -> Vec<usize> {
+    if is_grapheme_haystack {
+        return label
+            .chars()
+            .enumerate()
+            .filter(|(index, glyph)| *index == 0 || text::char_width(*glyph) > 0)
+            .map(|(index, _)| index)
+            .collect();
+    }
+    label
+        .chars()
+        .enumerate()
+        .flat_map(|(index, glyph)| std::iter::repeat_n(index, glyph.len_utf8()))
+        .collect()
+}
+
+fn extend_over_marks(label: &str, starts: impl Iterator<Item = usize>) -> Vec<usize> {
+    let glyphs: Vec<char> = label.chars().collect();
+    let mut letters = Vec::new();
+    for start in starts {
+        letters.push(start);
+        letters
+            .extend((start + 1..glyphs.len()).take_while(|&at| text::char_width(glyphs[at]) == 0));
+    }
+    letters.sort_unstable();
+    letters.dedup();
+    letters
+}
+
+fn build_name_pattern(text: &str) -> Pattern {
+    Pattern::new(
+        text,
+        CaseMatching::Smart,
+        Normalization::Smart,
+        AtomKind::Fuzzy,
+    )
+}
+
 impl Default for Searcher {
     fn default() -> Self {
         Self::new()
@@ -90,12 +129,7 @@ impl Searcher {
                 })
                 .collect();
         }
-        let pattern = Pattern::new(
-            &q.text,
-            CaseMatching::Smart,
-            Normalization::Smart,
-            AtomKind::Fuzzy,
-        );
+        let pattern = build_name_pattern(&q.text);
         let mut name_hits: Vec<(u32, usize)> = Vec::new();
         let mut prompt_hits: Vec<Hit> = Vec::new();
         for (index, chat) in chats.iter().enumerate() {
@@ -129,12 +163,35 @@ impl Searcher {
         if !names_enabled {
             return None;
         }
+        self.fill_label(chat);
+        let haystack = Utf32Str::new(&self.label, &mut self.label_chars);
+        pattern.score(haystack, &mut self.matcher)
+    }
+
+    fn fill_label(&mut self, chat: &Chat) {
         self.label.clear();
         self.label.push_str(&chat.title);
         self.label.push(' ');
         self.label.push_str(&chat.leaf);
+    }
+
+    pub fn find_name_letters(&mut self, chat: &Chat, q: &Query) -> Vec<usize> {
+        if q.text.is_empty() || !q.names {
+            return Vec::new();
+        }
+        let pattern = build_name_pattern(&q.text);
+        self.fill_label(chat);
         let haystack = Utf32Str::new(&self.label, &mut self.label_chars);
-        pattern.score(haystack, &mut self.matcher)
+        let is_grapheme_haystack = matches!(haystack, Utf32Str::Unicode(_));
+        let mut positions = Vec::new();
+        let Some(_) = pattern.indices(haystack, &mut self.matcher, &mut positions) else {
+            return Vec::new();
+        };
+        let units = list_unit_starts(&self.label, is_grapheme_haystack);
+        let starts = positions
+            .iter()
+            .filter_map(|&position| units.get(position as usize).copied());
+        extend_over_marks(&self.label, starts)
     }
 }
 
@@ -335,5 +392,53 @@ mod tests {
             assert!(elapsed.as_millis() < 5, "{word} took {elapsed:?}");
         }
         println!("chats={} slowest search={slowest:?}", chats.len());
+    }
+
+    #[test]
+    fn name_letters_point_at_matched_chars() {
+        let found = chat("VEE Frontend Chat", "vee", &[]);
+        let mut searcher = Searcher::new();
+        assert_eq!(
+            searcher.find_name_letters(&found, &parse_query("fro")),
+            vec![4, 5, 6]
+        );
+        assert!(
+            searcher
+                .find_name_letters(&found, &parse_query("@prompt fro"))
+                .is_empty()
+        );
+        assert!(
+            searcher
+                .find_name_letters(&found, &parse_query(""))
+                .is_empty()
+        );
+        assert!(
+            searcher
+                .find_name_letters(&found, &parse_query("zzz"))
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn name_letters_keep_marks_with_their_letter() {
+        let mut searcher = Searcher::new();
+        let wide = chat("Cafe\u{301} 日本 chat", "x", &[]);
+        assert_eq!(
+            searcher.find_name_letters(&wide, &parse_query("chat")),
+            vec![9, 10, 11, 12]
+        );
+        assert_eq!(
+            searcher.find_name_letters(&wide, &parse_query("cafe")),
+            vec![0, 1, 2, 3, 4]
+        );
+        let accented = chat("Cafe\u{301}", "x", &[]);
+        assert_eq!(
+            searcher.find_name_letters(&accented, &parse_query("cafe")),
+            vec![0, 1, 2, 3, 4]
+        );
+        assert_eq!(
+            searcher.find_name_letters(&accented, &parse_query("x")),
+            vec![6]
+        );
     }
 }

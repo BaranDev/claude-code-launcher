@@ -185,6 +185,7 @@ impl Picker {
 
     fn change_query(&mut self, chats: &[Chat]) -> Action {
         self.message = None;
+        self.last_click = None;
         self.update_hits(chats);
         Action::Redraw
     }

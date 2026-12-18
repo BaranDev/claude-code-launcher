@@ -34,16 +34,17 @@ fn format_local_time(ts_ms: i64) -> String {
         .to_string()
 }
 
-fn find_matched_chars(line: &str, words: &[String]) -> Vec<bool> {
+fn find_matched_letters(line: &str, words: &[String]) -> Vec<usize> {
+    let glyphs: Vec<char> = line.chars().collect();
     let mut lowered = String::with_capacity(line.len());
     let mut owners = Vec::with_capacity(line.len());
-    for (index, glyph) in line.chars().enumerate() {
+    for (index, glyph) in glyphs.iter().enumerate() {
         for lower in glyph.to_lowercase() {
             lowered.push(lower);
             owners.extend(std::iter::repeat_n(index, lower.len_utf8()));
         }
     }
-    let mut matched = vec![false; line.chars().count()];
+    let mut matched = vec![false; glyphs.len()];
     for word in words.iter().filter(|word| !word.is_empty()) {
         for (start, found) in lowered.match_indices(word.as_str()) {
             for &owner in &owners[start..start + found.len()] {
@@ -51,12 +52,14 @@ fn find_matched_chars(line: &str, words: &[String]) -> Vec<bool> {
             }
         }
     }
-    matched
+    for index in 1..glyphs.len() {
+        matched[index] |= matched[index - 1] && text::char_width(glyphs[index]) == 0;
+    }
+    (0..glyphs.len()).filter(|&index| matched[index]).collect()
 }
 
 fn cut_excerpt_around_match(prompt: &str, words: &[String], cells: usize) -> String {
-    let matched = find_matched_chars(prompt, words);
-    let Some(first) = matched.iter().position(|is_matched| *is_matched) else {
+    let Some(&first) = find_matched_letters(prompt, words).first() else {
         return prompt.to_string();
     };
     if first <= cells {
@@ -64,21 +67,6 @@ fn cut_excerpt_around_match(prompt: &str, words: &[String], cells: usize) -> Str
     }
     let tail: String = prompt.chars().skip(first - cells / 3).collect();
     format!("… {}", tail.trim_start())
-}
-
-fn push_highlighted(line: &mut Line, part: &str, words: &[String], styles: [&str; 2]) {
-    let matched = find_matched_chars(part, words);
-    let glyphs: Vec<char> = part.chars().collect();
-    let mut start = 0;
-    while start < glyphs.len() {
-        let is_match = matched[start];
-        let end = (start..glyphs.len())
-            .find(|&at| matched[at] != is_match)
-            .unwrap_or(glyphs.len());
-        let run: String = glyphs[start..end].iter().collect();
-        line.push(styles[usize::from(is_match)], &run);
-        start = end;
-    }
 }
 
 struct Pane<'a> {
@@ -143,7 +131,9 @@ impl<'a> Pane<'a> {
             .enumerate()
         {
             let mut line = self.start_prompt_line(part_index);
-            push_highlighted(&mut line, part, words, [&plain_style, &match_style]);
+            let letters = find_matched_letters(part, words);
+            let free = line.count_free_cells();
+            line.push_marked([&plain_style, &match_style], part, &letters, free);
             self.add(line);
         }
     }

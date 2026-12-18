@@ -1,7 +1,7 @@
 use crate::chats::{Chat, format_age, project_color};
 use crate::color::Rgb;
 use crate::features::details::details_lines;
-use crate::search::{Query, parse_query, scope_line};
+use crate::search::{Query, Searcher, Via, parse_query, scope_line};
 use crate::skin::{Colors, Skin};
 use crate::term::{BOLD, Painter};
 use crate::text;
@@ -71,10 +71,11 @@ fn draw_plain(screen: &mut Screen, view: &View, layout: &Layout) {
     draw_scope_line(screen, view, layout.scope, 2);
     draw_list_rows(screen, view, layout.list_area());
     draw_message(screen, view, layout);
-    screen.put_line(0, layout.footer.y, build_footer_line(view, layout.w));
+    draw_hints(screen, view, layout);
 }
 
 fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[String]) {
+    let colors = view.colors;
     if let Some(rect) = layout.header {
         draw_header_box(screen, view, rect, header);
     }
@@ -82,43 +83,59 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
         true => (" SEARCH ", " RECENT CHATS "),
         false => (" NEW CHAT ", " NO CHATS YET "),
     };
-    draw_framed_box(
-        screen,
-        view,
-        layout.search,
-        view.colors.border_search,
-        search_label,
-    );
+    let search_box = BoxStyle {
+        border: colors.border_search,
+        label: search_label,
+        label_color: colors.accent,
+    };
+    screen.draw_box(view.painter, layout.search, &search_box);
     let search = layout.search.inner();
     screen.put_line(search.x, search.y, build_search_line(view, search.w));
     draw_scope_line(screen, view, layout.scope, 4);
-    draw_framed_box(
-        screen,
-        view,
-        layout.list,
-        view.colors.border_list,
-        list_label,
-    );
+    let list_box = BoxStyle {
+        border: colors.border_list,
+        label: list_label,
+        label_color: colors.accent,
+    };
+    screen.draw_box(view.painter, layout.list, &list_box);
     draw_list_rows(screen, view, layout.list_area());
     if let Some(rect) = layout.details {
-        draw_framed_box(screen, view, rect, view.colors.border_details, " DETAILS ");
+        let details_box = BoxStyle {
+            border: colors.border_details,
+            label: " DETAILS ",
+            label_color: colors.label,
+        };
+        screen.draw_box(view.painter, rect, &details_box);
         draw_details(screen, view, rect.inner());
     }
+    screen.draw_box(
+        view.painter,
+        layout.footer,
+        &make_unlabeled_box(colors.border_footer),
+    );
     draw_message(screen, view, layout);
-    screen.put_line(0, layout.footer.y, build_footer_line(view, layout.w));
+    draw_hints(screen, view, layout);
 }
 
-fn draw_framed_box(screen: &mut Screen, view: &View, rect: Rect, border: Rgb, label: &str) {
-    let style = BoxStyle {
+fn make_unlabeled_box(border: Rgb) -> BoxStyle<'static> {
+    BoxStyle {
         border,
-        label,
-        label_color: view.colors.label,
-    };
-    screen.draw_box(view.painter, rect, &style);
+        label: "",
+        label_color: border,
+    }
+}
+
+fn draw_hints(screen: &mut Screen, view: &View, layout: &Layout) {
+    let row = layout.find_hints_row();
+    screen.put_line(row.x, row.y, build_footer_line(view, row.w));
 }
 
 fn draw_header_box(screen: &mut Screen, view: &View, rect: Rect, header: &[String]) {
-    draw_framed_box(screen, view, rect, view.colors.border_search, "");
+    screen.draw_box(
+        view.painter,
+        rect,
+        &make_unlabeled_box(view.colors.border_search),
+    );
     let inner = rect.inner();
     let width = inner.w.saturating_sub(2);
     for (row, painted) in header.iter().take(inner.h).enumerate() {
@@ -189,7 +206,7 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
         view.picker.cursor,
         area.saturating_sub(line.count_used_cells()),
     );
-    let query_style = format!("{}{BOLD}", view.fg(colors.text));
+    let query_style = format!("{}{BOLD}", view.fg(colors.pointer));
     line.push_within(
         &query_style,
         &window.before,
@@ -249,6 +266,7 @@ pub(super) fn pick_bar_color(colors: &Colors, leaf: &str) -> Rgb {
 fn build_chat_row<'a>(
     view: &View<'a>,
     chat: &Chat,
+    letters: &[usize],
     is_selected: bool,
     width: usize,
     leaf_w: usize,
@@ -274,21 +292,55 @@ fn build_chat_row<'a>(
         &format!("{age:>4}"),
     );
     line.push("", "  ");
-    let title_style = match is_selected {
-        true => format!("{}{BOLD}", view.fg(colors.text)),
-        false => view.fg(colors.text),
+    let (title_style, mark_style) = match is_selected {
+        true => (
+            format!("{}{BOLD}", view.fg(colors.text)),
+            format!("{}{BOLD}", view.fg(colors.pointer)),
+        ),
+        false => (
+            view.fg(colors.text),
+            format!("{}{BOLD}", view.fg(colors.accent)),
+        ),
     };
+    let title_count = chat.title.chars().count();
+    let title_letters: Vec<usize> = letters
+        .iter()
+        .copied()
+        .filter(|&letter| letter < title_count)
+        .collect();
+    let leaf_letters: Vec<usize> = letters
+        .iter()
+        .filter_map(|&letter| letter.checked_sub(title_count + 1))
+        .collect();
     let has_leaf = line.count_free_cells() >= 12 + 2 + leaf_w;
     let title_w = match has_leaf {
         true => line.count_free_cells() - 2 - leaf_w,
         false => line.count_free_cells(),
     };
-    line.push_within(&title_style, &chat.title, title_w);
+    line.push_marked(
+        [&title_style, &mark_style],
+        &chat.title,
+        &title_letters,
+        title_w,
+    );
     if has_leaf {
         line.pad_to(width - leaf_w);
-        line.push(&bar, &chat.leaf);
+        let free = line.count_free_cells();
+        line.push_marked([&bar, &mark_style], &chat.leaf, &leaf_letters, free);
     }
     line
+}
+
+fn find_row_letters(
+    letter_finder: &mut Option<Searcher>,
+    via: Via,
+    chat: &Chat,
+    query: &Query,
+) -> Vec<usize> {
+    match (letter_finder, via) {
+        (Some(searcher), Via::Name) => searcher.find_name_letters(chat, query),
+        _ => Vec::new(),
+    }
 }
 
 fn build_scrollbar_cell<'a>(view: &View<'a>, row: usize, first: usize, rows: usize) -> Line<'a> {
@@ -319,14 +371,20 @@ fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
         .unwrap_or(0)
         .min(16);
     let row_w = area.w - 1;
+    let has_name_query = view.query.names && !view.query.text.is_empty();
+    let mut letter_finder = has_name_query.then(Searcher::new);
     for row in 0..area.h {
         let index = first + row;
         let found = picker
             .hits
             .get(index)
-            .and_then(|hit| view.chats.get(hit.index));
+            .and_then(|hit| view.chats.get(hit.index).map(|chat| (hit.via, chat)));
         let line = match found {
-            Some(chat) => build_chat_row(view, chat, index == picker.selected, row_w, leaf_w),
+            Some((via, chat)) => {
+                let letters = find_row_letters(&mut letter_finder, via, chat, &view.query);
+                let is_selected = index == picker.selected;
+                build_chat_row(view, chat, &letters, is_selected, row_w, leaf_w)
+            }
             None => Line::new(view.painter, row_w),
         };
         screen.put_line(area.x, area.y + row, line);

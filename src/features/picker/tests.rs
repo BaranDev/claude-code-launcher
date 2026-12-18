@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::*;
 use crate::chats::Chat;
 use crate::skin::builtin_skin;
-use crate::term::{ColorMode, Painter};
+use crate::term::{BOLD, ColorMode, Painter};
 use crate::text;
 
 fn chat(title: &str, dir: &str, prompts: &[&str]) -> Chat {
@@ -470,16 +470,143 @@ fn ascii_terminals_get_ascii_only() {
 }
 
 #[test]
-fn message_shows_above_footer() {
+fn footer_is_framed_with_the_message_inside() {
     let chats = sample_chats();
     let skin = builtin_skin();
+    let painter = truecolor();
+    let layout = layout_for(120, 40, true);
+    assert_eq!(
+        layout.footer,
+        Rect {
+            x: 0,
+            y: 37,
+            w: 120,
+            h: 3
+        }
+    );
+    let rows = render_picker(&open_picker(&chats), &chats, &skin, &[], &layout, &painter);
+    assert!(rows[37].contains(&painter.fg(skin.colors.border_footer)));
+    assert!(visible_text(&rows[37]).starts_with("╭"));
+    assert!(visible_text(&rows[38]).contains("esc shell"));
+    assert!(visible_text(&rows[39]).starts_with("╰"));
+
     let mut picker = open_picker(&chats);
     picker.message = Some("folder is gone: D:\\x".to_string());
-    let layout = layout_for(120, 40, true).with_message_row();
-    let rows = render_picker(&picker, &chats, &skin, &[], &layout, &truecolor());
+    let layout = layout.with_message_row();
+    assert_eq!(
+        layout.footer,
+        Rect {
+            x: 0,
+            y: 36,
+            w: 120,
+            h: 4
+        }
+    );
+    let rows = render_picker(&picker, &chats, &skin, &[], &layout, &painter);
     let texts: Vec<String> = rows.iter().map(|row| visible_text(row)).collect();
-    assert!(texts[38].contains("✖ folder is gone: D:\\x"));
-    assert!(texts[39].contains("esc shell"));
+    assert!(texts[36].starts_with("╭"));
+    assert!(texts[37].starts_with("│ ✖ folder is gone: D:\\x"));
+    assert!(texts[38].contains("esc shell"));
+    assert!(texts[39].starts_with("╰"));
+}
+
+#[test]
+fn small_terminals_keep_a_plain_footer_row() {
+    let chats = sample_chats();
+    let mut picker = open_picker(&chats);
+    picker.message = Some("oops".to_string());
+    let layout = layout_for(30, 8, true).with_message_row();
+    assert_eq!(layout.mode, Mode::Plain);
+    assert_eq!(
+        layout.find_hints_row(),
+        Rect {
+            x: 0,
+            y: 7,
+            w: 30,
+            h: 1
+        }
+    );
+    let rows = render_picker(&picker, &chats, &builtin_skin(), &[], &layout, &truecolor());
+    assert!(visible_text(&rows[6]).contains("✖ oops"));
+    assert!(visible_text(&rows[7]).contains("resume"));
+}
+
+#[test]
+fn labels_use_today_colors() {
+    let skin = builtin_skin();
+    let painter = truecolor();
+    let chats = sample_chats();
+    let layout = layout_for(120, 40, true);
+    let screen =
+        render_picker(&open_picker(&chats), &chats, &skin, &[], &layout, &painter).join("\n");
+    let pink = format!("{}{BOLD}", painter.fg(skin.colors.accent));
+    let cyan = format!("{}{BOLD}", painter.fg(skin.colors.label));
+    assert!(screen.contains(&format!("{pink} SEARCH ")));
+    assert!(screen.contains(&format!("{pink} RECENT CHATS ")));
+    assert!(screen.contains(&format!("{cyan} DETAILS ")));
+
+    let empty_layout = layout_for(120, 40, false);
+    let empty =
+        render_picker(&open_picker(&[]), &[], &skin, &[], &empty_layout, &painter).join("\n");
+    assert!(empty.contains(&format!("{pink} NEW CHAT ")));
+    assert!(empty.contains(&format!("{pink} NO CHATS YET ")));
+}
+
+#[test]
+fn query_is_cyan_bold() {
+    let skin = builtin_skin();
+    let painter = truecolor();
+    let chats = sample_chats();
+    let layout = layout_for(120, 40, true);
+    let screen =
+        render_picker(&open_picker(&chats), &chats, &skin, &[], &layout, &painter).join("\n");
+    assert!(screen.contains(&format!("{}{BOLD}@name ", painter.fg(skin.colors.pointer))));
+}
+
+#[test]
+fn matched_letters_are_highlighted_in_list_rows() {
+    let skin = builtin_skin();
+    let painter = truecolor();
+    let chats = vec![
+        chat("Alpha chat", "/x/a", &["chat about alpha"]),
+        chat("Beta chat", "/x/b", &["chat about beta"]),
+    ];
+    let layout = layout_for(120, 15, true);
+    let mut picker = open_picker(&chats);
+    type_text(&mut picker, "chat", &chats, &layout);
+    let screen = render_picker(&picker, &chats, &skin, &[], &layout, &painter).join("\n");
+    assert!(screen.contains(&format!("{}{BOLD}chat", painter.fg(skin.colors.pointer))));
+    assert!(screen.contains(&format!("{}{BOLD}chat", painter.fg(skin.colors.accent))));
+
+    let mut prompt_only = open_picker(&chats);
+    type_text(&mut prompt_only, "@prompt about", &chats, &layout);
+    assert_eq!(prompt_only.hits.len(), 2);
+    let rows = render_picker(&prompt_only, &chats, &skin, &[], &layout, &painter);
+    let area = layout.list_area();
+    let mark = format!("{}{BOLD}", painter.fg(skin.colors.accent));
+    for row in &rows[area.y..area.y + area.h] {
+        assert!(!row.contains(&mark), "{row:?}");
+    }
+}
+
+#[test]
+fn a_query_edit_forgets_the_last_click() {
+    let root = tempfile::tempdir().unwrap();
+    let chats = chats_in(root.path(), &["alpha", "beta", "gamma"]);
+    let layout = layout_for(120, 40, true);
+    let area = layout.list_area();
+    let click = Input::Click {
+        col: (area.x + 5) as u16,
+        row: (area.y + 1) as u16,
+    };
+    let mut picker = open_picker(&chats);
+    picker.handle(click, &chats, &layout, root.path());
+    type_text(&mut picker, " ", &chats, &layout);
+    assert_eq!(
+        picker.handle(click, &chats, &layout, root.path()),
+        Action::Redraw
+    );
+    assert_eq!(picker.selected, 1);
 }
 
 #[test]
