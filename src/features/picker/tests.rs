@@ -269,7 +269,7 @@ fn esc_and_ctrl_c_leave() {
 }
 
 #[test]
-fn f1_and_ctrl_o_open_status() {
+fn ctrl_o_opens_settings_and_f1_opens_status() {
     let chats = sample_chats();
     let layout = layout_for(120, 40, true);
     let mut picker = open_picker(&chats);
@@ -279,7 +279,7 @@ fn f1_and_ctrl_o_open_status() {
     );
     assert_eq!(
         picker.handle(ctrl('o'), &chats, &layout, Path::new("/")),
-        Action::OpenStatus
+        Action::OpenSettings
     );
 }
 

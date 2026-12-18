@@ -124,7 +124,6 @@ fn run_picker_until_done(
 ) -> PickerEnd {
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
-    let mut animations = settings.animations;
     let mut warning = None;
     loop {
         let (images, _image_issues) =
@@ -134,23 +133,16 @@ fn run_picker_until_done(
             active_skin: &active_skin,
             skin_issues: &skin_issues,
         };
-        let outcome = run_picker(
-            session,
-            chats,
-            &skin,
-            &images,
-            &mut animations,
-            name,
-            &status,
-        );
-        let saved = save_toggled_animations(settings, animations, &folders.launcher);
+        let before = settings.clone();
+        let outcome = run_picker(session, chats, &skin, &images, settings, name, &status);
+        let saved = save_changed_settings(settings, &before, &folders.launcher);
         warning = warning.or(saved);
         let Outcome::SwitchSkin(chosen) = outcome else {
             return PickerEnd {
                 outcome,
                 skin,
                 images,
-                animations,
+                animations: settings.animations,
                 warning,
             };
         };
@@ -192,15 +184,14 @@ fn save_chosen_skin(settings: &mut Settings, skin: &str, launcher_dir: &Path) ->
     Some(describe_save_failure(launcher_dir, &error))
 }
 
-fn save_toggled_animations(
-    settings: &mut Settings,
-    animations: bool,
+fn save_changed_settings(
+    settings: &Settings,
+    before: &Settings,
     launcher_dir: &Path,
 ) -> Option<String> {
-    if animations == settings.animations {
+    if settings == before {
         return None;
     }
-    settings.animations = animations;
     let error = settings.save(launcher_dir).err()?;
     Some(describe_save_failure(launcher_dir, &error))
 }
@@ -283,14 +274,17 @@ mod tests {
     }
 
     #[test]
-    fn failed_animation_save_gives_a_warning() {
+    fn failed_settings_save_gives_a_warning() {
         let root = tempfile::tempdir().unwrap();
         let blocked = root.path().join("file");
         std::fs::write(&blocked, "").unwrap();
-        let mut settings = Settings::default();
-        let warning = save_toggled_animations(&mut settings, false, &blocked).unwrap();
+        let before = Settings::default();
+        let settings = Settings {
+            animations: false,
+            ..Settings::default()
+        };
+        let warning = save_changed_settings(&settings, &before, &blocked).unwrap();
         assert!(warning.starts_with("claude-launcher: could not save settings to "));
-        assert!(!settings.animations);
     }
 
     #[test]
@@ -314,11 +308,11 @@ mod tests {
     }
 
     #[test]
-    fn unchanged_animations_are_not_saved() {
+    fn unchanged_settings_are_not_saved() {
         let root = tempfile::tempdir().unwrap();
-        let mut settings = Settings::default();
+        let settings = Settings::default();
         assert_eq!(
-            save_toggled_animations(&mut settings, true, root.path()),
+            save_changed_settings(&settings, &Settings::default(), root.path()),
             None
         );
         assert!(!root.path().join("settings.toml").exists());

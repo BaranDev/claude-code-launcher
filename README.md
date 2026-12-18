@@ -13,7 +13,7 @@ A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/cla
 - A details pane for each chat: folder, git branch, model, prompt count, transcript size and the last prompts you typed.
 - Enter or double-click resumes the chat in its own folder. Type a folder path instead to start a new chat there.
 - Skins: change colors, the logo and the whole scene with a small `skin.toml` and PNG pictures.
-- A status menu (F1) that shows what your terminal supports and lets you pick a skin.
+- A status menu (F1) that shows what your terminal supports, and a settings panel (Ctrl+O) with on/off switches and the skin list.
 - Runs on Windows (Windows Terminal), Linux and macOS.
 - Reads your local `~/.claude` history only. Nothing leaves your machine.
 
@@ -75,7 +75,8 @@ Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macO
 | Enter or double-click in the folders view | Start a new chat in that folder |
 | Tab in the folders view | Open the highlighted folder, so its subfolders are listed |
 | Folder path + Enter | Start a new chat in that folder (still works from the chat list when no chat matches) |
-| F1 (or Ctrl+O) | Open the status menu. Esc closes it |
+| F1 | Open the status menu: what your terminal supports, the version and the file paths. Read-only. Esc closes it |
+| Ctrl+O | Open the settings panel. Up/Down move, Enter, Space, Left or Right flip a switch (saved at once), Enter on a skin makes it active. Esc or Ctrl+O closes it |
 | Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher/settings.toml` |
 | Esc or Ctrl+C | Back to the shell |
 
@@ -104,7 +105,7 @@ claude-launcher skin new my-skin
 claude-launcher skin check my-skin
 ```
 
-Then pick it in the status menu (F1). See [SKINS.md](SKINS.md) for a walk-through and the limits.
+Then pick it in the settings panel (Ctrl+O). See [SKINS.md](SKINS.md) for a walk-through and the limits.
 
 ## Configuration
 

@@ -249,6 +249,7 @@ const KEY_X: &[u8] = b"x";
 const ENTER: &[u8] = b"\r";
 const ESC: &[u8] = b"\x1b";
 const CTRL_A: &[u8] = b"\x01";
+const CTRL_O: &[u8] = b"\x0f";
 
 #[test]
 fn intro_is_drawn() {
@@ -345,6 +346,29 @@ fn animations_off_skips_the_intro_and_outro() {
     let (text, result) = fixture.run(&[(2.0, ENTER)], &[]);
     assert!(!text.contains("press any key"));
     assert!(!text.contains("resuming"));
+    assert!(result.is_some());
+}
+
+#[test]
+fn ctrl_o_toggles_animations_and_it_persists() {
+    let fixture = Fixture::new();
+    let (text, _) = fixture.run(
+        &[
+            (3.0, KEY_X),
+            (1.0, CTRL_O),
+            (1.0, ENTER),
+            (1.0, ESC),
+            (1.0, ESC),
+        ],
+        &[],
+    );
+    assert!(text.contains("Skins"));
+    assert!(text.contains("off"));
+    let settings =
+        fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
+    assert!(settings.contains("animations = false"), "{settings}");
+    let (text, result) = fixture.run(&[(2.0, ENTER)], &[]);
+    assert!(!text.contains("press any key"));
     assert!(result.is_some());
 }
 

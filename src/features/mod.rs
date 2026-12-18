@@ -1,7 +1,9 @@
 pub mod details;
 pub mod intro;
 pub mod outro;
+pub mod panel;
 pub mod picker;
+pub mod settings_panel;
 pub mod status;
 
 use crate::search::scopes::SCOPES;

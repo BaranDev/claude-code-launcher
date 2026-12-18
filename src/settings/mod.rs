@@ -4,6 +4,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+pub mod switches;
+
 const FILE_NAME: &str = "settings.toml";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

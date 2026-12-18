@@ -3,21 +3,23 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::panel::{
+    Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
+    place_too_small_message,
+};
 use super::{Feature, Support, all_features};
 use crate::color::Rgb;
-use crate::settings::Settings;
-use crate::skin::{Colors, Skin, SkinEntry, SkinIssue, list_skins};
+use crate::skin::{Colors, Skin, SkinIssue};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
-use crate::term::{BOLD, Caps, ColorMode, Painter, RESET, Source};
+use crate::term::{Caps, ColorMode, Painter, Source};
 use crate::text;
-use crate::ui::{BoxStyle, Line, Rect, Screen};
+
+const SUBJECT: &str = "status menu";
 
 pub struct StatusInput<'a> {
     pub caps: &'a Caps,
     pub features: &'a [Box<dyn Feature>],
-    pub skins: &'a [SkinEntry],
-    pub settings: &'a Settings,
     pub launcher_dir: &'a Path,
     pub colors: &'a Colors,
     pub painter: &'a Painter,
@@ -29,16 +31,9 @@ pub struct StatusContext<'a> {
     pub skin_issues: &'a [SkinIssue],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StatusResult {
-    pub skin_changed: Option<String>,
-    pub animations: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MenuState {
-    pub selected: usize,
-    pub animations: bool,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StatusState {
+    pub scroll: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,32 +41,6 @@ pub enum StatusStep {
     Stay,
     Redraw,
     Close,
-    Apply(usize),
-}
-
-pub struct PlacedBox {
-    pub rows: Vec<String>,
-    pub left: usize,
-    pub top: usize,
-}
-
-struct Menu {
-    lines: Vec<String>,
-    selected_line: usize,
-}
-
-fn list_menu_skins(context: &StatusContext) -> Vec<SkinEntry> {
-    let mut skins = list_skins(context.launcher_dir);
-    if skins.iter().any(|entry| entry.name == context.active_skin) {
-        return skins;
-    }
-    skins.push(SkinEntry {
-        name: context.active_skin.to_string(),
-        author: String::new(),
-        builtin: false,
-        issues: context.skin_issues.to_vec(),
-    });
-    skins
 }
 
 fn describe_source(source: Source) -> &'static str {
@@ -116,61 +85,39 @@ fn keep_path_end(path: &str, cells: usize) -> String {
 struct MenuBuilder<'a> {
     input: &'a StatusInput<'a>,
     size: (usize, usize),
-    width: usize,
-    selected: usize,
-    lines: Vec<String>,
-    selected_line: usize,
+    rows: Rows<'a>,
 }
 
 impl<'a> MenuBuilder<'a> {
-    fn new(input: &'a StatusInput<'a>, size: (usize, usize), selected: usize) -> MenuBuilder<'a> {
+    fn new(input: &'a StatusInput<'a>, size: (usize, usize)) -> MenuBuilder<'a> {
         MenuBuilder {
             input,
             size,
-            width: box_width(size.0).saturating_sub(4),
-            selected: selected.min(input.skins.len()),
-            lines: Vec::new(),
-            selected_line: 0,
+            rows: Rows::new(input.painter, input.colors, size.0),
         }
     }
 
-    fn start_line(&self) -> Line<'a> {
-        Line::new(self.input.painter, self.width)
+    fn width(&self) -> usize {
+        self.rows.width
     }
 
     fn style(&self, color: Rgb) -> String {
-        self.input.painter.fg(color)
-    }
-
-    fn push_line(&mut self, line: Line) {
-        self.lines.push(line.finish());
-    }
-
-    fn push_blank(&mut self) {
-        let line = self.start_line();
-        self.push_line(line);
-    }
-
-    fn push_heading(&mut self, title: &str) {
-        let mut line = self.start_line();
-        let style = format!("{}{BOLD}", self.style(self.input.colors.label));
-        line.push(&style, title);
-        self.push_line(line);
+        self.rows.style(color)
     }
 
     fn push_fact(&mut self, label: &str, value: &str) {
-        let mut line = self.start_line();
+        let mut line = self.rows.start_line();
         line.push(
             &self.style(self.input.colors.dim),
             &format!("  {label:<10}"),
         );
         line.push(&self.style(self.input.colors.text), value);
-        self.push_line(line);
+        self.rows.push_line(line);
     }
 
     fn push_platform(&mut self) {
         let caps = self.input.caps;
-        self.push_heading("Platform");
+        self.rows.push_heading("Platform");
         self.push_fact("OS", &format!("{} (detected)", caps.os));
         self.push_fact("Terminal", &format!("{} (detected)", caps.terminal));
         let size = format!("{}x{} (detected)", self.size.0, self.size.1);
@@ -192,7 +139,7 @@ impl<'a> MenuBuilder<'a> {
     }
 
     fn push_features(&mut self) {
-        self.push_heading("Features");
+        self.rows.push_heading("Features");
         let name_width = self
             .input
             .features
@@ -209,9 +156,8 @@ impl<'a> MenuBuilder<'a> {
 
     fn push_notes(&mut self, notes: &[String]) {
         for note in notes {
-            let mut line = self.start_line();
-            line.push(&self.style(self.input.colors.dim), &format!("      {note}"));
-            self.push_line(line);
+            self.rows
+                .push_text(self.input.colors.dim, &format!("      {note}"));
         }
     }
 
@@ -219,21 +165,17 @@ impl<'a> MenuBuilder<'a> {
         let (mark, color, label) = self.describe_support(support);
         let padded = format!("{name:<name_width$}");
         let one_line = format!("  {mark} {padded}  {label}");
-        let mut line = self.start_line();
+        let mut line = self.rows.start_line();
         line.push(&self.style(color), &format!("  {mark} "));
-        if text::width(&one_line) <= self.width {
+        if text::width(&one_line) <= self.width() {
             line.push(&self.style(self.input.colors.text), &padded);
             line.push(&self.style(color), &format!("  {label}"));
-            self.push_line(line);
+            self.rows.push_line(line);
             return;
         }
         line.push(&self.style(self.input.colors.text), name);
-        self.push_line(line);
-        for part in text::wrap(&label, self.width.saturating_sub(6), 2) {
-            let mut detail = self.start_line();
-            detail.push(&self.style(color), &format!("      {part}"));
-            self.push_line(detail);
-        }
+        self.rows.push_line(line);
+        self.rows.push_wrapped(color, "      ", &label);
     }
 
     fn describe_support(&self, support: &Support) -> (&'static str, Rgb, String) {
@@ -245,74 +187,8 @@ impl<'a> MenuBuilder<'a> {
         }
     }
 
-    fn start_choice_line(&mut self, index: usize) -> Line<'a> {
-        let colors = self.input.colors;
-        let mut line = self.start_line();
-        let is_selected = index == self.selected;
-        if is_selected {
-            self.selected_line = self.lines.len();
-            line = line.on_background(colors.highlight_bg);
-        }
-        let pointer = match is_selected {
-            true => "▸ ",
-            false => "  ",
-        };
-        line.push(&self.style(colors.pointer), &format!("  {pointer}"));
-        line
-    }
-
-    fn push_skins(&mut self) {
-        self.push_heading("Skins");
-        if self.input.skins.is_empty() {
-            let mut line = self.start_line();
-            line.push(&self.style(self.input.colors.dim), "  no skins found");
-            self.push_line(line);
-        }
-        for (index, entry) in self.input.skins.iter().enumerate() {
-            self.push_skin(index, entry);
-        }
-    }
-
-    fn push_skin(&mut self, index: usize, entry: &SkinEntry) {
-        let colors = self.input.colors;
-        let mut line = self.start_choice_line(index);
-        line.push(&self.style(colors.text), &entry.name);
-        if !entry.author.is_empty() {
-            line.push(&self.style(colors.dim), &format!("  by {}", entry.author));
-        }
-        if entry.builtin {
-            line.push(&self.style(colors.dim), "  built-in");
-        }
-        if entry.overrides_builtin() {
-            line.push(&self.style(colors.dim), "  (overrides built-in)");
-        }
-        if entry.name == self.input.settings.skin {
-            line.push(&self.style(colors.label), "  active");
-        }
-        self.push_line(line);
-        let Some(issue) = entry.issues.first() else {
-            return;
-        };
-        let reason = issue.to_string();
-        for part in text::wrap(&reason, self.width.saturating_sub(6), 2) {
-            let mut detail = self.start_line();
-            detail.push(&self.style(colors.accent), &format!("    ✗ {part}"));
-            self.push_line(detail);
-        }
-    }
-
-    fn push_settings(&mut self) {
-        let colors = self.input.colors;
-        self.push_heading("Settings");
-        let mut line = self.start_choice_line(self.input.skins.len());
-        line.push(&self.style(colors.text), "Animations  ");
-        let state = match self.input.settings.animations {
-            true => "on",
-            false => "off",
-        };
-        line.push(&format!("{}{BOLD}", self.style(colors.label)), state);
-        line.push(&self.style(colors.dim), "  (Ctrl+A)");
-        self.push_line(line);
+    fn push_about(&mut self) {
+        self.rows.push_heading("About");
         self.push_fact("Version", env!("CARGO_PKG_VERSION"));
         let settings_file = self.input.launcher_dir.join("settings.toml");
         self.push_path("Settings file", &settings_file);
@@ -321,230 +197,114 @@ impl<'a> MenuBuilder<'a> {
 
     fn push_path(&mut self, label: &str, path: &Path) {
         self.push_fact(label, "");
-        let mut line = self.start_line();
-        let shown = keep_path_end(&path.display().to_string(), self.width.saturating_sub(4));
-        line.push(&self.style(self.input.colors.dim), &format!("    {shown}"));
-        self.push_line(line);
+        let shown = keep_path_end(&path.display().to_string(), self.width().saturating_sub(4));
+        self.rows
+            .push_text(self.input.colors.dim, &format!("    {shown}"));
     }
 
-    fn build(mut self) -> Menu {
+    fn build(mut self) -> Rows<'a> {
         self.push_platform();
-        self.push_blank();
+        self.rows.push_blank();
         self.push_features();
-        self.push_blank();
-        self.push_skins();
-        self.push_blank();
-        self.push_settings();
-        Menu {
-            lines: self.lines,
-            selected_line: self.selected_line,
-        }
+        self.rows.push_blank();
+        self.push_about();
+        self.rows.push_blank();
+        self.rows
+            .push_text(self.input.colors.dim, "Ctrl+O opens settings");
+        self.rows
     }
 }
 
-fn box_width(columns: usize) -> usize {
-    columns.min(72)
-}
-
-fn is_too_small(size: (usize, usize)) -> bool {
-    size.0 < 40 || size.1 < 8
-}
-
-fn build_too_small_line(input: &StatusInput, columns: usize) -> String {
-    let mut line = Line::new(input.painter, columns);
-    line.push(
-        &input.painter.fg(input.colors.dim),
-        "terminal too small for the status menu",
-    );
-    line.finish()
-}
-
-pub fn status_lines(input: &StatusInput, size: (usize, usize), selected: usize) -> Vec<String> {
+pub fn status_lines(input: &StatusInput, size: (usize, usize)) -> Vec<String> {
     if is_too_small(size) {
-        return vec![build_too_small_line(input, size.0)];
+        return place_too_small_message(input.painter, input.colors, size.0, SUBJECT).rows;
     }
-    MenuBuilder::new(input, size, selected).build().lines
+    MenuBuilder::new(input, size).build().into_lines()
 }
 
-fn find_window_start(selected_line: usize, window: usize, total: usize) -> usize {
-    if total <= window {
-        return 0;
-    }
-    (selected_line + 1)
-        .saturating_sub(window)
-        .min(total - window)
-}
-
-fn build_hint_line<'a>(input: &StatusInput<'a>, width: usize) -> Line<'a> {
-    let mut line = Line::new(input.painter, width);
-    line.push(
-        &input.painter.fg(input.colors.dim),
-        "Up/Down move   Enter apply   Esc close",
-    );
-    line
-}
-
-pub fn place_status_box(input: &StatusInput, size: (usize, usize), selected: usize) -> PlacedBox {
+pub fn place_status_box(input: &StatusInput, size: (usize, usize), scroll: usize) -> PlacedBox {
     if is_too_small(size) {
-        return PlacedBox {
-            rows: vec![build_too_small_line(input, size.0)],
-            left: 0,
-            top: 0,
-        };
+        return place_too_small_message(input.painter, input.colors, size.0, SUBJECT);
     }
-    let menu = MenuBuilder::new(input, size, selected).build();
-    let box_w = box_width(size.0);
-    let box_h = size.1.min(menu.lines.len() + 3);
-    let window = box_h - 3;
-    let start = find_window_start(menu.selected_line, window, menu.lines.len());
-    let mut screen = Screen::new(box_w, box_h);
-    let rect = Rect {
-        x: 0,
-        y: 0,
-        w: box_w,
-        h: box_h,
+    let rows = MenuBuilder::new(input, size).build();
+    let footer = Footer {
+        text: "Up/Down scroll   Esc close",
+        color: input.colors.dim,
     };
-    let style = BoxStyle {
-        border: input.colors.border_details,
-        label: " Status ",
-        label_color: input.colors.label,
-    };
-    screen.draw_box(input.painter, rect, &style);
-    for (offset, row) in menu.lines.iter().skip(start).take(window).enumerate() {
-        screen.put(2, 1 + offset, box_w - 4, row.clone());
-    }
-    screen.put_line(2, box_h - 2, build_hint_line(input, box_w - 4));
-    PlacedBox {
-        rows: screen.into_lines(),
-        left: (size.0 - box_w) / 2,
-        top: (size.1 - box_h) / 2,
-    }
+    place_box(
+        input.painter,
+        input.colors,
+        size,
+        " Status ",
+        &rows,
+        Window::Offset(scroll),
+        &footer,
+    )
 }
 
-fn is_control_key(key: &KeyEvent) -> bool {
-    key.modifiers.contains(KeyModifiers::CONTROL)
-}
-
-fn handle_control_key(state: &mut MenuState, code: KeyCode) -> StatusStep {
+fn handle_control_key(code: KeyCode) -> StatusStep {
     match code {
         KeyCode::Char('c' | 'o') => StatusStep::Close,
-        KeyCode::Char('a') => flip_animations(state),
         _ => StatusStep::Stay,
     }
 }
 
-fn flip_animations(state: &mut MenuState) -> StatusStep {
-    state.animations = !state.animations;
+fn scroll_by(state: &mut StatusState, step: isize) -> StatusStep {
+    state.scroll = state.scroll.saturating_add_signed(step);
     StatusStep::Redraw
 }
 
-fn move_selection(state: &mut MenuState, step: isize, skin_count: usize) -> StatusStep {
-    let count = (skin_count + 1) as isize;
-    state.selected = (state.selected as isize + step).rem_euclid(count) as usize;
-    StatusStep::Redraw
-}
-
-fn choose_row(state: &mut MenuState, skin_count: usize) -> StatusStep {
-    if state.selected < skin_count {
-        return StatusStep::Apply(state.selected);
-    }
-    flip_animations(state)
-}
-
-pub fn handle_status_key(state: &mut MenuState, key: KeyEvent, skin_count: usize) -> StatusStep {
-    if is_control_key(&key) {
-        return handle_control_key(state, key.code);
+pub fn handle_status_key(state: &mut StatusState, key: KeyEvent) -> StatusStep {
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        return handle_control_key(key.code);
     }
     match key.code {
         KeyCode::Esc | KeyCode::F(1) => StatusStep::Close,
-        KeyCode::Up => move_selection(state, -1, skin_count),
-        KeyCode::Down => move_selection(state, 1, skin_count),
-        KeyCode::Enter => choose_row(state, skin_count),
+        KeyCode::Up => scroll_by(state, -1),
+        KeyCode::Down => scroll_by(state, 1),
         _ => StatusStep::Stay,
     }
 }
 
-fn dim_rows(rows: &[String]) -> Vec<String> {
-    let resume = format!("{RESET}\x1b[2m");
-    rows.iter()
-        .map(|row| format!("\x1b[2m{}{RESET}", row.replace(RESET, &resume)))
-        .collect()
-}
-
-fn draw_status(session: &mut Session, backdrop: &[String], input: &StatusInput, state: &MenuState) {
-    session.draw_rows(&dim_rows(backdrop), 0);
-    let placed = place_status_box(input, session.size(), state.selected);
-    session.draw_block(&placed.rows, placed.left, placed.top);
-}
-
-fn finish(state: &MenuState, skin_changed: Option<String>) -> StatusResult {
-    StatusResult {
-        skin_changed,
-        animations: state.animations,
-    }
-}
-
-pub fn run_status(
-    session: &mut Session,
-    backdrop: &[String],
-    skin: &Skin,
-    context: &StatusContext,
-    animations: bool,
-) -> StatusResult {
+pub fn run_status(session: &mut Session, backdrop: &[String], skin: &Skin, launcher_dir: &Path) {
     let features = all_features();
-    let skins = list_menu_skins(context);
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
     let caps = session.caps.clone();
     let opened_size = session.size();
-    let mut state = MenuState {
-        selected: 0,
-        animations,
+    let input = StatusInput {
+        caps: &caps,
+        features: &features,
+        launcher_dir,
+        colors: &skin.colors,
+        painter: &painter,
     };
+    let mut state = StatusState::default();
     let mut needs_draw = true;
     loop {
         if session.size() != opened_size {
-            return finish(&state, None);
+            return;
         }
-        let settings = Settings {
-            skin: context.active_skin.to_string(),
-            animations: state.animations,
-        };
-        let input = StatusInput {
-            caps: &caps,
-            features: &features,
-            skins: &skins,
-            settings: &settings,
-            launcher_dir: context.launcher_dir,
-            colors: &skin.colors,
-            painter: &painter,
-        };
         if needs_draw {
-            draw_status(session, backdrop, &input, &state);
+            let placed = place_status_box(&input, opened_size, state.scroll);
+            state.scroll = placed.start;
+            draw_over_backdrop(session, backdrop, &placed);
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
         let step = match received {
-            Input::Key(key) => handle_status_key(&mut state, key, skins.len()),
-            Input::Wheel(step) => move_selection(&mut state, isize::from(step), skins.len()),
+            Input::Key(key) => handle_status_key(&mut state, key),
+            Input::Wheel(step) => scroll_by(&mut state, isize::from(step)),
             Input::Resize(..) => StatusStep::Close,
             Input::Click { .. } => StatusStep::Stay,
         };
         match step {
             StatusStep::Stay => {}
             StatusStep::Redraw => needs_draw = true,
-            StatusStep::Close => return finish(&state, None),
-            StatusStep::Apply(index) => {
-                return finish(&state, pick_new_skin(&skins, index, context));
-            }
+            StatusStep::Close => return,
         }
     }
-}
-
-fn pick_new_skin(skins: &[SkinEntry], index: usize, context: &StatusContext) -> Option<String> {
-    let entry = skins.get(index)?;
-    (entry.name != context.active_skin).then(|| entry.name.clone())
 }
 
 #[cfg(test)]

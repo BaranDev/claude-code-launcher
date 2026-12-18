@@ -14,11 +14,13 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::settings_panel::run_settings;
 use super::status::{StatusContext, run_status};
 use crate::chats::Chat;
 use crate::scene::ImageSet;
 use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
+use crate::settings::Settings;
 use crate::skin::{Skin, SkinIssue};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
@@ -53,6 +55,7 @@ pub enum Action {
     Redraw,
     Done(Outcome),
     OpenStatus,
+    OpenSettings,
 }
 
 pub struct Picker {
@@ -250,7 +253,7 @@ impl Picker {
         };
         match letter.to_ascii_lowercase() {
             'c' => Action::Done(Outcome::Leave),
-            'o' => Action::OpenStatus,
+            'o' => Action::OpenSettings,
             'n' => self.toggle_folder_view(chats),
             'a' => {
                 self.has_animations = !self.has_animations;
@@ -429,7 +432,7 @@ pub fn run_picker(
     chats: &[Chat],
     skin: &Skin,
     images: &ImageSet,
-    animations: &mut bool,
+    settings: &mut Settings,
     name: &str,
     status: &StatusContext,
 ) -> Outcome {
@@ -438,7 +441,7 @@ pub fn run_picker(
     let now = jiff::Zoned::now();
     let has_chats = !chats.is_empty();
     let mut picker = Picker::new();
-    picker.has_animations = *animations;
+    picker.has_animations = settings.animations;
     home.clone_into(&mut picker.home);
     picker.open(chats);
     let mut size = (0, 0);
@@ -472,15 +475,20 @@ pub fn run_picker(
             continue;
         };
         let action = picker.handle(input, chats, &layout, &home);
-        *animations = picker.has_animations;
+        settings.animations = picker.has_animations;
         match action {
             Action::Done(outcome) => return outcome,
             Action::Redraw => needs_draw = true,
             Action::OpenStatus => {
                 let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-                let result = run_status(session, &rows, skin, status, *animations);
-                *animations = result.animations;
-                picker.has_animations = result.animations;
+                run_status(session, &rows, skin, status.launcher_dir);
+                session.clear();
+                needs_draw = true;
+            }
+            Action::OpenSettings => {
+                let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
+                let result = run_settings(session, &rows, skin, status, settings);
+                picker.has_animations = settings.animations;
                 session.clear();
                 needs_draw = true;
                 if let Some(skin_name) = result.skin_changed {
