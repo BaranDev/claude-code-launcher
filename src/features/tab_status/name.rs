@@ -7,7 +7,6 @@ use serde::Deserialize;
 use crate::chats::{find_leaf, read_custom_title};
 use crate::text::{take_cells, width};
 
-const HEAD_LIMIT_BYTES: u64 = 1024 * 1024;
 const NAME_CELLS: usize = 40;
 
 #[derive(Deserialize)]
@@ -56,7 +55,7 @@ fn find_string_prompt(line: &[u8]) -> Option<String> {
 }
 
 fn read_first_user_prompt(path: &Path) -> Option<String> {
-    let mut reader = BufReader::new(File::open(path).ok()?.take(HEAD_LIMIT_BYTES));
+    let mut reader = BufReader::new(File::open(path).ok()?.take(1024 * 1024));
     let mut line = Vec::new();
     loop {
         line.clear();

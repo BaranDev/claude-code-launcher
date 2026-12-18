@@ -4,6 +4,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::name::find_chat_name;
+use crate::text::clip;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TabState {
@@ -24,8 +25,6 @@ struct HookInput {
     prompt: Option<String>,
 }
 
-const STDIN_LIMIT_BYTES: u64 = 16 * 1024 * 1024;
-
 pub fn find_tab_state(event: &str, tool_name: Option<&str>) -> Option<TabState> {
     let is_question = tool_name == Some("AskUserQuestion");
     match event {
@@ -40,9 +39,34 @@ pub fn find_tab_state(event: &str, tool_name: Option<&str>) -> Option<TabState> 
     }
 }
 
+fn is_format_char(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{600}'..='\u{605}'
+            | '\u{61c}'
+            | '\u{6dd}'
+            | '\u{70f}'
+            | '\u{8e2}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{fff9}'..='\u{fffb}'
+            | '\u{110bd}'
+            | '\u{110cd}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0001}'
+            | '\u{e0020}'..='\u{e007f}'
+    )
+}
+
 fn keep_printable(text: &str) -> String {
     text.chars()
-        .filter(|c| !c.is_control() && !matches!(c, '\u{2028}' | '\u{2029}'))
+        .filter(|c| !c.is_control() && !is_format_char(*c))
         .collect()
 }
 
@@ -53,7 +77,7 @@ pub fn build_sequence(state: &TabState, name: &str) -> String {
         TabState::YourTurn => ("2;100", format!("! {name}")),
         TabState::Approval(tool) => (
             "2;100",
-            format!("! approve {} · {name}", keep_printable(tool)),
+            format!("! approve {} · {name}", clip(&keep_printable(tool), 24)),
         ),
         TabState::Question => ("2;100", format!("! question · {name}")),
         TabState::Failed => ("2;100", format!("! error · {name}")),
@@ -64,7 +88,7 @@ pub fn build_sequence(state: &TabState, name: &str) -> String {
 
 pub fn run_hook(input: &mut impl Read) -> Option<String> {
     let mut bytes = Vec::new();
-    input.take(STDIN_LIMIT_BYTES).read_to_end(&mut bytes).ok()?;
+    input.take(16 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
     let parsed: HookInput = serde_json::from_slice(&bytes).ok()?;
     let event = parsed.hook_event_name?;
     let state = find_tab_state(&event, parsed.tool_name.as_deref())?;
@@ -147,14 +171,16 @@ mod tests {
 
     #[test]
     fn title_strips_control_bytes_and_c1() {
-        let hostile = "a\u{1b}]0;x\u{7}b\u{9c}c\nd\u{7f}e\u{85}f\u{2028}g\u{2029}h";
+        let hostile = "a\u{1b}]0;x\u{7}b\u{9c}c\nd\u{7f}e\u{85}f\u{2028}g\u{2029}h\u{202e}i\u{200b}j\u{feff}k";
         let sequence = build_sequence(&TabState::YourTurn, hostile);
         assert_eq!(
             sequence,
-            "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! a]0;xbcdefgh\u{7}"
+            "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! a]0;xbcdefghijk\u{7}"
         );
         let tool = build_sequence(&TabState::Approval("Ba\u{1b}sh\u{7}".to_string()), "n");
         assert!(tool.ends_with("! approve Bash · n\u{7}"));
+        let long = build_sequence(&TabState::Approval("t".repeat(30)), "n");
+        assert!(long.contains(&format!("! approve {}… · n", "t".repeat(23))));
     }
 
     fn run(stdin: &str) -> Option<String> {

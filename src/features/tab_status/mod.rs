@@ -9,9 +9,6 @@ use crate::term::Caps;
 pub mod hook;
 pub mod name;
 
-const UNSAFE_PATH_REASON: &str =
-    "the launcher path has a quote, backtick, dollar sign or backslash";
-
 fn find_hooks_file(launcher_dir: &Path) -> PathBuf {
     launcher_dir.join("tab-hooks.json")
 }
@@ -21,8 +18,11 @@ pub fn quote_command_path(exe: &str, is_windows: bool) -> Result<String, String>
         true => exe.replace('\\', "/"),
         false => exe.to_string(),
     };
-    if converted.contains(['"', '`', '$', '\\']) {
-        return Err(UNSAFE_PATH_REASON.to_string());
+    if converted.contains(['"', '`', '$', '\\']) || converted.chars().any(char::is_control) {
+        return Err(
+            "the launcher path has a quote, backtick, dollar sign, backslash or control character"
+                .to_string(),
+        );
     }
     Ok(format!("\"{converted}\""))
 }
@@ -144,6 +144,7 @@ mod tests {
             assert!(write_hooks_file(launcher.path(), Path::new(exe)).is_err());
             assert!(!launcher.path().join("tab-hooks.json").exists());
         }
+        assert!(quote_command_path("/x/a\nb", false).is_err());
         assert!(quote_command_path("C:\\x\\a$b\\l.exe", true).is_err());
         assert!(quote_command_path("C:\\x\\l.exe", true).is_ok());
     }

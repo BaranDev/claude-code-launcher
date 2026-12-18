@@ -218,6 +218,20 @@ pub fn read_active_skin_name(launcher_dir: &Path) -> String {
     skin_name(&Settings::load(launcher_dir, claude_dir))
 }
 
+fn announce_tab_start(
+    launcher_dir: &Path,
+    is_enabled: bool,
+    tab_name: Option<String>,
+    write: impl FnOnce(&[u8]),
+) -> Option<String> {
+    let warning = refresh_hooks_file(launcher_dir, is_enabled);
+    let is_active = is_enabled && warning.is_none();
+    if let Some(name) = tab_name.filter(|_| is_active) {
+        write(build_sequence(&TabState::Quiet, &name).as_bytes());
+    }
+    warning
+}
+
 pub fn run() -> Outcome {
     let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows));
     let Some(folders) = find_folders() else {
@@ -233,10 +247,12 @@ pub fn run() -> Outcome {
             (Outcome::Leave, None, None)
         }
     };
-    if let Some(name) = tab_name.filter(|_| settings.tab_status) {
-        write_to_console(build_sequence(&TabState::Quiet, &name).as_bytes());
-    }
-    let hooks_warning = refresh_hooks_file(&folders.launcher, settings.tab_status);
+    let hooks_warning = announce_tab_start(
+        &folders.launcher,
+        settings.tab_status,
+        tab_name,
+        write_to_console,
+    );
     let warnings = migration_warning
         .into_iter()
         .chain(save_warning)
@@ -294,6 +310,33 @@ mod tests {
         };
         assert_eq!(find_tab_name(&new_chat, &[]), Some("demo".to_string()));
         assert_eq!(find_tab_name(&Outcome::Leave, &[]), None);
+    }
+
+    #[test]
+    fn tab_start_is_written_only_when_the_hooks_file_is_in_place() {
+        let mut written = Vec::new();
+        let launcher = tempfile::tempdir().unwrap();
+        let warning = announce_tab_start(launcher.path(), true, Some("demo".into()), |bytes| {
+            written = bytes.to_vec()
+        });
+        assert_eq!(warning, None);
+        assert_eq!(written, b"\x1b]9;4;0;0\x07\x1b]2;demo\x07");
+
+        let mut failed_write = Vec::new();
+        let root = tempfile::tempdir().unwrap();
+        let blocked = root.path().join("file");
+        std::fs::write(&blocked, "").unwrap();
+        let warning = announce_tab_start(&blocked, true, Some("demo".into()), |bytes| {
+            failed_write = bytes.to_vec()
+        });
+        assert!(warning.is_some());
+        assert!(failed_write.is_empty());
+
+        let mut disabled_write = Vec::new();
+        announce_tab_start(launcher.path(), false, Some("demo".into()), |bytes| {
+            disabled_write = bytes.to_vec()
+        });
+        assert!(disabled_write.is_empty());
     }
 
     #[test]
