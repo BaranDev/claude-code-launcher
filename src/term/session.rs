@@ -1,0 +1,120 @@
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufWriter, Write};
+use std::sync::Once;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crossterm::cursor::Hide;
+use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
+use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
+use crossterm::{execute, queue};
+
+use super::Caps;
+
+static MOUSE_ENABLED: AtomicBool = AtomicBool::new(false);
+static HOOK_INSTALLED: Once = Once::new();
+
+pub struct Session {
+    out: BufWriter<File>,
+    pub caps: Caps,
+}
+
+impl Session {
+    pub fn open(caps: Caps) -> io::Result<Session> {
+        let out = BufWriter::new(open_console_device()?);
+        MOUSE_ENABLED.store(caps.mouse, Ordering::SeqCst);
+        HOOK_INSTALLED.call_once(|| install_panic_hook(restore_device));
+        enable_raw_mode()?;
+        let mut session = Session { out, caps };
+        if session.caps.mouse {
+            execute!(session.out, EnableMouseCapture)?;
+        }
+        execute!(session.out, Hide)?;
+        Ok(session)
+    }
+
+    pub fn size(&self) -> (usize, usize) {
+        let (cols, rows) = crossterm::terminal::size().unwrap_or((120, 30));
+        (cols as usize, rows as usize)
+    }
+
+    pub fn draw_rows(&mut self, rows: &[String], top: usize) {
+        for (offset, row) in rows.iter().enumerate() {
+            let _ = write!(self.out, "\x1b[{};1H{}", top + offset + 1, row);
+        }
+        let _ = self.out.flush();
+    }
+
+    pub fn clear(&mut self) {
+        let _ = write!(self.out, "\x1b[2J\x1b[H");
+        let _ = self.out.flush();
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        restore_terminal(&mut self.out, self.caps.mouse);
+    }
+}
+
+fn open_console_device() -> io::Result<File> {
+    let path = if cfg!(windows) { "CONOUT$" } else { "/dev/tty" };
+    OpenOptions::new().write(true).open(path)
+}
+
+fn restore_device() {
+    let Ok(device) = open_console_device() else {
+        return;
+    };
+    let mut out = BufWriter::new(device);
+    restore_terminal(&mut out, MOUSE_ENABLED.load(Ordering::SeqCst));
+}
+
+pub fn restore_terminal(out: &mut impl Write, mouse_enabled: bool) {
+    if mouse_enabled {
+        let _ = queue!(out, DisableMouseCapture);
+    }
+    let _ = out.write_all(b"\x1b[?25h\x1b[0m\x1b[2J\x1b[H");
+    let _ = out.flush();
+    let _ = disable_raw_mode();
+}
+
+pub fn install_panic_hook(restore: impl Fn() + Send + Sync + 'static) {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        restore();
+        previous(info);
+    }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static RESTORED: AtomicBool = AtomicBool::new(false);
+
+    #[test]
+    fn restore_runs_on_panic() {
+        let previous_ran = std::sync::Arc::new(AtomicBool::new(false));
+        let seen = previous_ran.clone();
+        std::panic::set_hook(Box::new(move |_| seen.store(true, Ordering::SeqCst)));
+        install_panic_hook(|| RESTORED.store(true, Ordering::SeqCst));
+        let _ = std::panic::catch_unwind(|| panic!("boom"));
+        let _ = std::panic::take_hook();
+        assert!(RESTORED.load(Ordering::SeqCst));
+        assert!(previous_ran.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn restore_writes_cursor_colors_and_clear_and_is_repeatable() {
+        let mut first = Vec::new();
+        restore_terminal(&mut first, false);
+        let text = String::from_utf8_lossy(&first).to_string();
+        assert!(text.contains("\x1b[?25h"));
+        assert!(text.contains("\x1b[0m"));
+        assert!(text.contains("\x1b[2J"));
+        let mut second = Vec::new();
+        restore_terminal(&mut second, false);
+        assert_eq!(first, second);
+    }
+}
