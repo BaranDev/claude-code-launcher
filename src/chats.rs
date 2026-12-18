@@ -269,42 +269,105 @@ fn finish_draft(draft: Draft) -> Option<Chat> {
     })
 }
 
-pub fn load_chats(claude_dir: &Path, limit: usize) -> Vec<Chat> {
-    let Ok(raw) = fs::read(claude_dir.join("history.jsonl")) else {
-        return Vec::new();
-    };
-    let history = String::from_utf8_lossy(&raw);
-    let transcripts = find_transcripts(claude_dir);
-    let mut drafts: Vec<Draft> = Vec::new();
-    let mut positions: HashMap<String, usize> = HashMap::new();
-    for line in history.lines().rev() {
+const HISTORY_BLOCK_BYTES: usize = 64 * 1024;
+
+struct Collector {
+    limit: usize,
+    transcripts: HashMap<String, PathBuf>,
+    drafts: Vec<Draft>,
+    positions: HashMap<String, usize>,
+}
+
+impl Collector {
+    fn take_line(&mut self, line: &str) {
         let Some(id) = extract_session_id(line) else {
-            continue;
+            return;
         };
-        let known = positions.get(id).copied();
-        let admissible = known.is_some() || (drafts.len() < limit && transcripts.contains_key(id));
+        let known = self.positions.get(id).copied();
+        let admissible = known.is_some()
+            || (self.drafts.len() < self.limit && self.transcripts.contains_key(id));
         if !admissible {
-            continue;
+            return;
         }
         let Ok(entry) = serde_json::from_str::<HistoryLine>(line) else {
-            continue;
+            return;
         };
         let position = match known {
             Some(position) => position,
-            None => {
-                drafts.push(start_draft(id, &transcripts[id], &entry));
-                positions.insert(id.to_string(), drafts.len() - 1);
-                drafts.len() - 1
-            }
+            None => self.start_session(id, &entry),
         };
-        let draft = &mut drafts[position];
+        let draft = &mut self.drafts[position];
         draft.count += 1;
         let prompt = collapse_whitespace(entry.display.as_deref().unwrap_or(""));
         if !prompt.is_empty() {
             draft.prompts.push(prompt);
         }
     }
-    drafts.into_iter().filter_map(finish_draft).collect()
+
+    fn start_session(&mut self, id: &str, entry: &HistoryLine) -> usize {
+        self.drafts
+            .push(start_draft(id, &self.transcripts[id], entry));
+        self.positions.insert(id.to_string(), self.drafts.len() - 1);
+        self.drafts.len() - 1
+    }
+}
+
+fn pass_lines_backwards(
+    file: &mut fs::File,
+    block_bytes: usize,
+    mut take: impl FnMut(&str),
+) -> std::io::Result<()> {
+    let mut position = file.metadata()?.len();
+    let mut carry: Vec<u8> = Vec::new();
+    let mut is_file_end = true;
+    while position > 0 {
+        let step = (block_bytes as u64).min(position);
+        position -= step;
+        file.seek(SeekFrom::Start(position))?;
+        let mut buffer = vec![0u8; step as usize];
+        file.read_exact(&mut buffer)?;
+        buffer.extend_from_slice(&carry);
+        let mut segments = buffer.split(|byte| *byte == b'\n');
+        let head = segments.next().unwrap_or_default().to_vec();
+        let complete: Vec<&[u8]> = segments.collect();
+        for segment in complete.iter().rev() {
+            take_segment(segment, is_file_end, &mut take);
+            is_file_end = false;
+        }
+        carry = head;
+    }
+    take_segment(&carry, is_file_end, &mut take);
+    Ok(())
+}
+
+fn take_segment(segment: &[u8], is_file_end: bool, take: &mut impl FnMut(&str)) {
+    let trimmed = match segment.strip_suffix(b"\r") {
+        Some(rest) if !is_file_end => rest,
+        _ => segment,
+    };
+    take(&String::from_utf8_lossy(trimmed));
+}
+
+pub fn load_chats(claude_dir: &Path, limit: usize) -> Vec<Chat> {
+    load_chats_in_blocks(claude_dir, limit, HISTORY_BLOCK_BYTES)
+}
+
+fn load_chats_in_blocks(claude_dir: &Path, limit: usize, block_bytes: usize) -> Vec<Chat> {
+    let Ok(mut file) = fs::File::open(claude_dir.join("history.jsonl")) else {
+        return Vec::new();
+    };
+    let mut collector = Collector {
+        limit,
+        transcripts: find_transcripts(claude_dir),
+        drafts: Vec::new(),
+        positions: HashMap::new(),
+    };
+    let _ = pass_lines_backwards(&mut file, block_bytes, |line| collector.take_line(line));
+    collector
+        .drafts
+        .into_iter()
+        .filter_map(finish_draft)
+        .collect()
 }
 
 #[cfg(test)]
@@ -489,5 +552,146 @@ mod tests {
         let elapsed = started.elapsed();
         println!("loaded {} chats in {elapsed:?}", chats.len());
         assert!(elapsed.as_millis() < 60);
+    }
+
+    fn load_chats_whole_file(claude_dir: &Path, limit: usize) -> Vec<Chat> {
+        let Ok(raw) = fs::read(claude_dir.join("history.jsonl")) else {
+            return Vec::new();
+        };
+        let history = String::from_utf8_lossy(&raw);
+        let transcripts = find_transcripts(claude_dir);
+        let mut collector = Collector {
+            limit,
+            transcripts,
+            drafts: Vec::new(),
+            positions: HashMap::new(),
+        };
+        for line in history.lines().rev() {
+            collector.take_line(line);
+        }
+        collector
+            .drafts
+            .into_iter()
+            .filter_map(finish_draft)
+            .collect()
+    }
+
+    fn describe(chats: &[Chat]) -> String {
+        format!("{chats:?}")
+    }
+
+    fn two_session_dir(history_text: &str) -> TempDir {
+        let dir = write_claude_dir(&[], &[(ID_A, "{}\n"), (ID_B, "{}\n")]);
+        fs::write(dir.path().join("history.jsonl"), history_text).unwrap();
+        dir
+    }
+
+    fn sample_lines() -> Vec<String> {
+        vec![
+            history_line(ID_A, "D:\\a", 1, "first prompt \u{e7}\u{1f600} wide"),
+            history_line(ID_B, "D:\\b", 2, "second"),
+            history_line(ID_A, "D:\\a", 3, "third prompt"),
+            "{\"sessionId\":\"".to_string() + ID_B + "\",\"display\":\"cut",
+            history_line(ID_B, "D:\\b", 4, "fourth"),
+        ]
+    }
+
+    #[test]
+    fn small_blocks_split_lines_and_characters_without_changing_the_result() {
+        let text = sample_lines().join("\n") + "\n";
+        let dir = two_session_dir(&text);
+        let expected = describe(&load_chats_whole_file(dir.path(), 10));
+        for block in [1, 2, 3, 7, 16, 64, 1000] {
+            let streamed = load_chats_in_blocks(dir.path(), 10, block);
+            assert_eq!(describe(&streamed), expected, "block size {block}");
+        }
+    }
+
+    #[test]
+    fn a_block_boundary_is_not_a_truncated_line() {
+        let text = sample_lines().join("\n") + "\n";
+        let dir = two_session_dir(&text);
+        let chats = load_chats_in_blocks(dir.path(), 10, 10);
+        let a = chats.iter().find(|chat| chat.id == ID_A).unwrap();
+        assert_eq!(a.count, 2);
+        assert_eq!(a.prompts[1], "first prompt \u{e7}\u{1f600} wide");
+    }
+
+    #[test]
+    fn a_file_whose_size_is_a_multiple_of_the_block_size_loads_the_same() {
+        let line = history_line(ID_A, "D:\\a", 1, "x");
+        let text = format!("{line}\n{line}\n");
+        let block = line.len() + 1;
+        assert!(text.len().is_multiple_of(block));
+        let dir = two_session_dir(&text);
+        let streamed = load_chats_in_blocks(dir.path(), 10, block);
+        assert_eq!(streamed[0].count, 2);
+        assert_eq!(
+            describe(&streamed),
+            describe(&load_chats_whole_file(dir.path(), 10))
+        );
+    }
+
+    #[test]
+    fn crlf_line_endings_load_the_same() {
+        let text = sample_lines().join("\r\n") + "\r\n";
+        let dir = two_session_dir(&text);
+        let expected = describe(&load_chats_whole_file(dir.path(), 10));
+        for block in [3, 9, 1000] {
+            let streamed = load_chats_in_blocks(dir.path(), 10, block);
+            assert_eq!(describe(&streamed), expected, "block size {block}");
+        }
+    }
+
+    #[test]
+    fn a_last_line_without_a_newline_still_counts() {
+        let text = sample_lines().join("\n");
+        let dir = two_session_dir(&text);
+        let streamed = load_chats_in_blocks(dir.path(), 10, 11);
+        assert_eq!(
+            describe(&streamed),
+            describe(&load_chats_whole_file(dir.path(), 10))
+        );
+        assert_eq!(streamed.iter().find(|c| c.id == ID_B).unwrap().count, 2);
+    }
+
+    #[test]
+    fn streaming_matches_the_whole_file_loader_on_two_megabytes() {
+        let dir = TempDir::new().unwrap();
+        let project = dir.path().join("projects/demo");
+        fs::create_dir_all(&project).unwrap();
+        let ids: Vec<String> = (0..60)
+            .map(|index| format!("aaaaaaaa-0000-0000-0000-{index:012}"))
+            .collect();
+        for id in &ids {
+            fs::write(project.join(format!("{id}.jsonl")), "{}\n").unwrap();
+        }
+        let mut text = String::new();
+        let mut number = 0usize;
+        while text.len() < 2 * 1024 * 1024 {
+            let id = &ids[(number * 7 + number / 3) % ids.len()];
+            text.push_str(&history_line(
+                id,
+                "D:\\p",
+                number as i64,
+                &format!("prompt {number} {}", "w ".repeat(number % 40)),
+            ));
+            text.push('\n');
+            if number.is_multiple_of(50) {
+                text.push_str("not json at all\n\n");
+            }
+            number += 1;
+        }
+        fs::write(dir.path().join("history.jsonl"), &text).unwrap();
+        let expected = load_chats_whole_file(dir.path(), 50);
+        assert_eq!(expected.len(), 50);
+        for block in [HISTORY_BLOCK_BYTES, 4099] {
+            let streamed = load_chats_in_blocks(dir.path(), 50, block);
+            assert_eq!(
+                describe(&streamed),
+                describe(&expected),
+                "block size {block}"
+            );
+        }
     }
 }
