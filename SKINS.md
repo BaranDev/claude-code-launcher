@@ -81,10 +81,10 @@ If a skin is broken, the menu lists it with the reason, and the launcher falls b
 | --- | --- |
 | Size of one image | 2048 x 2048 pixels |
 | Size of one image on disk | 8 MB |
-| Layers in a skin | 32 |
+| Layers in a skin | 32 (layers past the 32nd are dropped, with a warning in `skin check`) |
 | Animation frames in one image | 64 |
 | Decoded pixels in a whole skin | 64 MB |
 | Logo size | 1 to 20 pixels on the longest side |
 | File paths | Must stay inside the skin folder: no `..`, no absolute paths |
 
-Images over a limit are refused with a message that says what size to use.
+Images over the size limits are refused with a message that says what size to use.

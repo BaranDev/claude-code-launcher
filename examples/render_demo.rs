@@ -17,12 +17,6 @@ const FPS: usize = 12;
 const FONT_SIZE: f32 = 13.0;
 const INTRO_SECONDS: f32 = 4.6;
 const CLOSE_SECONDS: f32 = 0.9;
-const GREETING: &str = "good evening, Baran";
-const STATUS: &str = "◆ 42 chats ready";
-const FONT_PATHS: [&str; 2] = [
-    "C:\\Windows\\Fonts\\CascadiaMono.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-];
 
 struct Picture {
     width: usize,
@@ -51,7 +45,11 @@ impl Picture {
 }
 
 fn load_font() -> Font {
-    let path = FONT_PATHS
+    let font_paths = [
+        "C:\\Windows\\Fonts\\CascadiaMono.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    ];
+    let path = font_paths
         .iter()
         .find(|path| Path::new(path).exists())
         .expect("no monospace font found");
@@ -185,7 +183,14 @@ fn main() {
         .expect("cannot set looping");
     for (seconds, closing) in steps {
         let canvas = intro_frame(
-            &scene, &skin, &images, seconds, closing, GREETING, STATUS, COLUMNS,
+            &scene,
+            &skin,
+            &images,
+            seconds,
+            closing,
+            "good evening, Baran",
+            "◆ 42 chats ready",
+            COLUMNS,
         );
         let picture = render_picture(&canvas, &font);
         let mut frame = gif::Frame::from_rgb_speed(

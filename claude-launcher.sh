@@ -1,6 +1,3 @@
-# Linux and macOS entry point. Source it from ~/.bashrc or ~/.zshrc, then run
-# claude-launcher. It is a shell function so the folder change sticks after
-# claude exits.
 _claude_launcher_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
 claude-launcher() {

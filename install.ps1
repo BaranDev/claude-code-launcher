@@ -1,22 +1,41 @@
-# Installs the launcher binary into bin\ (release download, or a local cargo build) and adds a "Claude"
-# profile and color scheme to Windows Terminal that opens it.
-# Usage: .\install.ps1 [-Name "YourName"] [-FromSource]
 param([string]$Name, [switch]$FromSource)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $target = "x86_64-pc-windows-msvc"
-$releaseUrl = "https://github.com/BaranDev/claude-code-launcher/releases/latest/download/claude-launcher-$target.exe"
+$baseUrl = "https://github.com/BaranDev/claude-code-launcher/releases/latest/download"
 $binDir = Join-Path $root "bin"
 $binary = Join-Path $binDir "claude-launcher.exe"
 
+function Test-DownloadedBinary($work) {
+    $file = Join-Path $work "claude-launcher.exe"
+    $sums = Get-Content -LiteralPath (Join-Path $work "SHA256SUMS")
+    $line = $sums | Where-Object { ($_ -split "\s+\*?")[1] -eq "claude-launcher-$target.exe" } | Select-Object -First 1
+    if (-not $line) { return "no checksum listed for this platform" }
+    $expected = ($line -split "\s+")[0]
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) { return "checksum mismatch" }
+    $version = & $file --version 2>$null
+    if (-not ("$version" -like "claude-launcher *")) { return "the downloaded file does not run" }
+    return $null
+}
+
 function Install-FromRelease {
+    $work = Join-Path $binDir (".download." + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    $previous = $ProgressPreference
+    $ProgressPreference = "SilentlyContinue"
     try {
-        Invoke-WebRequest -Uri $releaseUrl -OutFile $binary -UseBasicParsing
+        Invoke-WebRequest -Uri "$baseUrl/claude-launcher-$target.exe" -OutFile (Join-Path $work "claude-launcher.exe") -UseBasicParsing
+        Invoke-WebRequest -Uri "$baseUrl/SHA256SUMS" -OutFile (Join-Path $work "SHA256SUMS") -UseBasicParsing
+        $problem = Test-DownloadedBinary $work
+        if ($problem) { Write-Warning "$problem, building from source"; return $false }
+        Move-Item -LiteralPath (Join-Path $work "claude-launcher.exe") -Destination $binary -Force
         return $true
     } catch {
-        Write-Warning "Could not download $releaseUrl ($($_.Exception.Message))"
-        Remove-Item -LiteralPath $binary -Force -ErrorAction SilentlyContinue
+        Write-Warning "download failed ($($_.Exception.Message)), building from source"
         return $false
+    } finally {
+        $ProgressPreference = $previous
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -31,7 +50,9 @@ function Install-FromSource {
     } finally {
         Pop-Location
     }
-    Copy-Item -LiteralPath (Join-Path $root "target\release\claude-launcher.exe") -Destination $binary -Force
+    $staged = "$binary.new"
+    Copy-Item -LiteralPath (Join-Path $root "target\release\claude-launcher.exe") -Destination $staged -Force
+    Move-Item -LiteralPath $staged -Destination $binary -Force
 }
 
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use claude_launcher::chats::load_chats;
 use claude_launcher::features::intro::intro_frame;
@@ -15,27 +15,14 @@ use claude_launcher::term::{ColorMode, Painter, detect_caps};
 const COLUMNS: usize = 200;
 const ROWS: usize = 50;
 const FRAME_COUNT: usize = 300;
-const SEARCH_COUNT: usize = 20;
-const SAMPLE_INTERVAL: Duration = Duration::from_millis(50);
 const SAMPLE_SPAN: Duration = Duration::from_secs(3);
-const SEARCH_WORDS: [&str; 10] = [
-    "a",
-    "fix",
-    "login",
-    "vee",
-    "@prompt fix",
-    "@prompt the",
-    "@prompt add tests",
-    "@name @prompt api",
-    "zzzz",
-    "claude launcher",
-];
+const FIRST_FRAME_MARK: &[u8] = b"\x1b[48;2;";
 
 struct Row {
     name: &'static str,
     rust: String,
     python: &'static str,
-    budget: &'static str,
+    budget: String,
     is_met: bool,
 }
 
@@ -74,18 +61,70 @@ fn measure_average_frame() -> Duration {
     started.elapsed() / FRAME_COUNT as u32
 }
 
-fn find_claude_dir() -> Option<PathBuf> {
+fn find_real_claude_dir() -> Option<PathBuf> {
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
     let dir = PathBuf::from(home).join(".claude");
     dir.join("history.jsonl").is_file().then_some(dir)
 }
 
+fn write_fixture_history(claude_dir: &Path) {
+    let projects = claude_dir.join("projects/fixture");
+    std::fs::create_dir_all(&projects).unwrap();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+    let words = [
+        "fix", "login", "bug", "add", "tests", "refactor", "api", "layout", "release", "config",
+    ];
+    let mut history = String::new();
+    for chat in 0..50u64 {
+        let id = format!("00000000-0000-0000-0000-{chat:012}");
+        for prompt in 0..300u64 {
+            let display = format!(
+                "{} the {} {} number {}",
+                words[(prompt % 10) as usize],
+                words[((prompt + chat) % 10) as usize],
+                words[((prompt * 7 + chat) % 10) as usize],
+                prompt
+            );
+            let entry = serde_json::json!({
+                "display": display,
+                "project": format!("/work/project-{}", chat % 7),
+                "timestamp": now - chat * 60_000 - prompt,
+                "sessionId": id,
+            });
+            history.push_str(&format!("{entry}\n"));
+        }
+        let transcript = serde_json::json!({"customTitle": format!("Fixture chat {chat}")});
+        std::fs::write(
+            projects.join(format!("{id}.jsonl")),
+            format!("{transcript}\n"),
+        )
+        .unwrap();
+    }
+    std::fs::write(claude_dir.join("history.jsonl"), history).unwrap();
+}
+
 fn measure_slowest_search(claude_dir: &Path) -> Duration {
     let chats = load_chats(claude_dir, 50);
+    assert!(!chats.is_empty());
+    let queries = [
+        "a",
+        "fix",
+        "login",
+        "vee",
+        "@prompt fix",
+        "@prompt the",
+        "@prompt add tests",
+        "@name @prompt api",
+        "zzzz",
+        "claude launcher",
+    ];
     let mut searcher = Searcher::new();
     let mut slowest = Duration::ZERO;
-    for index in 0..SEARCH_COUNT {
-        let query = parse_query(SEARCH_WORDS[index % SEARCH_WORDS.len()]);
+    for index in 0..20 {
+        let query = parse_query(queries[index % queries.len()]);
         let started = Instant::now();
         let hits = searcher.search(&chats, &query);
         slowest = slowest.max(started.elapsed());
@@ -95,27 +134,37 @@ fn measure_slowest_search(claude_dir: &Path) -> Duration {
 }
 
 #[cfg(windows)]
-fn read_memory_kb(pid: u32) -> Option<u64> {
+fn read_peak_kb(pid: u32) -> u64 {
     use std::process::Command;
-    let output = Command::new("tasklist")
-        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+    let output = Command::new("powershell")
+        .env_remove("PSModulePath")
+        .args([
+            "-NoProfile",
+            "-Command",
+            &format!("(Get-Process -Id {pid}).PeakWorkingSet64"),
+        ])
         .output()
-        .ok()?;
+        .unwrap();
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
-    let field = text.trim().rsplit("\",\"").next()?;
-    let digits: String = field.chars().filter(char::is_ascii_digit).collect();
-    digits.parse().ok()
+    let bytes: u64 = text
+        .trim()
+        .parse()
+        .expect("could not read PeakWorkingSet64");
+    bytes / 1024
 }
 
 #[cfg(not(windows))]
-fn read_memory_kb(pid: u32) -> Option<u64> {
-    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
-    let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
-    line.split_whitespace().nth(1)?.parse().ok()
+fn read_peak_kb(pid: u32) -> u64 {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap();
+    let line = status
+        .lines()
+        .find(|line| line.starts_with("VmHWM:"))
+        .unwrap();
+    line.split_whitespace().nth(1).unwrap().parse().unwrap()
 }
 
 struct LaunchResult {
-    first_output: Option<Duration>,
+    first_frame: Option<Duration>,
     peak_kb: u64,
 }
 
@@ -134,17 +183,25 @@ fn start_draining(
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         let mut buffer = [0u8; 8192];
+        let mut seen: Vec<u8> = Vec::new();
         let mut has_sent = false;
         while let Ok(count) = reader.read(&mut buffer) {
             if count == 0 {
                 break;
             }
-            if !has_sent {
-                has_sent = sender.send(Instant::now()).is_ok();
-            }
             let asks_for_cursor = buffer[..count].windows(4).any(|part| part == b"\x1b[6n");
             if asks_for_cursor {
                 write_input(&writer, b"\x1b[1;1R");
+            }
+            if has_sent {
+                continue;
+            }
+            seen.extend_from_slice(&buffer[..count]);
+            if seen
+                .windows(FIRST_FRAME_MARK.len())
+                .any(|part| part == FIRST_FRAME_MARK)
+            {
+                has_sent = sender.send(Instant::now()).is_ok();
             }
         }
     });
@@ -163,26 +220,22 @@ fn launch_and_sample() -> LaunchResult {
         .unwrap();
     let mut command = CommandBuilder::new(binary_path());
     command.env("CLAUDE_LAUNCHER_NAME", "Budget");
+    command.env("CLAUDE_LAUNCHER_COLORS", "truecolor");
+    command.env("CLAUDE_LAUNCHER_ASCII", "0");
     let started = Instant::now();
     let mut child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
     let writer: SharedWriter = Arc::new(Mutex::new(pair.master.take_writer().unwrap()));
-    let first_output = start_draining(pair.master.try_clone_reader().unwrap(), writer.clone());
+    let first_frame = start_draining(pair.master.try_clone_reader().unwrap(), writer.clone());
     let pid = child.process_id().unwrap();
-    let mut peak_kb = 0;
-    let mut skipped_intro = false;
-    while started.elapsed() < SAMPLE_SPAN {
-        peak_kb = peak_kb.max(read_memory_kb(pid).unwrap_or(0));
-        if !skipped_intro && started.elapsed() > SAMPLE_SPAN / 2 {
-            write_input(&writer, b"x");
-            skipped_intro = true;
-        }
-        thread::sleep(SAMPLE_INTERVAL);
-    }
+    thread::sleep(SAMPLE_SPAN / 2);
+    write_input(&writer, b"x");
+    thread::sleep(SAMPLE_SPAN / 2);
     assert!(
         child.try_wait().unwrap().is_none(),
         "the launcher exited before the sampling ended"
     );
+    let peak_kb = read_peak_kb(pid);
     let deadline = Instant::now() + Duration::from_secs(10);
     while child.try_wait().unwrap().is_none() && Instant::now() < deadline {
         write_input(&writer, b"\x1b");
@@ -193,7 +246,7 @@ fn launch_and_sample() -> LaunchResult {
     let _ = child.wait();
     assert!(left_on_escape, "the launcher did not leave on Esc");
     LaunchResult {
-        first_output: first_output.try_recv().ok().map(|at| at - started),
+        first_frame: first_frame.try_recv().ok().map(|at| at - started),
         peak_kb,
     }
 }
@@ -204,18 +257,33 @@ fn format_millis(duration: Duration) -> String {
 
 fn print_table(rows: &[Row]) {
     println!(
-        "\n{:<34} {:>12} {:>22} {:>10} {:>5}",
+        "\n{:<38} {:>12} {:>22} {:>10} {:>5}",
         "metric", "rust", "python (2026-12-17)", "budget", "met"
     );
     for row in rows {
         println!(
-            "{:<34} {:>12} {:>22} {:>10} {:>5}",
+            "{:<38} {:>12} {:>22} {:>10} {:>5}",
             row.name,
             row.rust,
             row.python,
             row.budget,
             if row.is_met { "yes" } else { "NO" }
         );
+    }
+}
+
+fn row_for_duration(
+    name: &'static str,
+    value: Duration,
+    python: &'static str,
+    limit_ms: u64,
+) -> Row {
+    Row {
+        name,
+        rust: format_millis(value),
+        python,
+        budget: format!("{limit_ms} ms"),
+        is_met: value < Duration::from_millis(limit_ms),
     }
 }
 
@@ -226,58 +294,45 @@ fn budgets_are_met() {
     let frame = measure_average_frame();
     let size = std::fs::metadata(binary_path()).unwrap().len();
     let launch = launch_and_sample();
-    let search = find_claude_dir().map(|dir| measure_slowest_search(&dir));
+    let fixture = tempfile::tempdir().unwrap();
+    let (search_dir, history_source) = match find_real_claude_dir() {
+        Some(dir) => (dir, "real history"),
+        None => {
+            write_fixture_history(fixture.path());
+            (fixture.path().to_path_buf(), "generated fixture")
+        }
+    };
+    let slowest = measure_slowest_search(&search_dir);
     let peak_mb = launch.peak_kb as f64 / 1024.0;
 
-    let mut rows = vec![
+    let process_frame = launch.first_frame.unwrap_or(Duration::from_secs(999));
+    let rows = vec![
+        row_for_duration(
+            "first frame (spawn to first draw)",
+            process_frame,
+            "120 ms (start)",
+            30,
+        ),
+        row_for_duration("first frame (in process work)", first_frame, "n/a", 30),
         Row {
-            name: "first frame (in process)",
-            rust: format_millis(first_frame),
-            python: "120 ms (start)",
-            budget: "30 ms",
-            is_met: first_frame < Duration::from_millis(30),
-        },
-        Row {
-            name: "peak RAM (3 s in a pty)",
+            name: "peak RAM (peak working set, 3 s)",
             rust: format!("{peak_mb:.1} MB"),
             python: "22 MB + 8 MB fzf",
-            budget: "10 MB",
+            budget: "10 MB".to_string(),
             is_met: peak_mb < 10.0,
         },
-        Row {
-            name: "intro frame at 200x50 (average)",
-            rust: format_millis(frame),
-            python: "9 ms",
-            budget: "3 ms",
-            is_met: frame < Duration::from_millis(3),
-        },
+        row_for_duration("intro frame at 200x50 (average)", frame, "9 ms", 3),
         Row {
             name: "binary size",
             rust: format!("{:.2} MB", size as f64 / 1_048_576.0),
             python: "n/a",
-            budget: "3 MB",
+            budget: "3 MB".to_string(),
             is_met: size < 3 * 1_048_576,
         },
+        row_for_duration("slowest of 20 searches", slowest, "n/a (fzf)", 5),
     ];
-    if let Some(slowest) = search {
-        rows.push(Row {
-            name: "slowest of 20 searches",
-            rust: format_millis(slowest),
-            python: "n/a (fzf)",
-            budget: "5 ms",
-            is_met: slowest < Duration::from_millis(5),
-        });
-    }
     print_table(&rows);
-    println!(
-        "first bytes from the binary in a pty: {}",
-        launch
-            .first_output
-            .map_or("none".to_string(), format_millis)
-    );
-    if search.is_none() {
-        println!("search budget skipped: no ~/.claude/history.jsonl");
-    }
+    println!("search ran on: {history_source}");
     for row in &rows {
         assert!(row.is_met, "budget missed: {}", row.name);
     }
