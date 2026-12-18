@@ -59,22 +59,51 @@ pub(super) fn build_folder_row<'a>(
     let count = format_chat_count(row.chats);
     let count_room = text::width(&count) + 2;
     let has_count = !count.is_empty() && line.count_free_cells() > count_room + 12;
-    let text_room = match has_count {
-        true => line.count_free_cells() - count_room,
-        false => line.count_free_cells(),
+    let reserved = match has_count {
+        true => count_room,
+        false => 0,
     };
-    line.push_within(&leaf_style, leaf, text_room);
-    line.push_within("", "  ", text_room.saturating_sub(line.count_used_cells()));
+    line.push_within(
+        &leaf_style,
+        leaf,
+        line.count_free_cells().saturating_sub(reserved),
+    );
+    line.push_within("", "  ", line.count_free_cells().saturating_sub(reserved));
     line.push_within(
         &painter.fg(colors.dim),
         parent,
-        text_room.saturating_sub(line.count_used_cells()),
+        line.count_free_cells().saturating_sub(reserved),
     );
     if has_count {
         line.pad_to(width - count_room + 1);
         line.push(&painter.fg(colors.dim), &count);
     }
     line
+}
+
+pub(super) fn pick_list_labels(
+    is_folder_view: bool,
+    has_chats: bool,
+) -> (&'static str, &'static str) {
+    match (is_folder_view, has_chats) {
+        (true, _) => (" NEW CHAT ", " FOLDERS "),
+        (false, true) => (" SEARCH ", " RECENT CHATS "),
+        (false, false) => (" NEW CHAT ", " NO CHATS YET "),
+    }
+}
+
+pub(super) fn pick_ghost_text(has_chats: bool, is_folder_view: bool) -> String {
+    if is_folder_view {
+        return "pick a folder below, or type a path".to_string();
+    }
+    if has_chats {
+        return "search chats, or type a folder for a new one".to_string();
+    }
+    let example = match cfg!(windows) {
+        true => "D:\\code\\my-project",
+        false => "~/code/my-project",
+    };
+    format!("type a folder path, like {example}")
 }
 
 pub(super) fn build_folder_line<'a>(
@@ -112,5 +141,47 @@ pub(super) fn draw_folder_details(
     let lines = folder_details_lines(row, chats, area.w, skin, painter, now_ms);
     for (offset, line) in lines.into_iter().take(area.h).enumerate() {
         screen.put(area.x, area.y + offset, area.w, line);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::picker::tests::{truecolor, visible_text};
+    use crate::skin::builtin_skin;
+
+    fn render_row(dir: &str, chats: usize, width: usize) -> String {
+        let row = FolderRow {
+            dir: dir.to_string(),
+            chats,
+            last_ms: Some(0),
+        };
+        let painter = truecolor();
+        let colors = builtin_skin().colors;
+        let line = build_folder_row(&painter, &colors, &row, false, width, 1000);
+        visible_text(&line.finish())
+    }
+
+    #[test]
+    fn a_parent_path_that_fits_is_not_cut() {
+        let shown = render_row("/some/where/work", 8, 60);
+        assert!(shown.contains("work  /some/where/"), "{shown}");
+        assert!(!shown.contains('…'));
+        assert!(shown.trim_end().ends_with("8 chats"));
+    }
+
+    #[test]
+    fn a_parent_path_that_does_not_fit_ends_with_an_ellipsis_before_the_count() {
+        let parent = "/very/long/".repeat(20);
+        let shown = render_row(&format!("{parent}work"), 8, 60);
+        assert!(shown.trim_end().ends_with("… 8 chats"), "{shown}");
+        assert_eq!(crate::text::width(&shown), 60);
+    }
+
+    #[test]
+    fn the_longest_parent_that_fits_uses_every_cell_before_the_count() {
+        let shown = render_row("/abcdefghijkl/work", 8, 40);
+        assert!(shown.contains("/abcdefghijkl/ "), "{shown}");
+        assert!(!shown.contains('…'));
     }
 }

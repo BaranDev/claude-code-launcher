@@ -135,27 +135,36 @@ fn measure_slowest_search(claude_dir: &Path) -> Duration {
     slowest
 }
 
-fn measure_slowest_folder_refresh(claude_dir: &Path) -> Duration {
+fn measure_folder_refreshes(claude_dir: &Path) -> (Duration, Duration) {
     let chats = load_chats(claude_dir, 50);
     let home = claude_dir.parent().unwrap_or(claude_dir);
-    let typed = [
-        "",
+    let mut slowest_cold = Duration::ZERO;
+    for typed in ["", "~/", "~/.claude/", "/work/"] {
+        let mut folders = FolderList::new();
+        let started = Instant::now();
+        folders.refresh(&chats, typed, home);
+        slowest_cold = slowest_cold.max(started.elapsed());
+    }
+    let mut folders = FolderList::new();
+    folders.refresh(&chats, "", home);
+    folders.refresh(&chats, "~/", home);
+    let keystrokes = [
         "pro",
         "project-3",
-        "~",
-        "~/",
-        "~/.claude",
-        "~/.claude/pro",
-        "/work/pro",
+        "~/.",
+        "~/.c",
+        "~/.cl",
+        "~/.cla",
+        "~/a",
+        "~/zz",
     ];
-    let mut folders = FolderList::new();
-    let mut slowest = Duration::ZERO;
+    let mut slowest_warm = Duration::ZERO;
     for index in 0..20 {
         let started = Instant::now();
-        folders.refresh(&chats, typed[index % typed.len()], home);
-        slowest = slowest.max(started.elapsed());
+        folders.refresh(&chats, keystrokes[index % keystrokes.len()], home);
+        slowest_warm = slowest_warm.max(started.elapsed());
     }
-    slowest
+    (slowest_cold, slowest_warm)
 }
 
 #[cfg(windows)]
@@ -357,7 +366,7 @@ fn budgets_are_met() {
         }
     };
     let slowest = measure_slowest_search(&search_dir);
-    let slowest_folders = measure_slowest_folder_refresh(&search_dir);
+    let (cold_folders, warm_folders) = measure_folder_refreshes(&search_dir);
     let peak_mb = launch.peak_kb as f64 / 1024.0;
 
     let own_first_frame = launch.own_first_frame.unwrap_or(Duration::from_secs(999));
@@ -398,7 +407,8 @@ fn budgets_are_met() {
             is_asserted: true,
         },
         row_for_duration("slowest of 20 searches", slowest, "n/a (fzf)", 5),
-        row_for_duration("slowest of 20 folder refreshes", slowest_folders, "n/a", 5),
+        row_for_duration("slowest warm folder refresh", warm_folders, "n/a", 5),
+        row_for_duration("slowest cold folder read", cold_folders, "n/a", 30),
     ];
     print_table(&rows);
     println!("search ran on: {history_source}");

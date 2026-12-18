@@ -156,6 +156,16 @@ impl<'a> Pane<'a> {
         }
     }
 
+    fn push_fact_line(&mut self, key: &str, value: &str, color: Rgb) {
+        let mut line = self.start_line();
+        line.push("", "  ");
+        line.push(&self.painter.fg(self.colors.accent), "◢");
+        line.push("", " ");
+        line.push(&self.painter.fg(self.colors.dim), &format!("{key:<9}"));
+        line.push(&self.painter.fg(color), value);
+        self.add(line);
+    }
+
     fn add_summary(&mut self, chat: &Chat, now_ms: i64) {
         let colors = self.colors;
         let inner = self.width.saturating_sub(4);
@@ -198,13 +208,7 @@ impl<'a> Pane<'a> {
             ("session", chat.id.chars().take(8).collect(), colors.dim),
         ];
         for (key, value, color) in facts {
-            let mut line = self.start_line();
-            line.push("", "  ");
-            line.push(&self.painter.fg(colors.accent), "◢");
-            line.push("", " ");
-            line.push(&self.painter.fg(colors.dim), &format!("{key:<9}"));
-            line.push(&self.painter.fg(color), &value);
-            self.add(line);
+            self.push_fact_line(key, &value, color);
         }
     }
 
@@ -238,13 +242,7 @@ impl<'a> Pane<'a> {
             facts.push(("last use", age, pick_palette_color(colors, 4)));
         }
         for (key, value, color) in facts {
-            let mut line = self.start_line();
-            line.push("", "  ");
-            line.push(&self.painter.fg(colors.accent), "◢");
-            line.push("", " ");
-            line.push(&self.painter.fg(colors.dim), &format!("{key:<9}"));
-            line.push(&self.painter.fg(color), &value);
-            self.add(line);
+            self.push_fact_line(key, &value, color);
         }
     }
 

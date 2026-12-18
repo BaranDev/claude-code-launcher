@@ -136,7 +136,7 @@ fn tab_drills_into_the_highlighted_folder() {
 
 #[test]
 fn tab_in_the_chat_list_still_does_nothing() {
-    let chats = sample_chats_for_tab();
+    let chats = vec![chat("one", "/tmp/x", &[])];
     let layout = layout_for(120, 40, true);
     let mut picker = open_picker(&chats);
     assert_eq!(
@@ -144,10 +144,6 @@ fn tab_in_the_chat_list_still_does_nothing() {
         Action::None
     );
     assert_eq!(picker.query, "@name ");
-}
-
-fn sample_chats_for_tab() -> Vec<Chat> {
-    vec![chat("one", "/tmp/x", &[])]
 }
 
 #[test]
@@ -295,6 +291,63 @@ fn folder_view_renders_every_size_without_panic() {
                     for row in &rows {
                         assert_eq!(text::width(&visible_text(row)), w, "width at {w}x{h}");
                     }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn esc_in_folders_with_no_chats_leaves() {
+    let mut picker = Picker::new();
+    picker.open(&[]);
+    let layout = layout_for(120, 40, false);
+    assert_eq!(
+        picker.handle(key(KeyCode::Esc), &[], &layout, Path::new("/")),
+        Action::Done(Outcome::Leave)
+    );
+}
+
+#[test]
+fn no_chats_footers_offer_ctrl_n_and_shell() {
+    let mut picker = Picker::new();
+    picker.open(&[]);
+    let folders = screen_text(&picker, &[], 150, 40);
+    assert!(folders.contains("esc shell"), "{folders}");
+    assert!(!folders.contains("esc back"));
+    let layout = layout_for(150, 40, false);
+    picker.handle(ctrl('n'), &[], &layout, Path::new("/"));
+    let list = screen_text(&picker, &[], 150, 40);
+    assert!(list.contains("ctrl+n new chat"), "{list}");
+    assert!(!list.contains("folder + enter"));
+}
+
+#[test]
+fn typed_path_listing_renders_every_size_without_panic() {
+    let root = tempfile::tempdir().unwrap();
+    for name in ["alpha", "日本語フォルダー", "ğüş 🎉", "e\u{301}clair"] {
+        std::fs::create_dir_all(root.path().join(name)).unwrap();
+    }
+    let chats = chats_in(root.path(), &["alpha"]);
+    let skin = builtin_skin();
+    let typed = format!("@folder {}{MAIN_SEPARATOR}", root.path().display());
+    for (painter, step) in [
+        (truecolor(), 1),
+        (Painter::new(ColorMode::Palette16, false), 3),
+    ] {
+        for w in (1..=220).step_by(step) {
+            for h in 1..=60 {
+                let mut picker = Picker::new();
+                picker.query = typed.clone();
+                picker.cursor = typed.chars().count();
+                picker.update_hits(&chats);
+                assert_eq!(picker.folders.rows.len(), 5);
+                picker.selected = 3;
+                let layout = layout_for(w, h, true);
+                let rows = render_picker(&picker, &chats, &skin, &[], &layout, &painter);
+                assert_eq!(rows.len(), h, "rows at {w}x{h}");
+                for row in &rows {
+                    assert_eq!(text::width(&visible_text(row)), w, "width at {w}x{h}");
                 }
             }
         }

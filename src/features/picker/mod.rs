@@ -3,7 +3,10 @@ mod folder_rows;
 mod folder_view;
 pub mod folders;
 mod header;
+mod hints;
 mod layout;
+mod paths;
+mod query_window;
 mod render;
 
 use std::path::{Path, PathBuf};
@@ -27,6 +30,7 @@ use complete::{accept_suggestion, find_byte_at, find_popup_area, find_suggestion
 use folders::FolderList;
 pub use header::header_lines;
 use layout::find_first_visible_row;
+pub use paths::resolve_folder;
 
 use super::{Feature, Support};
 pub use layout::{Layout, Mode, layout_for};
@@ -402,28 +406,6 @@ impl Picker {
         self.last_click = Some((now, index));
         Action::Redraw
     }
-}
-
-pub(super) fn expand_home(typed: &str, home: &Path) -> PathBuf {
-    if typed == "~" {
-        return home.to_path_buf();
-    }
-    match typed
-        .strip_prefix("~/")
-        .or_else(|| typed.strip_prefix("~\\"))
-    {
-        Some(rest) => home.join(rest),
-        None => PathBuf::from(typed),
-    }
-}
-
-pub fn resolve_folder(input: &str, home: &Path) -> Option<PathBuf> {
-    let typed = input.trim().trim_matches(['"', '\'']).trim();
-    if typed.is_empty() {
-        return None;
-    }
-    let folder = std::path::absolute(expand_home(typed, home)).ok()?;
-    folder.is_dir().then_some(folder)
 }
 
 pub fn load_header_images(

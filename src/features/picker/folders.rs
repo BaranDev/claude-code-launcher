@@ -6,7 +6,7 @@ use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
-use super::expand_home;
+use super::paths::expand_home;
 use crate::chats::Chat;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -460,5 +460,28 @@ mod tests {
         assert!(list.rows.is_empty());
         list.refresh(&[], &format!("{base}/alpha/"), root.path());
         assert_eq!(leaf_names(&list.rows), ["alpha"]);
+    }
+
+    #[test]
+    fn disk_rows_get_chat_count_and_last_use_from_loaded_chats() {
+        let root = tempfile::tempdir().unwrap();
+        make_dirs(root.path(), &["alpha", "beta"]);
+        let alpha = root.path().join("alpha").to_string_lossy().into_owned();
+        let chats = [chat_at(&alpha, 100), chat_at(&alpha, 400)];
+        let base = root.path().to_string_lossy().into_owned();
+        let mut list = FolderList::new();
+        list.refresh(&chats, &format!("{base}{MAIN_SEPARATOR}"), root.path());
+        let by_name = |name: &str| {
+            list.rows
+                .iter()
+                .find(|row| row.dir.ends_with(name))
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(
+            (by_name("alpha").chats, by_name("alpha").last_ms),
+            (2, Some(400))
+        );
+        assert_eq!((by_name("beta").chats, by_name("beta").last_ms), (0, None));
     }
 }

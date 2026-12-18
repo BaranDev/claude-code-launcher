@@ -72,7 +72,7 @@ impl Picker {
     }
 
     pub(super) fn go_back(&mut self, chats: &[Chat]) -> Action {
-        if !self.is_folder_view {
+        if !self.is_folder_view || chats.is_empty() {
             return Action::Done(Outcome::Leave);
         }
         self.message = None;
