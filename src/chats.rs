@@ -7,8 +7,6 @@ use serde::Deserialize;
 
 use crate::color::Rgb;
 
-const TAIL_BYTES: u64 = 262_144;
-
 #[derive(Clone, Debug)]
 pub struct Chat {
     pub id: String,
@@ -80,13 +78,22 @@ fn parse_model_family(model: &str) -> Option<String> {
     let family = parts.next()?;
     let major = parts.next()?;
     let minor = parts.next()?;
+    let minor_digits = leading_digits(minor);
     let is_family = !family.is_empty() && family.bytes().all(|byte| byte.is_ascii_lowercase());
-    if !is_family || !is_digits(major) || !is_digits(minor) {
+    if !is_family || !is_digits(major) || minor_digits.is_empty() {
         return None;
     }
     let mut letters = family.chars();
     let first = letters.next()?.to_ascii_uppercase();
-    Some(format!("{first}{} {major}.{minor}", letters.as_str()))
+    Some(format!(
+        "{first}{} {major}.{minor_digits}",
+        letters.as_str()
+    ))
+}
+
+fn leading_digits(text: &str) -> &str {
+    let length = text.bytes().take_while(u8::is_ascii_digit).count();
+    &text[..length]
 }
 
 fn is_digits(text: &str) -> bool {
@@ -136,7 +143,7 @@ fn find_last_plain(text: &str, key: &str, min_length: usize) -> Option<String> {
 fn read_transcript_tail(path: &Path) -> Option<TranscriptTail> {
     let mut file = fs::File::open(path).ok()?;
     let size = file.metadata().ok()?.len();
-    file.seek(SeekFrom::Start(size.saturating_sub(TAIL_BYTES)))
+    file.seek(SeekFrom::Start(size.saturating_sub(262_144)))
         .ok()?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).ok()?;
@@ -439,6 +446,8 @@ mod tests {
     #[test]
     fn formats() {
         assert_eq!(pretty_model("claude-sonnet-4-6-20250101"), "Sonnet 4.6");
+        assert_eq!(pretty_model("claude-sonnet-4-6[1m]"), "Sonnet 4.6");
+        assert_eq!(pretty_model("claude-opus-4-1m"), "Opus 4.1");
         assert_eq!(pretty_model("gpt"), "gpt");
         assert_eq!(format_age(100_000, 90_000), "now");
         assert_eq!(format_age(3 * 3_600_000 + 1, 0), "3h");
