@@ -94,6 +94,17 @@ fn name_terminal(env: Env) -> String {
     "console".to_string()
 }
 
+fn name_os(windows: bool) -> &'static str {
+    if windows {
+        return "Windows";
+    }
+    match std::env::consts::OS {
+        "macos" => "macOS",
+        "linux" => "Linux",
+        other => other,
+    }
+}
+
 pub fn detect_caps(env: Env, windows: bool) -> Caps {
     let forced_mode = forced_colors(env);
     let forced_ascii = read_text(env, "CLAUDE_LAUNCHER_ASCII");
@@ -115,7 +126,7 @@ pub fn detect_caps(env: Env, windows: bool) -> Caps {
         },
         mouse: read_text(env, "TERM") != "linux",
         terminal: name_terminal(env),
-        os: if windows { "windows" } else { "unix" },
+        os: name_os(windows),
     }
 }
 
@@ -182,6 +193,15 @@ mod tests {
         ));
         assert!(!unicode(&[("CLAUDE_LAUNCHER_ASCII", "1")], true));
         assert!(unicode(&[("CLAUDE_LAUNCHER_ASCII", "0")], false));
+    }
+
+    #[test]
+    fn reports_os_display_name() {
+        assert_eq!(detect_caps(&fake_env(&[]), true).os, "Windows");
+        #[cfg(target_os = "linux")]
+        assert_eq!(detect_caps(&fake_env(&[]), false).os, "Linux");
+        #[cfg(target_os = "macos")]
+        assert_eq!(detect_caps(&fake_env(&[]), false).os, "macOS");
     }
 
     #[test]
