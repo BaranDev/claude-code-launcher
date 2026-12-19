@@ -1,0 +1,419 @@
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+use std::time::Duration;
+
+use crossterm::event;
+
+use crate::chats::find_leaf;
+use crate::chats::{Chat, load_chats};
+use crate::features::intro::{ChatLoad, play_intro};
+use crate::features::outro::play_outro;
+use crate::features::panel::StatusContext;
+use crate::features::picker::{Outcome, load_header_images, run_picker};
+use crate::features::tab_status::hook::{TabState, build_sequence};
+use crate::features::tab_status::name::{find_chat_name, shorten_name};
+use crate::features::tab_status::refresh_hooks_file;
+use crate::scene::ImageSet;
+use crate::settings::{Settings, describe_save_failure};
+use crate::skin::{Skin, SkinIssue, load_skin};
+use crate::term::detect_caps;
+use crate::term::session::{Session, write_to_console};
+
+struct Folders {
+    claude: PathBuf,
+    launcher: PathBuf,
+    cache: PathBuf,
+}
+
+fn read_env(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+fn find_home_dir() -> Option<PathBuf> {
+    let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    read_env(variable)
+        .map(PathBuf::from)
+        .or_else(std::env::home_dir)
+        .filter(|home| !home.as_os_str().is_empty())
+}
+
+fn find_folders() -> Option<Folders> {
+    let claude = find_home_dir()?.join(".claude");
+    let launcher = claude.join("launcher");
+    let cache = launcher.join("cache");
+    Some(Folders {
+        claude,
+        launcher,
+        cache,
+    })
+}
+
+fn find_display_name() -> String {
+    let variable = if cfg!(windows) { "USERNAME" } else { "USER" };
+    read_env("CLAUDE_LAUNCHER_NAME")
+        .or_else(|| read_env(variable))
+        .unwrap_or_else(|| "there".to_string())
+}
+
+fn start_chat_loading(claude_dir: &Path) -> Receiver<Vec<Chat>> {
+    let (sender, receiver) = mpsc::channel();
+    let claude_dir = claude_dir.to_path_buf();
+    thread::spawn(move || {
+        let _ = sender.send(load_chats(&claude_dir, 50));
+    });
+    receiver
+}
+
+fn collect_chats(load: ChatLoad, receiver: &Receiver<Vec<Chat>>) -> Vec<Chat> {
+    match load {
+        ChatLoad::Loaded(chats) => chats,
+        ChatLoad::Pending => receiver.recv().unwrap_or_default(),
+        ChatLoad::Lost => Vec::new(),
+    }
+}
+
+fn drain_pending_input() {
+    while event::poll(Duration::from_millis(1)).unwrap_or(false) {
+        if event::read().is_err() {
+            return;
+        }
+    }
+}
+
+fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, String)> {
+    match outcome {
+        Outcome::Resume { dir, id } => {
+            let title = chats
+                .iter()
+                .find(|chat| &chat.id == id)
+                .map_or_else(|| dir.clone(), |chat| chat.title.clone());
+            Some(("resuming", title))
+        }
+        Outcome::NewChat { dir } => Some(("new chat in", dir.clone())),
+        Outcome::SwitchSkin(_) | Outcome::Leave => None,
+    }
+}
+
+fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
+    let raw = match outcome {
+        Outcome::Resume { id, dir } => {
+            let transcript = chats
+                .iter()
+                .find(|chat| &chat.id == id)
+                .map(|chat| chat.transcript.as_path());
+            find_chat_name(transcript, None, Some(dir))
+        }
+        Outcome::NewChat { dir } => find_leaf(dir),
+        Outcome::SwitchSkin(_) | Outcome::Leave => return None,
+    };
+    shorten_name(&raw)
+}
+
+fn play_intro_when_enabled(
+    session: &mut Session,
+    skin: &Skin,
+    receiver: &Receiver<Vec<Chat>>,
+    name: &str,
+    folders: &Folders,
+    has_animations: bool,
+) -> Vec<Chat> {
+    let load = match has_animations {
+        true => play_intro(session, skin, receiver, name, &folders.cache),
+        false => ChatLoad::Pending,
+    };
+    collect_chats(load, receiver)
+}
+
+struct PickerEnd {
+    outcome: Outcome,
+    skin: Skin,
+    images: ImageSet,
+    animations: bool,
+    warning: Option<String>,
+}
+
+fn run_picker_until_done(
+    session: &mut Session,
+    settings: &mut Settings,
+    folders: &Folders,
+    chats: &mut [Chat],
+    name: &str,
+    first_skin: (Skin, Vec<SkinIssue>),
+) -> PickerEnd {
+    let (mut skin, mut skin_issues) = first_skin;
+    let mut active_skin = skin_name(settings);
+    let mut warning = None;
+    loop {
+        let (images, _image_issues) =
+            load_header_images(&skin, session.caps.colors, &folders.cache);
+        let status = StatusContext {
+            launcher_dir: &folders.launcher,
+            active_skin: &active_skin,
+            skin_issues: &skin_issues,
+        };
+        let outcome = run_picker(session, chats, &skin, &images, settings, name, &status);
+        let Outcome::SwitchSkin(chosen) = outcome else {
+            return PickerEnd {
+                outcome,
+                skin,
+                images,
+                animations: settings.animations,
+                warning,
+            };
+        };
+        let saved = save_chosen_skin(settings, &chosen, &folders.launcher);
+        warning = warning.or(saved);
+        (skin, skin_issues) = load_skin(&chosen, &folders.launcher);
+        active_skin = chosen;
+    }
+}
+
+fn run_session(
+    mut session: Session,
+    settings: &mut Settings,
+    folders: &Folders,
+) -> (Outcome, Option<String>, Option<String>) {
+    let first_skin = load_skin(&skin_name(settings), &folders.launcher);
+    let name = find_display_name();
+    let receiver = start_chat_loading(&folders.claude);
+    let has_animations = settings.animations;
+    let mut chats = play_intro_when_enabled(
+        &mut session,
+        &first_skin.0,
+        &receiver,
+        &name,
+        folders,
+        has_animations,
+    );
+    let end = run_picker_until_done(
+        &mut session,
+        settings,
+        folders,
+        &mut chats,
+        &name,
+        first_skin,
+    );
+    if let Some((label, title)) = describe_outro(&end.outcome, &chats).filter(|_| end.animations) {
+        play_outro(&mut session, label, &title, &end.skin, &end.images);
+    }
+    drain_pending_input();
+    let tab_name = find_tab_name(&end.outcome, &chats);
+    (end.outcome, end.warning, tab_name)
+}
+
+fn save_chosen_skin(settings: &mut Settings, skin: &str, launcher_dir: &Path) -> Option<String> {
+    settings.skin = skin.to_string();
+    let error = settings.save(launcher_dir).err()?;
+    Some(describe_save_failure(launcher_dir, &error))
+}
+
+fn skin_name(settings: &Settings) -> String {
+    read_env("CLAUDE_LAUNCHER_SKIN").unwrap_or_else(|| settings.skin.clone())
+}
+
+pub fn find_launcher_dir() -> Option<PathBuf> {
+    find_folders().map(|folders| folders.launcher)
+}
+
+pub fn read_active_skin_name(launcher_dir: &Path) -> String {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    skin_name(&Settings::load(launcher_dir, claude_dir))
+}
+
+fn announce_tab_start(
+    launcher_dir: &Path,
+    is_enabled: bool,
+    tab_name: Option<String>,
+    write: impl FnOnce(&[u8]),
+) -> Option<String> {
+    let warning = refresh_hooks_file(launcher_dir, is_enabled);
+    let is_active = is_enabled && warning.is_none();
+    if let Some(name) = tab_name.filter(|_| is_active) {
+        write(build_sequence(&TabState::Quiet, &name).as_bytes());
+    }
+    warning
+}
+
+pub fn run() -> Outcome {
+    let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows));
+    let Some(folders) = find_folders() else {
+        eprintln!("claude-launcher: could not find your home folder");
+        return Outcome::Leave;
+    };
+    let (mut settings, migration_warning) =
+        Settings::load_with_warning(&folders.launcher, &folders.claude);
+    let (outcome, save_warning, tab_name) = match Session::open(caps) {
+        Ok(session) => run_session(session, &mut settings, &folders),
+        Err(error) => {
+            eprintln!("claude-launcher: no terminal available ({error})");
+            (Outcome::Leave, None, None)
+        }
+    };
+    let hooks_warning = announce_tab_start(
+        &folders.launcher,
+        settings.tab_status,
+        tab_name,
+        write_to_console,
+    );
+    let warnings = migration_warning
+        .into_iter()
+        .chain(save_warning)
+        .chain(hooks_warning);
+    for warning in warnings {
+        eprintln!("{warning}");
+    }
+    outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chat(id: &str, title: &str) -> Chat {
+        Chat {
+            id: id.to_string(),
+            dir: "/x".to_string(),
+            leaf: "x".to_string(),
+            ts_ms: 0,
+            title: title.to_string(),
+            branch: None,
+            model: None,
+            size: 0,
+            count: 0,
+            prompts: Vec::new(),
+            prompts_lower: Vec::new(),
+            transcript: std::path::PathBuf::new(),
+        }
+    }
+
+    #[test]
+    fn outro_describes_resume_with_the_chat_title() {
+        let outcome = Outcome::Resume {
+            dir: "/x".into(),
+            id: "b".into(),
+        };
+        let chats = [chat("a", "first"), chat("b", "second")];
+        assert_eq!(
+            describe_outro(&outcome, &chats),
+            Some(("resuming", "second".to_string()))
+        );
+    }
+
+    #[test]
+    fn tab_name_is_the_chat_name_or_the_folder_leaf() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("b.jsonl");
+        std::fs::write(
+            &path,
+            "{\"type\":\"custom-title\",\"customTitle\":\"second\\nline\"}\n",
+        )
+        .unwrap();
+        let mut renamed = chat("b", "second");
+        renamed.transcript = path;
+        let resume = Outcome::Resume {
+            dir: "/x".into(),
+            id: "b".into(),
+        };
+        assert_eq!(
+            find_tab_name(&resume, &[renamed]),
+            Some("second".to_string())
+        );
+        let new_chat = Outcome::NewChat {
+            dir: "/work/demo".into(),
+        };
+        assert_eq!(find_tab_name(&new_chat, &[]), Some("demo".to_string()));
+        assert_eq!(find_tab_name(&Outcome::Leave, &[]), None);
+    }
+
+    #[test]
+    fn untitled_resume_names_the_tab_like_the_first_hook_event() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("b.jsonl");
+        let first =
+            "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"first prompt\"}}\n";
+        let newest =
+            "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"newest prompt\"}}\n";
+        std::fs::write(&path, format!("{first}{newest}")).unwrap();
+        let mut untitled = chat("b", "newest prompt");
+        untitled.transcript = path.clone();
+        let resume = Outcome::Resume {
+            dir: "/x".into(),
+            id: "b".into(),
+        };
+        let launcher_name = find_tab_name(&resume, &[untitled]);
+        let hook_name = find_chat_name(Some(&path), None, Some("/x"));
+        assert_eq!(launcher_name, Some(hook_name));
+        assert_eq!(launcher_name, Some("first prompt".to_string()));
+    }
+
+    #[test]
+    fn tab_start_is_written_only_when_the_hooks_file_is_in_place() {
+        let mut written = Vec::new();
+        let launcher = tempfile::tempdir().unwrap();
+        let warning = announce_tab_start(launcher.path(), true, Some("demo".into()), |bytes| {
+            written = bytes.to_vec()
+        });
+        assert_eq!(warning, None);
+        assert_eq!(written, b"\x1b]9;4;0;0\x07\x1b]2;demo\x07");
+
+        let mut failed_write = Vec::new();
+        let root = tempfile::tempdir().unwrap();
+        let blocked = root.path().join("file");
+        std::fs::write(&blocked, "").unwrap();
+        let warning = announce_tab_start(&blocked, true, Some("demo".into()), |bytes| {
+            failed_write = bytes.to_vec()
+        });
+        assert!(warning.is_some());
+        assert!(failed_write.is_empty());
+
+        let mut disabled_write = Vec::new();
+        announce_tab_start(launcher.path(), false, Some("demo".into()), |bytes| {
+            disabled_write = bytes.to_vec()
+        });
+        assert!(disabled_write.is_empty());
+    }
+
+    #[test]
+    fn outro_describes_new_chat_and_skips_leave() {
+        let new_chat = Outcome::NewChat { dir: "/tmp".into() };
+        assert_eq!(
+            describe_outro(&new_chat, &[]),
+            Some(("new chat in", "/tmp".to_string()))
+        );
+        assert_eq!(describe_outro(&Outcome::Leave, &[]), None);
+    }
+
+    #[test]
+    fn chosen_skin_is_saved() {
+        let root = tempfile::tempdir().unwrap();
+        let mut settings = Settings::default();
+        assert_eq!(save_chosen_skin(&mut settings, "mine", root.path()), None);
+        let claude = tempfile::tempdir().unwrap();
+        assert_eq!(Settings::load(root.path(), claude.path()).skin, "mine");
+    }
+
+    #[test]
+    fn failed_skin_save_gives_a_warning() {
+        let root = tempfile::tempdir().unwrap();
+        let blocked = root.path().join("file");
+        std::fs::write(&blocked, "").unwrap();
+        let mut settings = Settings::default();
+        let warning = save_chosen_skin(&mut settings, "mine", &blocked).unwrap();
+        assert!(warning.starts_with("claude-launcher: could not save settings to "));
+        assert_eq!(settings.skin, "mine");
+    }
+
+    #[test]
+    fn lost_chat_load_gives_an_empty_list() {
+        let (_sender, receiver) = mpsc::channel();
+        assert!(collect_chats(ChatLoad::Lost, &receiver).is_empty());
+    }
+
+    #[test]
+    fn pending_chat_load_waits_for_the_thread() {
+        let (sender, receiver) = mpsc::channel();
+        sender.send(vec![chat("a", "first")]).unwrap();
+        assert_eq!(collect_chats(ChatLoad::Pending, &receiver).len(), 1);
+    }
+}

@@ -1,0 +1,185 @@
+use super::*;
+use crate::color::Rgb;
+use crate::skin::builtin_skin;
+use crate::term::{ColorMode, Painter, detect_caps};
+
+fn visible_text(line: &str) -> String {
+    let mut text = String::new();
+    let mut in_escape = false;
+    for glyph in line.chars() {
+        match (in_escape, glyph) {
+            (true, 'm') => in_escape = false,
+            (true, _) => {}
+            (false, '\x1b') => in_escape = true,
+            (false, _) => text.push(glyph),
+        }
+    }
+    text
+}
+
+fn frame_text(w: usize, t: f32, u: f32) -> String {
+    let skin = builtin_skin();
+    let scene = Scene::new(&skin, w, 29);
+    let canvas = intro_frame(
+        &scene,
+        &skin,
+        &ImageSet::default(),
+        t,
+        u,
+        "good morning, Baran",
+        "syncing chats",
+        w,
+    );
+    let painter = Painter::new(ColorMode::TrueColor, true);
+    canvas
+        .to_lines(&painter)
+        .iter()
+        .map(|line| visible_text(line))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn brightness(u: f32) -> u64 {
+    let skin = builtin_skin();
+    let scene = Scene::new(&skin, 120, 29);
+    let canvas = intro_frame(&scene, &skin, &ImageSet::default(), 3.0, u, "hi", "ok", 120);
+    let mut total = 0;
+    for y in 0..canvas.h {
+        for x in 0..canvas.w {
+            let Rgb(r, g, b) = canvas.get(x, y);
+            total += u64::from(r) + u64::from(g) + u64::from(b);
+        }
+    }
+    total
+}
+
+fn caps_with(pairs: &'static [(&'static str, &'static str)]) -> crate::term::Caps {
+    let env = move |name: &str| {
+        pairs
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| value.to_string())
+    };
+    detect_caps(&env, true)
+}
+
+#[test]
+fn greeting_by_hour() {
+    let t = builtin_skin().text;
+    assert_eq!(greeting(&t, "Baran", 9), "good morning, Baran");
+    assert_eq!(greeting(&t, "Baran", 13), "good afternoon, Baran");
+    assert_eq!(greeting(&t, "Baran", 18), "good evening, Baran");
+    assert_eq!(greeting(&t, "Baran", 2), "late night, Baran. let's cook");
+}
+
+#[test]
+fn greeting_hour_edges() {
+    let t = builtin_skin().text;
+    assert_eq!(greeting(&t, "B", 5), "good morning, B");
+    assert_eq!(greeting(&t, "B", 12), "good afternoon, B");
+    assert_eq!(greeting(&t, "B", 17), "good evening, B");
+    assert_eq!(greeting(&t, "B", 22), "late night, B. let's cook");
+    assert_eq!(greeting(&t, "B", 4), "late night, B. let's cook");
+}
+
+#[test]
+fn prompt_appears_after_1_8_s() {
+    assert!(!frame_text(120, 1.7, 0.0).contains("press any key"));
+    assert!(frame_text(120, 2.0, 0.0).contains("press any key or click  ▸"));
+}
+
+#[test]
+fn prompt_hides_while_closing() {
+    assert!(!frame_text(120, 3.0, 0.3).contains("press any key"));
+}
+
+#[test]
+fn brand_shown_only_when_wide() {
+    assert!(!frame_text(109, 1.5, 0.0).contains("Barandev"));
+    assert!(frame_text(110, 1.5, 0.0).contains("Barandev"));
+    assert!(!frame_text(110, 1.3, 0.0).contains("Barandev"));
+}
+
+#[test]
+fn typed_greeting_grows_with_time() {
+    let early = frame_text(120, 1.2, 0.0);
+    assert!(early.contains("good m"));
+    assert!(!early.contains("good morning"));
+    assert!(frame_text(120, 2.5, 0.0).contains("good morning, Baran"));
+}
+
+#[test]
+fn closing_fades_to_dark() {
+    assert!(brightness(0.99) < brightness(0.0));
+}
+
+#[test]
+fn status_line_is_centered_text() {
+    assert!(frame_text(120, 2.0, 0.0).contains("syncing chats"));
+}
+
+#[test]
+fn intro_support() {
+    assert_eq!(
+        Intro.support(&caps_with(&[]), (59, 30)),
+        Support::Unavailable("terminal smaller than 60x18".to_string())
+    );
+    assert_eq!(
+        Intro.support(&caps_with(&[]), (120, 17)),
+        Support::Unavailable("terminal smaller than 60x18".to_string())
+    );
+    assert_eq!(Intro.support(&caps_with(&[]), (120, 30)), Support::Full);
+    assert_eq!(
+        Intro.support(&caps_with(&[("CLAUDE_LAUNCHER_COLORS", "16")]), (120, 30)),
+        Support::Fallback("16 colors, gradients are banded".to_string())
+    );
+    assert_eq!(Intro.name(), "Intro animation");
+}
+
+#[test]
+fn system_time_zone_is_available() {
+    assert!(jiff::tz::TimeZone::try_system().is_ok());
+}
+
+fn sample_chat() -> Chat {
+    Chat {
+        id: "id".to_string(),
+        dir: "dir".to_string(),
+        leaf: "leaf".to_string(),
+        ts_ms: 0,
+        title: "title".to_string(),
+        branch: None,
+        model: None,
+        size: 0,
+        count: 0,
+        prompts: Vec::new(),
+        prompts_lower: Vec::new(),
+        transcript: std::path::PathBuf::new(),
+    }
+}
+
+#[test]
+fn loading_reports_loaded_chats() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    sender.send(vec![sample_chat()]).unwrap();
+    let mut loading = Loading::new();
+    loading.poll(&receiver);
+    assert!(matches!(loading.into_chat_load(), ChatLoad::Loaded(chats) if chats.len() == 1));
+}
+
+#[test]
+fn loading_stays_pending_while_the_sender_lives() {
+    let (_sender, receiver) = std::sync::mpsc::channel::<Vec<Chat>>();
+    let mut loading = Loading::new();
+    loading.poll(&receiver);
+    assert!(matches!(loading.into_chat_load(), ChatLoad::Pending));
+}
+
+#[test]
+fn loading_reports_a_lost_loader() {
+    let (sender, receiver) = std::sync::mpsc::channel::<Vec<Chat>>();
+    drop(sender);
+    let mut loading = Loading::new();
+    loading.poll(&receiver);
+    assert!(matches!(loading.into_chat_load(), ChatLoad::Lost));
+}

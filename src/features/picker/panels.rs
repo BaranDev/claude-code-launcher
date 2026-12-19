@@ -1,0 +1,68 @@
+use std::path::Path;
+
+use super::{Action, Picker};
+use crate::features::panel::StatusContext;
+use crate::features::settings_panel::run_settings;
+use crate::features::status::{StatusExit, run_status};
+use crate::settings::{Settings, describe_save_failure};
+use crate::skin::Skin;
+use crate::term::session::Session;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Panel {
+    Status,
+    Settings,
+}
+
+impl Panel {
+    pub(super) fn from_action(action: &Action) -> Option<Panel> {
+        match action {
+            Action::OpenStatus => Some(Panel::Status),
+            Action::OpenSettings => Some(Panel::Settings),
+            Action::None | Action::Redraw | Action::Done(_) => None,
+        }
+    }
+}
+
+fn run_status_first(
+    session: &mut Session,
+    backdrop: &[String],
+    skin: &Skin,
+    launcher_dir: &Path,
+    first: Panel,
+) -> StatusExit {
+    match first {
+        Panel::Status => run_status(session, backdrop, skin, launcher_dir),
+        Panel::Settings => StatusExit::OpenSettings,
+    }
+}
+
+pub(super) fn run_panels(
+    session: &mut Session,
+    backdrop: &[String],
+    skin: &Skin,
+    context: &StatusContext,
+    settings: &mut Settings,
+    first: Panel,
+) -> Option<String> {
+    let exit = run_status_first(session, backdrop, skin, context.launcher_dir, first);
+    if exit == StatusExit::Closed {
+        return None;
+    }
+    run_settings(session, backdrop, skin, context, settings).skin_changed
+}
+
+pub(super) fn save_animations_change(
+    picker: &mut Picker,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+) {
+    if picker.has_animations == settings.animations {
+        return;
+    }
+    settings.animations = picker.has_animations;
+    picker.message = None;
+    if let Err(error) = settings.save(launcher_dir) {
+        picker.show_error(describe_save_failure(launcher_dir, &error));
+    }
+}

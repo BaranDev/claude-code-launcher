@@ -16,5 +16,6 @@ body:
       required: true
   - type: input
     attributes:
-      label: Python and fzf versions
-      placeholder: Python 3.12.3, fzf 0.76.0
+      label: Launcher version
+      description: Output of `claude-launcher --version`
+      placeholder: claude-launcher 1.0.0

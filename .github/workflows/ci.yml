@@ -9,34 +9,23 @@ permissions:
   contents: read
 
 jobs:
-  linux:
-    name: Linux (Python ${{ matrix.python }})
+  scripts:
+    name: Scripts
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ["3.10", "3.x"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          python-version: ${{ matrix.python }}
-      - name: Compile Python
-        run: python -m py_compile claude_launcher.py tools/*.py tests/*.py
+          persist-credentials: false
       - name: Check shell syntax
-        run: bash -n claude-launcher.sh && bash -n install.sh
-      - name: Smoke test in a pseudo terminal
-        run: python tests/smoke_linux.py
+        run: bash -n claude-launcher.sh install.sh
 
-  windows:
-    name: Windows
+  powershell:
+    name: PowerShell syntax
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          python-version: "3.x"
-      - name: Compile Python
-        run: python -m py_compile claude_launcher.py tools/make-assets.py tools/render-demo.py
+          persist-credentials: false
       - name: Check PowerShell syntax
         shell: pwsh
         run: |
@@ -45,5 +34,25 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
             if ($errors) { $errors; exit 1 }
           }
-      - name: Render header
-        run: python -c "import importlib.util as u; s = u.spec_from_file_location('l', 'claude_launcher.py'); l = u.module_from_spec(s); s.loader.exec_module(l); print(l.header([], 140))"
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked

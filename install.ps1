@@ -1,15 +1,63 @@
-# Adds a "Claude" profile and color scheme to Windows Terminal that opens the launcher.
-# Usage: .\install.ps1 [-Name "YourName"]
-param([string]$Name)
+param([string]$Name, [switch]$FromSource)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+$target = "x86_64-pc-windows-msvc"
+$baseUrl = "https://github.com/BaranDev/claude-code-launcher/releases/latest/download"
+$binDir = Join-Path $root "bin"
+$binary = Join-Path $binDir "claude-launcher.exe"
 
-foreach ($tool in "python", "claude") {
-    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Write-Warning "$tool not found on PATH" }
+function Test-DownloadedBinary($work) {
+    $file = Join-Path $work "claude-launcher.exe"
+    $sums = Get-Content -LiteralPath (Join-Path $work "SHA256SUMS")
+    $line = $sums | Where-Object { ($_ -split "\s+\*?")[1] -eq "claude-launcher-$target.exe" } | Select-Object -First 1
+    if (-not $line) { return "no checksum listed for this platform" }
+    $expected = ($line -split "\s+")[0]
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) { return "checksum mismatch" }
+    $version = & $file --version 2>$null
+    if (-not ("$version" -like "claude-launcher *")) { return "the downloaded file does not run" }
+    return $null
 }
-if (-not (Get-Command fzf -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files\fzf\bin\fzf.exe")) {
-    winget install --id junegunn.fzf --exact
+
+function Install-FromRelease {
+    $work = Join-Path $binDir (".download." + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    $previous = $ProgressPreference
+    $ProgressPreference = "SilentlyContinue"
+    try {
+        Invoke-WebRequest -Uri "$baseUrl/claude-launcher-$target.exe" -OutFile (Join-Path $work "claude-launcher.exe") -UseBasicParsing
+        Invoke-WebRequest -Uri "$baseUrl/SHA256SUMS" -OutFile (Join-Path $work "SHA256SUMS") -UseBasicParsing
+        $problem = Test-DownloadedBinary $work
+        if ($problem) { Write-Warning "$problem, building from source"; return $false }
+        Move-Item -LiteralPath (Join-Path $work "claude-launcher.exe") -Destination $binary -Force
+        return $true
+    } catch {
+        Write-Warning "download failed ($($_.Exception.Message)), building from source"
+        return $false
+    } finally {
+        $ProgressPreference = $previous
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
+
+function Install-FromSource {
+    if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+        throw "cargo was not found. Install Rust from https://rustup.rs and run this script again, or download a release binary into $binDir."
+    }
+    Push-Location $root
+    try {
+        cargo build --release
+        if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
+    } finally {
+        Pop-Location
+    }
+    $staged = "$binary.new"
+    Copy-Item -LiteralPath (Join-Path $root "target\release\claude-launcher.exe") -Destination $staged -Force
+    Move-Item -LiteralPath $staged -Destination $binary -Force
+}
+
+New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+if ($FromSource -or -not (Install-FromRelease)) { Install-FromSource }
+if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Write-Warning "claude not found on PATH" }
 if ($Name) { [Environment]::SetEnvironmentVariable("CLAUDE_LAUNCHER_NAME", $Name, "User") }
 
 $shell = Get-Command pwsh -ErrorAction SilentlyContinue
