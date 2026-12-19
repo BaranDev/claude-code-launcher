@@ -2,9 +2,19 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
+use crate::text;
+
 pub fn clean_title(raw: &str) -> Option<String> {
-    let kept: String = raw.chars().filter(|glyph| !glyph.is_control()).collect();
-    let capped: String = kept.trim().chars().take(200).collect();
+    let spaced: String = raw
+        .chars()
+        .map(|glyph| match glyph.is_control() || glyph.is_whitespace() {
+            true => ' ',
+            false => glyph,
+        })
+        .filter(|glyph| !text::is_format_char(*glyph))
+        .collect();
+    let joined = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    let capped: String = joined.chars().take(200).collect();
     let title = capped.trim();
     (!title.is_empty()).then(|| title.to_string())
 }
@@ -147,7 +157,11 @@ mod tests {
     fn clean_title_drops_controls_caps_length_and_rejects_empty() {
         assert_eq!(
             clean_title("  hello\n\tworld\u{7} ").as_deref(),
-            Some("helloworld")
+            Some("hello world")
+        );
+        assert_eq!(
+            clean_title("a\u{2028}b\u{2029}c\u{202e}d\u{200b}e").as_deref(),
+            Some("a b cde")
         );
         assert_eq!(clean_title("   \n\t "), None);
         assert_eq!(clean_title(""), None);
