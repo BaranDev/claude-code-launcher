@@ -107,20 +107,33 @@ fn write_launcher_hooks_file(launcher_dir: &Path, hook_exe: Option<&Path>) -> Re
     write_hooks_file(launcher_dir, &exe).inspect_err(|_| remove_hooks_file(launcher_dir))
 }
 
+fn clear_global_hooks_quietly(
+    settings: &mut Settings,
+    claude_dir: &Path,
+    should_report: bool,
+) -> Result<(), String> {
+    let cleared = clear_global_hooks(settings, claude_dir);
+    match should_report {
+        true => cleared,
+        false => Ok(()),
+    }
+}
+
 fn apply_tab_status(
     settings: &mut Settings,
     choice: settings::TabStatus,
     folders: (&Path, &Path),
     hook_exe: Option<&Path>,
+    should_report_global: bool,
 ) -> Result<(), String> {
     let (launcher_dir, claude_dir) = folders;
     match choice {
         settings::TabStatus::Off => {
             remove_hooks_file(launcher_dir);
-            clear_global_hooks(settings, claude_dir)
+            clear_global_hooks_quietly(settings, claude_dir, should_report_global)
         }
         settings::TabStatus::Launcher => {
-            let cleared = clear_global_hooks(settings, claude_dir);
+            let cleared = clear_global_hooks_quietly(settings, claude_dir, should_report_global);
             let written = write_launcher_hooks_file(launcher_dir, hook_exe);
             cleared.and(written)
         }
@@ -140,7 +153,13 @@ pub fn change_tab_status(
     claude_dir: &Path,
     hook_exe: &Path,
 ) -> Result<(), String> {
-    apply_tab_status(settings, choice, (launcher_dir, claude_dir), Some(hook_exe))?;
+    apply_tab_status(
+        settings,
+        choice,
+        (launcher_dir, claude_dir),
+        Some(hook_exe),
+        true,
+    )?;
     settings.tab_status = choice;
     Ok(())
 }
@@ -165,7 +184,14 @@ pub fn refresh_tab_hooks(
 ) -> Option<String> {
     let before = settings.added_title_env;
     let choice = settings.tab_status;
-    let applied = apply_tab_status(settings, choice, (launcher_dir, claude_dir), hook_exe);
+    let is_everywhere = choice == settings::TabStatus::Everywhere;
+    let applied = apply_tab_status(
+        settings,
+        choice,
+        (launcher_dir, claude_dir),
+        hook_exe,
+        is_everywhere,
+    );
     let save_warning = save_changed_title_env(launcher_dir, before, settings);
     let apply_warning = applied
         .err()
@@ -427,5 +453,50 @@ mod tests {
             .unwrap();
         assert!(warning.contains("settings.json"), "{warning}");
         assert_eq!(rig.settings_text(), "{ nope");
+    }
+
+    const USER_ONLY: &str = "{\n  \"hooks\": {\n    \"Stop\": [{ \"hooks\": [{ \"type\": \"command\", \"command\": \"my-script\" }] }]\n  }\n}\n";
+
+    fn assert_left_alone(content: &str, tab_status: TabStatus) {
+        let rig = Rig::new();
+        let path = rig.claude.path().join("settings.json");
+        fs::write(&path, content).unwrap();
+        let mut settings = Settings {
+            tab_status,
+            ..Settings::default()
+        };
+        let exe = Path::new("/opt/claude-launcher");
+        assert_eq!(rig.refresh(&mut settings, Some(exe)), None);
+        assert_eq!(fs::read_to_string(&path).unwrap(), content);
+        assert!(
+            !rig.claude
+                .path()
+                .join("settings.json.launcher-backup")
+                .exists()
+        );
+    }
+
+    #[test]
+    fn launcher_and_off_leave_a_settings_file_without_our_entries_alone() {
+        for mode in [TabStatus::Launcher, TabStatus::Off] {
+            assert_left_alone(USER_ONLY, mode);
+            assert_left_alone("{ not json", mode);
+        }
+    }
+
+    #[test]
+    fn launcher_removes_leftover_entries_and_backs_up_once() {
+        let rig = Rig::new();
+        let mut settings = Settings::default();
+        rig.change(&mut settings, TabStatus::Everywhere).unwrap();
+        let before = rig.settings_text();
+        settings.tab_status = TabStatus::Launcher;
+        assert_eq!(
+            rig.refresh(&mut settings, Some(Path::new("/opt/claude-launcher"))),
+            None
+        );
+        assert!(!rig.settings_text().contains("claude-launcher"));
+        let backup = rig.claude.path().join("settings.json.launcher-backup");
+        assert_eq!(fs::read_to_string(backup).unwrap(), before);
     }
 }
