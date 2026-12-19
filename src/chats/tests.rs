@@ -143,6 +143,8 @@ fn formats() {
     assert_eq!(format_age(100_000, 90_000), "now");
     assert_eq!(format_age(3 * 3_600_000 + 1, 0), "3h");
     assert_eq!(format_age(5 * 60_000, 0), "5m");
+    assert_eq!(format_age_phrase(100_000, 90_000), "just now");
+    assert_eq!(format_age_phrase(5 * 60_000, 0), "5m ago");
     assert_eq!(format_age(40 * 86_400_000, 0), "40d");
     assert_eq!(format_size(900), "900 B");
     assert_eq!(format_size(2048), "2 KB");

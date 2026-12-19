@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-use crate::chats::{Chat, format_age, format_size};
+use crate::chats::{Chat, format_age_phrase, format_size};
 use crate::color::Rgb;
 use crate::features::picker::folders::{FolderRow, find_dir_key};
 use crate::search::Via;
@@ -194,8 +194,8 @@ impl<'a> Pane<'a> {
             (
                 "active",
                 format!(
-                    "{} ago  ·  {}",
-                    format_age(now_ms, chat.ts_ms),
+                    "{}  ·  {}",
+                    format_age_phrase(now_ms, chat.ts_ms),
                     format_local_time(chat.ts_ms)
                 ),
                 pick_palette_color(colors, 4),
@@ -235,8 +235,8 @@ impl<'a> Pane<'a> {
         let mut facts = vec![("chats", count_text, pick_palette_color(colors, 0))];
         if let Some(last) = last_text {
             let age = format!(
-                "{} ago  ·  {}",
-                format_age(now_ms, last),
+                "{}  ·  {}",
+                format_age_phrase(now_ms, last),
                 format_local_time(last)
             );
             facts.push(("last use", age, pick_palette_color(colors, 4)));
@@ -430,12 +430,33 @@ mod tests {
         assert!(text.contains("◢ folder   D:\\git clones\\ozbul projects\\vee"));
         assert!(text.contains("◢ branch   none"));
         assert!(text.contains("◢ model    Opus 5.5"));
-        assert!(text.contains("◢ active   now ago  ·  "));
+        assert!(text.contains("◢ active   just now  ·  "));
         assert!(text.contains("◢ prompts  2929  ·  1.4 GB"));
         assert!(text.contains("◢ session  38006674"));
         assert!(text.contains("░▒▓ RECENT PROMPTS"));
         assert!(text.contains("› oldest of the shown five"));
         assert!(!text.contains("never shown"));
+    }
+
+    #[test]
+    fn folder_last_use_reads_just_now_and_minutes_ago() {
+        let painter = Painter::new(ColorMode::TrueColor, true);
+        let row = FolderRow {
+            dir: "D:\\demo".to_string(),
+            chats: 2,
+            last_ms: Some(1_000_000),
+        };
+        let skin = builtin_skin();
+        let render = |now_ms: i64| {
+            folder_details_lines(&row, &[], 60, &skin, &painter, now_ms)
+                .iter()
+                .map(|line| visible_text(line))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert!(render(1_030_000).contains("just now  \u{b7}  "));
+        assert!(!render(1_030_000).contains("now ago"));
+        assert!(render(1_000_000 + 5 * 60_000).contains("5m ago  \u{b7}  "));
     }
 
     #[test]

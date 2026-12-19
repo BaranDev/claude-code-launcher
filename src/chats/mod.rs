@@ -54,6 +54,14 @@ pub fn format_age(now_ms: i64, ts_ms: i64) -> String {
     }
 }
 
+pub fn format_age_phrase(now_ms: i64, ts_ms: i64) -> String {
+    let age = format_age(now_ms, ts_ms);
+    if age == "now" {
+        return "just now".to_string();
+    }
+    format!("{age} ago")
+}
+
 pub fn format_size(bytes: u64) -> String {
     let mut amount = bytes as f64;
     for unit in ["B", "KB", "MB"] {
