@@ -34,11 +34,17 @@ pub fn build_claude_args(resume_id: Option<&str>, hooks_file: Option<&Path>) -> 
     args
 }
 
-pub fn start_picked_chat(outcome: Outcome) -> i32 {
+pub enum LaunchEnd {
+    Left,
+    ClaudeExited,
+    Failed(i32),
+}
+
+pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let (dir, resume_id) = match outcome {
         Outcome::Resume { dir, id } => (dir, Some(id)),
         Outcome::NewChat { dir } => (dir, None),
-        Outcome::SwitchSkin(_) | Outcome::Leave => return 0,
+        Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
     };
     let hooks_file = app::find_launcher_dir()
         .map(|launcher_dir| find_hooks_file(&launcher_dir))
@@ -48,7 +54,7 @@ pub fn start_picked_chat(outcome: Outcome) -> i32 {
         eprintln!(
             "claude-launcher: claude was not found on PATH. Install Claude Code: https://docs.claude.com/en/docs/claude-code/setup"
         );
-        return 127;
+        return LaunchEnd::Failed(127);
     };
     let mut command = Command::new(claude);
     command
@@ -65,10 +71,10 @@ pub fn start_picked_chat(outcome: Outcome) -> i32 {
         write_to_console(b"\x1b]9;4;0;0\x07\x1b]2;\x07");
     }
     match status {
-        Ok(status) => status.code().unwrap_or(1),
+        Ok(_) => LaunchEnd::ClaudeExited,
         Err(error) => {
             eprintln!("claude-launcher: could not start claude: {error}");
-            1
+            LaunchEnd::Failed(1)
         }
     }
 }

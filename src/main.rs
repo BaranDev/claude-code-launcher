@@ -1,11 +1,18 @@
 use claude_launcher::app;
 use claude_launcher::cli::{Command, parse_args, run_command};
-use claude_launcher::launch::start_picked_chat;
+use claude_launcher::launch::{LaunchEnd, start_picked_chat};
 use claude_launcher::term::codepage::Utf8Console;
 
 fn run_launcher() -> i32 {
     let _console = Utf8Console::enter();
-    start_picked_chat(app::run())
+    let mut should_play_intro = true;
+    loop {
+        match start_picked_chat(app::run(should_play_intro)) {
+            LaunchEnd::Left => return 0,
+            LaunchEnd::Failed(code) => return code,
+            LaunchEnd::ClaudeExited => should_play_intro = false,
+        }
+    }
 }
 
 fn main() {

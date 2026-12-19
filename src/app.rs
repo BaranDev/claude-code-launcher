@@ -116,9 +116,9 @@ fn play_intro_when_enabled(
     receiver: &Receiver<Vec<Chat>>,
     name: &str,
     folders: &Folders,
-    has_animations: bool,
+    should_play_intro: bool,
 ) -> Vec<Chat> {
-    let load = match has_animations {
+    let load = match should_play_intro {
         true => play_intro(session, skin, receiver, name, &folders.cache),
         false => ChatLoad::Pending,
     };
@@ -173,18 +173,19 @@ fn run_session(
     mut session: Session,
     settings: &mut Settings,
     folders: &Folders,
+    should_play_intro: bool,
 ) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
-    let has_animations = settings.animations;
+    let should_play_intro = should_play_intro && settings.animations;
     let mut chats = play_intro_when_enabled(
         &mut session,
         &first_skin.0,
         &receiver,
         &name,
         folders,
-        has_animations,
+        should_play_intro,
     );
     let end = run_picker_until_done(
         &mut session,
@@ -235,7 +236,7 @@ fn announce_tab_start(
     warning
 }
 
-pub fn run() -> Outcome {
+pub fn run(should_play_intro: bool) -> Outcome {
     let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows));
     let Some(folders) = find_folders() else {
         eprintln!("claude-launcher: could not find your home folder");
@@ -244,7 +245,7 @@ pub fn run() -> Outcome {
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
     let (outcome, save_warning, tab_name) = match Session::open(caps) {
-        Ok(session) => run_session(session, &mut settings, &folders),
+        Ok(session) => run_session(session, &mut settings, &folders, should_play_intro),
         Err(error) => {
             eprintln!("claude-launcher: no terminal available ({error})");
             (Outcome::Leave, None, None)

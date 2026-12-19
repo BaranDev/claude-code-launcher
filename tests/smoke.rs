@@ -11,14 +11,17 @@ use portable_pty::{Child, CommandBuilder, PtySize, native_pty_system};
 use tempfile::TempDir;
 
 const SESSION_ID: &str = "11111111-2222-3333-4444-555555555555";
+const NEW_SESSION_ID: &str = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 const OLDER_SESSION_ID: &str = "66666666-7777-8888-9999-000000000000";
 const RUN_TIMEOUT: Duration = Duration::from_secs(20);
+const STUB_DONE: &str = "claude-stub-done";
 const MARKER_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Copy)]
 enum Wait {
     Secs(f32),
     Text(&'static str),
+    Returned,
 }
 
 type Steps<'a> = &'a [(Wait, &'a [u8])];
@@ -114,10 +117,14 @@ impl Fixture {
     }
 
     fn write_stub_claude(&self) {
+        self.write_stub_claude_running("");
+    }
+
+    fn write_stub_claude_running(&self, extra: &str) {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
+            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
             self.result_path().display(),
             self.env_result_path().display()
         );
@@ -230,15 +237,16 @@ fn start_reading(mut reader: Box<dyn Read + Send>) -> Receiver<Vec<u8>> {
 }
 
 fn wait_for(wait: Wait, chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, child: &mut dyn Child) {
-    let marker = match wait {
+    let (marker, after) = match wait {
         Wait::Secs(seconds) => {
             collect_output(chunks, output, Duration::from_secs_f32(seconds));
             return;
         }
-        Wait::Text(marker) => marker,
+        Wait::Text(marker) => (marker, None),
+        Wait::Returned => ("RECENT CHATS", Some(STUB_DONE)),
     };
     let deadline = Instant::now() + MARKER_TIMEOUT;
-    while !String::from_utf8_lossy(output).contains(marker) {
+    while !is_drawn_after(&String::from_utf8_lossy(output), marker, after) {
         if Instant::now() > deadline {
             let _ = child.kill();
             let _ = child.wait();
@@ -250,6 +258,15 @@ fn wait_for(wait: Wait, chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, child:
         collect_output(chunks, output, Duration::from_millis(50));
     }
     collect_output(chunks, output, Duration::from_millis(300));
+}
+
+fn is_drawn_after(text: &str, marker: &str, after: Option<&str>) -> bool {
+    match after {
+        None => text.contains(marker),
+        Some(anchor) => text
+            .rfind(anchor)
+            .is_some_and(|start| text[start..].contains(marker)),
+    }
 }
 
 fn collect_output(chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, duration: Duration) {
@@ -278,38 +295,39 @@ const CTRL_A: &[u8] = b"\x01";
 const CTRL_O: &[u8] = b"\x0f";
 const CTRL_R: &[u8] = b"\x12";
 const INTRO_KEY: (Wait, &[u8]) = (Wait::Text("press any key"), KEY_X);
+const BACK_AND_LEAVE: (Wait, &[u8]) = (Wait::Returned, ESC);
 const PICKER_DRAWN: Wait = Wait::Text("RECENT CHATS");
 const STATUS_DRAWN: Wait = Wait::Text("Platform");
 const SETTINGS_DRAWN: Wait = Wait::Text("  built-in");
 
 #[test]
 fn intro_is_drawn() {
-    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(text.contains("press any key"));
 }
 
 #[test]
 fn greeting_uses_the_configured_name() {
-    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(text.contains("Tester"));
 }
 
 #[test]
 fn chat_list_is_shown() {
-    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(text.contains("RECENT CHATS"));
 }
 
 #[test]
 fn details_pane_is_rendered() {
-    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(text.contains('◢'));
 }
 
 #[test]
 fn enter_resumes_in_the_chat_folder() {
     let fixture = Fixture::new();
-    let (_, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    let (_, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     let expected = format!(
         "args=--resume {SESSION_ID} pwd={}",
         fixture.project().display()
@@ -324,6 +342,7 @@ fn click_skips_the_intro_and_a_typed_folder_starts_a_new_chat() {
             (Wait::Text("press any key"), b"\x1b[<0;10;10M\x1b[<0;10;10m"),
             (PICKER_DRAWN, b"/tmp"),
             (Wait::Secs(0.6), ENTER),
+            BACK_AND_LEAVE,
         ],
         &[],
     );
@@ -331,12 +350,13 @@ fn click_skips_the_intro_and_a_typed_folder_starts_a_new_chat() {
 }
 
 #[test]
-fn claude_exit_code_passes_through() {
+fn claude_exit_returns_to_the_picker() {
     let (text, _) = run(
-        &[INTRO_KEY, (PICKER_DRAWN, ENTER)],
+        &[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE],
         &[("CLAUDE_STUB_EXIT", "7")],
     );
-    assert!(text.contains("STATUS=7"));
+    assert!(text.contains("STATUS=0"));
+    assert!(!text[text.rfind(STUB_DONE).unwrap()..].contains("press any key"));
 }
 
 #[test]
@@ -360,7 +380,7 @@ fn esc_leaves_without_starting_claude() {
 #[test]
 fn plain_terminal_gets_16_colors_and_ascii() {
     let (text, result) = run(
-        &[INTRO_KEY, (PICKER_DRAWN, ENTER)],
+        &[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE],
         &[
             ("TERM", "linux"),
             ("LANG", "C"),
@@ -378,7 +398,12 @@ fn plain_terminal_gets_16_colors_and_ascii() {
 #[test]
 fn ctrl_a_turns_animations_off() {
     let (text, result) = run(
-        &[INTRO_KEY, (PICKER_DRAWN, CTRL_A), (Wait::Secs(1.5), ENTER)],
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, CTRL_A),
+            (Wait::Secs(1.5), ENTER),
+            BACK_AND_LEAVE,
+        ],
         &[],
     );
     assert!(text.contains("animations off"));
@@ -389,10 +414,15 @@ fn ctrl_a_turns_animations_off() {
 fn animations_off_skips_the_intro_and_outro() {
     let fixture = Fixture::new();
     fixture.run(
-        &[INTRO_KEY, (PICKER_DRAWN, CTRL_A), (Wait::Secs(1.5), ENTER)],
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, CTRL_A),
+            (Wait::Secs(1.5), ENTER),
+            BACK_AND_LEAVE,
+        ],
         &[],
     );
-    let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER)], &[]);
+    let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(!text.contains("press any key"));
     assert!(!text.contains("resuming"));
     assert!(result.is_some());
@@ -415,7 +445,7 @@ fn ctrl_o_toggles_animations_and_it_persists() {
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     assert!(settings.contains("animations = false"), "{settings}");
-    let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER)], &[]);
+    let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(!text.contains("press any key"));
     assert!(result.is_some());
 }
@@ -490,6 +520,7 @@ fn prompt_scope_finds_old_prompt() {
             INTRO_KEY,
             (PICKER_DRAWN, b" @prompt login bug"),
             (Wait::Secs(1.0), ENTER),
+            BACK_AND_LEAVE,
         ],
         &[],
     );
@@ -526,6 +557,7 @@ fn ctrl_n_enter_starts_new_chat_in_highlighted_folder() {
             (PICKER_DRAWN, b"\x1b[B"),
             (Wait::Secs(0.5), b"\x0e"),
             (Wait::Secs(0.5), ENTER),
+            BACK_AND_LEAVE,
         ],
         &[],
     );
@@ -544,6 +576,7 @@ fn enter_on_missing_folder_then_enter_creates_it() {
             (PICKER_DRAWN, typed.as_bytes()),
             (Wait::Secs(0.6), ENTER),
             (Wait::Secs(0.6), ENTER),
+            BACK_AND_LEAVE,
         ],
         &[],
     );
@@ -582,6 +615,7 @@ fn at_folder_tab_walks_into_a_folder() {
             (Wait::Secs(0.5), b"\t"),
             (Wait::Secs(0.5), b"\x1b[B"),
             (Wait::Secs(0.5), ENTER),
+            BACK_AND_LEAVE,
         ],
         &[],
     );
@@ -671,7 +705,7 @@ fn hook_subcommand_prints_terminal_sequence() {
 fn launcher_passes_settings_and_env_when_hooks_file_exists() {
     let fixture = Fixture::new();
     fs::remove_file(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
-    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     let hooks = fixture.home().join(".claude/launcher/tab-hooks.json");
     assert!(hooks.is_file());
     let expected = format!(
@@ -691,7 +725,38 @@ fn turning_tab_status_off_removes_the_hooks_file_and_the_flags() {
     let fixture = Fixture::new();
     let hooks = fixture.home().join(".claude/launcher/tab-hooks.json");
     fs::write(&hooks, "{}").unwrap();
-    let (_, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    let (_, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(!hooks.exists());
     assert!(result.unwrap().starts_with("args=--resume "));
+}
+
+#[test]
+fn the_list_is_reloaded_after_claude_exits() {
+    let fixture = Fixture::new();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+    let entry = serde_json::json!({
+        "display": "later prompt",
+        "project": fixture.project().to_str().unwrap(),
+        "timestamp": now,
+        "sessionId": NEW_SESSION_ID,
+    });
+    let transcript = serde_json::json!({"customTitle": "Fresh Chat Title"});
+    let claude = fixture.home().join(".claude");
+    fs::write(fixture.root.join("new_history"), format!("{entry}\n")).unwrap();
+    fs::write(
+        fixture.root.join("new_transcript"),
+        format!("{transcript}\n"),
+    )
+    .unwrap();
+    fixture.write_stub_claude_running(&format!(
+        "cat {root}/new_history >> {claude}/history.jsonl\ncp {root}/new_transcript {claude}/projects/proj/{NEW_SESSION_ID}.jsonl",
+        root = fixture.root.display(),
+        claude = claude.display()
+    ));
+    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
+    let after_stub = &text[text.rfind(STUB_DONE).unwrap()..];
+    assert!(strip_escapes(after_stub).contains("Fresh Chat Title"));
 }
