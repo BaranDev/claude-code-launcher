@@ -16,6 +16,7 @@ use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 
+pub mod setup_env;
 pub mod setup_rows;
 pub mod setup_view;
 

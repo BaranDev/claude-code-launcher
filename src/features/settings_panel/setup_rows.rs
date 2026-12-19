@@ -1,19 +1,15 @@
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use crate::features::tab_status::{change_tab_status, choose_hook_exe};
-use crate::launch::find_on_path;
+use crate::features::tab_status::change_tab_status;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
-use crate::setup::ccl::{
-    CclState, find_install_dir, find_installed_exe, install_ccl, read_ccl_state, remove_ccl,
-};
+use crate::setup::ccl::{CclState, find_installed_exe, install_ccl, read_ccl_state, remove_ccl};
 use crate::setup::profile::{
     build_launch_expression, is_profile_on, remove_profile, write_profile,
 };
 
-const ROW_COUNT: usize = 5;
+pub use super::setup_env::SetupEnv;
 
-type AddToPath = Box<dyn Fn(&Path) -> Result<(), String>>;
+const ROW_COUNT: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -50,17 +46,6 @@ pub struct SetupChoices {
     pub ccl_on: bool,
     pub profile_on: bool,
     pub tab_status: TabStatus,
-}
-
-pub struct SetupEnv {
-    pub is_windows: bool,
-    pub home: PathBuf,
-    pub local_app_data: Option<PathBuf>,
-    pub search_path: OsString,
-    pub launcher_dir: PathBuf,
-    pub claude_dir: PathBuf,
-    pub current_exe: Option<PathBuf>,
-    pub add_to_path: AddToPath,
 }
 
 pub fn list_setup_rows(is_windows: bool) -> Vec<SetupRow> {
@@ -110,74 +95,6 @@ fn cycle_tab_status(current: TabStatus, direction: Direction) -> TabStatus {
         (TabStatus::Off, Direction::Forward) | (TabStatus::Everywhere, Direction::Backward) => {
             TabStatus::Launcher
         }
-    }
-}
-
-#[cfg(windows)]
-fn add_to_system_path(dir: &Path) -> Result<(), String> {
-    crate::setup::path_env::add_to_user_path(dir)
-}
-
-#[cfg(not(windows))]
-fn add_to_system_path(_dir: &Path) -> Result<(), String> {
-    Ok(())
-}
-
-impl SetupEnv {
-    pub fn detect(launcher_dir: &Path) -> SetupEnv {
-        let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
-        let home = claude_dir.parent().unwrap_or(claude_dir);
-        SetupEnv {
-            is_windows: cfg!(windows),
-            home: home.to_path_buf(),
-            local_app_data: std::env::var_os("LOCALAPPDATA")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from),
-            search_path: std::env::var_os("PATH").unwrap_or_default(),
-            launcher_dir: launcher_dir.to_path_buf(),
-            claude_dir: claude_dir.to_path_buf(),
-            current_exe: std::env::current_exe().ok(),
-            add_to_path: Box::new(add_to_system_path),
-        }
-    }
-
-    pub fn find_install_dir(&self) -> PathBuf {
-        find_install_dir(self.is_windows, &self.home, self.local_app_data.as_deref())
-    }
-
-    pub fn find_hook_exe(&self) -> Option<PathBuf> {
-        let installed = find_installed_exe(&self.find_install_dir(), self.is_windows);
-        choose_hook_exe(installed, self.current_exe.as_ref()?)
-    }
-
-    fn find_local_app_data(&self) -> PathBuf {
-        match &self.local_app_data {
-            Some(path) => path.clone(),
-            None => self.home.join("AppData").join("Local"),
-        }
-    }
-
-    fn find_launcher_name(&self) -> &'static str {
-        match self.is_windows {
-            true => "claude-launcher.exe",
-            false => "claude-launcher",
-        }
-    }
-
-    fn is_launcher_on_path(&self) -> bool {
-        let names = [self.find_launcher_name()];
-        find_on_path(&self.search_path, &names, &|path| path.is_file()).is_some()
-    }
-
-    fn is_install_dir_on_path(&self) -> bool {
-        let install_dir = self.find_install_dir();
-        std::env::split_paths(&self.search_path).any(|entry| entry == install_dir)
-    }
-
-    fn find_shell(&self) -> Option<PathBuf> {
-        ["pwsh.exe", "powershell.exe"]
-            .into_iter()
-            .find_map(|name| find_on_path(&self.search_path, &[name], &|path| path.is_file()))
     }
 }
 
@@ -296,33 +213,11 @@ impl SetupModel {
     }
 
     pub fn apply_changes(&mut self, settings: &mut Settings) -> bool {
-        let pending = self.list_pending_rows();
-        for row in &pending {
-            self.failures[*row as usize] = None;
-        }
+        self.failures = Default::default();
         let is_ccl_ok = self.apply_ccl_change(settings);
         self.apply_profile_change(is_ccl_ok);
         self.apply_tab_status_change(settings);
-        pending
-            .iter()
-            .all(|row| self.failures[*row as usize].is_none())
-    }
-
-    fn list_pending_rows(&self) -> Vec<SetupRow> {
-        [
-            (SetupRow::Ccl, self.wanted.ccl_on != self.actual.ccl_on),
-            (
-                SetupRow::Profile,
-                self.wanted.profile_on != self.actual.profile_on,
-            ),
-            (
-                SetupRow::TabStatus,
-                self.wanted.tab_status != self.actual.tab_status,
-            ),
-        ]
-        .into_iter()
-        .filter_map(|(row, is_pending)| is_pending.then_some(row))
-        .collect()
+        self.failures.iter().all(Option::is_none)
     }
 
     pub fn revert_failed_rows(&mut self) {
@@ -379,11 +274,17 @@ impl SetupModel {
             .current_exe
             .as_deref()
             .ok_or_else(|| "could not find the launcher program".to_string())?;
-        change_tab_status(settings, TabStatus::Launcher, launcher_dir, claude_dir, exe)?;
-        self.actual.tab_status = TabStatus::Launcher;
-        self.wanted.tab_status = TabStatus::Launcher;
-        self.notes[SetupRow::TabStatus as usize] =
-            Some("switched to launcher chats because the ccl command is off".to_string());
+        let fallback = match self.wanted.tab_status {
+            TabStatus::Off => TabStatus::Off,
+            TabStatus::Launcher | TabStatus::Everywhere => TabStatus::Launcher,
+        };
+        change_tab_status(settings, fallback, launcher_dir, claude_dir, exe)?;
+        self.actual.tab_status = fallback;
+        self.wanted.tab_status = fallback;
+        if fallback == TabStatus::Launcher {
+            self.notes[SetupRow::TabStatus as usize] =
+                Some("switched to launcher chats because the ccl command is off".to_string());
+        }
         settings
             .save(launcher_dir)
             .map_err(|error| describe_save_failure(launcher_dir, &error))

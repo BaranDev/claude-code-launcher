@@ -101,7 +101,11 @@ fn push_row(
         rows.push_wrapped(colors.dim, "      ", &hint);
     }
     if let Some(reason) = failure {
-        rows.push_wrapped(colors.accent, "      ✗ ", &reason);
+        let mark = match painter.is_unicode() {
+            true => "      ✗ ",
+            false => "      x ",
+        };
+        rows.push_wrapped(colors.accent, mark, &reason);
     }
 }
 

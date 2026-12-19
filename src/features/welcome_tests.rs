@@ -332,3 +332,22 @@ fn a_failed_save_on_esc_gives_the_warning() {
     );
     assert!(skip_welcome(&rig.screen(false, &settings), &mut settings).is_none());
 }
+
+#[test]
+fn a_failure_line_stays_ascii_without_unicode() {
+    let rig = Rig::new();
+    let install = find_install_dir(
+        cfg!(windows),
+        &rig.root.path().join("home"),
+        Some(&rig.root.path().join("local")),
+    );
+    let blocked = install.parent().unwrap();
+    std::fs::create_dir_all(blocked.parent().unwrap()).unwrap();
+    std::fs::write(blocked, "a file").unwrap();
+    let mut settings = Settings::default();
+    let mut screen = rig.screen(cfg!(windows), &settings);
+    assert!(!finish_welcome(&mut screen, &mut settings));
+    let plain = welcome_text(&screen, false, (100, 40));
+    assert!(plain.is_ascii(), "{plain}");
+    assert!(plain.contains("x could not"), "{plain}");
+}

@@ -457,3 +457,54 @@ fn turning_ccl_off_from_an_npx_copy_falls_back_to_launcher_chats_with_a_reason()
     let saved = Settings::load(&rig.launcher_dir(), &rig.home().join(".claude"));
     assert_eq!(saved.tab_status, TabStatus::Launcher);
 }
+
+#[test]
+fn a_failed_repoint_of_the_hooks_counts_as_a_failed_pass() {
+    let rig = Rig::new();
+    let mut settings = Settings::default();
+    install_with_every_chat(&rig, &mut settings);
+    fs::write(
+        rig.home().join(".claude").join("settings.json"),
+        "{ not json",
+    )
+    .unwrap();
+    let mut model = SetupModel::open(rig.env(&[]), &settings, false);
+    model.change_row(SetupRow::Ccl, Direction::Forward);
+    assert!(!model.apply_changes(&mut settings));
+    assert!(model.describe_row(SetupRow::TabStatus).failure.is_some());
+}
+
+#[test]
+fn the_npx_fallback_honors_a_tab_status_of_off_chosen_in_the_same_pass() {
+    let mut rig = Rig::new();
+    let cached = rig.root.path().join("_npx").join("x");
+    fs::create_dir_all(&cached).unwrap();
+    rig.current_exe = exe_in(&cached);
+    fs::write(&rig.current_exe, "binary").unwrap();
+    let mut settings = Settings::default();
+    install_with_every_chat(&rig, &mut settings);
+    let mut model = SetupModel::open(rig.env(&[]), &settings, false);
+    model.change_row(SetupRow::Ccl, Direction::Forward);
+    model.change_row(SetupRow::TabStatus, Direction::Backward);
+    model.change_row(SetupRow::TabStatus, Direction::Backward);
+    assert!(model.apply_changes(&mut settings));
+    assert_eq!(settings.tab_status, TabStatus::Off);
+    assert_eq!(model.actual.tab_status, TabStatus::Off);
+    assert!(!rig.launcher_dir().join("tab-hooks.json").exists());
+    let hints = model.describe_row(SetupRow::TabStatus).hints.join(" ");
+    assert!(!hints.contains("because"), "{hints}");
+}
+
+#[test]
+fn an_old_failure_is_cleared_by_the_next_pass() {
+    let rig = Rig::new();
+    let mut settings = Settings::default();
+    let mut model = rig.open(&[], false);
+    model.change_row(SetupRow::Profile, Direction::Forward);
+    assert!(!model.apply_changes(&mut settings));
+    model.revert_failed_rows();
+    assert!(model.describe_row(SetupRow::Profile).failure.is_some());
+    model.change_row(SetupRow::TabStatus, Direction::Backward);
+    assert!(model.apply_changes(&mut settings));
+    assert!(model.describe_row(SetupRow::Profile).failure.is_none());
+}
