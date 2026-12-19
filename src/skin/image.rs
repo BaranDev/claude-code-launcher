@@ -32,7 +32,7 @@ pub struct ImageSet {
     pub title: Option<Sprite>,
 }
 
-fn read_file_name(path: &Path) -> String {
+fn extract_file_name(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
@@ -46,7 +46,7 @@ fn explain_file_size(name: &str, size: u64) -> String {
 }
 
 fn read_png_bytes(path: &Path) -> Result<Vec<u8>, String> {
-    let name = read_file_name(path);
+    let name = extract_file_name(path);
     let unreadable = |error: std::io::Error| format!("{name} could not be read: {error}");
     let metadata = fs::metadata(path).map_err(unreadable)?;
     if !metadata.is_file() {
@@ -178,7 +178,7 @@ fn decode_sprite(
 }
 
 pub fn load_sprite(path: &Path, frames: u32) -> Result<Sprite, String> {
-    let name = read_file_name(path);
+    let name = extract_file_name(path);
     let bytes = read_png_bytes(path)?;
     load_sprite_bytes(&name, &bytes, frames)
 }
@@ -231,7 +231,13 @@ fn crop_centered(sprite: &Sprite, box_w: usize, box_h: usize) -> Sprite {
     Sprite { w, h, frames }
 }
 
-fn scaled_size(scale: Scale, w: usize, h: usize, box_w: usize, box_h: usize) -> (usize, usize) {
+fn compute_scaled_size(
+    scale: Scale,
+    w: usize,
+    h: usize,
+    box_w: usize,
+    box_h: usize,
+) -> (usize, usize) {
     if w == 0 || h == 0 {
         return (w, h);
     }
@@ -258,7 +264,7 @@ pub fn fit_sprite(sprite: &Sprite, scale: Scale, box_w: usize, box_h: usize) -> 
     if sprite.w == 0 || sprite.h == 0 || scale == Scale::Pixel {
         return sprite.clone();
     }
-    let (scaled_w, scaled_h) = scaled_size(scale, sprite.w, sprite.h, box_w, box_h);
+    let (scaled_w, scaled_h) = compute_scaled_size(scale, sprite.w, sprite.h, box_w, box_h);
     let scaled = resize_sprite(sprite, scaled_w, scaled_h);
     match scale {
         Scale::Fill => crop_centered(&scaled, box_w.max(1), box_h.max(1)),
@@ -285,7 +291,7 @@ impl Treatment {
     }
 
     fn compute_scaled_size(&self, w: usize, h: usize) -> (usize, usize) {
-        scaled_size(self.pick_scale(w, h), w, h, self.box_w, self.box_h)
+        compute_scaled_size(self.pick_scale(w, h), w, h, self.box_w, self.box_h)
     }
 
     fn compute_output_size(&self, w: usize, h: usize) -> (usize, usize) {
@@ -316,14 +322,14 @@ impl Treatment {
         format!("{scale_name}|{}|{frames}", self.is_logo)
     }
 
-    fn arrange(&self, sprite: Sprite) -> Sprite {
+    fn fit_to_box(&self, sprite: Sprite) -> Sprite {
         match self.pick_scale(sprite.w, sprite.h) {
             Scale::Pixel => sprite,
             scale => fit_sprite(&sprite, scale, self.box_w, self.box_h),
         }
     }
 
-    fn finish(&self, sprite: Sprite, mode: ColorMode) -> Sprite {
+    fn apply_color_treatment(&self, sprite: Sprite, mode: ColorMode) -> Sprite {
         match self.is_logo {
             true => threshold_alpha(sprite),
             false => quantize_sprite(&sprite, mode),
@@ -434,7 +440,7 @@ impl Importer<'_> {
             return Ok(hit);
         }
         let decoded = decode_sprite(name, bytes, w, h, frames)?;
-        let sprite = treatment.finish(treatment.arrange(decoded), self.mode);
+        let sprite = treatment.apply_color_treatment(treatment.fit_to_box(decoded), self.mode);
         write_cached(self.cache_dir, &key, &sprite);
         Ok(sprite)
     }
@@ -450,7 +456,7 @@ impl Importer<'_> {
             .ok_or_else(|| format!("`{file}` cannot load because this skin has no folder"))?;
         let path = resolve_skin_path(dir, file)?;
         let bytes = read_png_bytes(&path)?;
-        self.convert_bytes(&read_file_name(&path), &bytes, frames, treatment)
+        self.convert_bytes(&extract_file_name(&path), &bytes, frames, treatment)
     }
 
     fn import_layer(&mut self, index: usize, layer: &Layer, is_header: bool) -> Option<Sprite> {

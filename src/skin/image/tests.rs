@@ -554,18 +554,21 @@ fn layers_are_quantized_to_the_color_mode() {
 
 #[test]
 fn scaled_size_follows_each_scale() {
-    assert_eq!(scaled_size(Scale::Pixel, 200, 100, 34, 16), (200, 100));
     assert_eq!(
-        scaled_size(Scale::Factor(1000.0), 1, 1, 34, 16),
+        compute_scaled_size(Scale::Pixel, 200, 100, 34, 16),
+        (200, 100)
+    );
+    assert_eq!(
+        compute_scaled_size(Scale::Factor(1000.0), 1, 1, 34, 16),
         (1000, 1000)
     );
     assert_eq!(
-        scaled_size(Scale::Factor(100_000.0), 4, 4, 34, 16),
+        compute_scaled_size(Scale::Factor(100_000.0), 4, 4, 34, 16),
         (2048, 2048)
     );
-    assert_eq!(scaled_size(Scale::Fit, 200, 100, 34, 16), (32, 16));
-    assert_eq!(scaled_size(Scale::Fit, 4, 2, 34, 16), (32, 16));
-    assert_eq!(scaled_size(Scale::Fill, 200, 100, 34, 16), (34, 17));
+    assert_eq!(compute_scaled_size(Scale::Fit, 200, 100, 34, 16), (32, 16));
+    assert_eq!(compute_scaled_size(Scale::Fit, 4, 2, 34, 16), (32, 16));
+    assert_eq!(compute_scaled_size(Scale::Fill, 200, 100, 34, 16), (34, 17));
 }
 
 #[test]
