@@ -253,6 +253,6 @@ mod tests {
         let mut c = Canvas::new(4, 2, Rgb(0, 0, 0));
         c.put_text(0, 0, "日ab", &[Rgb(0, 0, 0), Rgb(30, 30, 30)]);
         let line = &c.to_lines(&truecolor())[0];
-        assert!(line.contains("38;2;20;20;20ma") || line.contains("38;2;20;20;20ma"));
+        assert!(line.contains("38;2;20;20;20ma"));
     }
 }

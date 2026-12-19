@@ -614,6 +614,26 @@ fn a_query_edit_forgets_the_last_click() {
 }
 
 #[test]
+fn resetting_the_query_forgets_the_last_click() {
+    let root = tempfile::tempdir().unwrap();
+    let chats = chats_in(root.path(), &["alpha", "beta", "gamma"]);
+    let layout = layout_for(120, 40, true);
+    let area = layout.list_area();
+    let click = Input::Click {
+        col: (area.x + 5) as u16,
+        row: (area.y + 1) as u16,
+    };
+    let mut picker = open_picker(&chats);
+    picker.handle(click, &chats, &layout, root.path());
+    picker.toggle_folder_view(&chats);
+    picker.toggle_folder_view(&chats);
+    assert_eq!(
+        picker.handle(click, &chats, &layout, root.path()),
+        Action::Redraw
+    );
+}
+
+#[test]
 fn header_shows_title_greeting_and_stats() {
     let skin = builtin_skin();
     let mut chats = sample_chats();
