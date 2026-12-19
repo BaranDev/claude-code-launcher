@@ -409,7 +409,7 @@ fn ctrl_o_toggles_animations_and_it_persists() {
         &[
             INTRO_KEY,
             (PICKER_DRAWN, CTRL_O),
-            (Wait::Secs(1.0), ENTER),
+            (SETTINGS_DRAWN, ENTER),
             (Wait::Secs(1.0), ESC),
             (Wait::Secs(1.0), ESC),
         ],
