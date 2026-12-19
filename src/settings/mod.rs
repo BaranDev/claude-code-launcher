@@ -23,6 +23,24 @@ pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
     )
 }
 
+fn read_settings_file(launcher_dir: &Path) -> (Settings, Option<String>) {
+    let path = launcher_dir.join(FILE_NAME);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return (Settings::default(), None);
+    };
+    if let Ok(settings) = toml::from_str(&text) {
+        return (settings, None);
+    }
+    let backup = launcher_dir.join(format!("{FILE_NAME}.bak"));
+    let _ = fs::write(&backup, &text);
+    let warning = format!(
+        "claude-launcher: could not read {}, using defaults (copy kept at {})",
+        path.display(),
+        backup.display()
+    );
+    (Settings::default(), Some(warning))
+}
+
 impl Default for Settings {
     fn default() -> Settings {
         Settings {
@@ -39,12 +57,9 @@ impl Settings {
     }
 
     pub fn load_with_warning(launcher_dir: &Path, claude_dir: &Path) -> (Settings, Option<String>) {
-        let mut settings: Settings = fs::read_to_string(launcher_dir.join(FILE_NAME))
-            .ok()
-            .and_then(|text| toml::from_str(&text).ok())
-            .unwrap_or_default();
+        let (mut settings, broken_warning) = read_settings_file(launcher_dir);
         let warning = settings.migrate_legacy_flag(launcher_dir, claude_dir);
-        (settings, warning)
+        (settings, broken_warning.or(warning))
     }
 
     fn migrate_legacy_flag(&mut self, launcher_dir: &Path, claude_dir: &Path) -> Option<String> {
@@ -116,13 +131,24 @@ mod tests {
     }
 
     #[test]
-    fn broken_settings_file_gives_defaults() {
+    fn broken_settings_file_gives_defaults_and_keeps_a_backup() {
         let launcher = tempfile::tempdir().unwrap();
         let claude = tempfile::tempdir().unwrap();
         std::fs::write(launcher.path().join("settings.toml"), "skin = [").unwrap();
-        assert_eq!(
-            Settings::load(launcher.path(), claude.path()),
-            Settings::default()
-        );
+        let (settings, warning) = Settings::load_with_warning(launcher.path(), claude.path());
+        assert_eq!(settings, Settings::default());
+        assert!(warning.unwrap().contains("settings.toml.bak"));
+        let backup = std::fs::read_to_string(launcher.path().join("settings.toml.bak"));
+        assert_eq!(backup.unwrap(), "skin = [");
+    }
+
+    #[test]
+    fn a_missing_settings_file_gives_defaults_without_a_warning() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        let (settings, warning) = Settings::load_with_warning(launcher.path(), claude.path());
+        assert_eq!(settings, Settings::default());
+        assert!(warning.is_none());
+        assert!(!launcher.path().join("settings.toml.bak").exists());
     }
 }
