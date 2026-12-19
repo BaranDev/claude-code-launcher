@@ -213,3 +213,44 @@ fn removing_restores_the_user_settings() {
     let after: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(after, user_settings());
 }
+
+#[cfg(unix)]
+#[test]
+fn writing_keeps_the_file_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let claude = tempfile::tempdir().unwrap();
+    let path = claude.path().join("settings.json");
+    fs::write(&path, "{}").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    write_global_hooks(claude.path(), COMMAND).unwrap();
+    let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+}
+
+#[cfg(unix)]
+#[test]
+fn writing_through_a_symlink_keeps_the_link() {
+    let claude = tempfile::tempdir().unwrap();
+    let dotfiles = tempfile::tempdir().unwrap();
+    let real = dotfiles.path().join("settings.json");
+    fs::write(&real, "{\"model\":\"x\"}").unwrap();
+    let link = claude.path().join("settings.json");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    write_global_hooks(claude.path(), COMMAND).unwrap();
+    assert!(
+        fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert!(fs::read_to_string(&real).unwrap().contains("SessionEnd"));
+    let backup = claude.path().join("settings.json.launcher-backup");
+    assert!(
+        !fs::symlink_metadata(&backup)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(fs::read_to_string(&backup).unwrap(), "{\"model\":\"x\"}");
+    assert!(!dotfiles.path().join("settings.json.launcher-tmp").exists());
+}

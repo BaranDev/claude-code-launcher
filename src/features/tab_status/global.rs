@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -156,12 +157,31 @@ fn keep_backup(path: &Path) -> Result<(), String> {
         .map_err(|error| format!("could not keep a copy at {}: {error}", backup.display()))
 }
 
+fn find_real_target(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+fn create_private_temporary(
+    temporary: &Path,
+    permissions: Option<fs::Permissions>,
+) -> std::io::Result<fs::File> {
+    let file = fs::File::create(temporary)?;
+    if let Some(permissions) = permissions {
+        file.set_permissions(permissions)?;
+    }
+    Ok(file)
+}
+
 fn write_through_temporary(path: &Path, value: &Value) -> Result<(), String> {
     let text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
-    let temporary = path.with_file_name("settings.json.launcher-tmp");
+    let target = find_real_target(path);
+    let temporary = target.with_file_name("settings.json.launcher-tmp");
+    let permissions = fs::metadata(&target).ok().map(|meta| meta.permissions());
     let failure = |error: std::io::Error| format!("could not write {}: {error}", path.display());
-    fs::write(&temporary, format!("{text}\n")).map_err(failure)?;
-    fs::rename(&temporary, path).map_err(|error| {
+    let written = create_private_temporary(&temporary, permissions)
+        .and_then(|mut file| file.write_all(format!("{text}\n").as_bytes()))
+        .and_then(|()| fs::rename(&temporary, &target));
+    written.map_err(|error| {
         let _ = fs::remove_file(&temporary);
         failure(error)
     })
