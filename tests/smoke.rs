@@ -484,6 +484,44 @@ fn ctrl_n_enter_starts_new_chat_in_highlighted_folder() {
 }
 
 #[test]
+fn enter_on_missing_folder_then_enter_creates_it() {
+    let fixture = Fixture::new();
+    let target = fixture.root.join("made/here");
+    let typed = target.to_string_lossy().into_owned();
+    let (text, result) = fixture.run(
+        &[
+            (3.0, KEY_X),
+            (1.0, typed.as_bytes()),
+            (0.6, ENTER),
+            (0.6, ENTER),
+        ],
+        &[],
+    );
+    assert!(strip_escapes(&text).contains("and start a chat there?"));
+    assert!(target.is_dir());
+    assert_eq!(result, Some(format!("args= pwd={}", target.display())));
+}
+
+#[test]
+fn esc_on_the_create_offer_creates_nothing() {
+    let fixture = Fixture::new();
+    let target = fixture.root.join("never/made");
+    let typed = target.to_string_lossy().into_owned();
+    let (_, result) = fixture.run(
+        &[
+            (3.0, KEY_X),
+            (1.0, typed.as_bytes()),
+            (0.6, ENTER),
+            (0.6, ESC),
+            (0.6, ESC),
+        ],
+        &[],
+    );
+    assert!(result.is_none());
+    assert!(!fixture.root.join("never").exists());
+}
+
+#[test]
 fn at_folder_tab_walks_into_a_folder() {
     let fixture = Fixture::new();
     let (text, result) = fixture.run(

@@ -77,6 +77,7 @@ Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macO
 | Enter or double-click in the folders view | Start a new chat in that folder |
 | Tab in the folders view | Open the highlighted folder, so its subfolders are listed |
 | Folder path + Enter | Start a new chat in that folder (still works from the chat list when no chat matches) |
+| Folder path that does not exist + Enter | The message row asks `create <path> and start a chat there?`. Enter creates the folder (parents too) and starts the chat there; Esc or any other key cancels and creates nothing. Plain words never trigger it, only text that looks like a path (`~/code/new`, `D:\work\new`, `./app`, quotes allowed). If a file is in the way or the folder cannot be created, the message row says why |
 | F1 | Open the status menu: what your terminal supports, the version and the file paths. Read-only. Esc closes it |
 | Ctrl+O | Open the settings panel. Up/Down move, Enter, Space, Left or Right flip a switch (saved at once), Enter on a skin makes it active. Esc or Ctrl+O closes it |
 | Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher/settings.toml` |

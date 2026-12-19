@@ -75,6 +75,15 @@ pub(super) fn pick_rename_hints(width: usize) -> Vec<Hint> {
     hints
 }
 
+pub(super) fn pick_create_hints(width: usize) -> Vec<Hint> {
+    let mut hints = vec![
+        make_hint("enter", "create", 1),
+        make_hint("esc", "cancel", 2),
+    ];
+    fit_hints(&mut hints, width);
+    hints
+}
+
 fn fit_hints(hints: &mut Vec<Hint>, width: usize) {
     while !hints.is_empty() && measure_hints(hints) + 1 > width {
         let lowest = hints

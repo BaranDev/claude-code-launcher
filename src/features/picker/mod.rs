@@ -1,4 +1,5 @@
 mod complete;
+mod create_folder;
 mod folder_rows;
 mod folder_view;
 pub mod folders;
@@ -26,10 +27,11 @@ use crate::term::input::Input;
 pub use crate::ui::Rect;
 pub use complete::Suggestions;
 use complete::{accept_suggestion, find_byte_at, find_popup_area, find_suggestions};
+pub use create_folder::create_folder;
 use folders::FolderList;
 pub use header::header_lines;
 use layout::find_first_visible_row;
-pub use paths::resolve_folder;
+pub use paths::{FolderTarget, find_folder_target, resolve_folder};
 
 use super::{Feature, Support};
 pub use layout::{Layout, Mode, layout_for};
@@ -71,6 +73,7 @@ pub struct Picker {
     pub folders: FolderList,
     pub is_folder_view: bool,
     rename: Option<RenameState>,
+    create_target: Option<PathBuf>,
     saved_title: Option<(usize, String)>,
     home: PathBuf,
     dismissed: Option<(usize, usize)>,
@@ -125,6 +128,7 @@ impl Picker {
             folders: FolderList::new(),
             is_folder_view: false,
             rename: None,
+            create_target: None,
             saved_title: None,
             home: PathBuf::new(),
             dismissed: None,
@@ -171,9 +175,10 @@ impl Picker {
             }
             Input::Click { col, row } => {
                 self.rename = None;
+                self.create_target = None;
                 self.handle_click(usize::from(col), usize::from(row), chats, layout, home)
             }
-            Input::Wheel(_) if self.is_renaming() => Action::None,
+            Input::Wheel(_) if self.is_renaming() || self.is_confirming_create() => Action::None,
             Input::Wheel(step) => self.move_selection(isize::from(step)),
             Input::Resize(..) => Action::Redraw,
         };
@@ -193,6 +198,9 @@ impl Picker {
         home: &Path,
         is_popup_open: bool,
     ) -> Action {
+        if self.is_confirming_create() {
+            return self.handle_create_key(key);
+        }
         if self.is_renaming() {
             return self.handle_rename_key(key, chats);
         }
@@ -360,8 +368,7 @@ impl Picker {
             return Action::None;
         }
         let Some(dir) = resolve_folder(&typed, home) else {
-            self.show_error(format!("no chat or folder matches \"{typed}\""));
-            return Action::Redraw;
+            return self.offer_create_or_reject(&typed, home);
         };
         Action::Done(Outcome::NewChat {
             dir: dir.to_string_lossy().into_owned(),
@@ -424,6 +431,8 @@ impl Picker {
     }
 }
 
+#[cfg(test)]
+mod create_folder_tests;
 #[cfg(test)]
 mod folder_tests;
 #[cfg(test)]
