@@ -195,6 +195,20 @@ fn a_locked_ccl_row_does_not_change() {
 }
 
 #[test]
+fn a_long_locked_ccl_path_keeps_its_end_visible() {
+    let rig = Rig::new();
+    let other = rig.root.path().join("a".repeat(60)).join("npm");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("ccl"), "x").unwrap();
+    let mut env = rig.env(false);
+    env.search_path = std::env::join_paths([&other]).unwrap();
+    let model = SetupModel::open(env, &Settings::default(), true);
+    let screen = WelcomeScreen::new(model, &Settings::default(), vec!["synthwave".into()]);
+    let text = welcome_text(&screen, true, (100, 40));
+    assert!(text.contains("npm"), "{text}");
+}
+
+#[test]
 fn enter_applies_the_choices_and_marks_the_welcome_done() {
     let rig = Rig::new();
     let mut settings = Settings::default();

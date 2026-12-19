@@ -197,9 +197,10 @@ impl SetupModel {
             return vec![note.clone()];
         }
         match (row, &self.ccl_lock) {
-            (SetupRow::Ccl, Some(path)) => {
-                vec![format!("another ccl is already at {}", path.display())]
-            }
+            (SetupRow::Ccl, Some(path)) => vec![
+                "another ccl is already on your PATH:".to_string(),
+                path.display().to_string(),
+            ],
             (SetupRow::Ccl, None) if self.needs_path_entry() => {
                 vec!["add ~/.local/bin to your PATH".to_string()]
             }
