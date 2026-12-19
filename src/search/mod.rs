@@ -33,6 +33,7 @@ pub struct Hit {
 pub struct Searcher {
     matcher: Matcher,
     label: String,
+    folded: String,
     label_chars: Vec<char>,
 }
 
@@ -134,6 +135,7 @@ impl Searcher {
         Searcher {
             matcher: Matcher::new(Config::DEFAULT),
             label: String::new(),
+            folded: String::new(),
             label_chars: Vec::new(),
         }
     }
@@ -147,7 +149,7 @@ impl Searcher {
                 })
                 .collect();
         }
-        let pattern = build_name_pattern(&q.text);
+        let pattern = build_name_pattern(&text::fold_case(&q.text));
         let mut name_hits: Vec<(u32, usize)> = Vec::new();
         let mut prompt_hits: Vec<Hit> = Vec::new();
         for (index, chat) in chats.iter().enumerate() {
@@ -182,7 +184,9 @@ impl Searcher {
             return None;
         }
         self.fill_label(chat);
-        let haystack = Utf32Str::new(&self.label, &mut self.label_chars);
+        self.folded.clear();
+        self.folded.extend(self.label.chars().map(text::fold_char));
+        let haystack = Utf32Str::new(&self.folded, &mut self.label_chars);
         pattern.score(haystack, &mut self.matcher)
     }
 
@@ -197,15 +201,17 @@ impl Searcher {
         if q.text.is_empty() || !q.names {
             return Vec::new();
         }
-        let pattern = build_name_pattern(&q.text);
+        let pattern = build_name_pattern(&text::fold_case(&q.text));
         self.fill_label(chat);
-        let haystack = Utf32Str::new(&self.label, &mut self.label_chars);
+        self.folded.clear();
+        self.folded.extend(self.label.chars().map(text::fold_char));
+        let haystack = Utf32Str::new(&self.folded, &mut self.label_chars);
         let is_grapheme_haystack = matches!(haystack, Utf32Str::Unicode(_));
         let mut positions = Vec::new();
         let Some(_) = pattern.indices(haystack, &mut self.matcher, &mut positions) else {
             return Vec::new();
         };
-        let units = list_unit_starts(&self.label, is_grapheme_haystack);
+        let units = list_unit_starts(&self.folded, is_grapheme_haystack);
         let starts = positions
             .iter()
             .filter_map(|&position| units.get(position as usize).copied());

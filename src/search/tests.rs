@@ -311,3 +311,38 @@ fn prompt_search_finds_turkish_i_in_both_directions() {
         assert_eq!(hits[0].via, Via::Prompt(2), "{query}");
     }
 }
+
+#[test]
+fn name_search_matches_every_turkish_i_form() {
+    let chats = [
+        chat("ÇALIŞMA notları", "a", &[]),
+        chat("İSTANBUL planı", "b", &[]),
+    ];
+    let mut searcher = Searcher::new();
+    let hits = searcher.search(&chats, &parse_query("çalışma"));
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].index, 0);
+    let hits = searcher.search(&chats, &parse_query("istanbul"));
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].index, 1);
+    let hits = searcher.search(&chats, &parse_query("İSTANBUL"));
+    assert_eq!(hits.len(), 1);
+}
+
+#[test]
+fn name_letters_land_on_the_original_characters_after_folding() {
+    let chat = chat("İSTANBUL planı", "x", &[]);
+    let q = parse_query("istanbul");
+    let letters = Searcher::new().find_name_letters(&chat, &q);
+    assert_eq!(letters, (0..8).collect::<Vec<_>>());
+    let q = parse_query("plani");
+    let letters = Searcher::new().find_name_letters(&chat, &q);
+    assert_eq!(letters, (9..14).collect::<Vec<_>>());
+}
+
+#[test]
+fn name_letters_stay_aligned_when_folding_changes_byte_lengths() {
+    let chat = chat("İSTANBUL x", "k", &[]);
+    let letters = Searcher::new().find_name_letters(&chat, &parse_query("x"));
+    assert_eq!(letters, vec![9]);
+}

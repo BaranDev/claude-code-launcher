@@ -96,6 +96,17 @@ pub fn wrap(s: &str, cells: usize, max_lines: usize) -> Vec<String> {
     lines
 }
 
+pub fn fold_char(c: char) -> char {
+    if matches!(c, 'I' | '\u{130}' | '\u{131}') {
+        return 'i';
+    }
+    let mut lowered = c.to_lowercase();
+    match (lowered.next(), lowered.next()) {
+        (Some(single), None) => single,
+        _ => c,
+    }
+}
+
 pub fn fold_case(s: &str) -> String {
     let mut folded = String::with_capacity(s.len());
     let mut previous_was_i = false;
@@ -181,6 +192,12 @@ mod tests {
         assert_eq!(fold_case("İstanbul ISI ısı Işık"), "istanbul isi isi işik");
         assert_eq!(fold_case("i\u{307}stanbul"), "istanbul");
         assert_eq!(fold_case("ÇÖZÜM Ğ"), "çözüm ğ");
+    }
+
+    #[test]
+    fn fold_char_keeps_one_char_per_char() {
+        let folded: String = "ÇALIŞMA İSTANBUL ısı".chars().map(fold_char).collect();
+        assert_eq!(folded, "çalişma istanbul isi");
     }
 
     #[test]
