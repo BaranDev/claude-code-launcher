@@ -85,7 +85,9 @@ impl Settings {
     pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
         fs::create_dir_all(launcher_dir)?;
         let text = toml::to_string(self).map_err(io::Error::other)?;
-        fs::write(launcher_dir.join(FILE_NAME), text)
+        let temporary = launcher_dir.join(format!("{FILE_NAME}.tmp"));
+        fs::write(&temporary, text)?;
+        fs::rename(&temporary, launcher_dir.join(FILE_NAME))
     }
 }
 
@@ -107,6 +109,39 @@ mod tests {
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);
+    }
+
+    #[test]
+    fn save_replaces_the_file_through_a_temporary_one() {
+        let launcher = tempfile::tempdir().unwrap();
+        let first = Settings::default();
+        first.save(launcher.path()).unwrap();
+        assert!(!launcher.path().join("settings.toml.tmp").exists());
+        let second = Settings {
+            skin: "retro".to_string(),
+            ..first
+        };
+        fs::write(launcher.path().join("settings.toml.tmp"), "stale").unwrap();
+        second.save(launcher.path()).unwrap();
+        assert!(!launcher.path().join("settings.toml.tmp").exists());
+        let saved = fs::read_to_string(launcher.path().join("settings.toml")).unwrap();
+        assert!(saved.contains("retro"), "{saved}");
+    }
+
+    #[test]
+    fn failed_save_leaves_the_old_settings_untouched() {
+        let launcher = tempfile::tempdir().unwrap();
+        let old = Settings::default();
+        old.save(launcher.path()).unwrap();
+        let before = fs::read_to_string(launcher.path().join("settings.toml")).unwrap();
+        fs::create_dir(launcher.path().join("settings.toml.tmp")).unwrap();
+        let changed = Settings {
+            skin: "retro".to_string(),
+            ..old
+        };
+        assert!(changed.save(launcher.path()).is_err());
+        let after = fs::read_to_string(launcher.path().join("settings.toml")).unwrap();
+        assert_eq!(before, after);
     }
 
     #[test]
@@ -177,18 +212,12 @@ mod tests {
         let claude = tempfile::tempdir().unwrap();
         let file = launcher.path().join("settings.toml");
         std::fs::write(&file, "skin = [").unwrap();
-        let mut permissions = std::fs::metadata(&file).unwrap().permissions();
-        permissions.set_readonly(true);
-        std::fs::set_permissions(&file, permissions).unwrap();
+        std::fs::create_dir(launcher.path().join("settings.toml.tmp")).unwrap();
         std::fs::write(claude.path().join("launcher-animations-off"), "").unwrap();
         let (_, warning) = Settings::load_with_warning(launcher.path(), claude.path());
         let warning = warning.unwrap();
         assert!(warning.contains("settings.toml.bak"), "{warning}");
         assert!(warning.contains("could not save settings"), "{warning}");
-        let mut permissions = std::fs::metadata(&file).unwrap().permissions();
-        #[allow(clippy::permissions_set_readonly_false)]
-        permissions.set_readonly(false);
-        std::fs::set_permissions(&file, permissions).unwrap();
     }
 
     #[test]
