@@ -1,0 +1,20 @@
+{
+  "name": "@barandev/claude-launcher",
+  "version": "0.0.0",
+  "description": "An animated chat picker for Claude Code",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BaranDev/claude-code-launcher.git"
+  },
+  "homepage": "https://github.com/BaranDev/claude-code-launcher",
+  "type": "commonjs",
+  "bin": {
+    "claude-launcher": "bin/claude-launcher.js",
+    "ccl": "bin/claude-launcher.js"
+  },
+  "files": ["bin"],
+  "engines": {
+    "node": ">=18"
+  }
+}
