@@ -332,6 +332,22 @@ fn chat_list_is_shown() {
 }
 
 #[test]
+fn claude_config_dir_moves_the_claude_folder() {
+    let fixture = Fixture::new();
+    let moved = fixture.root.join("elsewhere");
+    fs::rename(fixture.home().join(".claude"), &moved).unwrap();
+    let (text, _) = fixture.run(
+        &[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE],
+        &[("CLAUDE_CONFIG_DIR", moved.to_str().unwrap())],
+    );
+    assert!(
+        text.contains("Demo Chat"),
+        "{}",
+        describe_tail(text.as_bytes())
+    );
+}
+
+#[test]
 fn details_pane_is_rendered() {
     let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(text.contains('◢'));
