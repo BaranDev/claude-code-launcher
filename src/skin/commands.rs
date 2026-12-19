@@ -316,6 +316,10 @@ fn write_previews(skin: &Skin, images: &[CheckedImage], out: &mut impl Write) ->
     Ok(())
 }
 
+fn write_safe_line(out: &mut impl Write, line: &str) -> io::Result<()> {
+    writeln!(out, "{}", remove_control_chars(line))
+}
+
 fn write_report(
     name: &str,
     skin: &Skin,
@@ -323,22 +327,17 @@ fn write_report(
     out: &mut impl Write,
 ) -> io::Result<()> {
     let images = collect_images(skin);
-    let line = format!("Skin `{name}`: {} loaded.", skin.name);
-    writeln!(out, "{}", remove_control_chars(&line))?;
+    write_safe_line(out, &format!("Skin `{name}`: {} loaded.", skin.name))?;
     if !skin.author.is_empty() {
-        let line = format!("Author: {}", skin.author);
-        writeln!(out, "{}", remove_control_chars(&line))?;
+        write_safe_line(out, &format!("Author: {}", skin.author))?;
     }
     match &skin.dir {
-        Some(dir) => {
-            let line = format!("Folder: {}", dir.display());
-            writeln!(out, "{}", remove_control_chars(&line))?
-        }
+        Some(dir) => write_safe_line(out, &format!("Folder: {}", dir.display()))?,
         None => writeln!(out, "Built into the launcher.")?,
     }
     writeln!(out, "\nImages:")?;
     for image in &images {
-        writeln!(out, "  {}", remove_control_chars(&describe_image(image)))?;
+        write_safe_line(out, &format!("  {}", describe_image(image)))?;
     }
     if images.is_empty() {
         writeln!(out, "  none")?;
@@ -352,7 +351,7 @@ fn write_report(
         false => writeln!(out, "\nThings to fix:")?,
     }
     for note in &notes {
-        writeln!(out, "  - {}", remove_control_chars(note))?;
+        write_safe_line(out, &format!("  - {note}"))?;
     }
     Ok(())
 }
@@ -360,10 +359,10 @@ fn write_report(
 pub fn check_skin(name: &str, launcher_dir: &Path, out: &mut impl Write) -> i32 {
     let (written, exit_code) = match try_load_skin(name, launcher_dir) {
         Ok((skin, issues)) => (write_report(name, &skin, &issues, out), 0),
-        Err(issue) => {
-            let line = format!("Skin `{name}` cannot be loaded. {issue}");
-            (writeln!(out, "{}", remove_control_chars(&line)), 1)
-        }
+        Err(issue) => (
+            write_safe_line(out, &format!("Skin `{name}` cannot be loaded. {issue}")),
+            1,
+        ),
     };
     match written {
         Ok(()) => exit_code,
