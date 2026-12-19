@@ -553,7 +553,7 @@ fn layers_are_quantized_to_the_color_mode() {
 }
 
 #[test]
-fn scaled_size_follows_each_scale() {
+fn compute_scaled_size_follows_each_scale() {
     assert_eq!(
         compute_scaled_size(Scale::Pixel, 200, 100, 34, 16),
         (200, 100)

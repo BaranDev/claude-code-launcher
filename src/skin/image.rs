@@ -290,12 +290,12 @@ impl Treatment {
         }
     }
 
-    fn compute_scaled_size(&self, w: usize, h: usize) -> (usize, usize) {
+    fn measure_scaled_size(&self, w: usize, h: usize) -> (usize, usize) {
         compute_scaled_size(self.pick_scale(w, h), w, h, self.box_w, self.box_h)
     }
 
     fn compute_output_size(&self, w: usize, h: usize) -> (usize, usize) {
-        let (scaled_w, scaled_h) = self.compute_scaled_size(w, h);
+        let (scaled_w, scaled_h) = self.measure_scaled_size(w, h);
         match self.pick_scale(w, h) {
             Scale::Fill => (
                 scaled_w.min(self.box_w.max(1)),
@@ -307,7 +307,7 @@ impl Treatment {
 
     fn compute_budget_bytes(&self, sheet_w: usize, h: usize, frames: u32) -> u64 {
         let frames = u64::from(frames).max(1);
-        let (scaled_w, scaled_h) = self.compute_scaled_size(sheet_w / frames as usize, h);
+        let (scaled_w, scaled_h) = self.measure_scaled_size(sheet_w / frames as usize, h);
         let output = scaled_w as u64 * scaled_h as u64 * frames * 4;
         output.max((sheet_w * h * 4) as u64)
     }

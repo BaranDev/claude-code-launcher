@@ -25,18 +25,23 @@ pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
 
 fn read_settings_file(launcher_dir: &Path) -> (Settings, Option<String>) {
     let path = launcher_dir.join(FILE_NAME);
-    let Ok(text) = fs::read_to_string(&path) else {
+    let Ok(bytes) = fs::read(&path) else {
         return (Settings::default(), None);
     };
-    if let Ok(settings) = toml::from_str(&text) {
+    let parsed = String::from_utf8(bytes)
+        .ok()
+        .and_then(|text| toml::from_str(&text).ok());
+    if let Some(settings) = parsed {
         return (settings, None);
     }
     let backup = launcher_dir.join(format!("{FILE_NAME}.bak"));
-    let _ = fs::write(&backup, &text);
+    let kept = match fs::copy(&path, &backup) {
+        Ok(_) => format!("copy kept at {}", backup.display()),
+        Err(error) => format!("could not keep a copy at {}: {error}", backup.display()),
+    };
     let warning = format!(
-        "claude-launcher: could not read {}, using defaults (copy kept at {})",
-        path.display(),
-        backup.display()
+        "claude-launcher: could not read {}, using defaults ({kept})",
+        path.display()
     );
     (Settings::default(), Some(warning))
 }
@@ -59,7 +64,9 @@ impl Settings {
     pub fn load_with_warning(launcher_dir: &Path, claude_dir: &Path) -> (Settings, Option<String>) {
         let (mut settings, broken_warning) = read_settings_file(launcher_dir);
         let warning = settings.migrate_legacy_flag(launcher_dir, claude_dir);
-        (settings, broken_warning.or(warning))
+        let warnings: Vec<String> = [broken_warning, warning].into_iter().flatten().collect();
+        let combined = (!warnings.is_empty()).then(|| warnings.join("; "));
+        (settings, combined)
     }
 
     fn migrate_legacy_flag(&mut self, launcher_dir: &Path, claude_dir: &Path) -> Option<String> {
@@ -140,6 +147,48 @@ mod tests {
         assert!(warning.unwrap().contains("settings.toml.bak"));
         let backup = std::fs::read_to_string(launcher.path().join("settings.toml.bak"));
         assert_eq!(backup.unwrap(), "skin = [");
+    }
+
+    #[test]
+    fn a_non_utf8_settings_file_is_backed_up_and_reported() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        std::fs::write(launcher.path().join("settings.toml"), [0xff, 0xfe, 0x00]).unwrap();
+        let (settings, warning) = Settings::load_with_warning(launcher.path(), claude.path());
+        assert_eq!(settings, Settings::default());
+        assert!(warning.unwrap().contains("settings.toml.bak"));
+        let backup = std::fs::read(launcher.path().join("settings.toml.bak")).unwrap();
+        assert_eq!(backup, vec![0xff, 0xfe, 0x00]);
+    }
+
+    #[test]
+    fn a_failed_backup_write_is_reported() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        std::fs::write(launcher.path().join("settings.toml"), "skin = [").unwrap();
+        std::fs::create_dir(launcher.path().join("settings.toml.bak")).unwrap();
+        let (_, warning) = Settings::load_with_warning(launcher.path(), claude.path());
+        assert!(warning.unwrap().contains("could not keep a copy"));
+    }
+
+    #[test]
+    fn broken_file_and_failed_migration_save_report_both_warnings() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        let file = launcher.path().join("settings.toml");
+        std::fs::write(&file, "skin = [").unwrap();
+        let mut permissions = std::fs::metadata(&file).unwrap().permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&file, permissions).unwrap();
+        std::fs::write(claude.path().join("launcher-animations-off"), "").unwrap();
+        let (_, warning) = Settings::load_with_warning(launcher.path(), claude.path());
+        let warning = warning.unwrap();
+        assert!(warning.contains("settings.toml.bak"), "{warning}");
+        assert!(warning.contains("could not save settings"), "{warning}");
+        let mut permissions = std::fs::metadata(&file).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        std::fs::set_permissions(&file, permissions).unwrap();
     }
 
     #[test]
