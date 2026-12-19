@@ -31,10 +31,11 @@ fn add_to_system_path(_dir: &Path) -> Result<(), String> {
 impl SetupEnv {
     pub fn detect(launcher_dir: &Path) -> SetupEnv {
         let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
-        let home = claude_dir.parent().unwrap_or(claude_dir);
+        let home = crate::app::find_home_dir()
+            .unwrap_or_else(|| claude_dir.parent().unwrap_or(claude_dir).to_path_buf());
         SetupEnv {
             is_windows: cfg!(windows),
-            home: home.to_path_buf(),
+            home,
             local_app_data: std::env::var_os("LOCALAPPDATA")
                 .filter(|value| !value.is_empty())
                 .map(PathBuf::from),

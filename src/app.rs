@@ -32,7 +32,7 @@ fn read_env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-fn find_home_dir() -> Option<PathBuf> {
+pub fn find_home_dir() -> Option<PathBuf> {
     let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     read_env(variable)
         .map(PathBuf::from)
@@ -40,8 +40,14 @@ fn find_home_dir() -> Option<PathBuf> {
         .filter(|home| !home.as_os_str().is_empty())
 }
 
+fn choose_claude_dir(config_dir: Option<String>, home: Option<PathBuf>) -> Option<PathBuf> {
+    config_dir
+        .map(PathBuf::from)
+        .or_else(|| home.map(|home| home.join(".claude")))
+}
+
 fn find_folders() -> Option<Folders> {
-    let claude = find_home_dir()?.join(".claude");
+    let claude = choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())?;
     let launcher = claude.join("launcher");
     let cache = launcher.join("cache");
     Some(Folders {
@@ -396,6 +402,20 @@ mod tests {
             Some("demo".into()),
             |bytes| *written = bytes.to_vec(),
         )
+    }
+
+    #[test]
+    fn claude_config_dir_wins_over_the_home_folder() {
+        let home = Some(PathBuf::from("/h"));
+        assert_eq!(
+            choose_claude_dir(Some("/c".to_string()), home.clone()),
+            Some(PathBuf::from("/c"))
+        );
+        assert_eq!(
+            choose_claude_dir(None, home),
+            Some(PathBuf::from("/h").join(".claude"))
+        );
+        assert_eq!(choose_claude_dir(None, None), None);
     }
 
     #[test]

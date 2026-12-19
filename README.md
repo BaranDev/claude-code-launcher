@@ -182,6 +182,7 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it on the ta
 | `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`. Set it when the detection guesses wrong |
 | `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
 | `CLAUDE_LAUNCHER_SKIN` | the skin saved in the settings panel (Ctrl+O) | Use this skin for one run, and on every launch while it is set (it wins over the settings panel choice) |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code's own setting for where it keeps its files. The launcher reads your chats from there, keeps its own folder (`launcher/`) there, and "every Claude chat" tab status edits the `settings.json` there. Below, `~/.claude` stands for this folder |
 
 Settings are saved in `~/.claude/launcher/settings.toml`, your skins live in `~/.claude/launcher/skins/` and converted pictures are cached in `~/.claude/launcher/cache/`. An old `~/.claude/launcher-animations-off` file is migrated into the settings on the first run.
 
