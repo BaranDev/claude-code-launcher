@@ -54,9 +54,7 @@ impl Picker {
             return Action::None;
         };
         match create_folder(&path) {
-            Ok(()) => Action::Done(Outcome::NewChat {
-                dir: path.to_string_lossy().into_owned(),
-            }),
+            Ok(()) => self.start_chat_in(path.to_string_lossy().into_owned()),
             Err(error) => {
                 self.show_error(format!("could not create the folder: {error}"));
                 Action::Redraw

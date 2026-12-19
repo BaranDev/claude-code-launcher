@@ -1,9 +1,13 @@
 use claude_launcher::app;
 use claude_launcher::cli::{Command, parse_args, run_command};
 use claude_launcher::features::picker::Outcome;
+use claude_launcher::text::has_tab_or_line_break;
 
 fn protocol_line(outcome: &Outcome) -> Option<String> {
     match outcome {
+        Outcome::Resume { dir, .. } | Outcome::NewChat { dir } if has_tab_or_line_break(dir) => {
+            None
+        }
         Outcome::Resume { dir, id } => Some(format!("resume\t{dir}\t{id}")),
         Outcome::NewChat { dir } => Some(format!("new\t{dir}\t")),
         Outcome::SwitchSkin(_) | Outcome::Leave => None,
@@ -45,5 +49,18 @@ mod tests {
         );
         assert_eq!(protocol_line(&Outcome::Leave), None);
         assert_eq!(protocol_line(&Outcome::SwitchSkin("x".into())), None);
+    }
+
+    #[test]
+    fn protocol_line_never_carries_a_tab_or_line_break_in_the_dir() {
+        for dir in ["a\tb", "a\nb", "a\rb", "a\r\nb"] {
+            let resume = Outcome::Resume {
+                dir: dir.into(),
+                id: "abc".into(),
+            };
+            let new_chat = Outcome::NewChat { dir: dir.into() };
+            assert_eq!(protocol_line(&resume), None, "{dir:?}");
+            assert_eq!(protocol_line(&new_chat), None, "{dir:?}");
+        }
     }
 }

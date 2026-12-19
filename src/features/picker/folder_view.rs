@@ -82,9 +82,10 @@ impl Picker {
 
     pub(super) fn choose_folder(&mut self, home: &Path) -> Action {
         match self.folders.rows.get(self.selected) {
-            Some(row) => Action::Done(Outcome::NewChat {
-                dir: row.dir.clone(),
-            }),
+            Some(row) => {
+                let dir = row.dir.clone();
+                self.start_chat_in(dir)
+            }
             None => self.start_new_chat(home),
         }
     }

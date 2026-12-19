@@ -136,6 +136,10 @@ pub fn remove_control_chars(text: &str) -> Cow<'_, str> {
     )
 }
 
+pub fn has_tab_or_line_break(text: &str) -> bool {
+    text.contains(['\t', '\r', '\n'])
+}
+
 pub fn is_format_char(c: char) -> bool {
     matches!(
         c,

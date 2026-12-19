@@ -8,6 +8,7 @@ mod hints;
 mod layout;
 mod panels;
 mod paths;
+mod protocol_dir;
 mod query_window;
 mod rename;
 mod render;
@@ -23,6 +24,7 @@ use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
 use crate::term::Caps;
 use crate::term::input::Input;
+use crate::text::has_tab_or_line_break;
 
 pub use crate::ui::Rect;
 pub use complete::Suggestions;
@@ -351,6 +353,9 @@ impl Picker {
         let Some(chat) = chats.get(index) else {
             return Action::None;
         };
+        if has_tab_or_line_break(&chat.dir) {
+            return self.reject_unsafe_dir(&chat.dir);
+        }
         if Path::new(&chat.dir).is_dir() {
             return Action::Done(Outcome::Resume {
                 dir: chat.dir.clone(),
@@ -370,9 +375,7 @@ impl Picker {
         let Some(dir) = resolve_folder(&typed, home) else {
             return self.offer_create_or_reject(&typed, home);
         };
-        Action::Done(Outcome::NewChat {
-            dir: dir.to_string_lossy().into_owned(),
-        })
+        self.start_chat_in(dir.to_string_lossy().into_owned())
     }
 
     fn find_popup_rect(&self, layout: &Layout) -> Option<Rect> {
@@ -435,6 +438,8 @@ impl Picker {
 mod create_folder_tests;
 #[cfg(test)]
 mod folder_tests;
+#[cfg(test)]
+mod protocol_dir_tests;
 #[cfg(test)]
 mod rename_tests;
 #[cfg(test)]
