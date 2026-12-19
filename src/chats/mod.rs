@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::color::Rgb;
+use crate::text;
 
 pub mod rename;
 
@@ -267,7 +268,7 @@ fn finish_draft(draft: Draft) -> Option<Chat> {
     let prompts_lower = draft
         .prompts
         .iter()
-        .map(|prompt| prompt.to_lowercase())
+        .map(|prompt| text::fold_case(prompt))
         .collect();
     Some(Chat {
         leaf: find_leaf(&draft.dir),

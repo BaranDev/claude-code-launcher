@@ -13,7 +13,7 @@ fn chat(title: &str, leaf: &str, prompts: &[&str]) -> Chat {
         size: 0,
         count: prompts.len(),
         prompts: prompts.iter().map(|p| p.to_string()).collect(),
-        prompts_lower: prompts.iter().map(|p| p.to_lowercase()).collect(),
+        prompts_lower: prompts.iter().map(|p| crate::text::fold_case(p)).collect(),
         transcript: std::path::PathBuf::new(),
     }
 }
@@ -292,4 +292,22 @@ fn prompt_only_scope_ignores_titles_and_keeps_chat_order() {
             },
         ]
     );
+}
+
+#[test]
+fn prompt_search_finds_turkish_i_in_both_directions() {
+    let chats = [chat(
+        "a",
+        "a",
+        &["İstanbul gezi", "istanbul notes", "ISI ısı"],
+    )];
+    let mut searcher = Searcher::new();
+    for query in ["İstanbul @prompt", "istanbul @prompt", "ISTANBUL @prompt"] {
+        let hits = searcher.search(&chats, &parse_query(query));
+        assert_eq!(hits[0].via, Via::Prompt(0), "{query}");
+    }
+    for query in ["isi @prompt", "ısı @prompt", "İSİ @prompt", "Isı @prompt"] {
+        let hits = searcher.search(&chats, &parse_query(query));
+        assert_eq!(hits[0].via, Via::Prompt(2), "{query}");
+    }
 }

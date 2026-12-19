@@ -57,7 +57,10 @@ fn find_matched_letters(line: &str, words: &[String]) -> Vec<usize> {
     let mut lowered = String::with_capacity(line.len());
     let mut owners = Vec::with_capacity(line.len());
     for (index, glyph) in glyphs.iter().enumerate() {
-        for lower in glyph.to_lowercase() {
+        if *glyph == '\u{307}' && lowered.ends_with('i') {
+            continue;
+        }
+        for lower in text::fold_case(&glyph.to_string()).chars() {
             lowered.push(lower);
             owners.extend(std::iter::repeat_n(index, lower.len_utf8()));
         }
@@ -369,7 +372,7 @@ mod tests {
             size: 1_503_238_553,
             count: 2929,
             prompts: prompts.iter().map(|p| p.to_string()).collect(),
-            prompts_lower: prompts.iter().map(|p| p.to_lowercase()).collect(),
+            prompts_lower: prompts.iter().map(|p| text::fold_case(p)).collect(),
             transcript: std::path::PathBuf::new(),
         }
     }
@@ -465,7 +468,7 @@ mod tests {
         let mut chat = sample_chat();
         let long = format!("{} the needle is here", "filler words ".repeat(40));
         chat.prompts[3] = long.clone();
-        chat.prompts_lower[3] = long.to_lowercase();
+        chat.prompts_lower[3] = text::fold_case(&long);
         let words = vec!["needle".to_string()];
         let lines = details_lines(
             &chat,

@@ -96,6 +96,22 @@ pub fn wrap(s: &str, cells: usize, max_lines: usize) -> Vec<String> {
     lines
 }
 
+pub fn fold_case(s: &str) -> String {
+    let mut folded = String::with_capacity(s.len());
+    let mut previous_was_i = false;
+    for c in s.chars() {
+        if c == '\u{307}' && previous_was_i {
+            continue;
+        }
+        previous_was_i = matches!(c, 'I' | 'i' | '\u{130}' | '\u{131}');
+        match previous_was_i {
+            true => folded.push('i'),
+            false => folded.extend(c.to_lowercase()),
+        }
+    }
+    folded
+}
+
 pub fn is_format_char(c: char) -> bool {
     matches!(
         c,
@@ -158,6 +174,13 @@ mod tests {
             wrap("日本語のチャット", 6, 5),
             vec!["日本語", "のチャ", "ット"]
         );
+    }
+
+    #[test]
+    fn fold_case_makes_every_turkish_i_the_same() {
+        assert_eq!(fold_case("İstanbul ISI ısı Işık"), "istanbul isi isi işik");
+        assert_eq!(fold_case("i\u{307}stanbul"), "istanbul");
+        assert_eq!(fold_case("ÇÖZÜM Ğ"), "çözüm ğ");
     }
 
     #[test]

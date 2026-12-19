@@ -50,7 +50,7 @@ pub fn parse_query(q: &str) -> Query {
         }
     }
     let text = kept.join(" ");
-    let words = text.split_whitespace().map(str::to_lowercase).collect();
+    let words = text.split_whitespace().map(text::fold_case).collect();
     Query {
         words,
         text,
