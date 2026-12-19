@@ -4,6 +4,7 @@ pub mod chats;
 pub mod cli;
 pub mod color;
 pub mod features;
+pub mod launch;
 pub mod scene;
 pub mod search;
 pub mod settings;

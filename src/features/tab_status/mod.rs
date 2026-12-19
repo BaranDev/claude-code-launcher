@@ -9,7 +9,7 @@ use crate::term::Caps;
 pub mod hook;
 pub mod name;
 
-fn find_hooks_file(launcher_dir: &Path) -> PathBuf {
+pub fn find_hooks_file(launcher_dir: &Path) -> PathBuf {
     launcher_dir.join("tab-hooks.json")
 }
 

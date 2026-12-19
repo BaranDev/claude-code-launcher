@@ -40,7 +40,6 @@ impl Fixture {
         fixture.write_chat();
         fixture.write_tab_status_off();
         fixture.write_stub_claude();
-        fixture.write_wrapper_copy();
         fixture
     }
 
@@ -118,20 +117,13 @@ impl Fixture {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n",
+            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
             self.result_path().display(),
             self.env_result_path().display()
         );
         let stub = bin.join("claude");
         fs::write(&stub, script).unwrap();
         make_executable(&stub);
-    }
-
-    fn write_wrapper_copy(&self) {
-        let wrapper_dir = self.root.join("wrapper");
-        fs::create_dir_all(&wrapper_dir).unwrap();
-        let repo_wrapper = Path::new(env!("CARGO_MANIFEST_DIR")).join("claude-launcher.sh");
-        fs::copy(repo_wrapper, wrapper_dir.join("claude-launcher.sh")).unwrap();
     }
 
     fn write_skin(&self, name: &str, skin_toml: &str) {
@@ -154,15 +146,7 @@ impl Fixture {
         ]
         .join(":");
         let mut command = CommandBuilder::new("bash");
-        command.args([
-            "-c",
-            "source \"$1\"; claude-launcher; echo \"SHELL_PWD=$(pwd)\"",
-            "launcher-smoke",
-            self.root
-                .join("wrapper/claude-launcher.sh")
-                .to_str()
-                .unwrap(),
-        ]);
+        command.args(["-c", "claude-launcher; echo \"STATUS=$?\""]);
         command.env_clear();
         command.env("HOME", self.home());
         command.env("PATH", search_path);
@@ -334,13 +318,6 @@ fn enter_resumes_in_the_chat_folder() {
 }
 
 #[test]
-fn shell_stays_in_the_chat_folder() {
-    let fixture = Fixture::new();
-    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
-    assert!(text.contains(&format!("SHELL_PWD={}", fixture.project().display())));
-}
-
-#[test]
 fn click_skips_the_intro_and_a_typed_folder_starts_a_new_chat() {
     let (_, result) = run(
         &[
@@ -354,11 +331,30 @@ fn click_skips_the_intro_and_a_typed_folder_starts_a_new_chat() {
 }
 
 #[test]
+fn claude_exit_code_passes_through() {
+    let (text, _) = run(
+        &[INTRO_KEY, (PICKER_DRAWN, ENTER)],
+        &[("CLAUDE_STUB_EXIT", "7")],
+    );
+    assert!(text.contains("STATUS=7"));
+}
+
+#[test]
+fn missing_claude_prints_a_hint() {
+    let fixture = Fixture::new();
+    fs::remove_file(fixture.root.join("bin/claude")).unwrap();
+    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
+    assert!(text.contains("claude was not found on PATH"));
+    assert!(text.contains("STATUS=127"));
+    assert_eq!(result, None);
+}
+
+#[test]
 fn esc_leaves_without_starting_claude() {
     let fixture = Fixture::new();
     let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
     assert!(result.is_none());
-    assert!(text.contains(&format!("SHELL_PWD={}", fixture.root.display())));
+    assert!(text.contains("STATUS=0"));
 }
 
 #[test]
@@ -480,7 +476,7 @@ fn ctrl_c_leaves_like_esc() {
     let fixture = Fixture::new();
     let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, b"\x03")], &[]);
     assert!(result.is_none());
-    assert!(text.contains(&format!("SHELL_PWD={}", fixture.root.display())));
+    assert!(text.contains("STATUS=0"));
     let last_hide = text.rfind("\x1b[?25l");
     let last_show = text.rfind("\x1b[?25h");
     assert!(last_show.is_some());
@@ -672,7 +668,7 @@ fn hook_subcommand_prints_terminal_sequence() {
 }
 
 #[test]
-fn sh_wrapper_passes_settings_and_env_when_hooks_file_exists() {
+fn launcher_passes_settings_and_env_when_hooks_file_exists() {
     let fixture = Fixture::new();
     fs::remove_file(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
