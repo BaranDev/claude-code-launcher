@@ -4,8 +4,6 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-pub mod switches;
-
 const FILE_NAME: &str = "settings.toml";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +45,7 @@ pub struct Settings {
     pub animations: bool,
     pub tab_status: TabStatus,
     pub added_title_env: bool,
+    pub welcome_done: bool,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -86,6 +85,7 @@ impl Default for Settings {
             animations: true,
             tab_status: TabStatus::Launcher,
             added_title_env: false,
+            welcome_done: false,
         }
     }
 }
@@ -145,6 +145,7 @@ mod tests {
             animations: false,
             tab_status: TabStatus::Off,
             added_title_env: false,
+            welcome_done: true,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);

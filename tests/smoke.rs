@@ -111,13 +111,17 @@ impl Fixture {
     }
 
     fn write_tab_status(&self, value: &str) {
+        self.write_settings(&format!("tab_status = {value}\nwelcome_done = true\n"));
+    }
+
+    fn write_settings(&self, text: &str) {
         let launcher = self.home().join(".claude/launcher");
         fs::create_dir_all(&launcher).unwrap();
-        fs::write(
-            launcher.join("settings.toml"),
-            format!("tab_status = {value}\n"),
-        )
-        .unwrap();
+        fs::write(launcher.join("settings.toml"), text).unwrap();
+    }
+
+    fn require_welcome(&self) {
+        self.write_settings("tab_status = false\n");
     }
 
     fn env_result_path(&self) -> PathBuf {
@@ -302,6 +306,7 @@ const ESC: &[u8] = b"\x1b";
 const CTRL_A: &[u8] = b"\x01";
 const CTRL_O: &[u8] = b"\x0f";
 const CTRL_R: &[u8] = b"\x12";
+const DOWN_DOWN_ENTER: &[u8] = b"\x1b[B\x1b[B\r";
 const INTRO_KEY: (Wait, &[u8]) = (Wait::Text("press any key"), KEY_X);
 const BACK_AND_LEAVE: (Wait, &[u8]) = (Wait::Returned, ESC);
 const PICKER_DRAWN: Wait = Wait::Text("RECENT CHATS");
@@ -443,7 +448,7 @@ fn ctrl_o_toggles_animations_and_it_persists() {
         &[
             INTRO_KEY,
             (PICKER_DRAWN, CTRL_O),
-            (SETTINGS_DRAWN, ENTER),
+            (SETTINGS_DRAWN, DOWN_DOWN_ENTER),
             (Wait::Secs(1.0), ESC),
             (Wait::Secs(1.0), ESC),
         ],
@@ -466,7 +471,7 @@ fn ctrl_o_in_status_opens_settings() {
             INTRO_KEY,
             (PICKER_DRAWN, b"\x1bOP"),
             (Wait::Secs(1.0), CTRL_O),
-            (Wait::Secs(1.0), ENTER),
+            (Wait::Secs(1.0), DOWN_DOWN_ENTER),
             (Wait::Secs(1.0), ESC),
             (Wait::Secs(1.0), ESC),
         ],
@@ -720,7 +725,7 @@ fn hook_subcommand_prints_terminal_sequence() {
 #[test]
 fn launcher_passes_settings_and_env_when_hooks_file_exists() {
     let fixture = Fixture::new();
-    fs::remove_file(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
+    fixture.write_settings("welcome_done = true\n");
     let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     let hooks = fixture.home().join(".claude/launcher/tab-hooks.json");
     assert!(hooks.is_file());
@@ -801,4 +806,70 @@ fn the_list_is_reloaded_after_claude_exits() {
     let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     let after_stub = &text[text.rfind(STUB_DONE).unwrap()..];
     assert!(strip_escapes(after_stub).contains("Fresh Chat Title"));
+}
+
+const WELCOME_DRAWN: Wait = Wait::Text("Welcome to claude-launcher");
+
+#[test]
+fn welcome_shows_on_first_run() {
+    let fixture = Fixture::new();
+    fixture.require_welcome();
+    let (text, _) = fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
+    let plain = strip_escapes(&text);
+    assert!(plain.contains("Welcome to claude-launcher"), "{plain}");
+    assert!(plain.contains("ccl command"));
+    assert!(plain.contains("Tab status"));
+    assert!(!plain.contains("Terminal profile"));
+}
+
+#[test]
+fn esc_skips_the_welcome_for_good() {
+    let fixture = Fixture::new();
+    fixture.require_welcome();
+    fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
+    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
+    assert!(text.contains("RECENT CHATS"));
+    assert!(!strip_escapes(&text).contains("Welcome to claude-launcher"));
+    assert!(!fixture.home().join(".local/bin/claude-launcher").exists());
+    let settings =
+        fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
+    assert!(settings.contains("welcome_done = true"), "{settings}");
+}
+
+#[test]
+fn enter_with_ccl_on_installs_it() {
+    let fixture = Fixture::new();
+    fixture.require_welcome();
+    fixture.run(
+        &[INTRO_KEY, (WELCOME_DRAWN, ENTER), (PICKER_DRAWN, ESC)],
+        &[],
+    );
+    let bin = fixture.home().join(".local/bin");
+    assert!(bin.join("claude-launcher").is_file());
+    let link = fs::symlink_metadata(bin.join("ccl")).unwrap();
+    assert!(link.file_type().is_symlink());
+    assert_eq!(
+        fs::read_link(bin.join("ccl")).unwrap(),
+        Path::new("claude-launcher")
+    );
+    let settings =
+        fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
+    assert!(settings.contains("welcome_done = true"), "{settings}");
+}
+
+#[test]
+fn ctrl_o_lists_the_setup_rows() {
+    let (text, _) = run(
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, CTRL_O),
+            (SETTINGS_DRAWN, ESC),
+            (Wait::Secs(1.0), ESC),
+        ],
+        &[],
+    );
+    let plain = strip_escapes(&text);
+    assert!(plain.contains("ON THIS COMPUTER"), "{plain}");
+    assert!(plain.contains("ccl command"));
+    assert!(plain.contains("Tab status"));
 }

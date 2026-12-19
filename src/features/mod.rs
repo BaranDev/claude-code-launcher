@@ -6,6 +6,10 @@ pub mod picker;
 pub mod settings_panel;
 pub mod status;
 pub mod tab_status;
+pub mod welcome;
+
+#[cfg(test)]
+mod welcome_tests;
 
 use crate::search::scopes::SCOPES;
 use crate::term::{Caps, ColorMode};

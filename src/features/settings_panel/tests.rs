@@ -1,8 +1,8 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::setup_rows::{SetupEnv, SetupModel, SetupRow};
 use super::*;
 use crate::features::panel::StatusContext;
-use crate::settings::switches::SWITCHES;
 use crate::skin::{SkinEntry, SkinIssue, builtin_skin};
 use crate::term::{ColorMode, Painter};
 
@@ -41,6 +41,26 @@ fn skins() -> Vec<SkinEntry> {
     vec![entry("synthwave"), entry("mine")]
 }
 
+fn test_env(root: &Path, launcher_dir: &Path) -> SetupEnv {
+    let exe = root.join("claude-launcher");
+    std::fs::write(&exe, "binary").unwrap();
+    SetupEnv {
+        is_windows: false,
+        home: root.join("home"),
+        local_app_data: None,
+        search_path: std::ffi::OsString::new(),
+        launcher_dir: launcher_dir.to_path_buf(),
+        claude_dir: root.join("home").join(".claude"),
+        current_exe: Some(exe),
+        add_to_path: Box::new(|_| Ok(())),
+    }
+}
+
+fn quiet_model(settings: &Settings) -> SetupModel {
+    let root = tempfile::tempdir().unwrap();
+    SetupModel::open(test_env(root.path(), root.path()), settings, false)
+}
+
 fn panel_text(
     settings: &Settings,
     unicode: bool,
@@ -51,9 +71,11 @@ fn panel_text(
     let painter = Painter::new(ColorMode::TrueColor, unicode);
     let colors = builtin_skin().colors;
     let skins = skins();
+    let model = quiet_model(settings);
     let input = SettingsInput {
         skins: &skins,
         settings,
+        model: &model,
         active_skin: "synthwave",
         colors: &colors,
         painter: &painter,
@@ -71,22 +93,41 @@ struct Rig {
     dir: tempfile::TempDir,
     state: SettingsState,
     settings: Settings,
+    model: SetupModel,
 }
 
 impl Rig {
     fn new() -> Rig {
+        let dir = tempfile::tempdir().unwrap();
+        let launcher = dir.path().join("launcher");
+        let settings = Settings::default();
+        let model = SetupModel::open(test_env(dir.path(), &launcher), &settings, false);
         Rig {
-            dir: tempfile::tempdir().unwrap(),
+            dir,
             state: SettingsState::default(),
-            settings: Settings::default(),
+            settings,
+            model,
         }
+    }
+
+    fn launcher_dir(&self) -> std::path::PathBuf {
+        self.dir.path().join("launcher")
+    }
+
+    fn select(&mut self, row: SetupRow) {
+        self.state.selected = self
+            .model
+            .list_panel_rows()
+            .iter()
+            .position(|each| *each == row)
+            .unwrap();
     }
 
     fn press(&mut self, event: KeyEvent) -> SettingsStep {
         handle_settings_key(
             &mut self.state,
             &mut self.settings,
-            self.dir.path(),
+            &mut self.model,
             event,
             2,
         )
@@ -94,13 +135,14 @@ impl Rig {
 
     fn saved_animations(&self) -> bool {
         let claude = tempfile::tempdir().unwrap();
-        Settings::load(self.dir.path(), claude.path()).animations
+        Settings::load(&self.launcher_dir(), claude.path()).animations
     }
 }
 
 #[test]
 fn enter_space_left_right_flip_a_switch_and_save() {
     let mut rig = Rig::new();
+    rig.select(SetupRow::Animations);
     for code in [
         KeyCode::Enter,
         KeyCode::Char(' '),
@@ -117,20 +159,23 @@ fn enter_space_left_right_flip_a_switch_and_save() {
 #[test]
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
-    let switch_count = SWITCHES.len();
-    for _ in 0..switch_count {
+    let row_count = rig.model.list_panel_rows().len();
+    assert_eq!(row_count, 3);
+    for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
-    assert_eq!(rig.state.selected, switch_count);
+    assert_eq!(rig.state.selected, row_count);
     let skin_row = pointer_row(&rig);
     assert!(skin_row.contains("synthwave"), "{skin_row}");
     rig.press(key(KeyCode::Up));
-    assert_eq!(rig.state.selected, switch_count - 1);
-    assert!(pointer_row(&rig).contains("Tab status"));
-    rig.press(key(KeyCode::Up));
+    assert_eq!(rig.state.selected, row_count - 1);
     assert!(pointer_row(&rig).contains("Animations"));
     rig.press(key(KeyCode::Up));
-    assert_eq!(rig.state.selected, switch_count + 1);
+    assert!(pointer_row(&rig).contains("Tab status"));
+    rig.press(key(KeyCode::Up));
+    assert!(pointer_row(&rig).contains("ccl command"));
+    rig.press(key(KeyCode::Up));
+    assert_eq!(rig.state.selected, row_count + 1);
     assert!(pointer_row(&rig).contains("mine"));
 }
 
@@ -145,7 +190,7 @@ fn pointer_row(rig: &Rig) -> String {
 #[test]
 fn enter_on_skin_activates_it() {
     let mut rig = Rig::new();
-    rig.state.selected = SWITCHES.len() + 1;
+    rig.state.selected = rig.model.list_panel_rows().len() + 1;
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Apply(1));
     assert!(rig.settings.animations);
     assert_eq!(rig.press(key(KeyCode::Char(' '))), SettingsStep::Stay);
@@ -174,9 +219,10 @@ fn switch_rows_show_state_and_hint() {
     assert!(on.contains("● on"), "{on}");
     assert!(on.contains("intro, outro and the sun"), "{on}");
     assert!(on.contains("Skins"), "{on}");
+    assert!(on.contains("○ off"), "{on}");
     settings.animations = false;
     let off = panel_text(&settings, true, None, (100, 30), 0);
-    assert!(off.contains("○ off"), "{off}");
+    assert!(!off.contains("● on"), "{off}");
 }
 
 #[test]
@@ -184,6 +230,7 @@ fn ascii_mode_uses_brackets() {
     let mut settings = Settings::default();
     let on = panel_text(&settings, false, None, (100, 30), 0);
     assert!(on.contains("[x] on"), "{on}");
+    assert!(on.contains("[~] launcher chats"), "{on}");
     assert!(on.is_ascii());
     settings.animations = false;
     let off = panel_text(&settings, false, None, (100, 30), 0);
@@ -197,7 +244,15 @@ fn save_failure_shows_message() {
     std::fs::write(&blocked, "").unwrap();
     let mut state = SettingsState::default();
     let mut settings = Settings::default();
-    handle_settings_key(&mut state, &mut settings, &blocked, key(KeyCode::Enter), 2);
+    let mut model = SetupModel::open(test_env(root.path(), &blocked), &settings, false);
+    state.selected = 2;
+    handle_settings_key(
+        &mut state,
+        &mut settings,
+        &mut model,
+        key(KeyCode::Enter),
+        2,
+    );
     let message = state.message.clone().unwrap();
     assert!(message.starts_with("claude-launcher: could not save settings to "));
     let text = panel_text(&settings, true, Some(&message), (160, 30), 0);
@@ -211,10 +266,12 @@ fn renders_every_size_without_panic() {
     for unicode in [true, false] {
         let painter = Painter::new(ColorMode::TrueColor, unicode);
         let settings = Settings::default();
+        let model = quiet_model(&settings);
         let message = "claude-launcher: could not save settings to /x/settings.toml: denied";
         let input = SettingsInput {
             skins: &skins,
             settings: &settings,
+            model: &model,
             active_skin: "synthwave",
             colors: &colors,
             painter: &painter,
@@ -222,7 +279,7 @@ fn renders_every_size_without_panic() {
         };
         for width in 1..=120 {
             for height in 1..=40 {
-                for selected in [0, SWITCHES.len(), SWITCHES.len() + skins.len() + 3] {
+                for selected in [0, 3, 3 + skins.len() + 3] {
                     let placed = place_settings_box(&input, (width, height), selected);
                     assert!(placed.rows.len() <= height);
                     assert!(placed.top + placed.rows.len() <= height.max(1));
@@ -296,10 +353,12 @@ fn skin_rows_show_active_issues_and_override() {
     let painter = Painter::new(ColorMode::TrueColor, true);
     let colors = builtin_skin().colors;
     let settings = Settings::default();
+    let model = quiet_model(&settings);
     let skins = [overriding, broken];
     let input = SettingsInput {
         skins: &skins,
         settings: &settings,
+        model: &model,
         active_skin: "synthwave",
         colors: &colors,
         painter: &painter,
@@ -314,4 +373,53 @@ fn skin_rows_show_active_issues_and_override() {
     assert!(text.contains("active"), "{text}");
     assert!(text.contains("(overrides built-in)"), "{text}");
     assert!(text.contains("logo.png missing"), "{text}");
+}
+
+#[test]
+fn the_panel_lists_the_setup_rows_under_two_headings() {
+    let text = panel_text(&Settings::default(), true, None, (100, 40), 0);
+    for expected in [
+        "ON THIS COMPUTER",
+        "ccl command",
+        "type ccl in any terminal to open the launcher",
+        "Tab status",
+        "launcher chats",
+        "IN THE LAUNCHER",
+        "Animations",
+        "Skins",
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
+    assert!(!text.contains("Terminal profile"), "{text}");
+}
+
+#[test]
+fn changing_tab_status_in_the_panel_applies_at_once() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::TabStatus);
+    assert_eq!(rig.press(key(KeyCode::Char(' '))), SettingsStep::Redraw);
+    assert_eq!(
+        rig.settings.tab_status,
+        crate::settings::TabStatus::Everywhere
+    );
+    let claude = rig.dir.path().join("home").join(".claude");
+    assert!(claude.join("settings.json").is_file());
+    assert_eq!(rig.press(key(KeyCode::Left)), SettingsStep::Redraw);
+    assert_eq!(
+        rig.settings.tab_status,
+        crate::settings::TabStatus::Launcher
+    );
+}
+
+#[test]
+fn a_failed_row_shows_its_reason_and_changes_nothing_else() {
+    let mut rig = Rig::new();
+    let blocked = rig.dir.path().join("home").join(".local");
+    std::fs::create_dir_all(rig.dir.path().join("home")).unwrap();
+    std::fs::write(&blocked, "a file").unwrap();
+    rig.select(SetupRow::Ccl);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert!(!rig.model.wanted.ccl_on);
+    let failure = rig.model.describe_row(SetupRow::Ccl).failure.unwrap();
+    assert!(failure.contains("could not"), "{failure}");
 }

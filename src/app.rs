@@ -11,12 +11,13 @@ use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
+use crate::features::settings_panel::setup_rows::SetupEnv;
 use crate::features::tab_status::hook::{TabState, build_sequence};
 use crate::features::tab_status::name::{find_chat_name, shorten_name};
-use crate::features::tab_status::{choose_hook_exe, refresh_tab_hooks};
+use crate::features::tab_status::refresh_tab_hooks;
+use crate::features::welcome::run_welcome;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
-use crate::setup::ccl::{find_install_dir, find_installed_exe};
 use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::detect_caps;
 use crate::term::session::{Session, write_to_console};
@@ -170,6 +171,20 @@ fn run_picker_until_done(
     }
 }
 
+fn show_welcome_once(
+    session: &mut Session,
+    settings: &mut Settings,
+    folders: &Folders,
+    name: &str,
+    first_skin: (Skin, Vec<SkinIssue>),
+) -> (Skin, Vec<SkinIssue>) {
+    if settings.welcome_done {
+        return first_skin;
+    }
+    run_welcome(session, settings, &folders.launcher, name, &first_skin.0);
+    load_skin(&skin_name(settings), &folders.launcher)
+}
+
 fn run_session(
     mut session: Session,
     settings: &mut Settings,
@@ -188,6 +203,7 @@ fn run_session(
         folders,
         should_play_intro,
     );
+    let first_skin = show_welcome_once(&mut session, settings, folders, &name, first_skin);
     let end = run_picker_until_done(
         &mut session,
         settings,
@@ -239,14 +255,6 @@ fn announce_tab_start(
     warning
 }
 
-fn find_hook_exe() -> Option<PathBuf> {
-    let home = find_home_dir()?;
-    let local_app_data = read_env("LOCALAPPDATA").map(PathBuf::from);
-    let install_dir = find_install_dir(cfg!(windows), &home, local_app_data.as_deref());
-    let installed = find_installed_exe(&install_dir, cfg!(windows));
-    choose_hook_exe(installed, &std::env::current_exe().ok()?)
-}
-
 pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {
     let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
     Settings::load(launcher_dir, claude_dir).tab_status
@@ -270,7 +278,9 @@ pub fn run(should_play_intro: bool) -> Outcome {
     let hooks_warning = announce_tab_start(
         &mut settings,
         (&folders.launcher, &folders.claude),
-        find_hook_exe().as_deref(),
+        SetupEnv::detect(&folders.launcher)
+            .find_hook_exe()
+            .as_deref(),
         tab_name,
         write_to_console,
     );
