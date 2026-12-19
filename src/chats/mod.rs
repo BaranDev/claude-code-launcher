@@ -320,13 +320,21 @@ impl Collector {
     }
 }
 
+fn join_pending(tail: &[u8], pending: &[Vec<u8>]) -> Vec<u8> {
+    let mut line = tail.to_vec();
+    for piece in pending.iter().rev() {
+        line.extend_from_slice(piece);
+    }
+    line
+}
+
 fn pass_lines_backwards(
     file: &mut fs::File,
     block_bytes: usize,
     mut take: impl FnMut(&str),
 ) -> std::io::Result<()> {
     let mut position = file.metadata()?.len();
-    let mut carry: Vec<u8> = Vec::new();
+    let mut pending: Vec<Vec<u8>> = Vec::new();
     let mut is_file_end = true;
     while position > 0 {
         let step = (block_bytes as u64).min(position);
@@ -334,17 +342,25 @@ fn pass_lines_backwards(
         file.seek(SeekFrom::Start(position))?;
         let mut buffer = vec![0u8; step as usize];
         file.read_exact(&mut buffer)?;
-        buffer.extend_from_slice(&carry);
-        let mut segments = buffer.split(|byte| *byte == b'\n');
-        let head = segments.next().unwrap_or_default().to_vec();
-        let complete: Vec<&[u8]> = segments.collect();
-        for segment in complete.iter().rev() {
-            take_segment(segment, is_file_end, &mut take);
-            is_file_end = false;
+        let Some(first_newline) = buffer.iter().position(|byte| *byte == b'\n') else {
+            pending.push(buffer);
+            continue;
+        };
+        let head = buffer[..first_newline].to_vec();
+        let mut segments: Vec<&[u8]> = buffer[first_newline + 1..]
+            .split(|byte| *byte == b'\n')
+            .collect();
+        let tail = segments.pop().unwrap_or_default();
+        let joined = join_pending(tail, &pending);
+        take_segment(&joined, is_file_end, &mut take);
+        is_file_end = false;
+        for segment in segments.iter().rev() {
+            take_segment(segment, false, &mut take);
         }
-        carry = head;
+        pending = vec![head];
     }
-    take_segment(&carry, is_file_end, &mut take);
+    let joined = join_pending(&[], &pending);
+    take_segment(&joined, is_file_end, &mut take);
     Ok(())
 }
 

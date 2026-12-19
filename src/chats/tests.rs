@@ -321,3 +321,59 @@ fn streaming_matches_the_whole_file_loader_on_two_megabytes() {
         );
     }
 }
+
+#[test]
+fn a_multi_megabyte_single_line_loads_in_linear_time() {
+    let giant = history_line(ID_C, "D:\\c", 5, &"x".repeat(24 * 1024 * 1024));
+    let lines = vec![
+        history_line(ID_A, "D:\\a", 1, "before"),
+        giant,
+        history_line(ID_B, "D:\\b", 2, "after"),
+    ];
+    let dir = write_claude_dir(&lines, &[(ID_A, "{}\n"), (ID_B, "{}\n")]);
+    let started = std::time::Instant::now();
+    let chats = load_chats(dir.path(), 10);
+    let elapsed = started.elapsed();
+    println!("loaded 24 MB line in {elapsed:?}");
+    assert_eq!(chats.len(), 2);
+    assert_eq!(chats[0].id, ID_B);
+    assert_eq!(chats[1].id, ID_A);
+    assert!(elapsed.as_secs() < 3, "took {elapsed:?}");
+}
+
+#[test]
+fn a_line_cut_off_right_after_the_session_id_is_skipped() {
+    let cut = format!("{{\"sessionId\":\"{ID_A}\"");
+    let text = format!("{}\n{cut}", history_line(ID_B, "D:\\b", 2, "kept"));
+    let dir = two_session_dir(&text);
+    let chats = load_chats(dir.path(), 10);
+    assert_eq!(chats.len(), 1);
+    assert_eq!(chats[0].id, ID_B);
+}
+
+#[test]
+fn a_session_whose_transcript_was_deleted_is_dropped() {
+    let lines = vec![
+        history_line(ID_A, "D:\\a", 1, "gone"),
+        history_line(ID_B, "D:\\b", 2, "stays"),
+    ];
+    let dir = write_claude_dir(&lines, &[(ID_A, "{}\n"), (ID_B, "{}\n")]);
+    let transcripts = find_transcripts(dir.path());
+    fs::remove_file(&transcripts[ID_A]).unwrap();
+    let mut collector = Collector {
+        limit: 10,
+        transcripts,
+        drafts: Vec::new(),
+        positions: HashMap::new(),
+    };
+    for line in lines.iter().rev() {
+        collector.take_line(line);
+    }
+    let chats: Vec<Chat> = collector
+        .drafts
+        .into_iter()
+        .filter_map(finish_draft)
+        .collect();
+    assert_eq!(chats.len(), 1);
+    assert_eq!(chats[0].id, ID_B);
+}
