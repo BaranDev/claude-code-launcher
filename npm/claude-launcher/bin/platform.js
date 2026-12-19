@@ -22,4 +22,13 @@ function describeUnsupported(platform, arch) {
   ].join("\n");
 }
 
-module.exports = { PLATFORMS, SCOPE, findPlatformPackage, describeUnsupported };
+function describeMissingPackage(packageName) {
+  return [
+    `claude-launcher is installed, but its binary package ${packageName} is not.`,
+    "Reinstall with optional dependencies enabled (do not pass --omit=optional).",
+    "Or build it from source instead:",
+    `  cargo install --git ${REPOSITORY}`,
+  ].join("\n");
+}
+
+module.exports = { PLATFORMS, SCOPE, findPlatformPackage, describeUnsupported, describeMissingPackage };
