@@ -199,7 +199,7 @@ impl SetupModel {
         match (row, &self.ccl_lock) {
             (SetupRow::Ccl, Some(path)) => vec![
                 "another ccl is already on your PATH:".to_string(),
-                path.display().to_string(),
+                crate::text::keep_path_end(&path.display().to_string(), 56),
             ],
             (SetupRow::Ccl, None) if self.needs_path_entry() => {
                 vec!["add ~/.local/bin to your PATH".to_string()]
