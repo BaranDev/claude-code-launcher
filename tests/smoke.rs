@@ -7,14 +7,21 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+use portable_pty::{Child, CommandBuilder, PtySize, native_pty_system};
 use tempfile::TempDir;
 
 const SESSION_ID: &str = "11111111-2222-3333-4444-555555555555";
 const OLDER_SESSION_ID: &str = "66666666-7777-8888-9999-000000000000";
 const RUN_TIMEOUT: Duration = Duration::from_secs(20);
+const MARKER_TIMEOUT: Duration = Duration::from_secs(10);
 
-type Steps<'a> = &'a [(f32, &'a [u8])];
+#[derive(Clone, Copy)]
+enum Wait {
+    Secs(f32),
+    Text(&'static str),
+}
+
+type Steps<'a> = &'a [(Wait, &'a [u8])];
 type Env<'a> = &'a [(&'a str, &'a str)];
 
 struct Fixture {
@@ -186,7 +193,7 @@ impl Fixture {
         let chunks = start_reading(pair.master.try_clone_reader().unwrap());
         let mut output = Vec::new();
         for (wait, data) in steps {
-            collect_output(&chunks, &mut output, Duration::from_secs_f32(*wait));
+            wait_for(*wait, &chunks, &mut output, child.as_mut());
             let sent = writer.write_all(data).and_then(|()| writer.flush());
             if let Err(error) = sent {
                 let _ = child.kill();
@@ -238,6 +245,29 @@ fn start_reading(mut reader: Box<dyn Read + Send>) -> Receiver<Vec<u8>> {
     receiver
 }
 
+fn wait_for(wait: Wait, chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, child: &mut dyn Child) {
+    let marker = match wait {
+        Wait::Secs(seconds) => {
+            collect_output(chunks, output, Duration::from_secs_f32(seconds));
+            return;
+        }
+        Wait::Text(marker) => marker,
+    };
+    let deadline = Instant::now() + MARKER_TIMEOUT;
+    while !String::from_utf8_lossy(output).contains(marker) {
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!(
+                "launcher never drew {marker:?}; last output: {}",
+                describe_tail(output)
+            );
+        }
+        collect_output(chunks, output, Duration::from_millis(50));
+    }
+    collect_output(chunks, output, Duration::from_millis(300));
+}
+
 fn collect_output(chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, duration: Duration) {
     let deadline = Instant::now() + duration;
     loop {
@@ -263,35 +293,39 @@ const ESC: &[u8] = b"\x1b";
 const CTRL_A: &[u8] = b"\x01";
 const CTRL_O: &[u8] = b"\x0f";
 const CTRL_R: &[u8] = b"\x12";
+const INTRO_KEY: (Wait, &[u8]) = (Wait::Text("press any key"), KEY_X);
+const PICKER_DRAWN: Wait = Wait::Text("RECENT CHATS");
+const STATUS_DRAWN: Wait = Wait::Text("Platform");
+const SETTINGS_DRAWN: Wait = Wait::Text("  built-in");
 
 #[test]
 fn intro_is_drawn() {
-    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     assert!(text.contains("press any key"));
 }
 
 #[test]
 fn greeting_uses_the_configured_name() {
-    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     assert!(text.contains("Tester"));
 }
 
 #[test]
 fn chat_list_is_shown() {
-    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     assert!(text.contains("RECENT CHATS"));
 }
 
 #[test]
 fn details_pane_is_rendered() {
-    let (text, _) = run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     assert!(text.contains('◢'));
 }
 
 #[test]
 fn enter_resumes_in_the_chat_folder() {
     let fixture = Fixture::new();
-    let (_, result) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (_, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     let expected = format!(
         "args=--resume {SESSION_ID} pwd={}",
         fixture.project().display()
@@ -302,7 +336,7 @@ fn enter_resumes_in_the_chat_folder() {
 #[test]
 fn shell_stays_in_the_chat_folder() {
     let fixture = Fixture::new();
-    let (text, _) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     assert!(text.contains(&format!("SHELL_PWD={}", fixture.project().display())));
 }
 
@@ -310,9 +344,9 @@ fn shell_stays_in_the_chat_folder() {
 fn click_skips_the_intro_and_a_typed_folder_starts_a_new_chat() {
     let (_, result) = run(
         &[
-            (3.0, b"\x1b[<0;10;10M\x1b[<0;10;10m"),
-            (2.0, b"/tmp"),
-            (0.6, ENTER),
+            (Wait::Text("press any key"), b"\x1b[<0;10;10M\x1b[<0;10;10m"),
+            (PICKER_DRAWN, b"/tmp"),
+            (Wait::Secs(0.6), ENTER),
         ],
         &[],
     );
@@ -322,7 +356,7 @@ fn click_skips_the_intro_and_a_typed_folder_starts_a_new_chat() {
 #[test]
 fn esc_leaves_without_starting_claude() {
     let fixture = Fixture::new();
-    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, ESC)], &[]);
+    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
     assert!(result.is_none());
     assert!(text.contains(&format!("SHELL_PWD={}", fixture.root.display())));
 }
@@ -330,7 +364,7 @@ fn esc_leaves_without_starting_claude() {
 #[test]
 fn plain_terminal_gets_16_colors_and_ascii() {
     let (text, result) = run(
-        &[(3.0, KEY_X), (2.0, ENTER)],
+        &[INTRO_KEY, (PICKER_DRAWN, ENTER)],
         &[
             ("TERM", "linux"),
             ("LANG", "C"),
@@ -347,7 +381,10 @@ fn plain_terminal_gets_16_colors_and_ascii() {
 
 #[test]
 fn ctrl_a_turns_animations_off() {
-    let (text, result) = run(&[(3.0, KEY_X), (2.0, CTRL_A), (1.5, ENTER)], &[]);
+    let (text, result) = run(
+        &[INTRO_KEY, (PICKER_DRAWN, CTRL_A), (Wait::Secs(1.5), ENTER)],
+        &[],
+    );
     assert!(text.contains("animations off"));
     assert!(result.is_some());
 }
@@ -355,8 +392,11 @@ fn ctrl_a_turns_animations_off() {
 #[test]
 fn animations_off_skips_the_intro_and_outro() {
     let fixture = Fixture::new();
-    fixture.run(&[(3.0, KEY_X), (2.0, CTRL_A), (1.5, ENTER)], &[]);
-    let (text, result) = fixture.run(&[(2.0, ENTER)], &[]);
+    fixture.run(
+        &[INTRO_KEY, (PICKER_DRAWN, CTRL_A), (Wait::Secs(1.5), ENTER)],
+        &[],
+    );
+    let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER)], &[]);
     assert!(!text.contains("press any key"));
     assert!(!text.contains("resuming"));
     assert!(result.is_some());
@@ -367,11 +407,11 @@ fn ctrl_o_toggles_animations_and_it_persists() {
     let fixture = Fixture::new();
     let (text, _) = fixture.run(
         &[
-            (3.0, KEY_X),
-            (1.0, CTRL_O),
-            (1.0, ENTER),
-            (1.0, ESC),
-            (1.0, ESC),
+            INTRO_KEY,
+            (PICKER_DRAWN, CTRL_O),
+            (Wait::Secs(1.0), ENTER),
+            (Wait::Secs(1.0), ESC),
+            (Wait::Secs(1.0), ESC),
         ],
         &[],
     );
@@ -379,7 +419,7 @@ fn ctrl_o_toggles_animations_and_it_persists() {
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     assert!(settings.contains("animations = false"), "{settings}");
-    let (text, result) = fixture.run(&[(2.0, ENTER)], &[]);
+    let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER)], &[]);
     assert!(!text.contains("press any key"));
     assert!(result.is_some());
 }
@@ -389,12 +429,12 @@ fn ctrl_o_in_status_opens_settings() {
     let fixture = Fixture::new();
     let (text, _) = fixture.run(
         &[
-            (3.0, KEY_X),
-            (1.0, b"\x1bOP"),
-            (1.0, CTRL_O),
-            (1.0, ENTER),
-            (1.0, ESC),
-            (1.0, ESC),
+            INTRO_KEY,
+            (PICKER_DRAWN, b"\x1bOP"),
+            (Wait::Secs(1.0), CTRL_O),
+            (Wait::Secs(1.0), ENTER),
+            (Wait::Secs(1.0), ESC),
+            (Wait::Secs(1.0), ESC),
         ],
         &[],
     );
@@ -409,11 +449,11 @@ fn ctrl_r_renames_and_the_title_survives_a_restart() {
     let fixture = Fixture::new();
     let (text, result) = fixture.run(
         &[
-            (3.0, KEY_X),
-            (1.0, CTRL_R),
-            (1.0, b"Zeta"),
-            (1.0, ENTER),
-            (1.0, ESC),
+            INTRO_KEY,
+            (PICKER_DRAWN, CTRL_R),
+            (Wait::Secs(1.0), b"Zeta"),
+            (Wait::Secs(1.0), ENTER),
+            (Wait::Secs(1.0), ESC),
         ],
         &[],
     );
@@ -431,14 +471,14 @@ fn ctrl_r_renames_and_the_title_survives_a_restart() {
         written.contains("\"agentName\":\"Demo ChatZeta\""),
         "{written}"
     );
-    let (text, _) = fixture.run(&[(3.0, KEY_X), (2.0, ESC)], &[]);
+    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
     assert!(strip_escapes(&text).contains("Demo ChatZeta"));
 }
 
 #[test]
 fn ctrl_c_leaves_like_esc() {
     let fixture = Fixture::new();
-    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, b"\x03")], &[]);
+    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, b"\x03")], &[]);
     assert!(result.is_none());
     assert!(text.contains(&format!("SHELL_PWD={}", fixture.root.display())));
     let last_hide = text.rfind("\x1b[?25l");
@@ -450,7 +490,11 @@ fn ctrl_c_leaves_like_esc() {
 #[test]
 fn prompt_scope_finds_old_prompt() {
     let (_, result) = run(
-        &[(3.0, KEY_X), (1.5, b" @prompt login bug"), (1.0, ENTER)],
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, b" @prompt login bug"),
+            (Wait::Secs(1.0), ENTER),
+        ],
         &[],
     );
     let resumed = result.unwrap_or_default();
@@ -459,14 +503,19 @@ fn prompt_scope_finds_old_prompt() {
 
 #[test]
 fn scope_line_is_visible() {
-    let (text, _) = run(&[(3.0, KEY_X), (2.0, ESC)], &[]);
+    let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
     assert!(text.contains("name search enabled"));
 }
 
 #[test]
 fn at_sign_autocomplete_adds_prompt_scope() {
     let (text, _) = run(
-        &[(3.0, KEY_X), (1.0, b" @pr"), (1.0, b"\t"), (1.0, ESC)],
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, b" @pr"),
+            (Wait::Secs(1.0), b"\t"),
+            (Wait::Secs(1.0), ESC),
+        ],
         &[],
     );
     assert!(strip_escapes(&text).contains("prompt search enabled"));
@@ -476,7 +525,12 @@ fn at_sign_autocomplete_adds_prompt_scope() {
 fn ctrl_n_enter_starts_new_chat_in_highlighted_folder() {
     let fixture = Fixture::new();
     let (_, result) = fixture.run(
-        &[(3.0, KEY_X), (2.0, b"\x1b[B"), (0.5, b"\x0e"), (0.5, ENTER)],
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, b"\x1b[B"),
+            (Wait::Secs(0.5), b"\x0e"),
+            (Wait::Secs(0.5), ENTER),
+        ],
         &[],
     );
     let expected = format!("args= pwd={}", fixture.older_project().display());
@@ -490,10 +544,10 @@ fn enter_on_missing_folder_then_enter_creates_it() {
     let typed = target.to_string_lossy().into_owned();
     let (text, result) = fixture.run(
         &[
-            (3.0, KEY_X),
-            (1.0, typed.as_bytes()),
-            (0.6, ENTER),
-            (0.6, ENTER),
+            INTRO_KEY,
+            (PICKER_DRAWN, typed.as_bytes()),
+            (Wait::Secs(0.6), ENTER),
+            (Wait::Secs(0.6), ENTER),
         ],
         &[],
     );
@@ -509,11 +563,11 @@ fn esc_on_the_create_offer_creates_nothing() {
     let typed = target.to_string_lossy().into_owned();
     let (_, result) = fixture.run(
         &[
-            (3.0, KEY_X),
-            (1.0, typed.as_bytes()),
-            (0.6, ENTER),
-            (0.6, ESC),
-            (0.6, ESC),
+            INTRO_KEY,
+            (PICKER_DRAWN, typed.as_bytes()),
+            (Wait::Secs(0.6), ENTER),
+            (Wait::Secs(0.6), ESC),
+            (Wait::Secs(0.6), ESC),
         ],
         &[],
     );
@@ -526,12 +580,12 @@ fn at_folder_tab_walks_into_a_folder() {
     let fixture = Fixture::new();
     let (text, result) = fixture.run(
         &[
-            (3.0, KEY_X),
-            (1.0, b"@fo"),
-            (0.5, b"\t"),
-            (0.5, b"\t"),
-            (0.5, b"\x1b[B"),
-            (0.5, ENTER),
+            INTRO_KEY,
+            (PICKER_DRAWN, b"@fo"),
+            (Wait::Secs(0.5), b"\t"),
+            (Wait::Secs(0.5), b"\t"),
+            (Wait::Secs(0.5), b"\x1b[B"),
+            (Wait::Secs(0.5), ENTER),
         ],
         &[],
     );
@@ -543,7 +597,12 @@ fn at_folder_tab_walks_into_a_folder() {
 #[test]
 fn status_menu_opens_and_closes() {
     let (text, _) = run(
-        &[(3.0, KEY_X), (1.0, b"\x1bOP"), (1.0, ESC), (1.0, ESC)],
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, b"\x1bOP"),
+            (STATUS_DRAWN, ESC),
+            (Wait::Secs(1.0), ESC),
+        ],
         &[],
     );
     let opened = text.rfind("Platform");
@@ -556,7 +615,7 @@ fn custom_skin_loads() {
     let fixture = Fixture::new();
     fixture.write_skin("test", "[text]\nbrand = \"TestBrand\"\n");
     let (text, _) = fixture.run(
-        &[(3.0, KEY_X), (2.0, ESC)],
+        &[INTRO_KEY, (PICKER_DRAWN, ESC)],
         &[("CLAUDE_LAUNCHER_SKIN", "test")],
     );
     assert!(strip_escapes(&text).contains("TestBrand"));
@@ -616,7 +675,7 @@ fn hook_subcommand_prints_terminal_sequence() {
 fn sh_wrapper_passes_settings_and_env_when_hooks_file_exists() {
     let fixture = Fixture::new();
     fs::remove_file(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
-    let (text, result) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     let hooks = fixture.home().join(".claude/launcher/tab-hooks.json");
     assert!(hooks.is_file());
     let expected = format!(
@@ -636,7 +695,7 @@ fn turning_tab_status_off_removes_the_hooks_file_and_the_flags() {
     let fixture = Fixture::new();
     let hooks = fixture.home().join(".claude/launcher/tab-hooks.json");
     fs::write(&hooks, "{}").unwrap();
-    let (_, result) = fixture.run(&[(3.0, KEY_X), (2.0, ENTER)], &[]);
+    let (_, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
     assert!(!hooks.exists());
     assert!(result.unwrap().starts_with("args=--resume "));
 }
