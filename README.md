@@ -130,7 +130,7 @@ The launcher writes `~/.claude/launcher/tab-hooks.json` on every run and the wra
 | `CLAUDE_LAUNCHER_NAME` | your login name | The name in the greeting |
 | `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`. Set it when the detection guesses wrong |
 | `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
-| `CLAUDE_LAUNCHER_SKIN` | the skin saved in the settings panel (Ctrl+O) | Use this skin for one run |
+| `CLAUDE_LAUNCHER_SKIN` | the skin saved in the settings panel (Ctrl+O) | Use this skin for one run, and on every launch while it is set (it wins over the settings panel choice) |
 
 Settings are saved in `~/.claude/launcher/settings.toml`, your skins live in `~/.claude/launcher/skins/` and converted pictures are cached in `~/.claude/launcher/cache/`. An old `~/.claude/launcher-animations-off` file is migrated into the settings on the first run.
 
