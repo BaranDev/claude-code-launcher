@@ -4,6 +4,8 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent};
 
+use crate::text::has_tab_or_line_break;
+
 use super::paths::{FolderTarget, find_folder_target};
 use super::{Action, Outcome, Picker, is_control_shortcut};
 
@@ -27,6 +29,10 @@ impl Picker {
             self.show_error(format!("no chat or folder matches \"{typed}\""));
             return Action::Redraw;
         };
+        let unsafe_name = path.to_string_lossy().into_owned();
+        if has_tab_or_line_break(&unsafe_name) {
+            return self.reject_unsafe_dir(&unsafe_name);
+        }
         self.last_click = None;
         self.show_error(format!("create {} and start a chat there?", path.display()));
         self.create_target = Some(path);

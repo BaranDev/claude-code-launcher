@@ -89,7 +89,6 @@ fn typed_existing_and_created_dirs_with_a_tab_are_refused() {
     let missing = root.path().join("new\nline");
     let mut picker = open_picker(&[]);
     super::tests::type_text(&mut picker, &missing.to_string_lossy(), &[], &layout);
-    picker.handle(key(KeyCode::Enter), &[], &layout, root.path());
     let action = picker.handle(key(KeyCode::Enter), &[], &layout, root.path());
     assert_eq!(action, Action::Redraw);
     assert!(
@@ -99,4 +98,6 @@ fn typed_existing_and_created_dirs_with_a_tab_are_refused() {
             .unwrap()
             .contains("tab or line break")
     );
+    assert!(!picker.is_confirming_create());
+    assert!(!missing.exists());
 }
