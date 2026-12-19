@@ -5,6 +5,7 @@ use std::process::Command;
 use crate::app;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::find_hooks_file;
+use crate::settings::TabStatus;
 use crate::term::session::write_to_console;
 
 pub fn find_on_path(
@@ -56,9 +57,14 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
         Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
         Outcome::Quit => return LaunchEnd::Quit,
     };
-    let hooks_file = app::find_launcher_dir()
-        .map(|launcher_dir| find_hooks_file(&launcher_dir))
+    let launcher_dir = app::find_launcher_dir();
+    let hooks_file = launcher_dir
+        .as_deref()
+        .map(find_hooks_file)
         .filter(|hooks| hooks.is_file());
+    let is_tab_status_global = launcher_dir
+        .as_deref()
+        .is_some_and(|dir| app::read_tab_status(dir) == TabStatus::Everywhere);
     let search_path = std::env::var_os("PATH").unwrap_or_default();
     let Some(claude) = find_claude(&search_path, cfg!(windows), &|path| path.is_file()) else {
         eprintln!(
@@ -77,7 +83,7 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
         command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
     }
     let status = command.status();
-    if hooks_file.is_some() {
+    if hooks_file.is_some() || is_tab_status_global {
         write_to_console(b"\x1b]9;4;0;0\x07\x1b]2;\x07");
     }
     match status {

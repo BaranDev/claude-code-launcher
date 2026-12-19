@@ -13,9 +13,10 @@ use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
 use crate::features::tab_status::hook::{TabState, build_sequence};
 use crate::features::tab_status::name::{find_chat_name, shorten_name};
-use crate::features::tab_status::refresh_hooks_file;
+use crate::features::tab_status::{choose_hook_exe, refresh_tab_hooks};
 use crate::scene::ImageSet;
-use crate::settings::{Settings, describe_save_failure};
+use crate::settings::{Settings, TabStatus, describe_save_failure};
+use crate::setup::ccl::{find_install_dir, find_installed_exe};
 use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::detect_caps;
 use crate::term::session::{Session, write_to_console};
@@ -223,17 +224,32 @@ pub fn read_active_skin_name(launcher_dir: &Path) -> String {
 }
 
 fn announce_tab_start(
-    launcher_dir: &Path,
-    is_enabled: bool,
+    settings: &mut Settings,
+    folders: (&Path, &Path),
+    hook_exe: Option<&Path>,
     tab_name: Option<String>,
     write: impl FnOnce(&[u8]),
 ) -> Option<String> {
-    let warning = refresh_hooks_file(launcher_dir, is_enabled);
-    let is_active = is_enabled && warning.is_none();
+    let (launcher_dir, claude_dir) = folders;
+    let warning = refresh_tab_hooks(settings, launcher_dir, claude_dir, hook_exe);
+    let is_active = settings.tab_status != TabStatus::Off && warning.is_none();
     if let Some(name) = tab_name.filter(|_| is_active) {
         write(build_sequence(&TabState::Quiet, &name).as_bytes());
     }
     warning
+}
+
+fn find_hook_exe() -> Option<PathBuf> {
+    let home = find_home_dir()?;
+    let local_app_data = read_env("LOCALAPPDATA").map(PathBuf::from);
+    let install_dir = find_install_dir(cfg!(windows), &home, local_app_data.as_deref());
+    let installed = find_installed_exe(&install_dir, cfg!(windows));
+    choose_hook_exe(installed, &std::env::current_exe().ok()?)
+}
+
+pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    Settings::load(launcher_dir, claude_dir).tab_status
 }
 
 pub fn run(should_play_intro: bool) -> Outcome {
@@ -252,8 +268,9 @@ pub fn run(should_play_intro: bool) -> Outcome {
         }
     };
     let hooks_warning = announce_tab_start(
-        &folders.launcher,
-        settings.tab_status,
+        &mut settings,
+        (&folders.launcher, &folders.claude),
+        find_hook_exe().as_deref(),
         tab_name,
         write_to_console,
     );
@@ -348,30 +365,69 @@ mod tests {
         assert_eq!(launcher_name, Some("first prompt".to_string()));
     }
 
+    fn announce(
+        launcher: &Path,
+        claude: &Path,
+        tab_status: TabStatus,
+        written: &mut Vec<u8>,
+    ) -> Option<String> {
+        let mut settings = Settings {
+            tab_status,
+            ..Settings::default()
+        };
+        let exe = Path::new("/opt/claude-launcher");
+        announce_tab_start(
+            &mut settings,
+            (launcher, claude),
+            Some(exe),
+            Some("demo".into()),
+            |bytes| *written = bytes.to_vec(),
+        )
+    }
+
     #[test]
-    fn tab_start_is_written_only_when_the_hooks_file_is_in_place() {
-        let mut written = Vec::new();
+    fn tab_start_is_written_only_when_the_hooks_are_in_place() {
         let launcher = tempfile::tempdir().unwrap();
-        let warning = announce_tab_start(launcher.path(), true, Some("demo".into()), |bytes| {
-            written = bytes.to_vec()
-        });
+        let claude = tempfile::tempdir().unwrap();
+        let mut written = Vec::new();
+        let warning = announce(
+            launcher.path(),
+            claude.path(),
+            TabStatus::Launcher,
+            &mut written,
+        );
         assert_eq!(warning, None);
         assert_eq!(written, b"\x1b]9;4;0;0\x07\x1b]2;demo\x07");
 
-        let mut failed_write = Vec::new();
+        let mut everywhere_write = Vec::new();
+        announce(
+            launcher.path(),
+            claude.path(),
+            TabStatus::Everywhere,
+            &mut everywhere_write,
+        );
+        assert_eq!(everywhere_write, written);
+
         let root = tempfile::tempdir().unwrap();
         let blocked = root.path().join("file");
         std::fs::write(&blocked, "").unwrap();
-        let warning = announce_tab_start(&blocked, true, Some("demo".into()), |bytes| {
-            failed_write = bytes.to_vec()
-        });
+        let mut failed_write = Vec::new();
+        let warning = announce(
+            &blocked,
+            claude.path(),
+            TabStatus::Launcher,
+            &mut failed_write,
+        );
         assert!(warning.is_some());
         assert!(failed_write.is_empty());
 
         let mut disabled_write = Vec::new();
-        announce_tab_start(launcher.path(), false, Some("demo".into()), |bytes| {
-            disabled_write = bytes.to_vec()
-        });
+        announce(
+            launcher.path(),
+            claude.path(),
+            TabStatus::Off,
+            &mut disabled_write,
+        );
         assert!(disabled_write.is_empty());
     }
 

@@ -107,9 +107,17 @@ impl Fixture {
     }
 
     fn write_tab_status_off(&self) {
+        self.write_tab_status("false");
+    }
+
+    fn write_tab_status(&self, value: &str) {
         let launcher = self.home().join(".claude/launcher");
         fs::create_dir_all(&launcher).unwrap();
-        fs::write(launcher.join("settings.toml"), "tab_status = false\n").unwrap();
+        fs::write(
+            launcher.join("settings.toml"),
+            format!("tab_status = {value}\n"),
+        )
+        .unwrap();
     }
 
     fn env_result_path(&self) -> PathBuf {
@@ -725,6 +733,32 @@ fn launcher_passes_settings_and_env_when_hooks_file_exists() {
     let env_result = fs::read_to_string(fixture.env_result_path()).unwrap();
     assert_eq!(env_result.trim(), "title_off=1");
     assert!(text.contains("\x1b]9;4;0;0\x07\x1b]2;Demo Chat\x07"));
+    assert!(text.contains("\x1b]9;4;0;0\x07\x1b]2;\x07"));
+}
+
+#[test]
+fn everywhere_mode_starts_claude_without_settings_flag() {
+    let fixture = Fixture::new();
+    fixture.write_tab_status("\"everywhere\"");
+    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
+    assert_eq!(
+        result,
+        Some(format!(
+            "args=--resume {SESSION_ID} pwd={}",
+            fixture.project().display()
+        ))
+    );
+    let env_result = fs::read_to_string(fixture.env_result_path()).unwrap();
+    assert_eq!(env_result.trim(), "title_off=");
+    let claude = fixture.home().join(".claude");
+    assert!(!claude.join("launcher/tab-hooks.json").exists());
+    let global = fs::read_to_string(claude.join("settings.json")).unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&global).unwrap();
+    let command = parsed["hooks"]["SessionEnd"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
+    assert!(command.ends_with("claude-launcher\" hook"), "{command}");
+    assert_eq!(parsed["env"]["CLAUDE_CODE_DISABLE_TERMINAL_TITLE"], "1");
     assert!(text.contains("\x1b]9;4;0;0\x07\x1b]2;\x07"));
 }
 
