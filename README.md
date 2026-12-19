@@ -12,33 +12,72 @@ A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/cla
 - Your 50 most recent Claude Code chats, searchable by name or by the prompts you typed, with title, age and folder.
 - A details pane for each chat: folder, git branch, model, prompt count, transcript size and the last prompts you typed.
 - Enter or double-click resumes the chat in its own folder. Type a folder path instead to start a new chat there.
+- When Claude exits, the chat list comes back, so the next chat is one pick away. Esc leaves to the shell, which is still in the folder it started in. Ctrl+Q closes the tab when the launcher is the tab's start command.
+- A first-run welcome screen (also in Ctrl+O) that offers the `ccl` command, the Windows Terminal profile and tab status.
 - Skins: change colors, the logo and the whole scene with a small `skin.toml` and PNG pictures.
 - A status menu (F1) that shows what your terminal supports, and a settings panel (Ctrl+O) with on/off switches and the skin list.
-- A waiting mark on the terminal tab: a red ring on the tab icon and a `!` in the title while Claude waits for you (see Tab status).
+- A waiting mark on the terminal tab: a red ring on the tab icon and a `!` in the title while Claude waits for you, for launcher chats, for every Claude chat, or off (see Tab status).
 - Runs on Windows (Windows Terminal), Linux and macOS.
 - Reads your local `~/.claude` history only. Nothing leaves your machine.
 
-Written in Rust: one small binary (under 2 MB) with no runtime to install. It starts in a few milliseconds and idles under 10 MB of memory.
+Written in Rust: one small binary (under 2.5 MB) with no runtime to install. It starts in a few milliseconds and idles under 10 MB of memory.
 
 ## Requirements
 
 - Claude Code, with `claude` on your PATH
-- Nothing else to run it. Building from source needs [Rust](https://rustup.rs).
+- Nothing else to run it. `npx` and `npm i -g` need Node.js, the one-liners do not, and building from source needs [Rust](https://rustup.rs).
 - Best in a truecolor, Unicode terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get a fallback: colors drop to 256 or 16, and without a UTF-8 locale every glyph is plain ASCII.
 
 ## Install
 
-The installers download the latest release binary into `bin/` and set up your shell. If the download fails, or you pass `-FromSource` / `--from-source`, they build it with `cargo build --release` instead.
+Try it without installing anything:
 
-### Windows
-
-```powershell
-git clone https://github.com/BaranDev/claude-code-launcher
-cd claude-code-launcher
-.\install.ps1 -Name "YourName"
+```bash
+npx @barandev/claude-launcher
 ```
 
-Add `-FromSource` to build it yourself. The installer adds a **Claude** profile and color scheme to Windows Terminal (as a settings fragment, so your `settings.json` is not touched). Restart Windows Terminal and pick **Claude** from the tab dropdown.
+Keep it:
+
+```bash
+npm i -g @barandev/claude-launcher
+ccl
+```
+
+That gives you two commands, `claude-launcher` and the short `ccl`. The first run shows a welcome screen. It offers the `ccl` command, a **Claude** profile for Windows Terminal (as a settings fragment, so your `settings.json` is not touched) and tab status. Every choice can be changed later with Ctrl+O.
+
+Without Node.js, use a one-liner. It downloads the release binary, checks its SHA256 sum and installs it, with no clone and no Rust:
+
+```powershell
+irm https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/install.ps1 | iex
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/install.sh | sh
+```
+
+On Windows it installs to `%LOCALAPPDATA%\Programs\claude-launcher` and adds that folder to your user PATH, keeping the rest of your PATH as it is. On Linux and macOS it installs to `~/.local/bin` and warns when that folder is not on your PATH. Open a new terminal afterwards. It also removes the old `source ".../claude-launcher.sh"` line from `~/.bashrc` or `~/.zshrc` if an earlier version added one.
+
+From source, with [Rust](https://rustup.rs) (this installs `claude-launcher` only, without `ccl`):
+
+```bash
+cargo install --git https://github.com/BaranDev/claude-code-launcher
+```
+
+Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macOS x64.
+
+### The ccl command
+
+After `npm i -g` or a one-liner, `ccl` launches the launcher too, the same as `claude-launcher`. `npx ccl` does not work: an unrelated package owns that name on npm, so the try-it command is the full `npx @barandev/claude-launcher`. On the rare machine that has Clozure Common Lisp, its own `ccl` command can clash with this one; use `claude-launcher` there.
+
+### After Claude exits
+
+When Claude exits, the chat list comes back. Esc leaves to the shell, which is still in the folder it started in. Ctrl+Q leaves with exit code 10, so a tab whose start command is the launcher can close itself. The Windows Terminal profile from the welcome screen already does this. To do the same in a Unix terminal profile, set its command to:
+
+```bash
+bash -ic 'claude-launcher; [ $? -eq 10 ] || exec bash'
+```
+
+### Windows Terminal theme
 
 For the matching tab bar, add this theme to your Windows Terminal `settings.json` and set `"theme": "Claude"`:
 
@@ -50,18 +89,6 @@ For the matching tab bar, add this theme to your Windows Terminal `settings.json
   "tab": { "background": "terminalBackground", "unfocusedBackground": "#1A1528FF", "showCloseButton": "hover" }
 }
 ```
-
-### Linux and macOS
-
-```bash
-git clone https://github.com/BaranDev/claude-code-launcher
-cd claude-code-launcher
-./install.sh
-```
-
-Add `--from-source` to build it yourself. The installer adds one `source` line to your `~/.bashrc` or `~/.zshrc`. Open a new terminal and run `claude-launcher`. To use it as your terminal's start command, set the profile command to `bash -ic 'claude-launcher; exec bash'`.
-
-Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macOS x64.
 
 ## Controls
 
@@ -81,7 +108,8 @@ Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macO
 | F1 | Open the status menu: what your terminal supports, the version and the file paths. Read-only. Esc closes it |
 | Ctrl+O | Open the settings panel. Up/Down move, Enter, Space, Left or Right flip a switch (saved at once), Enter on a skin makes it active. Esc or Ctrl+O closes it |
 | Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher/settings.toml` |
-| Esc or Ctrl+C | Back to the shell |
+| Esc or Ctrl+C | Leave to the shell |
+| Ctrl+Q | Leave with exit code 10, so a tab whose start command is the launcher closes. In a normal shell it leaves like Esc |
 
 ### Search
 
@@ -112,7 +140,13 @@ Then pick it in the settings panel (Ctrl+O). See [SKINS.md](SKINS.md) for a walk
 
 ### Tab status
 
-For chats started from the launcher, the tab shows what Claude is doing:
+The tab shows what Claude is doing. The welcome screen and the Tab status row in the settings panel (Ctrl+O) pick which chats get it:
+
+| Setting | Chats with the status |
+| --- | --- |
+| launcher chats (default) | Only chats started from the launcher |
+| every Claude chat | Every Claude chat, also ones you start by hand |
+| off | None |
 
 | State | Ring | Title |
 | --- | --- | --- |
@@ -122,7 +156,7 @@ For chats started from the launcher, the tab shows what Claude is doing:
 | asking a question | red | `! question · <chat name>` |
 | turn failed | red | `! error · <chat name>` |
 
-The launcher writes `~/.claude/launcher/tab-hooks.json` on every run and the wrapper starts `claude --settings` with it, so your own `settings.json` is never touched and your own hooks keep working. The wrapper also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for that one `claude` process, so Claude Code does not overwrite the title, and it clears the ring and the title when `claude` exits. The chat name is the title from Ctrl+R or `/rename`, else the start of your first prompt, else the folder name. It is on by default; turn it off with the Tab status switch in the settings panel (Ctrl+O), which removes the file. The hook is the launcher binary itself (`claude-launcher hook`), a few milliseconds per call, and it never fails a Claude session. The launcher skips the file, and F1 says why, when its own path contains a quote, backtick, dollar sign or backslash.
+For launcher chats, the launcher writes `~/.claude/launcher/tab-hooks.json` on every run and starts `claude --settings` with it, so your own `settings.json` is not touched and your own hooks keep working. It also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for that one `claude` process, so Claude Code does not overwrite the title, and it clears the ring and the title when `claude` exits. For every Claude chat, the same hooks are merged into `~/.claude/settings.json`, after a one-time backup; switching to another value removes them again. The chat name is the title from Ctrl+R or `/rename`, else the start of your first prompt, else the folder name. The hook is the launcher binary itself (`claude-launcher hook`), a few milliseconds per call, and it never fails a Claude session. The launcher skips the file, and F1 says why, when its own path contains a quote, backtick, dollar sign or backslash.
 
 ## Configuration
 
@@ -137,7 +171,7 @@ Settings are saved in `~/.claude/launcher/settings.toml`, your skins live in `~/
 
 ## How it works
 
-The `claude-launcher` binary draws the intro, reads `~/.claude/history.jsonl` and the chat transcripts, and runs the picker. It prints your pick on stdout, and a small wrapper (`claude-launcher.ps1` on Windows, the `claude-launcher` shell function on Linux and macOS) changes into the folder and starts `claude`, so you stay in that folder after Claude Code exits.
+The `claude-launcher` binary draws the intro, reads `~/.claude/history.jsonl` and the chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder and shows the chat list again when Claude exits. There are no shell wrappers. After you leave with Esc, your shell is still in the folder it started in, not the project folder.
 
 ## Building from source
 

@@ -69,3 +69,37 @@ jobs:
           node-version: 20
       - name: Test the shim and the staging script
         run: node --test npm/test/*.test.mjs
+
+  install-fixture:
+    name: Install script fixture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+      - name: Build the fixture release
+        run: |
+          cargo build --release --locked
+          mkdir fixture
+          cp target/release/claude-launcher fixture/claude-launcher-x86_64-unknown-linux-musl
+          (cd fixture && sha256sum claude-launcher-x86_64-unknown-linux-musl > SHA256SUMS)
+      - name: Install from the fixture
+        run: |
+          export HOME=$(mktemp -d)
+          printf 'export A=1\nsource "/old/clone/claude-launcher.sh"\nexport B=2\n' > "$HOME/.bashrc"
+          CLAUDE_LAUNCHER_BASE_URL="file://$PWD/fixture" sh install.sh
+          "$HOME/.local/bin/claude-launcher" --version | grep -q '^claude-launcher '
+          "$HOME/.local/bin/ccl" --version | grep -q '^claude-launcher '
+          ! grep -q 'claude-launcher.sh' "$HOME/.bashrc"
+          grep -q 'export B=2' "$HOME/.bashrc"
+      - name: Reject a tampered checksum list
+        run: |
+          export HOME=$(mktemp -d)
+          mkdir tampered
+          cp fixture/* tampered/
+          printf '%064d  claude-launcher-x86_64-unknown-linux-musl\n' 0 > tampered/SHA256SUMS
+          if CLAUDE_LAUNCHER_BASE_URL="file://$PWD/tampered" sh install.sh; then exit 1; fi
+          test ! -e "$HOME/.local/bin/claude-launcher"

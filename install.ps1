@@ -1,12 +1,19 @@
-param([string]$Name, [switch]$FromSource)
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
-$target = "x86_64-pc-windows-msvc"
-$baseUrl = "https://github.com/BaranDev/claude-code-launcher/releases/latest/download"
-$binDir = Join-Path $root "bin"
-$binary = Join-Path $binDir "claude-launcher.exe"
 
-function Test-DownloadedBinary($work) {
+function Get-ReleaseSettings {
+    $base = $env:CLAUDE_LAUNCHER_BASE_URL
+    if (-not $base) { $base = "https://github.com/BaranDev/claude-code-launcher/releases/latest/download" }
+    $subkey = $env:CLAUDE_LAUNCHER_PATH_SUBKEY
+    if (-not $subkey) { $subkey = "Environment" }
+    return @{
+        Target = "x86_64-pc-windows-msvc"
+        BaseUrl = $base.TrimEnd("/")
+        PathSubkey = $subkey
+        InstallDir = Join-Path $env:LOCALAPPDATA "Programs\claude-launcher"
+    }
+}
+
+function Test-DownloadedBinary($work, $target) {
     $file = Join-Path $work "claude-launcher.exe"
     $sums = Get-Content -LiteralPath (Join-Path $work "SHA256SUMS")
     $line = $sums | Where-Object { ($_ -split "\s+\*?")[1] -eq "claude-launcher-$target.exe" } | Select-Object -First 1
@@ -18,79 +25,72 @@ function Test-DownloadedBinary($work) {
     return $null
 }
 
-function Install-FromRelease {
-    $work = Join-Path $binDir (".download." + [guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Force -Path $work | Out-Null
+function Get-VerifiedDownload($settings, $work) {
     $previous = $ProgressPreference
     $ProgressPreference = "SilentlyContinue"
     try {
-        Invoke-WebRequest -Uri "$baseUrl/claude-launcher-$target.exe" -OutFile (Join-Path $work "claude-launcher.exe") -UseBasicParsing
-        Invoke-WebRequest -Uri "$baseUrl/SHA256SUMS" -OutFile (Join-Path $work "SHA256SUMS") -UseBasicParsing
-        $problem = Test-DownloadedBinary $work
-        if ($problem) { Write-Warning "$problem, building from source"; return $false }
-        Move-Item -LiteralPath (Join-Path $work "claude-launcher.exe") -Destination $binary -Force
-        return $true
+        Invoke-WebRequest -Uri "$($settings.BaseUrl)/claude-launcher-$($settings.Target).exe" -OutFile (Join-Path $work "claude-launcher.exe") -UseBasicParsing
+        Invoke-WebRequest -Uri "$($settings.BaseUrl)/SHA256SUMS" -OutFile (Join-Path $work "SHA256SUMS") -UseBasicParsing
     } catch {
-        Write-Warning "download failed ($($_.Exception.Message)), building from source"
-        return $false
+        throw "install failed: download failed ($($_.Exception.Message))"
     } finally {
         $ProgressPreference = $previous
+    }
+    $problem = Test-DownloadedBinary $work $settings.Target
+    if ($problem) { throw "install failed: $problem" }
+}
+
+function Copy-IntoInstallDir($settings, $work) {
+    New-Item -ItemType Directory -Force -Path $settings.InstallDir | Out-Null
+    $launcher = Join-Path $settings.InstallDir "claude-launcher.exe"
+    Move-Item -LiteralPath (Join-Path $work "claude-launcher.exe") -Destination $launcher -Force
+    Copy-Item -LiteralPath $launcher -Destination (Join-Path $settings.InstallDir "ccl.exe") -Force
+}
+
+function Test-PathHasEntry($pathValue, $entry) {
+    $wanted = $entry.TrimEnd("\")
+    foreach ($part in ($pathValue -split ";")) {
+        if ($part.TrimEnd("\") -ieq $wanted) { return $true }
+    }
+    return $false
+}
+
+function Send-EnvironmentChange {
+    Add-Type -Namespace ClaudeLauncher -Name Native -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+'@
+    $result = [UIntPtr]::Zero
+    [void][ClaudeLauncher.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, "Environment", 2, 5000, [ref]$result)
+}
+
+function Add-ToUserPath($settings) {
+    $key = Get-Item -LiteralPath "HKCU:\$($settings.PathSubkey)"
+    $current = [string]$key.GetValue("Path", "", "DoNotExpandEnvironmentNames")
+    if (-not (Test-PathHasEntry $current $settings.InstallDir)) {
+        $kind = "ExpandString"
+        if ($key.GetValueNames() -contains "Path") { $kind = $key.GetValueKind("Path").ToString() }
+        $joined = $settings.InstallDir
+        if ($current) { $joined = $current.TrimEnd(";") + ";" + $settings.InstallDir }
+        Set-ItemProperty -LiteralPath "HKCU:\$($settings.PathSubkey)" -Name "Path" -Value $joined -Type $kind
+        if ($settings.PathSubkey -eq "Environment") { Send-EnvironmentChange }
+    }
+    if (-not (Test-PathHasEntry $env:Path $settings.InstallDir)) { $env:Path = $env:Path.TrimEnd(";") + ";" + $settings.InstallDir }
+}
+
+function Install-Launcher {
+    $settings = Get-ReleaseSettings
+    $work = Join-Path $env:TEMP ("claude-launcher." + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    try {
+        Get-VerifiedDownload $settings $work
+        Copy-IntoInstallDir $settings $work
+    } finally {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
+    Add-ToUserPath $settings
+    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Write-Warning "claude not found on PATH" }
+    Write-Host "Installed. Run: ccl"
 }
 
-function Install-FromSource {
-    if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
-        throw "cargo was not found. Install Rust from https://rustup.rs and run this script again, or download a release binary into $binDir."
-    }
-    Push-Location $root
-    try {
-        cargo build --release
-        if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
-    } finally {
-        Pop-Location
-    }
-    $staged = "$binary.new"
-    Copy-Item -LiteralPath (Join-Path $root "target\release\claude-launcher.exe") -Destination $staged -Force
-    Move-Item -LiteralPath $staged -Destination $binary -Force
-}
-
-New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-if ($FromSource -or -not (Install-FromRelease)) { Install-FromSource }
-if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Write-Warning "claude not found on PATH" }
-if ($Name) { [Environment]::SetEnvironmentVariable("CLAUDE_LAUNCHER_NAME", $Name, "User") }
-
-$shell = Get-Command pwsh -ErrorAction SilentlyContinue
-if (-not $shell) { $shell = Get-Command powershell }
-$fragment = @{
-    profiles = @(@{
-        guid = "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}"
-        name = "Claude"
-        commandline = "`"$($shell.Source)`" -NoLogo -NoExit -ExecutionPolicy Bypass -File `"$root\claude-launcher.ps1`""
-        icon = "$root\assets\icon.png"
-        tabColor = "#FF2A6D"
-        tabTitle = "CLAUDE"
-        colorScheme = "Claude"
-        font = @{ face = "Cascadia Code"; size = 11 }
-        cursorShape = "filledBox"
-        padding = "10"
-        opacity = 90
-        useAcrylic = $true
-        backgroundImage = "$root\assets\bg.png"
-        backgroundImageOpacity = 0.18
-        backgroundImageStretchMode = "uniformToFill"
-        backgroundImageAlignment = "bottom"
-    })
-    schemes = @(@{
-        name = "Claude"
-        background = "#1A1528"; foreground = "#E8E3F5"; cursorColor = "#FF2A6D"; selectionBackground = "#495495"
-        black = "#262335"; red = "#FE4450"; green = "#72F1B8"; yellow = "#FEDE5D"
-        blue = "#2EE2FA"; purple = "#B967FF"; cyan = "#36F9F6"; white = "#E8E3F5"
-        brightBlack = "#848BBD"; brightRed = "#FF2A6D"; brightGreen = "#A6FFD6"; brightYellow = "#FFF59D"
-        brightBlue = "#8D98FC"; brightPurple = "#D06FF3"; brightCyan = "#9EFFFD"; brightWhite = "#FFFFFF"
-    })
-}
-$dir = Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\Fragments\claude-code-launcher"
-New-Item -ItemType Directory -Force -Path $dir | Out-Null
-[IO.File]::WriteAllText((Join-Path $dir "claude-code-launcher.json"), ($fragment | ConvertTo-Json -Depth 5))
-Write-Host "Done. Restart Windows Terminal and open the Claude profile from the tab dropdown."
+Install-Launcher
