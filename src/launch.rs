@@ -7,6 +7,16 @@ use crate::features::picker::Outcome;
 use crate::features::tab_status::find_hooks_file;
 use crate::term::session::write_to_console;
 
+pub fn find_on_path(
+    search_path: &OsStr,
+    names: &[&str],
+    is_file: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    std::env::split_paths(search_path)
+        .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
+        .find(|candidate| is_file(candidate))
+}
+
 pub fn find_claude(
     search_path: &OsStr,
     is_windows: bool,
@@ -16,9 +26,7 @@ pub fn find_claude(
         true => &["claude.exe", "claude.cmd"],
         false => &["claude"],
     };
-    std::env::split_paths(search_path)
-        .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
-        .find(|candidate| is_file(candidate))
+    find_on_path(search_path, names, is_file)
 }
 
 pub fn build_claude_args(resume_id: Option<&str>, hooks_file: Option<&Path>) -> Vec<OsString> {
