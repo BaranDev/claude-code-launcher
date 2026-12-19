@@ -1,4 +1,5 @@
 pub mod caps;
+pub mod codepage;
 pub mod input;
 pub mod paint;
 pub mod session;

@@ -60,6 +60,7 @@ dependencies = [
  "tempfile",
  "toml",
  "unicode-width",
+ "windows-sys",
 ]
 
 [[package]]
