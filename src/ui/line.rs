@@ -248,6 +248,14 @@ mod tests {
     }
 
     #[test]
+    fn format_chars_become_blanks_and_keep_the_marks_aligned() {
+        let painter = unicode();
+        let mut line = Line::new(&painter, 4);
+        line.push_marked(["<p>", "<m>"], "a\u{202e}bc", &[2], 4);
+        assert_eq!(line.finish(), format!("<p>a {RESET}<m>b{RESET}<p>c{RESET}"));
+    }
+
+    #[test]
     fn marked_text_clips_with_an_unmarked_ellipsis() {
         let painter = unicode();
         let mut line = Line::new(&painter, 9);

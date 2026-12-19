@@ -125,13 +125,17 @@ pub fn fold_case(s: &str) -> String {
     folded
 }
 
+fn is_unsafe_glyph(glyph: char) -> bool {
+    glyph.is_control() || is_format_char(glyph)
+}
+
 pub fn remove_control_chars(text: &str) -> Cow<'_, str> {
-    if !text.chars().any(char::is_control) {
+    if !text.chars().any(is_unsafe_glyph) {
         return Cow::Borrowed(text);
     }
     Cow::Owned(
         text.chars()
-            .map(|glyph| if glyph.is_control() { ' ' } else { glyph })
+            .map(|glyph| if is_unsafe_glyph(glyph) { ' ' } else { glyph })
             .collect(),
     )
 }
@@ -168,6 +172,15 @@ pub fn is_format_char(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remove_control_chars_blanks_controls_and_format_chars_one_for_one() {
+        let hostile = "a\u{202e}b\u{200b}c\u{1b}d\u{9b}e\u{feff}";
+        let cleaned = remove_control_chars(hostile);
+        assert_eq!(cleaned, "a b c d e ");
+        assert_eq!(cleaned.chars().count(), hostile.chars().count());
+        assert!(matches!(remove_control_chars("plain"), Cow::Borrowed(_)));
+    }
 
     #[test]
     fn clip_counts_cell_width() {
