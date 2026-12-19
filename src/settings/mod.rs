@@ -87,7 +87,11 @@ impl Settings {
         let text = toml::to_string(self).map_err(io::Error::other)?;
         let temporary = launcher_dir.join(format!("{FILE_NAME}.tmp"));
         fs::write(&temporary, text)?;
-        fs::rename(&temporary, launcher_dir.join(FILE_NAME))
+        let renamed = fs::rename(&temporary, launcher_dir.join(FILE_NAME));
+        if renamed.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        renamed
     }
 }
 
@@ -142,6 +146,14 @@ mod tests {
         assert!(changed.save(launcher.path()).is_err());
         let after = fs::read_to_string(launcher.path().join("settings.toml")).unwrap();
         assert_eq!(before, after);
+    }
+
+    #[test]
+    fn failed_rename_removes_the_temporary_file() {
+        let launcher = tempfile::tempdir().unwrap();
+        fs::create_dir(launcher.path().join("settings.toml")).unwrap();
+        assert!(Settings::default().save(launcher.path()).is_err());
+        assert!(!launcher.path().join("settings.toml.tmp").exists());
     }
 
     #[test]
