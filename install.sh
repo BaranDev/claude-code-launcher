@@ -55,7 +55,9 @@ drop_source_line() {
   [ -f "$1" ] || return 0
   grep -q 'source ".*claude-launcher\.sh"' "$1" || return 0
   kept="$work/rc.kept"
-  grep -v 'source ".*claude-launcher\.sh"' "$1" > "$kept" || true
+  status=0
+  grep -v 'source ".*claude-launcher\.sh"' "$1" > "$kept" || status=$?
+  [ "$status" -le 1 ] || fail "could not read $1"
   cat "$kept" > "$1"
   echo "removed the old claude-launcher.sh line from $1"
 }

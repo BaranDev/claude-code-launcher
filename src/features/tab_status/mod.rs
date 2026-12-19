@@ -223,8 +223,7 @@ impl Feature for TabStatus {
     fn notes(&self) -> Vec<String> {
         vec![
             "red ring and ! in the tab title while Claude waits for you".to_string(),
-            "applies to chats started from the launcher".to_string(),
-            "ctrl+o turns it off".to_string(),
+            "launcher chats, every Claude chat or off: pick in ctrl+o".to_string(),
         ]
     }
 

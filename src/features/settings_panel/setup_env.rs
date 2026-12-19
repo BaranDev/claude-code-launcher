@@ -62,18 +62,6 @@ impl SetupEnv {
         }
     }
 
-    pub fn find_launcher_name(&self) -> &'static str {
-        match self.is_windows {
-            true => "claude-launcher.exe",
-            false => "claude-launcher",
-        }
-    }
-
-    pub fn is_launcher_on_path(&self) -> bool {
-        let names = [self.find_launcher_name()];
-        find_on_path(&self.search_path, &names, &|path| path.is_file()).is_some()
-    }
-
     pub fn is_install_dir_on_path(&self) -> bool {
         let install_dir = self.find_install_dir();
         std::env::split_paths(&self.search_path).any(|entry| entry == install_dir)

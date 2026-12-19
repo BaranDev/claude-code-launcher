@@ -40,11 +40,32 @@ function Get-VerifiedDownload($settings, $work) {
     if ($problem) { throw "install failed: $problem" }
 }
 
+function Set-InstalledFile($source, $target) {
+    $old = "$target.old"
+    $hadTarget = Test-Path -LiteralPath $target
+    try {
+        if ($hadTarget) {
+            Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
+            Move-Item -LiteralPath $target -Destination $old -Force
+        }
+        Copy-Item -LiteralPath $source -Destination $target -Force
+    } catch {
+        if ($hadTarget -and -not (Test-Path -LiteralPath $target)) {
+            Move-Item -LiteralPath $old -Destination $target -Force -ErrorAction SilentlyContinue
+        }
+        throw "install failed: could not replace $target ($($_.Exception.Message))"
+    }
+}
+
 function Copy-IntoInstallDir($settings, $work) {
     New-Item -ItemType Directory -Force -Path $settings.InstallDir | Out-Null
-    $launcher = Join-Path $settings.InstallDir "claude-launcher.exe"
-    Move-Item -LiteralPath (Join-Path $work "claude-launcher.exe") -Destination $launcher -Force
-    Copy-Item -LiteralPath $launcher -Destination (Join-Path $settings.InstallDir "ccl.exe") -Force
+    $downloaded = Join-Path $work "claude-launcher.exe"
+    foreach ($name in "claude-launcher.exe", "ccl.exe") {
+        Set-InstalledFile $downloaded (Join-Path $settings.InstallDir $name)
+    }
+    foreach ($name in "claude-launcher.exe.old", "ccl.exe.old") {
+        Remove-Item -LiteralPath (Join-Path $settings.InstallDir $name) -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Test-PathHasEntry($pathValue, $entry) {

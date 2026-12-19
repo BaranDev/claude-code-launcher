@@ -50,6 +50,10 @@ pub enum LaunchEnd {
     Failed(i32),
 }
 
+fn describe_missing_folder(dir: &str) -> Option<String> {
+    (!Path::new(dir).is_dir()).then(|| format!("the chat folder {dir} no longer exists"))
+}
+
 pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let (dir, resume_id) = match outcome {
         Outcome::Resume { dir, id } => (dir, Some(id)),
@@ -65,6 +69,10 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let is_tab_status_global = launcher_dir
         .as_deref()
         .is_some_and(|dir| app::read_tab_status(dir) == TabStatus::Everywhere);
+    if let Some(message) = describe_missing_folder(&dir) {
+        eprintln!("claude-launcher: {message}");
+        return LaunchEnd::Failed(1);
+    }
     let search_path = std::env::var_os("PATH").unwrap_or_default();
     let Some(claude) = find_claude(&search_path, cfg!(windows), &|path| path.is_file()) else {
         eprintln!(
@@ -110,6 +118,21 @@ mod tests {
                 "--resume".into(),
                 "abc".into()
             ]
+        );
+    }
+
+    #[test]
+    fn a_missing_chat_folder_is_named_and_an_existing_one_is_not() {
+        let existing = tempfile::tempdir().unwrap();
+        let gone = existing.path().join("gone");
+        let gone_text = gone.to_str().unwrap();
+        assert_eq!(
+            describe_missing_folder(gone_text),
+            Some(format!("the chat folder {gone_text} no longer exists"))
+        );
+        assert_eq!(
+            describe_missing_folder(existing.path().to_str().unwrap()),
+            None
         );
     }
 

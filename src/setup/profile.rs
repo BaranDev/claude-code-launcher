@@ -4,11 +4,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-pub fn build_launch_expression(exe: Option<&Path>) -> String {
-    match exe {
-        Some(path) => format!("& '{}'", path.display().to_string().replace('\'', "''")),
-        None => "claude-launcher".to_string(),
-    }
+pub fn build_launch_expression(exe: &Path) -> String {
+    format!("& '{}'", exe.display().to_string().replace('\'', "''"))
 }
 
 pub fn build_fragment(shell: &Path, launch: &str, assets_dir: &Path) -> Value {

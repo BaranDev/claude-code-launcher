@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::features::tab_status::change_tab_status;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
-use crate::setup::ccl::{CclState, find_installed_exe, install_ccl, read_ccl_state, remove_ccl};
+use crate::setup::ccl::{CclState, install_ccl, read_ccl_state, remove_ccl};
 use crate::setup::profile::{
     build_launch_expression, is_profile_on, remove_profile, write_profile,
 };
@@ -135,8 +135,8 @@ impl SetupModel {
 
     fn choose_first_run_defaults(&mut self) {
         self.wanted.ccl_on |= self.ccl_lock.is_none();
-        let can_use_profile = self.ccl_lock.is_none() || self.env.is_launcher_on_path();
-        self.wanted.profile_on |= self.env.is_windows && can_use_profile;
+        let has_launch_target = self.wanted.ccl_on || self.env.find_hook_exe().is_some();
+        self.wanted.profile_on |= self.env.is_windows && has_launch_target;
     }
 
     pub fn list_panel_rows(&self) -> Vec<SetupRow> {
@@ -327,14 +327,9 @@ impl SetupModel {
 
     fn build_profile_launch(&self) -> Result<String, String> {
         let needs_command = "the ccl command is needed for the Terminal profile".to_string();
-        if self.ccl_lock.is_some() {
-            return match self.env.is_launcher_on_path() {
-                true => Ok(build_launch_expression(None)),
-                false => Err(needs_command),
-            };
-        }
-        find_installed_exe(&self.env.find_install_dir(), self.env.is_windows)
-            .map(|exe| build_launch_expression(Some(&exe)))
+        self.env
+            .find_hook_exe()
+            .map(|exe| build_launch_expression(&exe))
             .ok_or(needs_command)
     }
 

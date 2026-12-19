@@ -146,7 +146,6 @@ fn a_locked_ccl_stays_off_and_names_its_path() {
     let other = rig.make_file("npm", "ccl.exe");
     let mut model = rig.open(std::slice::from_ref(&other), true);
     assert!(!model.wanted.ccl_on);
-    assert!(!model.wanted.profile_on);
     let summary = model.describe_row(SetupRow::Ccl);
     assert_eq!(summary.value, RowValue::Locked);
     let shown = summary.hints.join(" ");
@@ -156,12 +155,22 @@ fn a_locked_ccl_stays_off_and_names_its_path() {
 }
 
 #[test]
-fn a_locked_ccl_with_the_launcher_on_the_path_still_defaults_the_profile_on() {
+fn a_locked_ccl_with_a_non_npx_running_exe_still_defaults_the_profile_on() {
     let rig = Rig::new();
     let other = rig.make_file("npm", "ccl.exe");
-    fs::write(other.join("claude-launcher.exe"), "x").unwrap();
     let model = rig.open(&[other], true);
     assert!(model.wanted.profile_on);
+}
+
+#[test]
+fn a_locked_ccl_with_an_npx_running_exe_leaves_the_profile_off() {
+    let mut rig = Rig::new();
+    let cached = rig.root.path().join("_npx").join("x");
+    fs::create_dir_all(&cached).unwrap();
+    rig.current_exe = exe_in(&cached);
+    let other = rig.make_file("npm", "ccl.exe");
+    let model = rig.open(&[other], true);
+    assert!(!model.wanted.profile_on);
 }
 
 #[test]
@@ -267,22 +276,27 @@ fn turning_the_profile_off_removes_the_fragment() {
 }
 
 #[test]
-fn a_locked_ccl_profile_uses_the_plain_launcher_command_when_it_is_on_the_path() {
+fn a_locked_ccl_profile_launches_the_running_exe_by_its_full_path() {
     let rig = Rig::new();
     let other = rig.make_file("npm", "ccl.exe");
-    fs::write(other.join("claude-launcher.exe"), "x").unwrap();
     let shell = rig.make_file("shell", "pwsh.exe");
     let mut settings = Settings::default();
     let mut model = rig.open(&[other, shell], true);
     assert!(model.apply_changes(&mut settings));
     let text = fs::read_to_string(find_fragment_path(&rig.local_app_data())).unwrap();
-    assert!(text.contains("claude-launcher; if"), "{text}");
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let command = parsed["profiles"][0]["commandline"].as_str().unwrap();
+    let expected = format!("& '{}'", rig.current_exe.display());
+    assert!(command.contains(&expected), "{command}");
     assert!(!exe_in(&rig.install_dir()).exists());
 }
 
 #[test]
-fn a_locked_ccl_without_the_launcher_on_the_path_fails_the_profile_row() {
-    let rig = Rig::new();
+fn a_locked_ccl_with_an_npx_running_exe_fails_the_profile_row() {
+    let mut rig = Rig::new();
+    let cached = rig.root.path().join("_npx").join("x");
+    fs::create_dir_all(&cached).unwrap();
+    rig.current_exe = exe_in(&cached);
     let other = rig.make_file("npm", "ccl.exe");
     let shell = rig.make_file("shell", "pwsh.exe");
     let mut settings = Settings::default();

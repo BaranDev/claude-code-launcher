@@ -9,16 +9,9 @@ const GUID: &str = "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}";
 #[test]
 fn launch_expression_quotes_the_exe_and_doubles_apostrophes() {
     assert_eq!(
-        build_launch_expression(Some(Path::new(
-            "C:\\Users\\O'Brien\\x\\claude-launcher.exe"
-        ))),
+        build_launch_expression(Path::new("C:\\Users\\O'Brien\\x\\claude-launcher.exe")),
         "& 'C:\\Users\\O''Brien\\x\\claude-launcher.exe'"
     );
-}
-
-#[test]
-fn launch_expression_without_exe_is_the_command_name() {
-    assert_eq!(build_launch_expression(None), "claude-launcher");
 }
 
 #[test]
