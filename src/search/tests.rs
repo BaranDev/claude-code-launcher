@@ -252,3 +252,44 @@ fn name_letters_keep_marks_with_their_letter() {
         vec![6]
     );
 }
+
+#[test]
+fn name_search_folds_turkish_capitals_and_dotless_i() {
+    let chats = [chat("ÇÖZÜM notları", "ısı", &[])];
+    let mut searcher = Searcher::new();
+    assert_eq!(searcher.search(&chats, &parse_query("çözüm")).len(), 1);
+    assert_eq!(searcher.search(&chats, &parse_query("ısı")).len(), 1);
+}
+
+#[test]
+fn prompt_search_folds_non_ascii_case_on_both_sides() {
+    let chats = [chat("a", "a", &["İSTANBUL gezisi", "ÇAY saati"])];
+    let mut searcher = Searcher::new();
+    let istanbul = searcher.search(&chats, &parse_query("İstanbul @prompt"));
+    assert_eq!(istanbul[0].via, Via::Prompt(0));
+    let tea = searcher.search(&chats, &parse_query("çay @prompt"));
+    assert_eq!(tea[0].via, Via::Prompt(1));
+}
+
+#[test]
+fn prompt_only_scope_ignores_titles_and_keeps_chat_order() {
+    let chats = [
+        chat("login page", "web", &[]),
+        chat("first", "a", &["login bug"]),
+        chat("second", "b", &["login fix"]),
+    ];
+    let hits = Searcher::new().search(&chats, &parse_query("login @prompt"));
+    assert_eq!(
+        hits,
+        vec![
+            Hit {
+                index: 1,
+                via: Via::Prompt(0)
+            },
+            Hit {
+                index: 2,
+                via: Via::Prompt(0)
+            },
+        ]
+    );
+}
