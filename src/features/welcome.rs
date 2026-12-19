@@ -9,6 +9,7 @@ use super::panel::{
 };
 use super::settings_panel::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use super::settings_panel::setup_view::{SetupSource, push_setup_rows};
+use crate::scene::{Frame, ImageSet, Scene};
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Colors, Skin, list_skins};
 use crate::term::Painter;
@@ -180,16 +181,35 @@ pub fn finish_welcome(screen: &mut WelcomeScreen, settings: &mut Settings) -> bo
     is_applied && saved.is_ok()
 }
 
-pub fn skip_welcome(screen: &WelcomeScreen, settings: &mut Settings) {
+pub fn skip_welcome(screen: &WelcomeScreen, settings: &mut Settings) -> Option<String> {
     settings.welcome_done = true;
-    let _ = settings.save(&screen.model.env.launcher_dir);
+    let launcher_dir = &screen.model.env.launcher_dir;
+    let error = settings.save(launcher_dir).err()?;
+    Some(describe_save_failure(launcher_dir, &error))
 }
 
-fn draw_welcome(session: &mut Session, input: &WelcomeInput, screen: &WelcomeScreen) {
-    let size = session.size();
-    let backdrop = vec![" ".repeat(size.0); size.1];
-    let placed = place_welcome_box(input, screen, size);
-    draw_over_backdrop(session, &backdrop, &placed);
+fn build_backdrop(
+    session: &Session,
+    skin: &Skin,
+    painter: &Painter,
+    cache_dir: &Path,
+) -> Vec<String> {
+    let (width, rows) = session.size();
+    let (images, _issues) = ImageSet::load(skin, session.caps.colors, width, rows, cache_dir);
+    let scene = Scene::new(skin, width, rows);
+    scene
+        .render(skin, &images, &Frame::at(2.0))
+        .to_lines(painter)
+}
+
+fn draw_welcome(
+    session: &mut Session,
+    input: &WelcomeInput,
+    screen: &WelcomeScreen,
+    backdrop: &[String],
+) {
+    let placed = place_welcome_box(input, screen, session.size());
+    draw_over_backdrop(session, backdrop, &placed);
 }
 
 pub fn run_welcome(
@@ -198,7 +218,7 @@ pub fn run_welcome(
     launcher_dir: &Path,
     name: &str,
     skin: &Skin,
-) {
+) -> Option<String> {
     let model = SetupModel::open(SetupEnv::detect(launcher_dir), settings, true);
     let skins = list_skins(launcher_dir)
         .into_iter()
@@ -211,10 +231,12 @@ pub fn run_welcome(
         colors: &skin.colors,
         painter: &painter,
     };
+    let cache_dir = launcher_dir.join("cache");
+    let mut backdrop = build_backdrop(session, skin, &painter, &cache_dir);
     let mut needs_draw = true;
     loop {
         if needs_draw {
-            draw_welcome(session, &input, &screen);
+            draw_welcome(session, &input, &screen, &backdrop);
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
@@ -223,7 +245,10 @@ pub fn run_welcome(
         let step = match received {
             Input::Key(key) => handle_welcome_key(&mut screen, key),
             Input::Wheel(step) => screen.move_selection(isize::from(step)),
-            Input::Resize(..) => WelcomeStep::Redraw,
+            Input::Resize(..) => {
+                backdrop = build_backdrop(session, skin, &painter, &cache_dir);
+                WelcomeStep::Redraw
+            }
             Input::Click { .. } => WelcomeStep::Stay,
         };
         match step {
@@ -234,7 +259,7 @@ pub fn run_welcome(
             WelcomeStep::Start => {
                 needs_draw = true;
                 if finish_welcome(&mut screen, settings) {
-                    return;
+                    return None;
                 }
             }
         }

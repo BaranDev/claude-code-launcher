@@ -403,3 +403,57 @@ fn the_unix_hint_asks_for_the_path_entry_only_when_it_is_missing() {
     assert!(!hints.contains("PATH"), "{hints}");
     assert!(hints.contains("type ccl in any terminal"), "{hints}");
 }
+
+fn install_with_every_chat(rig: &Rig, settings: &mut Settings) {
+    let mut model = rig.open(&[], false);
+    model.change_row(SetupRow::Ccl, Direction::Forward);
+    model.change_row(SetupRow::TabStatus, Direction::Forward);
+    assert!(model.apply_changes(settings));
+    assert_eq!(settings.tab_status, TabStatus::Everywhere);
+}
+
+fn read_hook_command(rig: &Rig) -> Option<String> {
+    let text = fs::read_to_string(rig.home().join(".claude").join("settings.json")).ok()?;
+    let parsed: serde_json::Value = serde_json::from_str(&text).ok()?;
+    parsed["hooks"]["Stop"][0]["hooks"][0]["command"]
+        .as_str()
+        .map(str::to_string)
+}
+
+#[test]
+fn turning_ccl_off_points_every_chat_hooks_at_the_running_exe() {
+    let rig = Rig::new();
+    let mut settings = Settings::default();
+    install_with_every_chat(&rig, &mut settings);
+    let before = read_hook_command(&rig).unwrap();
+    assert!(before.contains("Programs/claude-launcher/"), "{before}");
+    let mut model = SetupModel::open(rig.env(&[]), &settings, false);
+    model.change_row(SetupRow::Ccl, Direction::Forward);
+    assert!(model.apply_changes(&mut settings));
+    let after = read_hook_command(&rig).unwrap();
+    assert!(after.contains("build/claude-launcher.exe"), "{after}");
+    assert_eq!(settings.tab_status, TabStatus::Everywhere);
+    assert_eq!(model.actual.tab_status, TabStatus::Everywhere);
+}
+
+#[test]
+fn turning_ccl_off_from_an_npx_copy_falls_back_to_launcher_chats_with_a_reason() {
+    let mut rig = Rig::new();
+    let cached = rig.root.path().join("_npx").join("x");
+    fs::create_dir_all(&cached).unwrap();
+    rig.current_exe = exe_in(&cached);
+    fs::write(&rig.current_exe, "binary").unwrap();
+    let mut settings = Settings::default();
+    install_with_every_chat(&rig, &mut settings);
+    let mut model = SetupModel::open(rig.env(&[]), &settings, false);
+    model.change_row(SetupRow::Ccl, Direction::Forward);
+    assert!(model.apply_changes(&mut settings));
+    assert_eq!(settings.tab_status, TabStatus::Launcher);
+    assert_eq!(model.wanted.tab_status, TabStatus::Launcher);
+    assert!(rig.launcher_dir().join("tab-hooks.json").is_file());
+    assert_eq!(read_hook_command(&rig), None);
+    let hints = model.describe_row(SetupRow::TabStatus).hints.join(" ");
+    assert!(hints.contains("because the ccl command is off"), "{hints}");
+    let saved = Settings::load(&rig.launcher_dir(), &rig.home().join(".claude"));
+    assert_eq!(saved.tab_status, TabStatus::Launcher);
+}

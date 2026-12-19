@@ -316,3 +316,19 @@ fn renders_every_size_without_panic() {
         }
     }
 }
+
+#[test]
+fn a_failed_save_on_esc_gives_the_warning() {
+    let rig = Rig::new();
+    let mut settings = Settings::default();
+    let mut screen = rig.screen(false, &settings);
+    let blocked = rig.root.path().join("file");
+    std::fs::write(&blocked, "").unwrap();
+    screen.model.env.launcher_dir = blocked;
+    let warning = skip_welcome(&screen, &mut settings).unwrap();
+    assert!(
+        warning.starts_with("claude-launcher: could not save settings to "),
+        "{warning}"
+    );
+    assert!(skip_welcome(&rig.screen(false, &settings), &mut settings).is_none());
+}

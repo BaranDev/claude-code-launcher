@@ -142,10 +142,11 @@ fn run_picker_until_done(
     chats: &mut [Chat],
     name: &str,
     first_skin: (Skin, Vec<SkinIssue>),
+    first_warning: Option<String>,
 ) -> PickerEnd {
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
-    let mut warning = None;
+    let mut warning = first_warning;
     loop {
         let (images, _image_issues) =
             load_header_images(&skin, session.caps.colors, &folders.cache);
@@ -177,12 +178,12 @@ fn show_welcome_once(
     folders: &Folders,
     name: &str,
     first_skin: (Skin, Vec<SkinIssue>),
-) -> (Skin, Vec<SkinIssue>) {
+) -> ((Skin, Vec<SkinIssue>), Option<String>) {
     if settings.welcome_done {
-        return first_skin;
+        return (first_skin, None);
     }
-    run_welcome(session, settings, &folders.launcher, name, &first_skin.0);
-    load_skin(&skin_name(settings), &folders.launcher)
+    let warning = run_welcome(session, settings, &folders.launcher, name, &first_skin.0);
+    (load_skin(&skin_name(settings), &folders.launcher), warning)
 }
 
 fn run_session(
@@ -203,7 +204,8 @@ fn run_session(
         folders,
         should_play_intro,
     );
-    let first_skin = show_welcome_once(&mut session, settings, folders, &name, first_skin);
+    let (first_skin, welcome_warning) =
+        show_welcome_once(&mut session, settings, folders, &name, first_skin);
     let end = run_picker_until_done(
         &mut session,
         settings,
@@ -211,6 +213,7 @@ fn run_session(
         &mut chats,
         &name,
         first_skin,
+        welcome_warning,
     );
     if let Some((label, title)) = describe_outro(&end.outcome, &chats).filter(|_| end.animations) {
         play_outro(&mut session, label, &title, &end.skin, &end.images);

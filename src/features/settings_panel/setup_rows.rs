@@ -300,7 +300,7 @@ impl SetupModel {
         for row in &pending {
             self.failures[*row as usize] = None;
         }
-        let is_ccl_ok = self.apply_ccl_change();
+        let is_ccl_ok = self.apply_ccl_change(settings);
         self.apply_profile_change(is_ccl_ok);
         self.apply_tab_status_change(settings);
         pending
@@ -344,7 +344,7 @@ impl SetupModel {
         is_ok
     }
 
-    fn apply_ccl_change(&mut self) -> bool {
+    fn apply_ccl_change(&mut self, settings: &mut Settings) -> bool {
         if self.wanted.ccl_on == self.actual.ccl_on {
             return true;
         }
@@ -352,7 +352,41 @@ impl SetupModel {
             true => self.turn_ccl_on(),
             false => self.turn_ccl_off(),
         };
-        self.record_result(SetupRow::Ccl, result)
+        let is_ok = self.record_result(SetupRow::Ccl, result);
+        if is_ok && !self.actual.ccl_on {
+            let repointed = self.repoint_global_hooks(settings);
+            self.failures[SetupRow::TabStatus as usize] = repointed.err();
+        }
+        is_ok
+    }
+
+    fn repoint_global_hooks(&mut self, settings: &mut Settings) -> Result<(), String> {
+        if self.actual.tab_status != TabStatus::Everywhere {
+            return Ok(());
+        }
+        let (launcher_dir, claude_dir) = (&self.env.launcher_dir, &self.env.claude_dir);
+        if let Some(exe) = self.env.find_hook_exe() {
+            return change_tab_status(
+                settings,
+                TabStatus::Everywhere,
+                launcher_dir,
+                claude_dir,
+                &exe,
+            );
+        }
+        let exe = self
+            .env
+            .current_exe
+            .as_deref()
+            .ok_or_else(|| "could not find the launcher program".to_string())?;
+        change_tab_status(settings, TabStatus::Launcher, launcher_dir, claude_dir, exe)?;
+        self.actual.tab_status = TabStatus::Launcher;
+        self.wanted.tab_status = TabStatus::Launcher;
+        self.notes[SetupRow::TabStatus as usize] =
+            Some("switched to launcher chats because the ccl command is off".to_string());
+        settings
+            .save(launcher_dir)
+            .map_err(|error| describe_save_failure(launcher_dir, &error))
     }
 
     fn turn_ccl_on(&mut self) -> Result<(), String> {
