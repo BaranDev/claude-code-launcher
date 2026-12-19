@@ -3,7 +3,7 @@ use std::path::{Component, Path};
 
 use toml::Table;
 
-use super::{BUILTIN_SKIN_NAME, Skin, SkinIssue, builtin_skin, parse_skin};
+use super::{BUILTIN_SKIN_NAME, Skin, SkinIssue, builtin_skin, parse_skin, resolve_skin_path};
 
 fn make_issue(path: &str, message: String) -> SkinIssue {
     SkinIssue {
@@ -22,7 +22,8 @@ fn is_unsafe_name(name: &str) -> bool {
 }
 
 fn load_skin_file(folder: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
-    let file = folder.join("skin.toml");
+    let file = resolve_skin_path(folder, "skin.toml")
+        .map_err(|message| make_issue("skin.toml", message))?;
     let text = fs::read_to_string(&file)
         .map_err(|error| make_issue("skin.toml", format!("the file cannot be read: {error}")))?;
     if let Err(error) = text.parse::<Table>() {
@@ -111,5 +112,42 @@ mod tests {
             assert_eq!(skin, builtin_skin(), "{name}");
             assert_eq!(issues.len(), 1, "{name}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn manifest_symlinked_outside_the_skin_folder_is_refused() {
+        let launcher = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("elsewhere.toml"), "name = \"Outside\"").unwrap();
+        let folder = launcher.path().join("skins").join("sneaky");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("elsewhere.toml"),
+            folder.join("skin.toml"),
+        )
+        .unwrap();
+        let refused = try_load_skin("sneaky", launcher.path()).unwrap_err();
+        assert!(
+            refused.message.contains("outside the skin folder"),
+            "{}",
+            refused.message
+        );
+        let (skin, issues) = load_skin("sneaky", launcher.path());
+        assert_eq!(skin, builtin_skin());
+        assert_eq!(issues.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn manifest_symlinked_inside_the_skin_folder_still_loads() {
+        let launcher = tempfile::tempdir().unwrap();
+        let folder = launcher.path().join("skins").join("linked");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("real.toml"), "name = \"Linked\"").unwrap();
+        std::os::unix::fs::symlink(folder.join("real.toml"), folder.join("skin.toml")).unwrap();
+        let (skin, issues) = load_skin("linked", launcher.path());
+        assert_eq!(skin.name, "Linked");
+        assert!(issues.is_empty());
     }
 }
