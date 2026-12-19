@@ -68,3 +68,39 @@ jobs:
           files: |
             dist/claude-launcher-*
             dist/SHA256SUMS
+
+  publish-npm:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+      - name: Install a trusted-publishing capable npm
+        run: npm install -g npm@latest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Stage the packages
+        run: node npm/stage.mjs "${GITHUB_REF_NAME#v}" dist npm-out
+      - name: Publish the packages
+        run: |
+          for dir in npm-out/claude-launcher-* npm-out/claude-launcher; do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "Skipping $name@$version, already published"
+              continue
+            fi
+            (cd "$dir" && npm publish --provenance --access public)
+          done
