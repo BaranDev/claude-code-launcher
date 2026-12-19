@@ -12,7 +12,7 @@ use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
 use crate::features::tab_status::hook::{TabState, build_sequence};
-use crate::features::tab_status::name::shorten_name;
+use crate::features::tab_status::name::{find_chat_name, shorten_name};
 use crate::features::tab_status::refresh_hooks_file;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, describe_save_failure};
@@ -97,10 +97,13 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
 
 fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
     let raw = match outcome {
-        Outcome::Resume { id, dir } => chats
-            .iter()
-            .find(|chat| &chat.id == id)
-            .map_or_else(|| find_leaf(dir), |chat| chat.title.clone()),
+        Outcome::Resume { id, dir } => {
+            let transcript = chats
+                .iter()
+                .find(|chat| &chat.id == id)
+                .map(|chat| chat.transcript.as_path());
+            find_chat_name(transcript, None, Some(dir))
+        }
         Outcome::NewChat { dir } => find_leaf(dir),
         Outcome::SwitchSkin(_) | Outcome::Leave => return None,
     };
@@ -298,18 +301,50 @@ mod tests {
     }
 
     #[test]
-    fn tab_name_is_the_chat_title_or_the_folder_leaf() {
+    fn tab_name_is_the_chat_name_or_the_folder_leaf() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("b.jsonl");
+        std::fs::write(
+            &path,
+            "{\"type\":\"custom-title\",\"customTitle\":\"second\\nline\"}\n",
+        )
+        .unwrap();
+        let mut renamed = chat("b", "second");
+        renamed.transcript = path;
         let resume = Outcome::Resume {
             dir: "/x".into(),
             id: "b".into(),
         };
-        let chats = [chat("b", "second\nline")];
-        assert_eq!(find_tab_name(&resume, &chats), Some("second".to_string()));
+        assert_eq!(
+            find_tab_name(&resume, &[renamed]),
+            Some("second".to_string())
+        );
         let new_chat = Outcome::NewChat {
             dir: "/work/demo".into(),
         };
         assert_eq!(find_tab_name(&new_chat, &[]), Some("demo".to_string()));
         assert_eq!(find_tab_name(&Outcome::Leave, &[]), None);
+    }
+
+    #[test]
+    fn untitled_resume_names_the_tab_like_the_first_hook_event() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("b.jsonl");
+        let first =
+            "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"first prompt\"}}\n";
+        let newest =
+            "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"newest prompt\"}}\n";
+        std::fs::write(&path, format!("{first}{newest}")).unwrap();
+        let mut untitled = chat("b", "newest prompt");
+        untitled.transcript = path.clone();
+        let resume = Outcome::Resume {
+            dir: "/x".into(),
+            id: "b".into(),
+        };
+        let launcher_name = find_tab_name(&resume, &[untitled]);
+        let hook_name = find_chat_name(Some(&path), None, Some("/x"));
+        assert_eq!(launcher_name, Some(hook_name));
+        assert_eq!(launcher_name, Some("first prompt".to_string()));
     }
 
     #[test]
