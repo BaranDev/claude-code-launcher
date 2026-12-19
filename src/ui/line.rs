@@ -1,20 +1,8 @@
-use std::borrow::Cow;
 use std::str::Chars;
 
 use crate::color::{Rgb, ramp};
 use crate::term::{Painter, RESET};
 use crate::text;
-
-fn remove_control_chars(text: &str) -> Cow<'_, str> {
-    if !text.chars().any(char::is_control) {
-        return Cow::Borrowed(text);
-    }
-    Cow::Owned(
-        text.chars()
-            .map(|glyph| if glyph.is_control() { ' ' } else { glyph })
-            .collect(),
-    )
-}
 
 fn shrink_to_cells(mut fitted: String, cells: usize) -> String {
     while text::width(&fitted) > cells {
@@ -24,7 +12,7 @@ fn shrink_to_cells(mut fitted: String, cells: usize) -> String {
 }
 
 fn fit_text(painter: &Painter, text: &str, cells: usize) -> String {
-    let safe = remove_control_chars(text);
+    let safe = text::remove_control_chars(text);
     let plain = painter.plain(&safe);
     if text::width(&plain) <= cells {
         return plain.into_owned();
@@ -41,7 +29,7 @@ fn fit_text(painter: &Painter, text: &str, cells: usize) -> String {
 
 fn count_kept_chars(painter: &Painter, text: &str, fitted: &str, cells: usize) -> usize {
     let count = fitted.chars().count();
-    let is_clipped = text::width(&painter.plain(&remove_control_chars(text))) > cells;
+    let is_clipped = text::width(&painter.plain(&text::remove_control_chars(text))) > cells;
     let ellipsis = match (is_clipped, painter.is_unicode()) {
         (false, _) => "",
         (true, true) => "…",

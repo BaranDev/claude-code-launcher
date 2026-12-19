@@ -11,6 +11,7 @@ use super::{
 use crate::color::Rgb;
 use crate::scene::{has_glyph, logo_cells};
 use crate::term::{ColorMode, Painter};
+use crate::text::remove_control_chars;
 
 const MAX_NAME_LENGTH: usize = 40;
 const SCREEN_COLUMNS: usize = 200;
@@ -322,17 +323,22 @@ fn write_report(
     out: &mut impl Write,
 ) -> io::Result<()> {
     let images = collect_images(skin);
-    writeln!(out, "Skin `{name}`: {} loaded.", skin.name)?;
+    let line = format!("Skin `{name}`: {} loaded.", skin.name);
+    writeln!(out, "{}", remove_control_chars(&line))?;
     if !skin.author.is_empty() {
-        writeln!(out, "Author: {}", skin.author)?;
+        let line = format!("Author: {}", skin.author);
+        writeln!(out, "{}", remove_control_chars(&line))?;
     }
     match &skin.dir {
-        Some(dir) => writeln!(out, "Folder: {}", dir.display())?,
+        Some(dir) => {
+            let line = format!("Folder: {}", dir.display());
+            writeln!(out, "{}", remove_control_chars(&line))?
+        }
         None => writeln!(out, "Built into the launcher.")?,
     }
     writeln!(out, "\nImages:")?;
     for image in &images {
-        writeln!(out, "  {}", describe_image(image))?;
+        writeln!(out, "  {}", remove_control_chars(&describe_image(image)))?;
     }
     if images.is_empty() {
         writeln!(out, "  none")?;
@@ -346,7 +352,7 @@ fn write_report(
         false => writeln!(out, "\nThings to fix:")?,
     }
     for note in &notes {
-        writeln!(out, "  - {note}")?;
+        writeln!(out, "  - {}", remove_control_chars(note))?;
     }
     Ok(())
 }
@@ -354,7 +360,10 @@ fn write_report(
 pub fn check_skin(name: &str, launcher_dir: &Path, out: &mut impl Write) -> i32 {
     let (written, exit_code) = match try_load_skin(name, launcher_dir) {
         Ok((skin, issues)) => (write_report(name, &skin, &issues, out), 0),
-        Err(issue) => (writeln!(out, "Skin `{name}` cannot be loaded. {issue}"), 1),
+        Err(issue) => {
+            let line = format!("Skin `{name}` cannot be loaded. {issue}");
+            (writeln!(out, "{}", remove_control_chars(&line)), 1)
+        }
     };
     match written {
         Ok(()) => exit_code,

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 pub fn width(s: &str) -> usize {
@@ -121,6 +123,17 @@ pub fn fold_case(s: &str) -> String {
         }
     }
     folded
+}
+
+pub fn remove_control_chars(text: &str) -> Cow<'_, str> {
+    if !text.chars().any(char::is_control) {
+        return Cow::Borrowed(text);
+    }
+    Cow::Owned(
+        text.chars()
+            .map(|glyph| if glyph.is_control() { ' ' } else { glyph })
+            .collect(),
+    )
 }
 
 pub fn is_format_char(c: char) -> bool {

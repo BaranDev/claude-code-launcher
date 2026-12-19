@@ -1,5 +1,7 @@
 mod active;
 pub mod cache;
+#[cfg(test)]
+mod check_tests;
 mod commands;
 mod entry;
 pub mod image;
