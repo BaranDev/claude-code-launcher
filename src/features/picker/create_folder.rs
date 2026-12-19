@@ -43,6 +43,9 @@ impl Picker {
         if is_control_shortcut(&key) && key.code == KeyCode::Char('c') {
             return Action::Done(Outcome::Leave);
         }
+        if is_control_shortcut(&key) && key.code == KeyCode::Char('q') {
+            return Action::Done(Outcome::Quit);
+        }
         match key.code {
             KeyCode::Enter => self.create_and_start_chat(),
             _ => self.cancel_create(),

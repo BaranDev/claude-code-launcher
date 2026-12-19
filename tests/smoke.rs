@@ -514,6 +514,14 @@ fn ctrl_c_leaves_like_esc() {
 }
 
 #[test]
+fn ctrl_q_exits_with_10() {
+    let fixture = Fixture::new();
+    let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, b"\x11")], &[]);
+    assert!(result.is_none());
+    assert!(text.contains("STATUS=10"));
+}
+
+#[test]
 fn prompt_scope_finds_old_prompt() {
     let (_, result) = run(
         &[

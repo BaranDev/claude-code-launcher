@@ -29,15 +29,16 @@ fn list_hints(has_chats: bool, has_animations: bool) -> Vec<Hint> {
         ];
     }
     vec![
-        make_hint("↑↓ wheel", "move", 1),
-        make_hint("enter / double-click", "resume", 8),
-        make_hint("type", "filter", 0),
-        make_hint("ctrl+r", "rename", 3),
-        make_hint("ctrl+n", "new chat", 4),
-        make_hint("ctrl-a", animations, 2),
-        make_hint("F1", "status", 5),
-        make_hint("ctrl+o", "settings", 6),
-        make_hint("esc", "shell", 7),
+        make_hint("↑↓ wheel", "move", 2),
+        make_hint("enter / double-click", "resume", 9),
+        make_hint("type", "filter", 1),
+        make_hint("ctrl+r", "rename", 4),
+        make_hint("ctrl+n", "new chat", 5),
+        make_hint("ctrl-a", animations, 3),
+        make_hint("F1", "status", 6),
+        make_hint("ctrl+o", "settings", 7),
+        make_hint("esc", "shell", 8),
+        make_hint("ctrl+q", "close", 0),
     ]
 }
 
@@ -47,11 +48,12 @@ fn folder_hints(has_chats: bool) -> Vec<Hint> {
         false => "shell",
     };
     vec![
-        make_hint("↑↓ wheel", "move", 0),
-        make_hint("enter", "new chat here", 4),
-        make_hint("tab", "open folder", 3),
-        make_hint("esc", leave, 2),
-        make_hint("type", "filter", 1),
+        make_hint("↑↓ wheel", "move", 1),
+        make_hint("enter", "new chat here", 5),
+        make_hint("tab", "open folder", 4),
+        make_hint("esc", leave, 3),
+        make_hint("type", "filter", 2),
+        make_hint("ctrl+q", "close", 0),
     ]
 }
 

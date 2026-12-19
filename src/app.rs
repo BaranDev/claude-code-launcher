@@ -91,7 +91,7 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
             Some(("resuming", title))
         }
         Outcome::NewChat { dir } => Some(("new chat in", dir.clone())),
-        Outcome::SwitchSkin(_) | Outcome::Leave => None,
+        Outcome::SwitchSkin(_) | Outcome::Leave | Outcome::Quit => None,
     }
 }
 
@@ -105,7 +105,7 @@ fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
             find_chat_name(transcript, None, Some(dir))
         }
         Outcome::NewChat { dir } => find_leaf(dir),
-        Outcome::SwitchSkin(_) | Outcome::Leave => return None,
+        Outcome::SwitchSkin(_) | Outcome::Leave | Outcome::Quit => return None,
     };
     shorten_name(&raw)
 }

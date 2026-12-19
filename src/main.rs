@@ -9,6 +9,7 @@ fn run_launcher() -> i32 {
     loop {
         match start_picked_chat(app::run(should_play_intro)) {
             LaunchEnd::Left => return 0,
+            LaunchEnd::Quit => return 10,
             LaunchEnd::Failed(code) => return code,
             LaunchEnd::ClaudeExited => should_play_intro = false,
         }
