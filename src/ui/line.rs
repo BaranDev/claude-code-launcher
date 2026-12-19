@@ -256,6 +256,15 @@ mod tests {
     }
 
     #[test]
+    fn zwj_emoji_title_renders_intact() {
+        let painter = unicode();
+        let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+        let mut line = Line::new(&painter, 12);
+        line.push("", family);
+        assert!(line.finish().contains(family));
+    }
+
+    #[test]
     fn marked_text_clips_with_an_unmarked_ellipsis() {
         let painter = unicode();
         let mut line = Line::new(&painter, 9);

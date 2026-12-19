@@ -126,7 +126,7 @@ pub fn fold_case(s: &str) -> String {
 }
 
 fn is_unsafe_glyph(glyph: char) -> bool {
-    glyph.is_control() || is_format_char(glyph)
+    glyph.is_control() || (is_format_char(glyph) && !matches!(glyph, '\u{200c}' | '\u{200d}'))
 }
 
 pub fn remove_control_chars(text: &str) -> Cow<'_, str> {
@@ -176,6 +176,8 @@ mod tests {
     #[test]
     fn remove_control_chars_blanks_controls_and_format_chars_one_for_one() {
         let hostile = "a\u{202e}b\u{200b}c\u{1b}d\u{9b}e\u{feff}";
+        let joined = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467} \u{200c}";
+        assert!(matches!(remove_control_chars(joined), Cow::Borrowed(_)));
         let cleaned = remove_control_chars(hostile);
         assert_eq!(cleaned, "a b c d e ");
         assert_eq!(cleaned.chars().count(), hostile.chars().count());
