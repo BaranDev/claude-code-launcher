@@ -149,7 +149,9 @@ fn a_locked_ccl_stays_off_and_names_its_path() {
     let summary = model.describe_row(SetupRow::Ccl);
     assert_eq!(summary.value, RowValue::Locked);
     let shown = summary.hints.join(" ");
-    assert!(shown.contains(&other.display().to_string()), "{shown}");
+    let found = other.join("ccl.exe").display().to_string();
+    let expected = crate::text::keep_path_end(&found, 56);
+    assert!(shown.contains(&expected), "{shown}");
     assert!(!model.change_row(SetupRow::Ccl, Direction::Forward));
     assert!(!model.wanted.ccl_on);
 }
