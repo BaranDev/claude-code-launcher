@@ -43,7 +43,7 @@ npm i -g @barandev/claude-launcher
 ccl
 ```
 
-That gives you two commands, `claude-launcher` and the short `ccl`. The first run shows a welcome screen. It offers the `ccl` command, a **Claude** profile for Windows Terminal (as a settings fragment, so your `settings.json` is not touched) and tab status. Every choice can be changed later with Ctrl+O.
+That gives you two commands, `claude-launcher` and the short `ccl`. The first run shows a welcome screen (see [First run](#first-run)).
 
 Without Node.js, use a one-liner. It downloads the release binary, checks its SHA256 sum and installs it, with no clone and no Rust:
 
@@ -57,13 +57,27 @@ curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/
 
 On Windows it installs to `%LOCALAPPDATA%\Programs\claude-launcher` and adds that folder to your user PATH, keeping the rest of your PATH as it is. On Linux and macOS it installs to `~/.local/bin` and warns when that folder is not on your PATH. Open a new terminal afterwards. It also removes the old `source ".../claude-launcher.sh"` line from `~/.bashrc` or `~/.zshrc` if an earlier version added one.
 
-From source, with [Rust](https://rustup.rs) (this installs `claude-launcher` only, without `ccl`):
+From source, with [Rust](https://rustup.rs) (this installs `claude-launcher` only; the welcome screen can add `ccl`):
 
 ```bash
 cargo install --git https://github.com/BaranDev/claude-code-launcher
 ```
 
 Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macOS x64.
+
+### First run
+
+The first time the launcher opens, it shows a welcome screen after the intro:
+
+| Row | What it does |
+| --- | --- |
+| ccl command | Puts a copy of the launcher, with the short `ccl` next to it, in the folder the one-liners use: `%LOCALAPPDATA%\Programs\claude-launcher` (added to your user PATH) or `~/.local/bin`. When another `ccl` is already on your PATH, the row is locked and shows where that one is |
+| Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a settings fragment, so your own `settings.json` is not touched. Restart Windows Terminal to see it |
+| Tab status | launcher chats, every Claude chat or off (see [Tab status](#tab-status)) |
+| Animations | The intro, the outro and the sun |
+| Skin | Left and Right pick a skin |
+
+Up and Down move, Space, Left or Right change a row, Enter applies everything and opens the chat list, and Esc skips it and changes nothing. Either way it does not show again. The same rows, except Skin, are in the settings panel (Ctrl+O), where a change applies at once.
 
 ### The ccl command
 
@@ -106,7 +120,7 @@ For the matching tab bar, add this theme to your Windows Terminal `settings.json
 | Folder path + Enter | Start a new chat in that folder (still works from the chat list when no chat matches) |
 | Folder path that does not exist + Enter | The message row asks `create <path> and start a chat there?`. Enter creates the folder (parents too) and starts the chat there; Esc or any other key cancels and creates nothing. Plain words never trigger it, only text that looks like a path (`~/code/new`, `D:\work\new`, `./app`, quotes allowed). If a file is in the way or the folder cannot be created, the message row says why |
 | F1 | Open the status menu: what your terminal supports, the version and the file paths. Read-only. Esc closes it |
-| Ctrl+O | Open the settings panel. Up/Down move, Enter, Space, Left or Right flip a switch (saved at once), Enter on a skin makes it active. Esc or Ctrl+O closes it |
+| Ctrl+O | Open the settings panel: the ccl command, Terminal profile (Windows), Tab status and Animations rows, then the skin list. Up/Down move. Enter, Space, Left or Right change a row and apply it at once (Left and Right cycle Tab status). Enter on a skin makes it active. Esc or Ctrl+O closes it |
 | Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher/settings.toml` |
 | Esc or Ctrl+C | Leave to the shell |
 | Ctrl+Q | Leave with exit code 10, so a tab whose start command is the launcher closes. In a normal shell it leaves like Esc |
@@ -156,7 +170,9 @@ The tab shows what Claude is doing. The welcome screen and the Tab status row in
 | asking a question | red | `! question · <chat name>` |
 | turn failed | red | `! error · <chat name>` |
 
-For launcher chats, the launcher writes `~/.claude/launcher/tab-hooks.json` on every run and starts `claude --settings` with it, so your own `settings.json` is not touched and your own hooks keep working. It also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for that one `claude` process, so Claude Code does not overwrite the title, and it clears the ring and the title when `claude` exits. For every Claude chat, the same hooks are merged into `~/.claude/settings.json`, after a one-time backup; switching to another value removes them again. That merge also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` in the `env` of that file, only when the key is absent, so Claude Code stops writing its own tab titles in every chat. Switching away removes the key again if the launcher added it. The chat name is the title from Ctrl+R or `/rename`, else the start of your first prompt, else the folder name. The hook is the launcher binary itself (`claude-launcher hook`), a few milliseconds per call, and it never fails a Claude session. The launcher skips the file, and F1 says why, when its own path contains a quote, backtick, dollar sign or backslash.
+For launcher chats, the launcher writes `~/.claude/launcher/tab-hooks.json` on every run and starts `claude --settings` with it, so your own `settings.json` is not touched and your own hooks keep working. It also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for that one `claude` process, so Claude Code does not overwrite the title, and it clears the ring and the title when `claude` exits. For every Claude chat, the same hooks are merged into `~/.claude/settings.json`, after a one-time backup; switching to another value removes them again. That merge also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` in the `env` of that file, only when the key is absent, so Claude Code stops writing its own tab titles in every chat. Switching away removes the key again if the launcher added it. The chat name is the title from Ctrl+R or `/rename`, else the start of your first prompt, else the folder name. The hook is the launcher binary itself (`claude-launcher hook`), a few milliseconds per call, and it never fails a Claude session. The launcher skips the file, and F1 says why, when its own path contains a quote, backtick, dollar sign or backslash. For every Claude chat, the hook also clears the ring and the title when a chat ends.
+
+The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it on the tab, and most other terminals ignore it. A few terminals treat `OSC 9` as a desktop notification (older iTerm2 versions, for example); there, choose launcher chats or off.
 
 ## Configuration
 
@@ -196,5 +212,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as de
 ## License
 
 [MIT](LICENSE). Made by [Barandev](https://github.com/BaranDev).
+
+An unofficial community tool, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
 
 The pixel GitHub mark comes from GitHub's own favicon. GitHub and the GitHub logo are trademarks of GitHub, Inc.
