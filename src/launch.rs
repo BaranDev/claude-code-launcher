@@ -7,9 +7,6 @@ use crate::features::picker::Outcome;
 use crate::features::tab_status::find_hooks_file;
 use crate::term::session::write_to_console;
 
-const MISSING_CLAUDE_EXIT_CODE: i32 = 127;
-const RESET_TAB_SEQUENCE: &[u8] = b"\x1b]9;4;0;0\x07\x1b]2;\x07";
-
 pub fn find_claude(
     search_path: &OsStr,
     is_windows: bool,
@@ -51,7 +48,7 @@ pub fn start_picked_chat(outcome: Outcome) -> i32 {
         eprintln!(
             "claude-launcher: claude was not found on PATH. Install Claude Code: https://docs.claude.com/en/docs/claude-code/setup"
         );
-        return MISSING_CLAUDE_EXIT_CODE;
+        return 127;
     };
     let mut command = Command::new(claude);
     command
@@ -65,7 +62,7 @@ pub fn start_picked_chat(outcome: Outcome) -> i32 {
     }
     let status = command.status();
     if hooks_file.is_some() {
-        write_to_console(RESET_TAB_SEQUENCE);
+        write_to_console(b"\x1b]9;4;0;0\x07\x1b]2;\x07");
     }
     match status {
         Ok(status) => status.code().unwrap_or(1),
