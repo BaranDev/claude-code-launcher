@@ -4,8 +4,6 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-const PROFILE_GUID: &str = "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}";
-
 pub fn build_launch_expression(exe: Option<&Path>) -> String {
     match exe {
         Some(path) => format!("& '{}'", path.display().to_string().replace('\'', "''")),
@@ -16,7 +14,7 @@ pub fn build_launch_expression(exe: Option<&Path>) -> String {
 pub fn build_fragment(shell: &Path, launch: &str, assets_dir: &Path) -> Value {
     json!({
         "profiles": [{
-            "guid": PROFILE_GUID,
+            "guid": "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}",
             "name": "Claude",
             "commandline": format!(
                 "\"{}\" -NoLogo -NoExit -Command \"{launch}; if ($LASTEXITCODE -eq 10) {{ exit 0 }}\"",

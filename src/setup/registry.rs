@@ -25,7 +25,7 @@ fn encode_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-fn check(status: WIN32_ERROR, action: &str) -> Result<(), String> {
+fn convert_status_to_result(status: WIN32_ERROR, action: &str) -> Result<(), String> {
     match status {
         ERROR_SUCCESS => Ok(()),
         code => Err(format!("{action} failed with error {code}")),
@@ -48,7 +48,7 @@ pub fn open_key(subkey: &str) -> Result<Key, String> {
             std::ptr::null_mut(),
         )
     };
-    check(status, "opening the registry key")?;
+    convert_status_to_result(status, "opening the registry key")?;
     Ok(Key(handle))
 }
 
@@ -68,7 +68,7 @@ fn read_value_size(key: &Key, name: &[u16]) -> Result<Option<u32>, String> {
     if status == ERROR_FILE_NOT_FOUND {
         return Ok(None);
     }
-    check(status, "reading the registry value size")?;
+    convert_status_to_result(status, "reading the registry value size")?;
     Ok(Some(size))
 }
 
@@ -91,7 +91,7 @@ pub fn read_text(key: &Key, value_name: &str) -> Result<Option<(String, ValueKin
             &mut capacity,
         )
     };
-    check(status, "reading the registry value")?;
+    convert_status_to_result(status, "reading the registry value")?;
     let kind = match raw_kind {
         REG_SZ => ValueKind::Plain,
         REG_EXPAND_SZ => ValueKind::Expandable,
@@ -101,7 +101,9 @@ pub fn read_text(key: &Key, value_name: &str) -> Result<Option<(String, ValueKin
         .iter()
         .position(|unit| *unit == 0)
         .unwrap_or(buffer.len());
-    Ok(Some((String::from_utf16_lossy(&buffer[..length]), kind)))
+    let text = String::from_utf16(&buffer[..length])
+        .map_err(|_| "registry value is not valid text".to_string())?;
+    Ok(Some((text, kind)))
 }
 
 pub fn write_text(key: &Key, value_name: &str, kind: ValueKind, text: &str) -> Result<(), String> {
@@ -121,7 +123,7 @@ pub fn write_text(key: &Key, value_name: &str, kind: ValueKind, text: &str) -> R
             (data.len() * 2) as u32,
         )
     };
-    check(status, "writing the registry value")
+    convert_status_to_result(status, "writing the registry value")
 }
 
 pub fn broadcast_environment_change() {
@@ -145,5 +147,5 @@ pub fn delete_key(subkey: &str) -> Result<(), String> {
     use windows_sys::Win32::System::Registry::RegDeleteKeyW;
     let name = encode_wide(subkey);
     let status = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, name.as_ptr()) };
-    check(status, "deleting the registry key")
+    convert_status_to_result(status, "deleting the registry key")
 }

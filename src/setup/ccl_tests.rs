@@ -166,3 +166,27 @@ fn unix_install_from_the_installed_exe_only_links() {
         Path::new("claude-launcher")
     );
 }
+
+#[test]
+fn failed_copy_restores_the_original_target() {
+    let work = tempdir().unwrap();
+    let install = work.path().join("inst");
+    let exe = fake_exe(work.path());
+    install_ccl(&install, &exe, true, &|_| Ok(())).unwrap();
+    fs::write(install.join("claude-launcher.exe"), b"old contents").unwrap();
+    let missing = work.path().join("missing.bin");
+    assert!(install_ccl(&install, &missing, true, &|_| Ok(())).is_err());
+    assert_eq!(
+        fs::read(install.join("claude-launcher.exe")).unwrap(),
+        b"old contents"
+    );
+    assert!(!install.join("claude-launcher.exe.old").exists());
+}
+
+#[test]
+fn ccl_cmd_in_the_install_dir_is_not_ours() {
+    let install = tempdir().unwrap();
+    fs::write(install.path().join("ccl.cmd"), b"x").unwrap();
+    let state = read_ccl_state(install.path(), &search_path_of(&[install.path()]), true);
+    assert_eq!(state, CclState::Locked(install.path().join("ccl.cmd")));
+}

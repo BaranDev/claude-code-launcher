@@ -56,7 +56,7 @@ pub fn find_install_dir(is_windows: bool, home: &Path, local_app_data: Option<&P
 
 pub fn read_ccl_state(install_dir: &Path, search_path: &OsStr, is_windows: bool) -> CclState {
     let names = list_ccl_names(is_windows);
-    if names.iter().any(|name| is_present(&install_dir.join(name))) {
+    if is_present(&install_dir.join(names[0])) {
         return CclState::On;
     }
     match find_on_path(search_path, names, &|path| path.is_file()) {
@@ -70,7 +70,7 @@ pub fn find_installed_exe(install_dir: &Path, is_windows: bool) -> Option<PathBu
     exe.is_file().then_some(exe)
 }
 
-fn describe(action: &str, path: &Path, error: io::Error) -> String {
+fn format_io_error(action: &str, path: &Path, error: io::Error) -> String {
     format!("could not {action} {}: {error}", path.display())
 }
 
@@ -81,9 +81,12 @@ fn replace_with_copy(source: &Path, target: &Path) -> Result<(), String> {
     let old = name_old_copy(target);
     if is_present(target) {
         let _ = fs::remove_file(&old);
-        fs::rename(target, &old).map_err(|error| describe("move aside", target, error))?;
+        fs::rename(target, &old).map_err(|error| format_io_error("move aside", target, error))?;
     }
-    fs::copy(source, target).map_err(|error| describe("copy to", target, error))?;
+    if let Err(error) = fs::copy(source, target) {
+        let _ = fs::rename(&old, target);
+        return Err(format_io_error("copy to", target, error));
+    }
     let _ = fs::remove_file(&old);
     Ok(())
 }
@@ -99,7 +102,7 @@ fn install_windows_copies(install_dir: &Path, exe: &Path) -> Result<(), String> 
 fn mark_executable(path: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(path, fs::Permissions::from_mode(0o755))
-        .map_err(|error| describe("make executable", path, error))
+        .map_err(|error| format_io_error("make executable", path, error))
 }
 
 #[cfg(not(unix))]
@@ -110,7 +113,7 @@ fn mark_executable(_path: &Path) -> Result<(), String> {
 #[cfg(unix)]
 fn link_ccl(link: &Path) -> Result<(), String> {
     std::os::unix::fs::symlink(name_launcher_file(false), link)
-        .map_err(|error| describe("link", link, error))
+        .map_err(|error| format_io_error("link", link, error))
 }
 
 #[cfg(not(unix))]
@@ -122,12 +125,12 @@ fn install_unix_copy_and_link(install_dir: &Path, exe: &Path) -> Result<(), Stri
     let target = install_dir.join(name_launcher_file(false));
     if !is_same_file(exe, &target) {
         let _ = fs::remove_file(&target);
-        fs::copy(exe, &target).map_err(|error| describe("copy to", &target, error))?;
+        fs::copy(exe, &target).map_err(|error| format_io_error("copy to", &target, error))?;
     }
     mark_executable(&target)?;
     let link = install_dir.join("ccl");
     if is_present(&link) {
-        fs::remove_file(&link).map_err(|error| describe("replace", &link, error))?;
+        fs::remove_file(&link).map_err(|error| format_io_error("replace", &link, error))?;
     }
     link_ccl(&link)
 }
@@ -138,7 +141,8 @@ pub fn install_ccl(
     is_windows: bool,
     add_to_path: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
-    fs::create_dir_all(install_dir).map_err(|error| describe("create", install_dir, error))?;
+    fs::create_dir_all(install_dir)
+        .map_err(|error| format_io_error("create", install_dir, error))?;
     if !is_windows {
         return install_unix_copy_and_link(install_dir, exe);
     }
@@ -152,7 +156,7 @@ fn remove_or_park(path: &Path) -> Result<(), String> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(_) => fs::rename(path, &old).map_err(|error| describe("remove", path, error)),
+        Err(_) => fs::rename(path, &old).map_err(|error| format_io_error("remove", path, error)),
     }
 }
 
