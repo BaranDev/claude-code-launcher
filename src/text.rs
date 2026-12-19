@@ -37,12 +37,13 @@ fn split_long_word(word: &str, cells: usize) -> Vec<String> {
     let mut pieces = Vec::new();
     let mut rest = word;
     while !rest.is_empty() {
-        let piece = take_cells(rest, cells.max(1));
-        let piece = if piece.is_empty() {
-            rest.chars().take(1).collect()
-        } else {
-            piece
-        };
+        let piece = take_cells(rest, cells);
+        if piece.is_empty() {
+            let skipped = rest.chars().next().map_or(0, char::len_utf8);
+            rest = &rest[skipped..];
+            pieces.push(clip("…", cells));
+            continue;
+        }
         rest = &rest[piece.len()..];
         pieces.push(piece);
     }
@@ -72,6 +73,9 @@ fn fill_lines(s: &str, cells: usize) -> Vec<String> {
 }
 
 fn end_with_ellipsis(line: &str, cells: usize) -> String {
+    if cells < 2 {
+        return clip(line, cells);
+    }
     let mut words: Vec<&str> = line.split(' ').collect();
     while words.len() > 1 && width(&words.join(" ")) + 2 > cells {
         words.pop();
@@ -127,6 +131,33 @@ mod tests {
         assert_eq!(clip("hello world", 6), "hello…");
         assert_eq!(width(&clip("日本語のチャット", 7)), 7);
         assert_eq!(clip("ok🎉🎉", 4), "ok…");
+    }
+
+    #[test]
+    fn clip_handles_zero_cells_and_combining_marks() {
+        assert_eq!(clip("hello", 0), "");
+        assert_eq!(
+            clip("e\u{301}e\u{301}e\u{301}", 3),
+            "e\u{301}e\u{301}e\u{301}"
+        );
+        assert_eq!(width(&clip("e\u{301}e\u{301}e\u{301}e\u{301}", 3)), 3);
+    }
+
+    #[test]
+    fn wrap_never_exceeds_one_or_two_cells() {
+        for cells in 0..=2 {
+            for line in wrap("日本語 mixed text here", cells, 2) {
+                assert!(width(&line) <= cells, "{line:?} wider than {cells}");
+            }
+        }
+    }
+
+    #[test]
+    fn wrap_counts_wide_characters_by_cells() {
+        assert_eq!(
+            wrap("日本語のチャット", 6, 5),
+            vec!["日本語", "のチャ", "ット"]
+        );
     }
 
     #[test]
