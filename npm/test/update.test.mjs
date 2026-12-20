@@ -162,3 +162,11 @@ test("restart starts the old version when nothing newer exists", async () => {
   assert.equal(await restart.run(), 23);
   assert.deepEqual(restart.calls, [["old"]]);
 });
+
+for (const isNpx of [false, true]) {
+  test(`restart ignores a malicious registry version (isNpx ${isNpx})`, async () => {
+    const restart = makeRestart({ isNpx, fetchLatest: async () => "1.0.9 & calc" });
+    assert.equal(await restart.run(), 23);
+    assert.deepEqual(restart.calls, [["old"]]);
+  });
+}

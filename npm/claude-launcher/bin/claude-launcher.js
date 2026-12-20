@@ -62,7 +62,7 @@ function spawnRestarted(command, commandArgs) {
 function restartAfterUpdate(binary, args) {
   return restartUpdated({
     current: require("../package.json").version,
-    isNpx: __dirname.includes("_npx"),
+    isNpx: isRunningFromNpx(),
     fetchLatest: fetchLatestVersion,
     installVersion,
     runNpxVersion: (version) =>
@@ -77,10 +77,18 @@ function failUpdateLoop() {
   fail("claude-launcher: the update did not take, run npm i -g @barandev/claude-launcher@latest");
 }
 
+function isRunningFromNpx() {
+  return __dirname.includes("_npx");
+}
+
+function failRestart(error) {
+  fail(`claude-launcher: could not restart, ${error.message}`);
+}
+
 function runUpdate() {
   updateFromNpm({
     current: require("../package.json").version,
-    isNpx: __dirname.includes("_npx"),
+    isNpx: isRunningFromNpx(),
     fetchLatest: fetchLatestVersion,
     installVersion,
     print: (line) => process.stdout.write(`${line}\n`),
@@ -109,7 +117,9 @@ function main() {
   if (process.env[RESTARTED_MARKER]) {
     failUpdateLoop();
   }
-  restartAfterUpdate(binary, args).then((code) => process.exit(code));
+  restartAfterUpdate(binary, args)
+    .then((code) => process.exit(code))
+    .catch(failRestart);
 }
 
 main();
