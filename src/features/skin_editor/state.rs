@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use super::leave_prompt::LeaveTarget;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pane {
     Sections,
@@ -18,6 +20,8 @@ pub struct EditorState {
     pub message: Option<String>,
     pub open_layer: Option<usize>,
     pub new_layer_type: Option<usize>,
+    pub leave_prompt: Option<LeaveTarget>,
+    pub pending_exit: Option<LeaveTarget>,
     pub cache_dir: PathBuf,
 }
 
@@ -33,6 +37,8 @@ impl EditorState {
             message: None,
             open_layer: None,
             new_layer_type: None,
+            leave_prompt: None,
+            pending_exit: None,
             cache_dir,
         }
     }
@@ -54,6 +60,7 @@ pub enum EditorStep {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditorExit {
     Saved(String),
+    SavedAskClaude(String),
     Closed,
     AskClaude,
 }

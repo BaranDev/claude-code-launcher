@@ -1,4 +1,5 @@
 use super::doc::{EditorDoc, read_value};
+use super::leave_prompt::describe_leave_prompt;
 use super::preview::{PreviewSize, build_preview_lines};
 use super::rows::{Row, find_selected_row, list_rows};
 use super::sections::{SCENE_SECTION, list_sections};
@@ -234,6 +235,9 @@ impl<'a> Drawing<'a> {
     }
 
     fn describe_help(&self) -> (String, crate::color::Rgb) {
+        if self.state.leave_prompt.is_some() {
+            return (describe_leave_prompt(self.doc), self.colors.accent);
+        }
         if let Some(message) = &self.state.message {
             return (message.clone(), self.colors.accent);
         }
@@ -273,6 +277,9 @@ impl<'a> Drawing<'a> {
     }
 
     fn describe_hints(&self) -> &'static str {
+        if self.state.leave_prompt.is_some() {
+            return "s save   d discard   Esc keep editing";
+        }
         if self.state.import_path.is_some() {
             return "Type the PNG path   Tab complete   Enter import   Esc cancel";
         }
@@ -300,6 +307,10 @@ impl<'a> Drawing<'a> {
     }
 }
 
+pub fn is_editor_too_small(size: (usize, usize)) -> bool {
+    is_too_small(size) || size.0 < 100 || size.1 < 24
+}
+
 pub fn render_editor(
     state: &EditorState,
     doc: &EditorDoc,
@@ -308,7 +319,7 @@ pub fn render_editor(
     painter: &Painter,
 ) -> Vec<String> {
     let size = (usize::from(size.0), usize::from(size.1));
-    if is_too_small(size) || size.0 < 100 || size.1 < 24 {
+    if is_editor_too_small(size) {
         return place_too_small_message(painter, colors, size.0, "skin editor").rows;
     }
     let layout = build_layout(state, size);

@@ -7,6 +7,7 @@ use super::layers::{
     add_layer, describe_layer_cap, duplicate_layer, list_layer_types, move_layer, remove_layer,
     set_layer_value,
 };
+use super::leave_prompt::{LeaveTarget, handle_leave_key, request_leave};
 use super::rows::{Row, count_layers, find_selected_row, list_rows};
 use super::sections::{SAVE_SECTION, SCENE_SECTION, list_sections};
 use super::state::{EditorState, Pane};
@@ -380,11 +381,11 @@ fn close_layer(state: &mut EditorState, doc: &EditorDoc) -> EditorStep {
 fn go_back_or_close(state: &mut EditorState, doc: &EditorDoc) -> EditorStep {
     match state.open_layer.is_some() {
         true => close_layer(state, doc),
-        false => EditorStep::Close,
+        false => request_leave(state, doc, LeaveTarget::Close),
     }
 }
 
-fn handle_sections_key(state: &mut EditorState, key: KeyEvent) -> EditorStep {
+fn handle_sections_key(state: &mut EditorState, doc: &EditorDoc, key: KeyEvent) -> EditorStep {
     match key.code {
         KeyCode::Up => move_section(state, -1),
         KeyCode::Down => move_section(state, 1),
@@ -397,16 +398,16 @@ fn handle_sections_key(state: &mut EditorState, key: KeyEvent) -> EditorStep {
             state.pane = Pane::Fields;
             EditorStep::Redraw
         }
-        KeyCode::Esc => EditorStep::Close,
+        KeyCode::Esc => request_leave(state, doc, LeaveTarget::Close),
         _ => EditorStep::Stay,
     }
 }
 
 fn handle_footer_key(state: &mut EditorState, doc: &EditorDoc, key: KeyEvent) -> EditorStep {
     match key.code {
-        KeyCode::Enter => EditorStep::AskClaude,
+        KeyCode::Enter => request_leave(state, doc, LeaveTarget::AskClaude),
         KeyCode::Up | KeyCode::Left => move_up_from_footer(state, doc),
-        KeyCode::Esc => EditorStep::Close,
+        KeyCode::Esc => request_leave(state, doc, LeaveTarget::Close),
         _ => EditorStep::Stay,
     }
 }
@@ -428,6 +429,9 @@ pub fn handle_editor_key(
     doc: &mut EditorDoc,
     key: KeyEvent,
 ) -> EditorStep {
+    if state.leave_prompt.is_some() {
+        return handle_leave_key(state, key);
+    }
     let is_ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     if is_ctrl && key.code == KeyCode::Char('s') {
         return EditorStep::Save;
@@ -448,7 +452,7 @@ pub fn handle_editor_key(
         return step;
     }
     match state.pane {
-        Pane::Sections => handle_sections_key(state, key),
+        Pane::Sections => handle_sections_key(state, doc, key),
         Pane::Fields => handle_fields_key(state, doc, key),
         Pane::Footer => handle_footer_key(state, doc, key),
     }

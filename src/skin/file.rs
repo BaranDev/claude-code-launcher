@@ -64,7 +64,9 @@ pub(crate) fn drop_layers_without_pictures(skin: &mut Skin, issues: &mut Vec<Ski
     });
 }
 
-fn explain_package_size(length: u64) -> String {
+pub const MAX_PACKAGE_BYTES: u64 = 48 * 1024 * 1024;
+
+pub fn explain_package_size(length: u64) -> String {
     format!(
         "the file is {} MB, larger than the 48 MB limit",
         length.div_ceil(1024 * 1024)
@@ -77,7 +79,7 @@ fn explain_unreadable(error: std::io::Error) -> SkinIssue {
 
 fn check_package_size(path: &Path) -> Result<(), SkinIssue> {
     let length = fs::metadata(path).map_err(explain_unreadable)?.len();
-    match length > 48 * 1024 * 1024 {
+    match length > MAX_PACKAGE_BYTES {
         true => Err(issue("skin", explain_package_size(length))),
         false => Ok(()),
     }
@@ -128,11 +130,10 @@ pub fn load_skin_package_bytes(bytes: &[u8]) -> Result<(Skin, Vec<SkinIssue>), S
     Ok((skin, issues))
 }
 
-pub fn write_skin_package(
-    path: &Path,
+pub fn build_skin_package(
     toml_text: &str,
     images: &BTreeMap<String, Vec<u8>>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let table = toml_text
         .parse::<Table>()
         .map_err(|error| format!("the skin text is not valid TOML: {}", error.message()))?;
@@ -149,6 +150,10 @@ pub fn write_skin_package(
         let quoted_value = Value::String(encode_base64(bytes));
         text.push_str(&format!("{quoted_key} = {quoted_value}\n"));
     }
+    Ok(text)
+}
+
+pub fn write_package_text(path: &Path, text: &str) -> Result<(), String> {
     let mut temp_name = path.as_os_str().to_os_string();
     temp_name.push(".tmp");
     let temp = Path::new(&temp_name);
@@ -158,4 +163,12 @@ pub fn write_skin_package(
         let _ = fs::remove_file(temp);
         unwritable(error)
     })
+}
+
+pub fn write_skin_package(
+    path: &Path,
+    toml_text: &str,
+    images: &BTreeMap<String, Vec<u8>>,
+) -> Result<(), String> {
+    write_package_text(path, &build_skin_package(toml_text, images)?)
 }

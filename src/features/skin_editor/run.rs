@@ -1,26 +1,53 @@
 use std::path::Path;
 use std::time::Duration;
 
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
 use super::doc::{EditorDoc, save_doc};
 use super::keys::handle_editor_key;
+use super::leave_prompt::LeaveTarget;
 use super::state::{EditorExit, EditorState, EditorStep};
-use super::view::render_editor;
+use super::view::{is_editor_too_small, render_editor};
 use crate::skin::Skin;
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 
-fn save_and_report(
+pub fn save_and_report(
     state: &mut EditorState,
     doc: &mut EditorDoc,
     launcher_dir: &Path,
 ) -> Option<EditorExit> {
+    let pending = state.pending_exit.take();
     match save_doc(doc, launcher_dir) {
+        Ok(_) if pending == Some(LeaveTarget::AskClaude) => {
+            Some(EditorExit::SavedAskClaude(doc.name.clone()))
+        }
         Ok(_) => Some(EditorExit::Saved(doc.name.clone())),
         Err(message) => {
             state.message = Some(message);
             None
         }
+    }
+}
+
+fn is_leave_key(key: KeyEvent) -> bool {
+    let is_ctrl_c = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c');
+    is_ctrl_c || key.code == KeyCode::Esc
+}
+
+pub fn route_key(
+    state: &mut EditorState,
+    doc: &mut EditorDoc,
+    key: KeyEvent,
+    is_too_small: bool,
+) -> EditorStep {
+    if !is_too_small {
+        return handle_editor_key(state, doc, key);
+    }
+    match (is_leave_key(key), doc.is_dirty) {
+        (true, false) => EditorStep::Close,
+        _ => EditorStep::Stay,
     }
 }
 
@@ -45,7 +72,11 @@ pub fn run_skin_editor(
             continue;
         };
         let step = match received {
-            Input::Key(key) => handle_editor_key(&mut state, &mut doc, key),
+            Input::Key(key) => {
+                let (columns, rows) = session.size();
+                let is_small = is_editor_too_small((columns, rows));
+                route_key(&mut state, &mut doc, key, is_small)
+            }
             Input::Resize(..) => {
                 session.clear();
                 EditorStep::Redraw

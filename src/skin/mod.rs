@@ -61,7 +61,8 @@ pub use derived::{read_tab_marks, write_tab_marks};
 pub use entry::SkinEntry;
 pub(crate) use file::drop_layers_without_pictures;
 pub use file::{
-    load_skin_package, load_skin_package_bytes, read_skin_package_summary, write_skin_package,
+    MAX_PACKAGE_BYTES, build_skin_package, explain_package_size, load_skin_package,
+    load_skin_package_bytes, read_skin_package_summary, write_package_text, write_skin_package,
 };
 pub use image::{ImageSet, Rgba, Sprite};
 #[cfg(test)]

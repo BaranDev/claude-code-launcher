@@ -160,8 +160,9 @@ fn navigation_and_number_steps() {
     );
     assert_eq!(
         handle_editor_key(&mut state, &mut doc, key(KeyCode::Esc)),
-        EditorStep::Close
+        EditorStep::Redraw
     );
+    assert!(state.leave_prompt.is_some());
 }
 
 #[test]
@@ -230,8 +231,9 @@ fn scene_layer_keys_add_open_copy_remove_and_move() {
     assert!(state.open_layer.is_none());
     assert_eq!(
         handle_editor_key(&mut state, &mut doc, key(KeyCode::Esc)),
-        EditorStep::Close
+        EditorStep::Redraw
     );
+    assert!(state.leave_prompt.is_some());
 }
 
 #[test]
@@ -253,4 +255,32 @@ fn right_on_a_non_number_field_goes_to_the_next_pane() {
     state.pane = Pane::Fields;
     handle_editor_key(&mut state, &mut doc, key(KeyCode::Right));
     assert_eq!(state.pane, Pane::Footer);
+}
+
+#[test]
+fn import_errors_show_while_the_path_input_is_open() {
+    let doc = open_test_doc();
+    let mut state = new_state();
+    state.pane = Pane::Fields;
+    state.import_path = Some("missing.png".to_string());
+    state.message = Some("missing.png is not a PNG picture".to_string());
+    let frame = draw(&state, &doc, (140, 40), true);
+    assert!(frame.contains("PNG path: missing.png_"), "{frame}");
+    assert!(
+        frame.contains("missing.png is not a PNG picture"),
+        "{frame}"
+    );
+}
+
+#[test]
+fn the_leave_prompt_names_the_skin_and_the_three_answers() {
+    let mut doc = open_test_doc();
+    doc.is_dirty = true;
+    let mut state = new_state();
+    state.leave_prompt = Some(super::leave_prompt::LeaveTarget::Close);
+    let frame = draw(&state, &doc, (140, 40), true);
+    assert!(frame.contains("Save changes to mine?"), "{frame}");
+    assert!(frame.contains("s save"), "{frame}");
+    assert!(frame.contains("d discard"), "{frame}");
+    assert!(frame.contains("esc keep editing"), "{frame}");
 }

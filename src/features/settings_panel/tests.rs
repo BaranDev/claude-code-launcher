@@ -82,6 +82,7 @@ fn panel_text(
         colors: &colors,
         painter: &painter,
         message,
+        new_skin: None,
     };
     place_settings_box(&input, size, selected)
         .rows
@@ -181,8 +182,11 @@ fn up_down_skip_headings() {
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("ccl and claude-launcher commands"));
     rig.press(key(KeyCode::Up));
-    assert_eq!(rig.state.selected, row_count + 2);
+    assert_eq!(rig.state.selected, row_count + 3);
     assert!(pointer_row(&rig).contains(SKIN_CHAT_LABEL));
+    rig.press(key(KeyCode::Up));
+    assert_eq!(rig.state.selected, row_count + 2);
+    assert!(pointer_row(&rig).contains("Create new skin"));
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, row_count + 1);
     assert!(pointer_row(&rig).contains("mine"));
@@ -286,6 +290,7 @@ fn renders_every_size_without_panic() {
             colors: &colors,
             painter: &painter,
             message: Some(message),
+            new_skin: None,
         };
         for width in 1..=120 {
             for height in 1..=40 {
@@ -373,6 +378,7 @@ fn skin_rows_show_active_issues_and_override() {
         colors: &colors,
         painter: &painter,
         message: None,
+        new_skin: None,
     };
     let text = place_settings_box(&input, (100, 40), 0)
         .rows
@@ -536,7 +542,7 @@ fn the_check_messages_render_in_the_footer() {
 
 impl Rig {
     fn select_skin_chat_row(&mut self) {
-        self.state.selected = self.model.list_panel_rows().len() + 2;
+        self.state.selected = self.model.list_panel_rows().len() + 3;
     }
 }
 
@@ -585,6 +591,7 @@ fn moving_away_from_the_skin_chat_prompt_drops_it() {
     rig.press(key(KeyCode::Enter));
     assert_eq!(rig.press(key(KeyCode::Up)), SettingsStep::Redraw);
     assert_eq!(rig.state.message, None);
+    assert_eq!(rig.press(key(KeyCode::Up)), SettingsStep::Redraw);
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Apply(1));
 }
 
@@ -647,3 +654,6 @@ fn wheel_click_or_a_new_message_ends_the_skin_chat_prompt() {
     assert!(!rig.state.is_asking_skin_chat());
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
 }
+
+#[path = "skin_editor_rows_tests.rs"]
+mod skin_editor_rows_tests;
