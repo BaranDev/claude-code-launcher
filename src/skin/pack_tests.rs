@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use super::pack::replace_folder;
 use super::test_png::encode_solid;
 use super::{check_skin, new_skin, pack_skin, try_load_skin, unpack_skin, use_skin};
 use crate::settings::Settings;
@@ -140,4 +141,81 @@ fn check_takes_a_package_file_or_a_folder_path() {
     let (code, text) = run_check(package.to_str().unwrap(), launcher.path());
     assert_eq!(code, 0);
     assert!(text.contains("Boxed"), "{text}");
+}
+
+#[test]
+fn a_failed_forced_replace_restores_the_old_folder() {
+    let launcher = tempfile::tempdir().unwrap();
+    let target = write_folder_skin(launcher.path(), "keep", "name = \"Mine\"\n");
+    let missing_temp = launcher.path().join("skins").join("no-such-temp");
+    assert!(replace_folder(&missing_temp, &target).is_err());
+    let text = fs::read_to_string(target.join("skin.toml")).unwrap();
+    assert!(text.contains("Mine"), "{text}");
+    assert!(!launcher.path().join("skins").join("keep.backup").exists());
+}
+
+#[test]
+fn a_forced_replace_swaps_the_folder_and_drops_the_backup() {
+    let launcher = tempfile::tempdir().unwrap();
+    let target = write_folder_skin(launcher.path(), "swap", "name = \"Old\"\n");
+    let temp = write_folder_skin(launcher.path(), "swap.unpacking", "name = \"New\"\n");
+    replace_folder(&temp, &target).unwrap();
+    let text = fs::read_to_string(target.join("skin.toml")).unwrap();
+    assert!(text.contains("New"), "{text}");
+    assert!(!temp.exists());
+    assert!(!launcher.path().join("skins").join("swap.backup").exists());
+}
+
+#[test]
+fn unpack_errs_on_a_missing_package_and_refuses_bad_names() {
+    let launcher = tempfile::tempdir().unwrap();
+    let missing = unpack_skin("ghost", launcher.path(), false).unwrap_err();
+    assert!(missing.contains("no skin file named"), "{missing}");
+    for name in ["../x", "a/b", "", "has space"] {
+        assert!(unpack_skin(name, launcher.path(), true).is_err(), "{name}");
+    }
+    assert!(!launcher.path().join("skins").exists());
+    assert_eq!(fs::read_dir(launcher.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn pack_removes_a_package_that_fails_validation() {
+    let source = tempfile::tempdir().unwrap();
+    let launcher = tempfile::tempdir().unwrap();
+    let folder = source.path().join("huge");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("skin.toml"),
+        "[[layer]]\ntype = \"image\"\nfile = \"art.png\"\n",
+    )
+    .unwrap();
+    fs::write(folder.join("art.png"), vec![0u8; 37 * 1024 * 1024]).unwrap();
+    let error = pack_skin(&folder, launcher.path(), false).unwrap_err();
+    assert!(error.contains("limit"), "{error}");
+    let left: Vec<_> = fs::read_dir(launcher.path().join("skins"))
+        .unwrap()
+        .flatten()
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn pack_requires_an_explicit_logo_but_skips_the_default_one() {
+    let source = tempfile::tempdir().unwrap();
+    let launcher = tempfile::tempdir().unwrap();
+    let folder = source.path().join("typo");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("skin.toml"), "[logo]\nfile = \"lgo.png\"\n").unwrap();
+    let error = pack_skin(&folder, launcher.path(), false).unwrap_err();
+    assert!(error.contains("lgo.png"), "{error}");
+    fs::write(folder.join("skin.toml"), "name = \"Plain\"\n").unwrap();
+    assert!(pack_skin(&folder, launcher.path(), false).is_ok());
+}
+
+#[test]
+fn a_folder_in_the_working_directory_does_not_hijack_a_skin_name() {
+    let launcher = tempfile::tempdir().unwrap();
+    let (code, text) = run_check("src", launcher.path());
+    assert_eq!(code, 1);
+    assert!(text.contains("no skin named"), "{text}");
 }

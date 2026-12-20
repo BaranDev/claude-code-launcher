@@ -3,6 +3,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use toml::{Table, Value};
+
 use super::active::load_skin_file;
 use super::commands::is_valid_new_name;
 use super::file::read_text_before_images;
@@ -41,17 +43,29 @@ fn read_picture(folder: &Path, file: &str) -> Result<Vec<u8>, String> {
     fs::read(&path).map_err(|error| format!("could not read `{file}`: {error}"))
 }
 
-fn list_required_files(skin: &Skin) -> Vec<String> {
-    let optional_logo = skin.logo.file.clone().unwrap_or_default();
+fn has_explicit_logo(text: &str) -> bool {
+    text.parse::<Table>()
+        .ok()
+        .and_then(|table| table.get("logo").and_then(Value::as_table).cloned())
+        .is_some_and(|logo| logo.contains_key("file"))
+}
+
+fn list_required_files(skin: &Skin, text: &str) -> Vec<String> {
+    let logo = skin.logo.file.clone().unwrap_or_default();
+    let is_logo_required = has_explicit_logo(text);
     list_referenced_files(skin)
         .into_iter()
-        .filter(|file| *file != optional_logo)
+        .filter(|file| is_logo_required || *file != logo)
         .collect()
 }
 
-fn read_pictures(folder: &Path, skin: &Skin) -> Result<BTreeMap<String, Vec<u8>>, String> {
+fn read_pictures(
+    folder: &Path,
+    skin: &Skin,
+    text: &str,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut images = BTreeMap::new();
-    for file in list_required_files(skin) {
+    for file in list_required_files(skin, text) {
         let bytes = read_picture(folder, &file)?;
         images.insert(file, bytes);
     }
@@ -109,7 +123,7 @@ fn write_staged_package(
     folder: &Path,
     skin: &Skin,
 ) -> Result<(), String> {
-    let images = read_pictures(folder, skin)?;
+    let images = read_pictures(folder, skin, text)?;
     write_skin_package(staging, text, &images)?;
     let checked = validate_package(staging);
     if checked.is_err() {
@@ -146,22 +160,30 @@ fn write_unpacked_files(temp: &Path, text: &str, skin: &Skin) -> io::Result<()> 
         .try_for_each(|(file, bytes)| fs::write(temp.join(file), bytes))
 }
 
-fn replace_folder(temp: &Path, target: &Path, should_overwrite: bool) -> io::Result<()> {
-    if should_overwrite && target.exists() {
-        fs::remove_dir_all(target)?;
+pub(super) fn replace_folder(temp: &Path, target: &Path) -> io::Result<()> {
+    if !target.exists() {
+        return fs::rename(temp, target);
     }
-    fs::rename(temp, target)
+    let mut backup_name = target.as_os_str().to_os_string();
+    backup_name.push(".backup");
+    let backup = PathBuf::from(backup_name);
+    let _ = fs::remove_dir_all(&backup);
+    fs::rename(target, &backup)?;
+    match fs::rename(temp, target) {
+        Ok(()) => {
+            let _ = fs::remove_dir_all(&backup);
+            Ok(())
+        }
+        Err(error) => {
+            let _ = fs::rename(&backup, target);
+            Err(error)
+        }
+    }
 }
 
-fn build_folder(
-    temp: &Path,
-    target: &Path,
-    text: &str,
-    skin: &Skin,
-    should_overwrite: bool,
-) -> io::Result<()> {
+fn build_folder(temp: &Path, target: &Path, text: &str, skin: &Skin) -> io::Result<()> {
     write_unpacked_files(temp, text, skin)?;
-    replace_folder(temp, target, should_overwrite)
+    replace_folder(temp, target)
 }
 
 pub fn unpack_skin(
@@ -185,7 +207,7 @@ pub fn unpack_skin(
     let text = read_text_before_images(&package).map_err(|problem| problem.to_string())?;
     let temp = skins_dir.join(format!("{name}.unpacking"));
     let _ = fs::remove_dir_all(&temp);
-    let built = build_folder(&temp, &target, &text, &skin, should_overwrite);
+    let built = build_folder(&temp, &target, &text, &skin);
     if built.is_err() {
         let _ = fs::remove_dir_all(&temp);
     }
@@ -226,8 +248,10 @@ pub fn load_skin_target(
     launcher_dir: &Path,
 ) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
     let path = Path::new(target);
-    let is_package = path.is_file() && path.extension().is_some_and(|ext| ext == "cclskin");
-    match (is_package, path.is_dir()) {
+    let is_path = target.contains(['/', '\\']) || target.ends_with(".cclskin");
+    let is_package =
+        is_path && path.is_file() && path.extension().is_some_and(|ext| ext == "cclskin");
+    match (is_package, is_path && path.is_dir()) {
         (true, _) => load_skin_package(path),
         (false, true) => load_skin_file(path),
         (false, false) => try_load_skin(target, launcher_dir),
