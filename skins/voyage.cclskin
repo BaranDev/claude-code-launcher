@@ -1,4 +1,3 @@
-# Voyage: a pirate ship under the moon. Part of the default skins of claude-launcher.
 name = "Voyage"
 author = "BaranDev"
 format = 1
@@ -38,10 +37,6 @@ shadow = true
 
 [header]
 
-# --- Sections below arrive with the skin studio (see the design doc). ---
-# Today's loader reports them as unknown keys and ignores them.
-
-# Tab title marks. Every mark is exactly one cell wide.
 [tab]
 working = "≈"
 your_turn = "★"
@@ -51,7 +46,6 @@ error = "✖"
 separator = "~"
 progress = true
 
-# Spinner and UI marks for Unicode mode. Every glyph is exactly one cell wide.
 [glyphs]
 spinner = ["~", "≈", "∿", "≈"]
 pointer = "★"

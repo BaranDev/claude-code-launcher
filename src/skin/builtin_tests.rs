@@ -153,3 +153,13 @@ fn builtin_titles_are_claude_launcher() {
         assert_eq!(skin.text.title, "CLAUDE\nLAUNCHER", "{name}");
     }
 }
+
+#[test]
+fn packaged_builtins_carry_no_comment_lines() {
+    for (name, bytes) in list_builtin_skins().iter().skip(1) {
+        let text = std::str::from_utf8(bytes).unwrap();
+        let head = text.split("\n[images]").next().unwrap();
+        let comment = head.lines().find(|line| line.trim_start().starts_with('#'));
+        assert_eq!(comment, None, "{name}");
+    }
+}
