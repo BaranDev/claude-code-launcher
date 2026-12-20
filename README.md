@@ -67,7 +67,7 @@ Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macO
 
 ### Update
 
-Run the command you installed with again. `npm i -g @barandev/claude-launcher` installs the newest release from npm. The one-liner replaces the copy in its folder, including a `ccl` the welcome screen put there. From source, add `--force` to the `cargo install` line. `npx @barandev/claude-launcher@latest` always runs the newest release.
+Run the command you installed with again. `npm i -g @barandev/claude-launcher` installs the newest release from npm. The one-liner replaces the copy in its folder, including a `ccl` the welcome screen put there. From source, run the `cargo install` line again. `npx @barandev/claude-launcher@latest` always runs the newest release.
 
 ### First run
 
