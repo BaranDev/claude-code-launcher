@@ -98,3 +98,13 @@ fn every_copy_that_cannot_update_itself_says_how() {
     assert!(describe_manual_update(InstallKind::Cargo).contains("cargo install --git"));
     assert!(describe_manual_update(InstallKind::Other).contains("#update"));
 }
+
+#[test]
+fn npm_reply_gives_the_version() {
+    assert_eq!(
+        read_npm_version(r#"{"version":"1.0.4"}"#),
+        Some("1.0.4".to_string())
+    );
+    assert_eq!(read_npm_version(r#"{"version":"1.0.4 && x"}"#), None);
+    assert_eq!(read_npm_version("{}"), None);
+}

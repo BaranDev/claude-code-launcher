@@ -83,6 +83,29 @@ pub fn fetch_latest_version() -> Result<String, String> {
     read_release_version(&json).ok_or_else(|| "GitHub sent no usable release version".to_string())
 }
 
+pub fn read_npm_version(json: &str) -> Option<String> {
+    let reply: serde_json::Value = serde_json::from_str(json).ok()?;
+    let version = reply["version"].as_str()?;
+    parse_version(version).map(|_| version.to_string())
+}
+
+pub fn fetch_npm_version() -> Result<String, String> {
+    let json = run_and_capture(Command::new("curl").args([
+        "-fsSL",
+        "--max-time",
+        "30",
+        "https://registry.npmjs.org/@barandev/claude-launcher/latest",
+    ]))?;
+    read_npm_version(&json).ok_or_else(|| "npm sent no usable version".to_string())
+}
+
+pub fn fetch_latest_for(kind: InstallKind) -> Result<String, String> {
+    match kind {
+        InstallKind::Npm | InstallKind::Npx => fetch_npm_version(),
+        _ => fetch_latest_version(),
+    }
+}
+
 pub fn run_installer(is_windows: bool) -> Result<(), String> {
     let (program, args): (&str, &[&str]) = match is_windows {
         true => (
