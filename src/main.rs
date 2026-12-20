@@ -2,12 +2,14 @@ use claude_launcher::app;
 use claude_launcher::cli::{Command, parse_args, run_command};
 use claude_launcher::launch::{LaunchEnd, start_picked_chat};
 use claude_launcher::term::codepage::Utf8Console;
+use claude_launcher::updates::offer::start_for_this_run;
 
 fn run_launcher() -> i32 {
     let _console = Utf8Console::enter();
     let mut should_play_intro = true;
+    let mut updates = start_for_this_run();
     loop {
-        match start_picked_chat(app::run(should_play_intro)) {
+        match start_picked_chat(app::run(should_play_intro, &mut updates)) {
             LaunchEnd::Left => return 0,
             LaunchEnd::Quit => return 10,
             LaunchEnd::Failed(code) => return code,

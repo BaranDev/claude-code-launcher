@@ -5,12 +5,15 @@ use super::layout::compute_layout;
 use super::{Action, Outcome, Picker, header_lines, panels, render_picker};
 use crate::chats::Chat;
 use crate::features::panel::StatusContext;
+use crate::features::update_prompt::PromptState;
+use crate::features::update_prompt_run::{PromptExit, PromptScene, run_update_prompt};
 use crate::scene::ImageSet;
 use crate::settings::Settings;
 use crate::skin::{Skin, SkinIssue};
-use crate::term::input::poll_input;
+use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
+use crate::updates::offer::UpdateSession;
 
 pub fn load_header_images(
     skin: &Skin,
@@ -20,6 +23,7 @@ pub fn load_header_images(
     ImageSet::load_for_header(skin, mode, 34, 8, cache_dir)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn run_picker(
     session: &mut Session,
     chats: &mut [Chat],
@@ -28,6 +32,7 @@ pub fn run_picker(
     settings: &mut Settings,
     name: &str,
     status: &StatusContext,
+    updates: &mut UpdateSession,
 ) -> Outcome {
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
     let home = std::env::home_dir().unwrap_or_default();
@@ -37,6 +42,10 @@ pub fn run_picker(
     picker.has_animations = settings.animations;
     home.clone_into(&mut picker.home);
     picker.open(chats);
+    if let Some(failure) = updates.failure.clone() {
+        picker.show_error(failure);
+    }
+    let mut has_pressed_key = false;
     let mut size = (0, 0);
     let mut header = Vec::new();
     let mut needs_draw = true;
@@ -64,9 +73,37 @@ pub fn run_picker(
             session.draw_rows(&rows, 0);
             needs_draw = false;
         }
+        updates.poll();
+        let offer = updates.take_offer(&settings.skip_version, has_pressed_key, true);
+        if let Some(latest) = offer {
+            let backdrop = render_picker(&picker, chats, skin, &header, &layout, &painter);
+            let scene = PromptScene {
+                backdrop: &backdrop,
+                colors: &skin.colors,
+                painter: &painter,
+            };
+            let state = PromptState::new(latest.clone(), updates.kind);
+            let exit = run_update_prompt(
+                session,
+                &scene,
+                state,
+                updates.kind,
+                settings,
+                status.launcher_dir,
+            );
+            session.clear();
+            needs_draw = true;
+            match exit {
+                PromptExit::Update => return Outcome::Update { latest },
+                PromptExit::Closed(None) => {}
+                PromptExit::Closed(Some(message)) => picker.show_error(message),
+            }
+            continue;
+        }
         let Some(input) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
+        has_pressed_key |= matches!(input, Input::Key(_));
         let action = picker.handle(input, chats, &layout, &home);
         picker.apply_saved_title(chats);
         panels::save_animations_change(&mut picker, settings, status.launcher_dir);

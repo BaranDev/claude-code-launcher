@@ -6,9 +6,13 @@ pub mod picker;
 pub mod settings_panel;
 pub mod status;
 pub mod tab_status;
+pub mod update_prompt;
+pub mod update_prompt_run;
 pub mod welcome;
 pub mod whats_new;
 
+#[cfg(test)]
+mod update_prompt_tests;
 #[cfg(test)]
 mod welcome_tests;
 #[cfg(test)]

@@ -26,6 +26,7 @@ pub struct WhatsNewPage {
     pub title: String,
     pub releases: Vec<Release>,
     pub can_update: bool,
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +69,7 @@ pub fn build_whats_new_page(need: &WhatsNewNeed, current: &str, can_update: bool
         title: format!("What's new in claude-launcher {current}"),
         releases: pick_releases(&parse_changelog(EMBEDDED_CHANGELOG), after, current),
         can_update,
+        error: None,
     }
 }
 
@@ -94,6 +96,13 @@ fn build_rows<'a>(
             "",
             "See every release at https://github.com/BaranDev/claude-code-launcher/releases",
         );
+        if let Some(error) = &page.error {
+            rows.push_wrapped(
+                colors.dim,
+                "",
+                &format!("Could not load the changelog ({error})."),
+            );
+        }
         return rows;
     }
     for (index, release) in page.releases.iter().enumerate() {

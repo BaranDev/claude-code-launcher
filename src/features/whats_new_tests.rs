@@ -28,6 +28,7 @@ fn page(releases: Vec<Release>, can_update: bool) -> WhatsNewPage {
         title: "What's new in claude-launcher 1.0.3".to_string(),
         releases,
         can_update,
+        error: None,
     }
 }
 
@@ -220,4 +221,14 @@ fn clicking_the_rendered_update_label_updates() {
     };
     assert_eq!(click(0), WhatsNewStep::Update);
     assert_eq!(click("Update".len() - 1), WhatsNewStep::Update);
+}
+
+#[test]
+fn an_empty_page_shows_the_link_and_the_error_line() {
+    let painter = Painter::new(ColorMode::TrueColor, true);
+    let mut empty = page(Vec::new(), false);
+    empty.error = Some("offline".to_string());
+    let text = page_text(&empty, &painter);
+    assert!(text.contains("See every release at"));
+    assert!(text.contains("Could not load the changelog (offline)."));
 }

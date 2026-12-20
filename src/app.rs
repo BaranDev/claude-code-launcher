@@ -24,6 +24,7 @@ use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::session::{Session, write_to_console};
 use crate::term::{Painter, detect_caps, is_pseudo_console};
+use crate::updates::offer::UpdateSession;
 
 struct Folders {
     claude: PathBuf,
@@ -102,7 +103,7 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
             Some(("resuming", title))
         }
         Outcome::NewChat { dir } => Some(("new chat in", dir.clone())),
-        Outcome::SwitchSkin(_) | Outcome::Leave | Outcome::Quit => None,
+        Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave | Outcome::Quit => None,
     }
 }
 
@@ -116,7 +117,9 @@ fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
             find_chat_name(transcript, None, Some(dir))
         }
         Outcome::NewChat { dir } => find_leaf(dir),
-        Outcome::SwitchSkin(_) | Outcome::Leave | Outcome::Quit => return None,
+        Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave | Outcome::Quit => {
+            return None;
+        }
     };
     shorten_name(&raw)
 }
@@ -144,6 +147,7 @@ struct PickerEnd {
     warning: Option<String>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_picker_until_done(
     session: &mut Session,
     settings: &mut Settings,
@@ -152,6 +156,7 @@ fn run_picker_until_done(
     name: &str,
     first_skin: (Skin, Vec<SkinIssue>),
     first_warning: Option<String>,
+    updates: &mut UpdateSession,
 ) -> PickerEnd {
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
@@ -164,7 +169,9 @@ fn run_picker_until_done(
             active_skin: &active_skin,
             skin_issues: &skin_issues,
         };
-        let outcome = run_picker(session, chats, &skin, &images, settings, name, &status);
+        let outcome = run_picker(
+            session, chats, &skin, &images, settings, name, &status, updates,
+        );
         let Outcome::SwitchSkin(chosen) = outcome else {
             return PickerEnd {
                 outcome,
@@ -222,6 +229,7 @@ fn run_session(
     settings: &mut Settings,
     folders: &Folders,
     should_play_intro: bool,
+    updates: &mut UpdateSession,
 ) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
@@ -247,6 +255,7 @@ fn run_session(
         &name,
         first_skin,
         welcome_warning,
+        updates,
     );
     if let Some((label, title)) = describe_outro(&end.outcome, &chats).filter(|_| end.animations) {
         play_outro(&mut session, label, &title, &end.skin, &end.images);
@@ -296,7 +305,7 @@ pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {
     Settings::load(launcher_dir, claude_dir).tab_status
 }
 
-pub fn run(should_play_intro: bool) -> Outcome {
+pub fn run(should_play_intro: bool, updates: &mut UpdateSession) -> Outcome {
     let caps = detect_caps(
         &|name| std::env::var(name).ok(),
         cfg!(windows),
@@ -309,7 +318,7 @@ pub fn run(should_play_intro: bool) -> Outcome {
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
     let (outcome, save_warning, tab_name) = match Session::open(caps) {
-        Ok(session) => run_session(session, &mut settings, &folders, should_play_intro),
+        Ok(session) => run_session(session, &mut settings, &folders, should_play_intro, updates),
         Err(error) => {
             eprintln!("claude-launcher: no terminal available ({error})");
             (Outcome::Leave, None, None)

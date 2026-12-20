@@ -58,7 +58,7 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let (dir, resume_id) = match outcome {
         Outcome::Resume { dir, id } => (dir, Some(id)),
         Outcome::NewChat { dir } => (dir, None),
-        Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
+        Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave => return LaunchEnd::Left,
         Outcome::Quit => return LaunchEnd::Quit,
     };
     let launcher_dir = app::find_launcher_dir();
