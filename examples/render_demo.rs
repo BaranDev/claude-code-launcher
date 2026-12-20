@@ -169,7 +169,7 @@ fn main() {
 
     let path = std::env::args()
         .nth(1)
-        .unwrap_or_else(|| "assets/demo.gif".to_string());
+        .unwrap_or_else(|| "target/demo.gif".to_string());
     let file = File::create(&path).expect("cannot create the output file");
     let mut encoder = gif::Encoder::new(
         file,

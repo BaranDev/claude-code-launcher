@@ -10,7 +10,7 @@ You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen
 npx @barandev/claude-launcher
 ```
 
-![Launcher intro](assets/demo.gif)
+![Launcher intro](assets/demo.webp)
 
 ## Features
 
@@ -229,7 +229,8 @@ The picture generators are Rust examples.
 
 ```bash
 cargo run --release --example make_assets   # terminal background and profile icon
-cargo run --release --example render_demo   # assets/demo.gif
+cargo run --release --example render_demo   # target/demo.gif
+ffmpeg -i target/demo.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/demo.webp
 ```
 
 `cargo test --release --test budgets -- --ignored --nocapture` checks start time, memory, frame time, binary size and search time against the budgets.
