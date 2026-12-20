@@ -58,7 +58,7 @@ pub fn read_release_version(json: &str) -> Option<String> {
     parse_version(version).map(|_| version.to_string())
 }
 
-fn run_and_capture(command: &mut Command) -> Result<String, String> {
+pub fn run_and_capture(command: &mut Command) -> Result<String, String> {
     let output = command
         .output()
         .map_err(|error| format!("could not run curl: {error}"))?;

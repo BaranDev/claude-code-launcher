@@ -18,6 +18,13 @@ jobs:
           persist-credentials: false
       - name: Check shell syntax
         run: sh -n install.sh
+      - name: Check CHANGELOG.md has the crate version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if ! grep -qxF "## $version" CHANGELOG.md; then
+            echo "No CHANGELOG.md section for $version"
+            exit 1
+          fi
 
   powershell:
     name: PowerShell syntax
