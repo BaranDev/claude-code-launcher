@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::uninstall::schedule_cleanup;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallKind {
     Installer,
@@ -140,6 +142,22 @@ pub fn find_moved_aside_copy(exe: &Path) -> Option<PathBuf> {
     name.push(".old");
     let old = PathBuf::from(name);
     old.is_file().then_some(old)
+}
+
+pub struct InstallRun {
+    pub installed: Result<(), String>,
+    pub cleanup_failure: Option<String>,
+}
+
+pub fn run_installer_and_clean_up(exe: &Path, install_dir: &Path) -> InstallRun {
+    let installed = run_installer(cfg!(windows));
+    let cleanup_failure = find_moved_aside_copy(exe)
+        .map(|old| schedule_cleanup(&[old], install_dir))
+        .and_then(Result::err);
+    InstallRun {
+        installed,
+        cleanup_failure,
+    }
 }
 
 pub fn describe_manual_update(kind: InstallKind) -> &'static str {

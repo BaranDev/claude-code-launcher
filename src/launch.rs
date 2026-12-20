@@ -46,6 +46,7 @@ pub fn build_claude_args(resume_id: Option<&str>, hooks_file: Option<&Path>) -> 
 pub enum LaunchEnd {
     Left,
     Quit,
+    Update(String),
     ClaudeExited,
     Failed(i32),
 }
@@ -58,7 +59,8 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let (dir, resume_id) = match outcome {
         Outcome::Resume { dir, id } => (dir, Some(id)),
         Outcome::NewChat { dir } => (dir, None),
-        Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave => return LaunchEnd::Left,
+        Outcome::Update { latest } => return LaunchEnd::Update(latest),
+        Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
         Outcome::Quit => return LaunchEnd::Quit,
     };
     let launcher_dir = app::find_launcher_dir();

@@ -2,6 +2,7 @@ use claude_launcher::app;
 use claude_launcher::cli::{Command, parse_args, run_command};
 use claude_launcher::launch::{LaunchEnd, start_picked_chat};
 use claude_launcher::term::codepage::Utf8Console;
+use claude_launcher::updates::apply::{UpdateEnd, apply_update, describe_update_failure};
 use claude_launcher::updates::offer::start_for_this_run;
 
 fn run_launcher() -> i32 {
@@ -13,6 +14,14 @@ fn run_launcher() -> i32 {
             LaunchEnd::Left => return 0,
             LaunchEnd::Quit => return 10,
             LaunchEnd::Failed(code) => return code,
+            LaunchEnd::Update(latest) => match apply_update(updates.kind, &latest) {
+                UpdateEnd::HandedOff => return 11,
+                UpdateEnd::Restarted(code) => return code,
+                UpdateEnd::Failed(reason) => {
+                    updates.failure =
+                        Some(describe_update_failure(&reason, env!("CARGO_PKG_VERSION")));
+                }
+            },
             LaunchEnd::ClaudeExited => should_play_intro = false,
         }
     }
