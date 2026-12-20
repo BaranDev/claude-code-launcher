@@ -281,12 +281,10 @@ fn skin_pictures_replace_the_bundled_ones() {
     let dir = tempdir().unwrap();
     let mut skin = builtin_skin();
     skin.terminal.icon = Some("i.png".to_string());
-    skin.images.insert("i.png".to_string(), vec![1, 2, 3]);
+    let picture = crate::skin::test_png::encode_solid(2, 2, [1, 2, 3, 255]);
+    skin.images.insert("i.png".to_string(), picture.clone());
     write_assets_for(dir.path(), &skin).unwrap();
-    assert_eq!(
-        std::fs::read(dir.path().join("icon.png")).unwrap(),
-        [1, 2, 3]
-    );
+    assert_eq!(std::fs::read(dir.path().join("icon.png")).unwrap(), picture);
     assert_eq!(
         std::fs::read(dir.path().join("bg.png")).unwrap(),
         include_bytes!("../../assets/bg.png")

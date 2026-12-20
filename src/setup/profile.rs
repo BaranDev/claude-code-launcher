@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::color::Rgb;
-use crate::skin::{Colors, Skin, TerminalLook, TerminalScheme, resolve_skin_path};
+use crate::skin::terminal_pictures::find_picture_problem;
+use crate::skin::{Colors, Skin, TerminalLook, TerminalScheme};
 
 pub fn build_launch_expression(exe: &Path) -> String {
     format!("& '{}'", exe.display().to_string().replace('\'', "''"))
@@ -110,35 +111,41 @@ pub fn find_fragment_path(local_app_data: &Path) -> PathBuf {
         .join("claude-code-launcher.json")
 }
 
-fn read_skin_picture(skin: &Skin, file: Option<&String>, bundled: &[u8]) -> io::Result<Vec<u8>> {
+fn pick_picture(
+    skin: &Skin,
+    key: &str,
+    file: Option<&String>,
+    bundled: &[u8],
+) -> (Vec<u8>, Option<String>) {
     let Some(file) = file else {
-        return Ok(bundled.to_vec());
+        return (bundled.to_vec(), None);
     };
-    if let Some(bytes) = skin.images.get(file) {
-        return Ok(bytes.clone());
+    match find_picture_problem(skin, file) {
+        Ok(bytes) => (bytes, None),
+        Err(problem) => (
+            bundled.to_vec(),
+            Some(format!("{key} {problem}, using the bundled picture")),
+        ),
     }
-    let dir = skin
-        .dir
-        .as_ref()
-        .ok_or_else(|| io::Error::other(format!("the picture {file} is not in the skin")))?;
-    let path = resolve_skin_path(dir, file).map_err(io::Error::other)?;
-    fs::read(path)
 }
 
-pub fn write_assets_for(assets_dir: &Path, skin: &Skin) -> io::Result<()> {
-    let icon = read_skin_picture(
+pub fn write_assets_for(assets_dir: &Path, skin: &Skin) -> io::Result<Vec<String>> {
+    let (icon, icon_warning) = pick_picture(
         skin,
+        "terminal.icon",
         skin.terminal.icon.as_ref(),
         include_bytes!("../../assets/icon.png"),
-    )?;
-    let background = read_skin_picture(
+    );
+    let (background, background_warning) = pick_picture(
         skin,
+        "terminal.background",
         skin.terminal.background.as_ref(),
         include_bytes!("../../assets/bg.png"),
-    )?;
+    );
     fs::create_dir_all(assets_dir)?;
     fs::write(assets_dir.join("icon.png"), icon)?;
-    fs::write(assets_dir.join("bg.png"), background)
+    fs::write(assets_dir.join("bg.png"), background)?;
+    Ok(icon_warning.into_iter().chain(background_warning).collect())
 }
 
 pub fn write_profile(
@@ -147,8 +154,8 @@ pub fn write_profile(
     shell: &Path,
     launch: &str,
     skin: &Skin,
-) -> Result<(), String> {
-    write_assets_for(assets_dir, skin)
+) -> Result<Vec<String>, String> {
+    let warnings = write_assets_for(assets_dir, skin)
         .map_err(|error| format!("could not write the assets: {error}"))?;
     let path = find_fragment_path(local_app_data);
     let folder = path.parent().unwrap_or(local_app_data);
@@ -156,7 +163,9 @@ pub fn write_profile(
         .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
     let fragment = build_fragment(shell, launch, assets_dir, &skin.terminal, &skin.colors);
     let text = serde_json::to_string_pretty(&fragment).map_err(|error| error.to_string())?;
-    fs::write(&path, text).map_err(|error| format!("could not write {}: {error}", path.display()))
+    fs::write(&path, text)
+        .map_err(|error| format!("could not write {}: {error}", path.display()))?;
+    Ok(warnings)
 }
 
 pub fn remove_profile(local_app_data: &Path) -> Result<(), String> {

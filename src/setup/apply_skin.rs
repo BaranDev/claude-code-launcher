@@ -33,10 +33,10 @@ pub fn needs_apply(launcher_dir: &Path) -> bool {
     saved.as_deref() != Some(build_stamp(&name, launcher_dir).as_str())
 }
 
-fn write_terminal_profile(launcher_dir: &Path, env: &SetupEnv) -> Result<(), String> {
+fn write_terminal_profile(launcher_dir: &Path, env: &SetupEnv) -> Result<Vec<String>, String> {
     let local_app_data = env.find_local_app_data();
     if !is_profile_on(&local_app_data) {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let exe = env
         .find_hook_exe()
@@ -54,31 +54,38 @@ fn write_terminal_profile(launcher_dir: &Path, env: &SetupEnv) -> Result<(), Str
     )
 }
 
-pub fn apply_skin_in(launcher_dir: &Path, env: &SetupEnv) -> Result<(), String> {
+pub fn apply_skin_in(launcher_dir: &Path, env: &SetupEnv) -> Result<Vec<String>, String> {
     let name = read_active_skin_name(launcher_dir);
     let (skin, _) = load_skin(&name, launcher_dir);
     write_tab_marks(launcher_dir, &skin.tab)
         .map_err(|error| format!("could not write the tab marks: {error}"))?;
-    if env.is_windows {
-        write_terminal_profile(launcher_dir, env)?;
-    }
+    let warnings = match env.is_windows {
+        true => write_terminal_profile(launcher_dir, env)?,
+        false => Vec::new(),
+    };
     fs::write(
         find_stamp_file(launcher_dir),
         build_stamp(&name, launcher_dir),
     )
-    .map_err(|error| format!("could not save the applied skin: {error}"))
+    .map_err(|error| format!("could not save the applied skin: {error}"))?;
+    Ok(warnings)
 }
 
-pub fn apply_active_skin(launcher_dir: &Path, local_app_data: Option<&Path>) -> Result<(), String> {
+pub fn apply_active_skin(
+    launcher_dir: &Path,
+    local_app_data: Option<&Path>,
+) -> Result<Option<String>, String> {
     let mut env = SetupEnv::detect(launcher_dir);
     if let Some(path) = local_app_data {
         env.local_app_data = Some(path.to_path_buf());
     }
-    apply_skin_in(launcher_dir, &env)
+    let warnings = apply_skin_in(launcher_dir, &env)?;
+    Ok((!warnings.is_empty()).then(|| warnings.join("; ")))
 }
 
 pub fn apply_skin_quietly(launcher_dir: &Path) -> Option<String> {
-    apply_active_skin(launcher_dir, None)
-        .err()
-        .map(|error| format!("could not apply the skin: {error}"))
+    match apply_active_skin(launcher_dir, None) {
+        Ok(warning) => warning,
+        Err(error) => Some(format!("could not apply the skin: {error}")),
+    }
 }

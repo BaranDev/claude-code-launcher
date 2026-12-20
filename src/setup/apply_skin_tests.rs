@@ -7,6 +7,7 @@ use super::apply_skin::*;
 use super::profile::find_fragment_path;
 use crate::features::settings_panel::setup_env::SetupEnv;
 use crate::skin::read_tab_marks;
+use crate::skin::terminal_pictures::find_png_problem;
 use crate::skin::test_png::encode_solid;
 
 const SKIN_TEXT: &str = "name = \"Mine\"\n\n[tab]\nyour_turn = \"*\"\n\n[terminal]\nicon = \"icon.png\"\nbackground = \"bg.png\"\nopacity = 70\n";
@@ -105,17 +106,76 @@ fn needs_apply_when_the_active_skin_name_changes() {
     assert!(needs_apply(launcher.path()));
 }
 
+fn read_fragment_assets(launcher: &Path) -> (Vec<u8>, Vec<u8>) {
+    let assets = launcher.join("assets");
+    (
+        fs::read(assets.join("icon.png")).unwrap(),
+        fs::read(assets.join("bg.png")).unwrap(),
+    )
+}
+
+fn turn_profile_on(local: &Path) {
+    let fragment = find_fragment_path(local);
+    fs::create_dir_all(fragment.parent().unwrap()).unwrap();
+    fs::write(&fragment, "{}").unwrap();
+}
+
 #[test]
-fn missing_pictures_become_an_error_not_a_panic() {
+fn a_missing_picture_falls_back_to_the_bundled_one_with_a_warning() {
     let launcher = tempdir().unwrap();
     let local = tempdir().unwrap();
     let tools = tempdir().unwrap();
     write_skin(launcher.path(), SKIN_TEXT);
     fs::remove_file(launcher.path().join("skins/mine/icon.png")).unwrap();
-    let fragment = find_fragment_path(local.path());
-    fs::create_dir_all(fragment.parent().unwrap()).unwrap();
-    fs::write(&fragment, "{}").unwrap();
+    turn_profile_on(local.path());
     let env = build_env(launcher.path(), local.path(), tools.path());
-    let error = apply_skin_in(launcher.path(), &env).unwrap_err();
-    assert!(error.contains("assets"), "{error}");
+    let warnings = apply_skin_in(launcher.path(), &env).unwrap();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("terminal.icon"), "{warnings:?}");
+    assert!(
+        warnings[0].contains("using the bundled picture"),
+        "{warnings:?}"
+    );
+    let (icon, _) = read_fragment_assets(launcher.path());
+    assert_eq!(icon, include_bytes!("../../assets/icon.png"));
+}
+
+#[test]
+fn a_text_file_picture_falls_back_to_the_bundled_one_with_a_warning() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    write_skin(launcher.path(), SKIN_TEXT);
+    fs::write(launcher.path().join("skins/mine/bg.png"), "just words").unwrap();
+    turn_profile_on(local.path());
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    let warnings = apply_skin_in(launcher.path(), &env).unwrap();
+    assert!(warnings[0].contains("terminal.background"), "{warnings:?}");
+    let (_, background) = read_fragment_assets(launcher.path());
+    assert_eq!(background, include_bytes!("../../assets/bg.png"));
+}
+
+#[test]
+fn an_oversized_picture_falls_back_to_the_bundled_one_with_a_warning() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    write_skin(launcher.path(), SKIN_TEXT);
+    let mut huge = encode_solid(2, 2, [1, 2, 3, 255]);
+    huge.resize(9 * 1024 * 1024, 0);
+    fs::write(launcher.path().join("skins/mine/bg.png"), huge).unwrap();
+    turn_profile_on(local.path());
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    let warnings = apply_skin_in(launcher.path(), &env).unwrap();
+    assert!(warnings[0].contains("8 MiB"), "{warnings:?}");
+    let (_, background) = read_fragment_assets(launcher.path());
+    assert_eq!(background, include_bytes!("../../assets/bg.png"));
+}
+
+#[test]
+fn a_picture_over_the_dimension_limit_is_refused() {
+    let wide = encode_solid(2049, 1, [1, 2, 3, 255]);
+    let problem = find_png_problem(&wide).unwrap();
+    assert!(problem.contains("2049x1"), "{problem}");
+    assert!(find_png_problem(&encode_solid(2048, 1, [1, 2, 3, 255])).is_none());
 }

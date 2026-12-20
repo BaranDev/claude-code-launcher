@@ -226,7 +226,11 @@ fn save_active_skin(name: &str, launcher_dir: &Path, claude_dir: &Path) -> Resul
         .map_err(|error| format!("could not save the settings: {error}"))
 }
 
-pub fn use_skin(name: &str, launcher_dir: &Path, claude_dir: &Path) -> Result<(), String> {
+pub fn use_skin(
+    name: &str,
+    launcher_dir: &Path,
+    claude_dir: &Path,
+) -> Result<Option<String>, String> {
     use_skin_with(name, launcher_dir, claude_dir, None)
 }
 
@@ -235,7 +239,7 @@ pub fn use_skin_with(
     launcher_dir: &Path,
     claude_dir: &Path,
     local_app_data: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     try_load_skin(name, launcher_dir).map_err(|problem| problem.message)?;
     save_active_skin(name, launcher_dir, claude_dir)?;
     apply_active_skin(launcher_dir, local_app_data)

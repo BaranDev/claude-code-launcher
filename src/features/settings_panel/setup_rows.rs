@@ -395,7 +395,7 @@ impl SetupModel {
             &read_active_skin_name(&self.env.launcher_dir),
             &self.env.launcher_dir,
         );
-        write_profile(
+        let warnings = write_profile(
             &self.env.find_local_app_data(),
             &assets_dir,
             &shell,
@@ -403,8 +403,14 @@ impl SetupModel {
             &skin,
         )?;
         self.actual.profile_on = true;
-        self.notes[SetupRow::Profile as usize] =
-            Some("restart Windows Terminal to see it".to_string());
+        let restart = "restart Windows Terminal to see it".to_string();
+        self.notes[SetupRow::Profile as usize] = Some(
+            warnings
+                .into_iter()
+                .chain([restart])
+                .collect::<Vec<_>>()
+                .join("; "),
+        );
         Ok(())
     }
 

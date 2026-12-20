@@ -4,6 +4,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use super::image::{fit_sprite, load_sprite, load_sprite_bytes};
+use super::terminal_pictures::list_terminal_picture_issues;
 use super::{
     BUILTIN_LOGO_PNG, BUILTIN_SKIN_NAME, BUILTIN_SKIN_TOML, Layer, Scale, Skin, SkinEntry,
     SkinIssue, Sprite, Tint, builtin_skin, find_name_clash, load_skin_target,
@@ -366,6 +367,7 @@ pub fn check_skin(name: &str, launcher_dir: &Path, out: &mut impl Write) -> i32 
     let (written, exit_code) = match load_skin_target(name, launcher_dir) {
         Ok((skin, mut issues)) => {
             issues.extend(find_name_clash(name, launcher_dir));
+            issues.extend(list_terminal_picture_issues(&skin));
             (write_report(name, &skin, &issues, out), 0)
         }
         Err(issue) => (
@@ -599,5 +601,21 @@ mod tests {
         assert_eq!(entries.len(), 201);
         assert_eq!(entries[1].name, "s000");
         assert_eq!(entries[200].name, "s199");
+    }
+
+    #[test]
+    fn check_reports_unusable_terminal_pictures() {
+        let launcher = tempfile::tempdir().unwrap();
+        let folder = write_skin(
+            launcher.path(),
+            "term",
+            "[terminal]\nicon = \"icon.png\"\nbackground = \"bg.png\"\n",
+        );
+        fs::write(folder.join("icon.png"), "just words").unwrap();
+        fs::write(folder.join("bg.png"), encode_solid(2, 2, [1, 2, 3, 255])).unwrap();
+        let (code, text) = run_check("term", launcher.path());
+        assert_eq!(code, 0);
+        assert!(text.contains("terminal.icon is not a PNG file"), "{text}");
+        assert!(!text.contains("terminal.background"), "{text}");
     }
 }

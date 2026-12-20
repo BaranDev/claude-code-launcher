@@ -112,7 +112,10 @@ fn run_skin_unpack(name: &str, should_overwrite: bool) -> i32 {
 fn run_skin_use(name: &str) -> i32 {
     run_with_launcher_dir(|launcher_dir| {
         let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
-        use_skin(name, launcher_dir, claude_dir).map(|()| format!("Now using the skin {name}."))
+        use_skin(name, launcher_dir, claude_dir).map(|warning| {
+            let note = warning.map(|text| format!("\n{text}")).unwrap_or_default();
+            format!("Now using the skin {name}.{note}")
+        })
     })
 }
 
