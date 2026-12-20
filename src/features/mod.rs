@@ -11,6 +11,7 @@ pub mod update_prompt;
 pub mod update_prompt_run;
 pub mod welcome;
 pub mod whats_new;
+pub mod whats_new_once;
 
 #[cfg(test)]
 mod update_prompt_tests;

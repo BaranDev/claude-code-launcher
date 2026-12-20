@@ -44,7 +44,6 @@ function installVersion(version) {
   return result.status ?? 1;
 }
 
-const UPDATE_EXIT_CODE = 11;
 const RESTARTED_MARKER = "CLAUDE_LAUNCHER_RESTARTED";
 
 function spawnRestarted(command, commandArgs) {
@@ -111,7 +110,7 @@ function main() {
   if (result.signal) {
     repeatSignal(result.signal);
   }
-  if (result.status !== UPDATE_EXIT_CODE) {
+  if (result.status !== 11) {
     process.exit(result.status ?? 1);
   }
   if (process.env[RESTARTED_MARKER]) {

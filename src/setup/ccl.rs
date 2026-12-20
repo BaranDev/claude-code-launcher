@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::launch::find_on_path;
-use crate::setup::ccl_npm::{is_owned_shim, remove_npm_ccl};
+use crate::setup::ccl_npm::{is_owned_shim, is_written_shim, remove_npm_ccl};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CclState {
@@ -38,6 +38,10 @@ fn is_present(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
+fn is_own_alias(path: &Path, is_windows: bool) -> bool {
+    is_present(path) && (is_windows || is_written_shim(path))
+}
+
 fn is_same_file(first: &Path, second: &Path) -> bool {
     match (fs::canonicalize(first), fs::canonicalize(second)) {
         (Ok(first), Ok(second)) => first == second,
@@ -58,7 +62,7 @@ pub fn find_install_dir(is_windows: bool, home: &Path, local_app_data: Option<&P
 
 pub fn read_ccl_state(install_dir: &Path, search_path: &OsStr, is_windows: bool) -> CclState {
     let names = list_ccl_names(is_windows);
-    if is_present(&install_dir.join(names[0])) {
+    if is_own_alias(&install_dir.join(names[0]), is_windows) {
         return CclState::On;
     }
     let is_candidate = |path: &Path| path.is_file() && is_plausible_ccl(path, is_windows);
@@ -146,6 +150,12 @@ fn install_unix_copy_and_link(install_dir: &Path, exe: &Path) -> Result<(), Stri
     }
     mark_executable(&target)?;
     let link = install_dir.join("ccl");
+    if is_present(&link) && !is_written_shim(&link) {
+        return Err(format!(
+            "left {} alone because it is not ours",
+            link.display()
+        ));
+    }
     if is_present(&link) {
         fs::remove_file(&link).map_err(|error| format_io_error("replace", &link, error))?;
     }
@@ -182,7 +192,11 @@ pub fn remove_ccl_alias(install_dir: &Path, is_windows: bool) -> Result<(), Stri
         true => "ccl.exe",
         false => "ccl",
     };
-    remove_or_park(&install_dir.join(name))
+    let path = install_dir.join(name);
+    if !is_windows && is_present(&path) && !is_written_shim(&path) {
+        return Ok(());
+    }
+    remove_or_park(&path)
 }
 
 pub fn drop_unwanted_ccl(

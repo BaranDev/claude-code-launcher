@@ -407,7 +407,7 @@ fn the_unix_hint_asks_for_the_path_entry_only_when_it_is_missing() {
     let rig = Rig::new();
     let bin = rig.home().join(".local").join("bin");
     fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join("ccl"), "x").unwrap();
+    fs::write(bin.join("ccl"), "claude-launcher ccl shim").unwrap();
     let mut missing = rig.env(&[]);
     missing.is_windows = false;
     let model = SetupModel::open(missing, &Settings::default(), false);

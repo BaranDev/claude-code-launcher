@@ -20,6 +20,7 @@ fn run_launcher() -> i32 {
                 UpdateEnd::Failed(reason) => {
                     updates.failure =
                         Some(describe_update_failure(&reason, env!("CARGO_PKG_VERSION")));
+                    should_play_intro = false;
                 }
             },
             LaunchEnd::ClaudeExited => should_play_intro = false,

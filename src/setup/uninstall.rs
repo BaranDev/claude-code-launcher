@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
-use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim};
+use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::profile::{find_fragment_path, remove_profile};
 use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
 
@@ -106,7 +106,7 @@ impl Targets {
         let Some(bin_dir) = &self.npm_bin_dir else {
             return Vec::new();
         };
-        ["ccl.cmd", "ccl.ps1", "ccl"]
+        list_shim_names()
             .iter()
             .map(|name| bin_dir.join(name))
             .filter(|path| is_written_shim(path))

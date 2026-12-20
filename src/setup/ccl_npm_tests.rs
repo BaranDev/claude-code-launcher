@@ -233,3 +233,39 @@ fn only_shims_the_launcher_wrote_count_as_written() {
     assert!(is_written_shim(&bin.path().join("ccl.ps1")));
     assert!(is_written_shim(&bin.path().join("ccl")));
 }
+
+#[test]
+fn turning_npm_on_leaves_a_foreign_extensionless_ccl() {
+    let bin = tempdir().unwrap();
+    fs::write(bin.path().join("ccl"), "clozure").unwrap();
+    let result = write_npm_ccl(bin.path(), true);
+    assert!(result.is_err());
+    assert_eq!(
+        fs::read_to_string(bin.path().join("ccl")).unwrap(),
+        "clozure"
+    );
+    assert!(is_written_shim(&bin.path().join("ccl.cmd")));
+}
+
+#[test]
+fn turning_npm_on_leaves_a_foreign_ccl_cmd_and_writes_the_rest() {
+    let bin = tempdir().unwrap();
+    fs::write(bin.path().join("ccl.cmd"), "@echo clozure").unwrap();
+    assert!(write_npm_ccl(bin.path(), true).is_err());
+    assert_eq!(
+        fs::read_to_string(bin.path().join("ccl.cmd")).unwrap(),
+        "@echo clozure"
+    );
+    assert!(is_written_shim(&bin.path().join("ccl.ps1")));
+}
+
+#[test]
+fn turning_npm_on_leaves_a_foreign_unix_ccl() {
+    let bin = tempdir().unwrap();
+    fs::write(bin.path().join("ccl"), "clozure").unwrap();
+    assert!(write_npm_ccl(bin.path(), false).is_err());
+    assert_eq!(
+        fs::read_to_string(bin.path().join("ccl")).unwrap(),
+        "clozure"
+    );
+}

@@ -5,11 +5,13 @@ use crate::launch::find_on_path;
 use crate::setup::ccl::{CclState, find_installed_exe, format_io_error, link_ccl, remove_or_park};
 
 const SHIM_MARKER: &str = "claude-launcher ccl shim";
-const SHIM_NAMES: [&str; 3] = ["ccl.cmd", "ccl.ps1", "ccl"];
-const MAX_SHIM_BYTES: u64 = 16 * 1024;
+
+pub fn list_shim_names() -> [&'static str; 3] {
+    ["ccl.cmd", "ccl.ps1", "ccl"]
+}
 
 fn read_shim_text(path: &Path) -> String {
-    let is_small = fs::metadata(path).is_ok_and(|meta| meta.len() <= MAX_SHIM_BYTES);
+    let is_small = fs::metadata(path).is_ok_and(|meta| meta.len() <= 16 * 1024);
     if !is_small {
         return String::new();
     }
@@ -91,7 +93,7 @@ pub fn find_npm_bin_dir(
 }
 
 pub fn remove_npm_ccl(bin_dir: &Path) -> Result<(), String> {
-    for name in SHIM_NAMES {
+    for name in list_shim_names() {
         let path = bin_dir.join(name);
         let is_removable = fs::symlink_metadata(&path).is_ok() && is_owned_shim(&path);
         if is_removable {
@@ -105,22 +107,49 @@ fn write_shim(path: &Path, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|error| format_io_error("write", path, error))
 }
 
-pub fn write_npm_ccl(bin_dir: &Path, is_windows: bool) -> Result<(), String> {
-    if !is_windows {
-        let link = bin_dir.join("ccl");
-        remove_or_park(&link)?;
-        return link_ccl(&link);
+fn is_free_or_owned(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err() || is_owned_shim(path)
+}
+
+fn write_one_ccl(path: &Path, text: &str, is_windows: bool) -> Result<(), String> {
+    if is_windows {
+        return write_shim(path, text);
     }
-    write_shim(
-        &bin_dir.join("ccl.cmd"),
-        "@rem claude-launcher ccl shim\r\n@\"%~dp0claude-launcher.cmd\" %*\r\n",
-    )?;
-    write_shim(
-        &bin_dir.join("ccl.ps1"),
-        "# claude-launcher ccl shim\r\n& \"$PSScriptRoot/claude-launcher.ps1\" @args\r\nexit $LASTEXITCODE\r\n",
-    )?;
-    write_shim(
-        &bin_dir.join("ccl"),
-        "#!/bin/sh\n# claude-launcher ccl shim\nexec \"$(dirname \"$0\")/claude-launcher\" \"$@\"\n",
-    )
+    remove_or_park(path)?;
+    link_ccl(path)
+}
+
+pub fn write_npm_ccl(bin_dir: &Path, is_windows: bool) -> Result<(), String> {
+    let targets: Vec<(&str, &str)> = match is_windows {
+        true => vec![
+            (
+                "ccl.cmd",
+                "@rem claude-launcher ccl shim\r\n@\"%~dp0claude-launcher.cmd\" %*\r\n",
+            ),
+            (
+                "ccl.ps1",
+                "# claude-launcher ccl shim\r\n& \"$PSScriptRoot/claude-launcher.ps1\" @args\r\nexit $LASTEXITCODE\r\n",
+            ),
+            (
+                "ccl",
+                "#!/bin/sh\n# claude-launcher ccl shim\nexec \"$(dirname \"$0\")/claude-launcher\" \"$@\"\n",
+            ),
+        ],
+        false => vec![("ccl", "")],
+    };
+    let mut left_alone = Vec::new();
+    for (name, text) in targets {
+        let path = bin_dir.join(name);
+        match is_free_or_owned(&path) {
+            true => write_one_ccl(&path, text, is_windows)?,
+            false => left_alone.push(path.display().to_string()),
+        }
+    }
+    match left_alone.is_empty() {
+        true => Ok(()),
+        false => Err(format!(
+            "left {} alone because it is not ours",
+            left_alone.join(" and ")
+        )),
+    }
 }

@@ -50,10 +50,20 @@ const CCL_NAME: &str = "ccl.exe";
 #[cfg(unix)]
 const CCL_NAME: &str = "ccl";
 
+#[cfg(windows)]
+fn put_own_ccl(install: &Path) {
+    fs::write(install.join(CCL_NAME), b"x").unwrap();
+}
+
+#[cfg(unix)]
+fn put_own_ccl(install: &Path) {
+    std::os::unix::fs::symlink("claude-launcher", install.join(CCL_NAME)).unwrap();
+}
+
 #[test]
 fn state_is_on_when_ccl_is_in_the_install_dir() {
     let install = tempdir().unwrap();
-    fs::write(install.path().join(CCL_NAME), b"x").unwrap();
+    put_own_ccl(install.path());
     let state = read_ccl_state(
         install.path(),
         &search_path_of(&[install.path()]),
@@ -201,4 +211,34 @@ fn removing_the_alias_keeps_claude_launcher_exe() {
     remove_ccl_alias(install.path(), true).unwrap();
     assert!(install.path().join("claude-launcher.exe").is_file());
     assert!(!install.path().join("ccl.exe").exists());
+}
+
+#[test]
+fn a_foreign_unix_ccl_in_the_install_dir_is_locked_not_on() {
+    let install = tempdir().unwrap();
+    fs::write(install.path().join("ccl"), b"clozure").unwrap();
+    let state = read_ccl_state(install.path(), &search_path_of(&[install.path()]), false);
+    assert_eq!(state, CclState::Locked(install.path().join("ccl")));
+}
+
+#[test]
+fn unwanted_enforcement_keeps_a_foreign_unix_ccl() {
+    let install = tempdir().unwrap();
+    fs::write(install.path().join("ccl"), b"clozure").unwrap();
+    let search = search_path_of(&[install.path()]);
+    drop_unwanted_ccl(false, install.path(), &search, false).unwrap();
+    remove_ccl_alias(install.path(), false).unwrap();
+    assert_eq!(fs::read(install.path().join("ccl")).unwrap(), b"clozure");
+}
+
+#[test]
+fn installing_never_replaces_a_foreign_unix_ccl() {
+    let work = tempdir().unwrap();
+    let install = work.path().join("bin");
+    fs::create_dir_all(&install).unwrap();
+    fs::write(install.join("ccl"), b"clozure").unwrap();
+    let exe = fake_exe(work.path());
+    let result = install_ccl(&install, &exe, false, &|_| Ok(()));
+    assert!(result.is_err());
+    assert_eq!(fs::read(install.join("ccl")).unwrap(), b"clozure");
 }
