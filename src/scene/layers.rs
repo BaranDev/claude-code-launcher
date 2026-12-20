@@ -372,20 +372,21 @@ impl<'a> Pen<'a> {
             .unwrap_or(0);
         let scale = self.fit_title_scale(widest);
         let line_height = GLYPH_HEIGHT * scale;
-        let block_height = lines.len() * line_height + lines.len().saturating_sub(1) * scale;
+        let block_height = lines.len() * line_height + lines.len().saturating_sub(1) * 2 * scale;
         let top = (self.stage.hz as f32 * 0.05) as isize;
         let lowest_top = self.canvas.h as isize - block_height as isize - 1;
         let block_top = top.min(lowest_top).max(1);
         let mut index = 0;
         for (row, line) in lines.iter().enumerate() {
-            let line_top = block_top + (row * (line_height + scale)) as isize;
+            let line_top = block_top + (row * (line_height + 2 * scale)) as isize;
             self.draw_title_line(line, line_top, scale, (chrome, shadow), (alphas, index));
             index += line.chars().count();
         }
     }
 
     fn fit_title_scale(&self, letters: usize) -> usize {
-        let fits = title_width_for(letters, self.stage.scale) <= self.stage.w;
+        let fits =
+            title_width_for(letters, self.stage.scale) + 4 * self.stage.scale <= self.stage.w;
         match fits {
             true => self.stage.scale,
             false => 1,

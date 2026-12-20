@@ -482,3 +482,35 @@ fn two_line_title_renders_both_lines_centered() {
     assert_two_line_title_is_centered(120, 30);
     assert_two_line_title_is_centered(80, 20);
 }
+
+#[test]
+fn single_line_title_keeps_todays_placement() {
+    let frame = Frame::at(2.0);
+    let blank = render_with(&skin_with_title(""), 120, 30, &frame);
+    let upper = render_with(&skin_with_title("CLAUDE"), 120, 30, &frame);
+    let columns = differing_columns(&upper, &blank);
+    let rows = differing_rows(&upper, &blank);
+    assert_eq!((columns[0], columns[columns.len() - 1]), (20, 100));
+    assert_eq!((rows[0], rows[rows.len() - 1]), (1, 15));
+}
+
+#[test]
+fn two_line_title_shifts_up_to_stay_on_a_short_scene() {
+    let frame = Frame::at(2.0);
+    let blank = render_with(&skin_with_title(""), 34, 8, &frame);
+    let both = render_with(&skin_with_title("AB\nCD"), 34, 8, &frame);
+    let rows = differing_rows(&both, &blank);
+    assert_eq!(rows[0], 1);
+    assert!(rows[rows.len() - 1] < both.h, "{rows:?}");
+}
+
+#[test]
+fn wide_title_keeps_a_margin_before_it_drops_to_scale_one() {
+    let frame = Frame::at(2.0);
+    let blank = render_with(&skin_with_title(""), 110, 30, &frame);
+    let wide = render_with(&skin_with_title("LAUNCHER"), 110, 30, &frame);
+    let columns = differing_columns(&wide, &blank);
+    let width = columns[columns.len() - 1] - columns[0] + 1;
+    assert!(width < 108, "still drawn at scale 2: {width}");
+    assert!(columns[0] >= 4, "no margin: {columns:?}");
+}
