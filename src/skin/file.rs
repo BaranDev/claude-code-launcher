@@ -109,14 +109,20 @@ pub fn read_skin_package_summary(path: &Path) -> Result<(Skin, Vec<SkinIssue>), 
 
 pub fn load_skin_package(path: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
     check_package_size(path)?;
-    let text = fs::read_to_string(path).map_err(explain_unreadable)?;
+    let bytes = fs::read(path).map_err(explain_unreadable)?;
+    load_skin_package_bytes(&bytes)
+}
+
+pub fn load_skin_package_bytes(bytes: &[u8]) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| issue("skin", "the skin file is not valid UTF-8 text".to_string()))?;
     let table = text.parse::<Table>().map_err(|error| {
         issue(
             "skin",
             format!("the file is not valid TOML: {}", error.message()),
         )
     })?;
-    let (mut skin, mut issues) = parse_skin(&text, None);
+    let (mut skin, mut issues) = parse_skin(text, None);
     skin.images = read_images(&table, &mut issues);
     drop_layers_without_pictures(&mut skin, &mut issues);
     Ok((skin, issues))

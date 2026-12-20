@@ -6,9 +6,10 @@ use tempfile::tempdir;
 use super::apply_skin::*;
 use super::profile::find_fragment_path;
 use crate::features::settings_panel::setup_env::SetupEnv;
-use crate::skin::read_tab_marks;
+use crate::skin::cache::fnv1a;
 use crate::skin::terminal_pictures::find_png_problem;
 use crate::skin::test_png::encode_solid;
+use crate::skin::{BUILTIN_SKIN_TOML, read_tab_marks};
 
 const SKIN_TEXT: &str = "name = \"Mine\"\n\n[tab]\nyour_turn = \"*\"\n\n[terminal]\nicon = \"icon.png\"\nbackground = \"bg.png\"\nopacity = 70\n";
 
@@ -178,4 +179,25 @@ fn a_picture_over_the_dimension_limit_is_refused() {
     let problem = find_png_problem(&wide).unwrap();
     assert!(problem.contains("2049x1"), "{problem}");
     assert!(find_png_problem(&encode_solid(2048, 1, [1, 2, 3, 255])).is_none());
+}
+
+#[test]
+fn a_builtin_package_writes_its_own_terminal_pictures() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    fs::write(launcher.path().join("settings.toml"), "skin = \"voyage\"\n").unwrap();
+    turn_profile_on(local.path());
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    let warnings = apply_skin_in(launcher.path(), &env).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let (skin, _) = crate::skin::load_skin("voyage", launcher.path());
+    let (icon, background) = read_fragment_assets(launcher.path());
+    assert_eq!(icon, skin.images["icon.png"]);
+    assert_eq!(background, skin.images["terminal-bg.png"]);
+    assert_ne!(background, include_bytes!("../../assets/bg.png"));
+    let stamp = fs::read_to_string(launcher.path().join("applied-skin.txt")).unwrap();
+    assert!(stamp.starts_with("voyage\n"), "{stamp}");
+    assert!(!stamp.contains(&format!("{:016x}", fnv1a(BUILTIN_SKIN_TOML.as_bytes()))));
+    assert!(!needs_apply(launcher.path()));
 }

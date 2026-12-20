@@ -5,10 +5,16 @@ use crate::app::read_active_skin_name;
 use crate::features::settings_panel::setup_env::SetupEnv;
 use crate::setup::profile::{build_launch_expression, is_profile_on, write_profile};
 use crate::skin::cache::fnv1a;
-use crate::skin::{BUILTIN_SKIN_TOML, load_skin, write_tab_marks};
+use crate::skin::{BUILTIN_SKIN_TOML, find_builtin_skin_bytes, load_skin, write_tab_marks};
 
 fn find_stamp_file(launcher_dir: &Path) -> std::path::PathBuf {
     launcher_dir.join("applied-skin.txt")
+}
+
+fn read_builtin_bytes(name: &str) -> Vec<u8> {
+    find_builtin_skin_bytes(name)
+        .unwrap_or(BUILTIN_SKIN_TOML.as_bytes())
+        .to_vec()
 }
 
 fn read_skin_file_bytes(name: &str, launcher_dir: &Path) -> Vec<u8> {
@@ -19,7 +25,7 @@ fn read_skin_file_bytes(name: &str, launcher_dir: &Path) -> Vec<u8> {
         true => package,
         false => folder_file,
     };
-    fs::read(path).unwrap_or_else(|_| BUILTIN_SKIN_TOML.as_bytes().to_vec())
+    fs::read(path).unwrap_or_else(|_| read_builtin_bytes(name))
 }
 
 fn build_stamp(name: &str, launcher_dir: &Path) -> String {

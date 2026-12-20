@@ -6,9 +6,10 @@ use std::path::{Path, PathBuf};
 use super::image::{fit_sprite, load_sprite, load_sprite_bytes};
 use super::terminal_pictures::list_terminal_picture_issues;
 use super::{
-    BUILTIN_LOGO_PNG, BUILTIN_SKIN_NAME, BUILTIN_SKIN_TOML, Layer, Scale, Skin, SkinEntry,
-    SkinIssue, Sprite, Tint, builtin_skin, find_name_clash, load_skin_target,
-    read_skin_package_summary, resolve_skin_path, try_load_skin, write_skin_package,
+    BUILTIN_LOGO_PNG, BUILTIN_SKIN_TOML, Layer, Scale, Skin, SkinEntry, SkinIssue, Sprite, Tint,
+    find_name_clash, is_builtin_skin_name, list_builtin_skins, load_skin_target,
+    read_builtin_author, read_skin_package_summary, resolve_skin_path, try_load_skin,
+    write_skin_package,
 };
 use crate::color::Rgb;
 use crate::scene::{has_glyph, logo_cells};
@@ -67,24 +68,28 @@ fn find_skin_names(launcher_dir: &Path) -> Vec<String> {
     names.into_iter().take(200).collect()
 }
 
+fn build_builtin_entry(name: &str, folder_names: &[String], launcher_dir: &Path) -> SkinEntry {
+    if folder_names.iter().any(|folder_name| folder_name == name) {
+        return build_entry(name, launcher_dir);
+    }
+    SkinEntry {
+        name: name.to_string(),
+        author: read_builtin_author(name),
+        builtin: true,
+        issues: Vec::new(),
+    }
+}
+
 pub fn list_skins(launcher_dir: &Path) -> Vec<SkinEntry> {
     let names = find_skin_names(launcher_dir);
-    let builtin_entry = match names.iter().any(|name| name == BUILTIN_SKIN_NAME) {
-        true => build_entry(BUILTIN_SKIN_NAME, launcher_dir),
-        false => SkinEntry {
-            name: BUILTIN_SKIN_NAME.to_string(),
-            author: builtin_skin().author,
-            builtin: true,
-            issues: Vec::new(),
-        },
-    };
+    let builtin_entries = list_builtin_skins()
+        .iter()
+        .map(|(name, _)| build_builtin_entry(name, &names, launcher_dir));
     let folder_entries = names
         .iter()
-        .filter(|name| *name != BUILTIN_SKIN_NAME)
+        .filter(|name| !is_builtin_skin_name(name))
         .map(|name| build_entry(name, launcher_dir));
-    std::iter::once(builtin_entry)
-        .chain(folder_entries)
-        .collect()
+    builtin_entries.chain(folder_entries).collect()
 }
 
 pub(super) fn is_valid_new_name(name: &str) -> bool {
@@ -513,11 +518,11 @@ mod tests {
         fs::create_dir_all(launcher.path().join("skins").join("no-toml")).unwrap();
         let entries = list_skins(launcher.path());
         let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
-        assert_eq!(names, ["synthwave", "alpha", "zeta"]);
+        assert_eq!(names, ["synthwave", "bubblegum", "voyage", "alpha", "zeta"]);
         assert!(entries[0].builtin);
         assert_eq!(entries[0].author, builtin_skin().author);
-        assert_eq!(entries[2].author, "Z");
-        assert!(!entries[2].builtin);
+        assert_eq!(entries[4].author, "Z");
+        assert!(!entries[4].builtin);
     }
 
     #[test]
@@ -525,7 +530,7 @@ mod tests {
         let launcher = tempfile::tempdir().unwrap();
         write_skin(launcher.path(), "synthwave", "author = \"Me\"");
         let entries = list_skins(launcher.path());
-        assert_eq!(entries.len(), 1);
+        assert_eq!(entries.len(), 3);
         assert_eq!(entries[0].name, "synthwave");
         assert_eq!(entries[0].author, "Me");
         assert!(!entries[0].builtin);
@@ -536,9 +541,9 @@ mod tests {
         let launcher = tempfile::tempdir().unwrap();
         write_skin(launcher.path(), "broken", "name = [");
         let entries = list_skins(launcher.path());
-        assert_eq!(entries.len(), 2);
-        assert_eq!(entries[1].name, "broken");
-        assert!(entries[1].issues[0].message.contains("not valid TOML"));
+        assert_eq!(entries.len(), 4);
+        assert_eq!(entries[3].name, "broken");
+        assert!(entries[3].issues[0].message.contains("not valid TOML"));
     }
 
     #[test]
@@ -547,7 +552,7 @@ mod tests {
         for index in 0..210 {
             write_skin(launcher.path(), &format!("s{index:03}"), "");
         }
-        assert_eq!(list_skins(launcher.path()).len(), 201);
+        assert_eq!(list_skins(launcher.path()).len(), 203);
     }
 
     #[test]
@@ -598,9 +603,9 @@ mod tests {
             write_skin(launcher.path(), &format!("s{index:03}"), "");
         }
         let entries = list_skins(launcher.path());
-        assert_eq!(entries.len(), 201);
-        assert_eq!(entries[1].name, "s000");
-        assert_eq!(entries[200].name, "s199");
+        assert_eq!(entries.len(), 203);
+        assert_eq!(entries[3].name, "s000");
+        assert_eq!(entries[202].name, "s199");
     }
 
     #[test]

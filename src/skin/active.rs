@@ -4,7 +4,7 @@ use std::path::{Component, Path};
 use toml::Table;
 
 use super::{
-    BUILTIN_SKIN_NAME, Skin, SkinIssue, builtin_skin, load_skin_package, parse_skin,
+    Skin, SkinIssue, builtin_skin, load_builtin_skin, load_skin_package, parse_skin,
     resolve_skin_path,
 };
 
@@ -51,13 +51,12 @@ pub fn try_load_skin(name: &str, launcher_dir: &Path) -> Result<(Skin, Vec<SkinI
     if folder.join("skin.toml").exists() {
         return load_skin_file(&folder);
     }
-    if name == BUILTIN_SKIN_NAME {
-        return Ok((builtin_skin(), Vec::new()));
-    }
-    Err(make_issue(
-        "skin",
-        format!("no skin named `{name}` was found"),
-    ))
+    load_builtin_skin(name).unwrap_or_else(|| {
+        Err(make_issue(
+            "skin",
+            format!("no skin named `{name}` was found"),
+        ))
+    })
 }
 
 pub fn load_skin(name: &str, launcher_dir: &Path) -> (Skin, Vec<SkinIssue>) {

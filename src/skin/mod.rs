@@ -1,5 +1,8 @@
 mod active;
 mod base64;
+mod builtin;
+#[cfg(test)]
+mod builtin_tests;
 pub mod cache;
 #[cfg(test)]
 mod check_tests;
@@ -45,10 +48,16 @@ pub use sections_model::{Glyphs, Motion, TabMarks, TerminalLook, TerminalScheme}
 
 pub use active::{load_skin, try_load_skin};
 pub use base64::{decode_base64, encode_base64};
+pub use builtin::{
+    find_builtin_skin_bytes, is_builtin_skin_name, list_builtin_skins, load_builtin_skin,
+    read_builtin_author,
+};
 pub use commands::{check_skin, list_skins, new_skin};
 pub use derived::{read_tab_marks, write_tab_marks};
 pub use entry::SkinEntry;
-pub use file::{load_skin_package, read_skin_package_summary, write_skin_package};
+pub use file::{
+    load_skin_package, load_skin_package_bytes, read_skin_package_summary, write_skin_package,
+};
 pub use image::{ImageSet, Rgba, Sprite};
 pub use pack::{find_name_clash, load_skin_target, pack_skin, unpack_skin, use_skin};
 pub use reference::render_reference;
