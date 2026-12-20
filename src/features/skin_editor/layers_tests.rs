@@ -75,7 +75,7 @@ fn add_respects_the_32_layer_cap() {
     }
     clear_dirty(&mut doc);
     let error = add_layer(&mut doc, "stars", 0).unwrap_err();
-    assert!(error.contains("32"), "{error}");
+    assert_eq!(error, "A skin holds up to 32 layers");
     assert_eq!(read_layer_types(&doc).len(), 32);
     assert!(!doc.is_dirty);
     assert!(!duplicate_layer(&mut doc, 0));

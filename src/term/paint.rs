@@ -120,6 +120,10 @@ impl Painter {
         self.marks[mark as usize].to_string()
     }
 
+    pub fn color_mode(&self) -> ColorMode {
+        self.mode
+    }
+
     pub fn is_unicode(&self) -> bool {
         self.unicode
     }

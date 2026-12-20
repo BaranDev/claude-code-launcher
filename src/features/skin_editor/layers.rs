@@ -3,7 +3,11 @@ use toml::{Table, Value};
 use super::doc::{EditorDoc, read_value};
 use super::lookup::put_path;
 use super::parse::parse_input;
-use crate::skin::{Field, LAYER_TYPE_NAMES, MAX_LAYERS, describe_layer_limit, list_layer_fields};
+use crate::skin::{Field, LAYER_TYPE_NAMES, MAX_LAYERS, list_layer_fields};
+
+pub fn describe_layer_cap() -> String {
+    format!("A skin holds up to {MAX_LAYERS} layers")
+}
 
 pub fn list_layer_types() -> &'static [&'static str] {
     &LAYER_TYPE_NAMES
@@ -36,7 +40,7 @@ pub fn add_layer(doc: &mut EditorDoc, layer_type: &str, at: usize) -> Result<(),
     }
     let count = count_layers(doc);
     if count >= MAX_LAYERS {
-        return Err(describe_layer_limit(count + 1));
+        return Err(describe_layer_cap());
     }
     if at > count {
         return Err(format!("There is no place {at} in the layer list."));

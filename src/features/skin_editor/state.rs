@@ -1,0 +1,57 @@
+use std::path::PathBuf;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pane {
+    Sections,
+    Fields,
+    Footer,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditorState {
+    pub section: usize,
+    pub field: usize,
+    pub pane: Pane,
+    pub input: Option<String>,
+    pub is_preview_open: bool,
+    pub message: Option<String>,
+    pub open_layer: Option<usize>,
+    pub new_layer_type: Option<usize>,
+    pub cache_dir: PathBuf,
+}
+
+impl EditorState {
+    pub fn new(cache_dir: PathBuf) -> EditorState {
+        EditorState {
+            section: 0,
+            field: 0,
+            pane: Pane::Sections,
+            input: None,
+            is_preview_open: false,
+            message: None,
+            open_layer: None,
+            new_layer_type: None,
+            cache_dir,
+        }
+    }
+
+    pub fn is_typing(&self) -> bool {
+        self.input.is_some() || self.new_layer_type.is_some()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorStep {
+    Stay,
+    Redraw,
+    Save,
+    Close,
+    AskClaude,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditorExit {
+    Saved(String),
+    Closed,
+    AskClaude,
+}
