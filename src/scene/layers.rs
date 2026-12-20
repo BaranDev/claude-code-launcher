@@ -149,15 +149,15 @@ impl<'a> Pen<'a> {
         }
     }
 
-    pub fn draw_meteors(&mut self, every: f32, parallax: f32) {
+    pub fn draw_meteors(&mut self, every: f32, parallax: f32, trail: Rgb) {
         let shift = self.parallax_shift(parallax);
         let current = (self.t / every) as i64;
         for k in current - 1..current + 1 {
-            self.draw_meteor(k, every, shift);
+            self.draw_meteor(k, every, shift, trail);
         }
     }
 
-    fn draw_meteor(&mut self, k: i64, every: f32, shift: isize) {
+    fn draw_meteor(&mut self, k: i64, every: f32, shift: isize, trail_color: Rgb) {
         let mut rng = Rng::new((k as u64).wrapping_mul(7919));
         let born = k as f32 * every + rng.between(0.0, 1.2 * every / 2.6);
         let age = self.t - born;
@@ -179,7 +179,7 @@ impl<'a> Pen<'a> {
                 continue;
             }
             let fraction = i as f32 / 10.0;
-            let color = mix(WHITE, Rgb(54, 249, 246), fraction);
+            let color = mix(WHITE, trail_color, fraction);
             self.blend(x, y, shift, color, (1.0 - age / 0.8) * (1.0 - fraction));
         }
     }
@@ -220,18 +220,18 @@ impl<'a> Pen<'a> {
         }
     }
 
-    pub fn draw_mountains(&mut self, ridge: &[usize], color: Rgb, rim: Rgb) {
+    pub fn draw_mountains(&mut self, ridge: &[usize], color: Rgb, rim: Rgb, shade: Rgb) {
         let hz = self.stage.hz as isize;
         for (x, height) in ridge.iter().enumerate() {
             let top = hz - *height as isize;
             for y in top.max(0)..hz {
                 let k = (hz - y) as f32 / (*height).max(1) as f32;
-                let shade = if y == top {
+                let cell = if y == top {
                     mix(rim, color, ((1.0 - k) * 4.0).min(1.0))
                 } else {
-                    mix(color, Rgb(8, 2, 22), 1.0 - k)
+                    mix(color, shade, 1.0 - k)
                 };
-                self.paint(x as isize, y, self.cam, shade);
+                self.paint(x as isize, y, self.cam, cell);
             }
         }
     }

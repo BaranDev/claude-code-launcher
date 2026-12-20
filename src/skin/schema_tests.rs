@@ -95,6 +95,11 @@ loading = "wait"
 ready = "{count} ready"
 empty = "none"
 
+[intro.colors]
+status = ["#000011", "#000012"]
+greeting = ["#000013", "#000014", "#000015"]
+prompt = ["#000016", "#000017"]
+
 [outro]
 enabled = true
 speed = 1.5
@@ -148,6 +153,7 @@ parallax = 0.3
 type = "meteors"
 every_s = 2.0
 parallax = 0.3
+trail = "#333333"
 
 [[layer]]
 type = "sun"
@@ -161,6 +167,7 @@ type = "mountains"
 peaks = [[0.1, 0.2]]
 color = "#111111"
 rim = "#222222"
+shade = "#333333"
 
 [[layer]]
 type = "horizon"
@@ -340,6 +347,7 @@ fn section_fields_match_the_loader_known_keys() {
     assert_eq!(list_section_fields("glyphs"), sort_keys(GLYPH_KEYS, ""));
     let mut intro = sort_keys(&MOTION_KEYS[..2], "");
     intro.extend(sort_keys(INTRO_TEXT_KEYS, "texts."));
+    intro.extend(sort_keys(INTRO_COLOR_KEYS, "colors."));
     intro.sort_unstable();
     assert_eq!(list_section_fields("intro"), intro);
     let mut outro = sort_keys(&MOTION_KEYS[..2], "");

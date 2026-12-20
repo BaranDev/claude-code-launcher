@@ -235,3 +235,32 @@ fn loading_reports_a_lost_loader() {
     loading.poll(&receiver);
     assert!(matches!(loading.into_chat_load(), ChatLoad::Lost));
 }
+
+fn fingerprint_frame(skin: &Skin, t: f32) -> u64 {
+    let scene = Scene::new(skin, 120, 29);
+    let canvas = intro_frame(
+        &scene,
+        skin,
+        &ImageSet::default(),
+        t,
+        0.0,
+        "good morning, Baran",
+        "3 chats ready",
+        120,
+    );
+    let painter = Painter::new(ColorMode::TrueColor, true);
+    canvas
+        .to_lines(&painter)
+        .join("\n")
+        .bytes()
+        .fold(0xcbf29ce484222325, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+        })
+}
+
+#[test]
+fn synthwave_intro_frame_unchanged() {
+    let skin = builtin_skin();
+    assert_eq!(fingerprint_frame(&skin, 3.4), 13195741846157635106);
+    assert_eq!(fingerprint_frame(&skin, 6.1), 6538052970580028291);
+}

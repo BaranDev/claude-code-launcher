@@ -104,7 +104,9 @@ pub(super) fn tidy_layer(mut layer: Layer, path: &str, issues: &mut Vec<SkinIssu
             fix_number(twinkle, 0.45, (0.0, 1.0), &at("twinkle"), issues);
             fix_number(parallax, 0.3, (0.0, 1.0), &at("parallax"), issues);
         }
-        Layer::Meteors { every_s, parallax } => {
+        Layer::Meteors {
+            every_s, parallax, ..
+        } => {
             fix_number(every_s, 2.6, (0.1, 3600.0), &at("every_s"), issues);
             fix_number(parallax, 0.3, (0.0, 1.0), &at("parallax"), issues);
         }

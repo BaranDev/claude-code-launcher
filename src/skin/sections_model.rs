@@ -90,6 +90,23 @@ impl Default for Glyphs {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IntroColors {
+    pub status: Vec<Rgb>,
+    pub greeting: Vec<Rgb>,
+    pub prompt: Vec<Rgb>,
+}
+
+impl Default for IntroColors {
+    fn default() -> IntroColors {
+        IntroColors {
+            status: vec![Rgb(132, 139, 189), Rgb(185, 103, 255)],
+            greeting: vec![Rgb(54, 249, 246), Rgb(255, 255, 255), Rgb(255, 42, 109)],
+            prompt: vec![Rgb(73, 84, 149), Rgb(255, 42, 109)],
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Motion {
     pub enabled: bool,

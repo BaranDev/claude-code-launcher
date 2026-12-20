@@ -229,3 +229,54 @@ fn invalid_toml_gives_the_default_skin_and_one_issue() {
     assert_eq!(issues.len(), 1);
     assert_eq!(skin.layers, builtin_skin().layers);
 }
+
+#[test]
+fn intro_colors_default_to_todays_values() {
+    let (skin, issues) = parse_skin("", None);
+    assert!(issues.is_empty(), "{issues:?}");
+    assert_eq!(
+        skin.intro_colors.status,
+        vec![Rgb(132, 139, 189), Rgb(185, 103, 255)]
+    );
+    assert_eq!(
+        skin.intro_colors.greeting,
+        vec![Rgb(54, 249, 246), Rgb(255, 255, 255), Rgb(255, 42, 109)]
+    );
+    assert_eq!(
+        skin.intro_colors.prompt,
+        vec![Rgb(73, 84, 149), Rgb(255, 42, 109)]
+    );
+}
+
+#[test]
+fn intro_colors_parse_and_validate() {
+    let text = "[intro.colors]\nstatus = [\"#000001\", \"#000002\"]\ngreeting = [\"#000003\", \"#000004\"]\nprompt = [\"#000005\", \"#000006\"]\n";
+    let (skin, issues) = parse_skin(text, None);
+    assert!(issues.is_empty(), "{issues:?}");
+    assert_eq!(skin.intro_colors.status, vec![Rgb(0, 0, 1), Rgb(0, 0, 2)]);
+    assert_eq!(skin.intro_colors.greeting, vec![Rgb(0, 0, 3), Rgb(0, 0, 4)]);
+    assert_eq!(skin.intro_colors.prompt, vec![Rgb(0, 0, 5), Rgb(0, 0, 6)]);
+    let bad = "[intro.colors]\nstatus = [\"pink\", \"#000002\"]\ngreeting = [\"#000003\"]\nprompt = [\"#000001\", \"#000002\", \"#000003\"]\nextra = []\n";
+    let (skin, issues) = parse_skin(bad, None);
+    issue_for(&issues, "intro.colors.status");
+    issue_for(&issues, "intro.colors.greeting");
+    issue_for(&issues, "intro.colors.prompt");
+    issue_for(&issues, "intro.colors.extra");
+    assert_eq!(skin.intro_colors, parse_skin("", None).0.intro_colors);
+}
+
+#[test]
+fn layer_shading_colors_default_and_parse() {
+    let (skin, issues) = parse_skin(
+        "[[layer]]\ntype = \"meteors\"\n[[layer]]\ntype = \"mountains\"\n",
+        None,
+    );
+    assert!(issues.is_empty(), "{issues:?}");
+    assert!(matches!(skin.layers[0], Layer::Meteors { trail, .. } if trail == Rgb(54, 249, 246)));
+    assert!(matches!(skin.layers[1], Layer::Mountains { shade, .. } if shade == Rgb(8, 2, 22)));
+    let text = "[[layer]]\ntype = \"meteors\"\ntrail = \"#FF0000\"\n[[layer]]\ntype = \"mountains\"\nshade = \"#00FF00\"\n";
+    let (skin, issues) = parse_skin(text, None);
+    assert!(issues.is_empty(), "{issues:?}");
+    assert!(matches!(skin.layers[0], Layer::Meteors { trail, .. } if trail == Rgb(255, 0, 0)));
+    assert!(matches!(skin.layers[1], Layer::Mountains { shade, .. } if shade == Rgb(0, 255, 0)));
+}

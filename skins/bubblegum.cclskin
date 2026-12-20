@@ -58,6 +58,11 @@ fail = "✗"
 enabled = true
 speed = 1.0
 
+[intro.colors]
+status = ["#E9D8FF", "#FFB3D1"]
+greeting = ["#FFFFFF", "#FFE3F1", "#FF9AC6"]
+prompt = ["#C58BFF", "#FFFFFF"]
+
 [intro.texts]
 prompt = "tap any key, bestie"
 

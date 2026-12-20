@@ -50,6 +50,12 @@ pub(super) const METEORS: &[Field] = &[
         "Larger is rarer.",
     ),
     PARALLAX,
+    field(
+        "trail",
+        "Trail color",
+        FieldKind::Color,
+        "Color the tail of each meteor fades to. The head is white.",
+    ),
 ];
 
 pub(super) const SUN: &[Field] = &[
@@ -99,6 +105,12 @@ pub(super) const MOUNTAINS: &[Field] = &[
         "Rim color",
         FieldKind::Color,
         "Color of the bright edge along the top of the ridge.",
+    ),
+    field(
+        "shade",
+        "Shade color",
+        FieldKind::Color,
+        "Color the mountain body darkens to near its base.",
     ),
 ];
 

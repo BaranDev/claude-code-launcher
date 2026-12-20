@@ -22,9 +22,9 @@ pub(super) fn layer_keys(layer_type: &str) -> &'static [&'static str] {
     match layer_type {
         "sky" => &["type", "colors"],
         "stars" => &["type", "density", "twinkle", "parallax"],
-        "meteors" => &["type", "every_s", "parallax"],
+        "meteors" => &["type", "every_s", "parallax", "trail"],
         "sun" => &["type", "size", "stripes", "colors", "glow"],
-        "mountains" => &["type", "peaks", "color", "rim"],
+        "mountains" => &["type", "peaks", "color", "rim", "shade"],
         "horizon" => &["type", "color", "pulse"],
         "title" => &["type", "chrome"],
         "grid" => &["type", "color", "floor", "speed"],

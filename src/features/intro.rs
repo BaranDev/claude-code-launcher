@@ -14,8 +14,6 @@ use crate::text;
 
 use super::{Feature, Support};
 
-const PINK: Rgb = Rgb(255, 42, 109);
-
 pub struct Intro;
 
 impl Feature for Intro {
@@ -160,30 +158,30 @@ fn draw_overlay(
 ) {
     let rows = canvas.h / 2;
     let status_col = centered_column(w, text::width(status));
-    let status_stops = [Rgb(132, 139, 189), Rgb(185, 103, 255)];
     put_overlay_line(
         canvas,
         rows.saturating_sub(3),
         shift,
         status_col,
         status,
-        &status_stops,
+        &skin.intro_colors.status,
     );
     let typed = typed_greeting(greet, t, &skin.glyphs.bar);
     let greet_col = centered_column(w, text::width(greet));
     if !typed.is_empty() {
-        let stops = [Rgb(54, 249, 246), Rgb(255, 255, 255), PINK];
         put_overlay_line(
             canvas,
             rows.saturating_sub(5),
             shift,
             greet_col,
             &typed,
-            &stops,
+            &skin.intro_colors.greeting,
         );
     }
     if t > 1.8 && u == 0.0 {
-        let glow = mix(Rgb(73, 84, 149), PINK, 0.5 + 0.5 * (t * 3.0).sin());
+        let rest = skin.intro_colors.prompt[0];
+        let peak = skin.intro_colors.prompt[1];
+        let glow = mix(rest, peak, 0.5 + 0.5 * (t * 3.0).sin());
         let prompt = format!("{}  {}", skin.intro.find_text("prompt"), skin.glyphs.next);
         let prompt_col = centered_column(w, text::width(&prompt));
         put_overlay_line(

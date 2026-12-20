@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use toml::Table;
+use toml::{Table, Value};
 
 use super::model::Texts;
-use super::sections_model::{Glyphs, Motion, TabMarks, TerminalLook};
+use super::sections_model::{Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
 use super::{SkinIssue, fix_number, issue, join_path, read_section, report_unknown_keys};
+use crate::color::Rgb;
 use crate::text;
 
 const MARK_MAX: usize = 24;
@@ -49,6 +50,8 @@ pub(super) const GLYPH_KEYS: &[&str] = &[
 ];
 
 pub(super) const MOTION_KEYS: &[&str] = &["enabled", "speed", "texts"];
+pub(super) const INTRO_KEYS: &[&str] = &["enabled", "speed", "texts", "colors"];
+pub(super) const INTRO_COLOR_KEYS: &[&str] = &["status", "greeting", "prompt"];
 pub(super) const INTRO_TEXT_KEYS: &[&str] = &["prompt", "loading", "ready", "empty"];
 pub(super) const OUTRO_TEXT_KEYS: &[&str] = &["resuming", "new_chat"];
 
@@ -305,10 +308,11 @@ pub(super) fn read_motion(
     table: &Table,
     key: &str,
     mut base: Motion,
+    known: &[&str],
     text_keys: &[&str],
     issues: &mut Vec<SkinIssue>,
 ) -> Motion {
-    let raw: RawMotion = read_section(table, key, MOTION_KEYS, issues);
+    let raw: RawMotion = read_section(table, key, known, issues);
     let texts_path = join_path(key, "texts");
     if let Some(texts) = table
         .get(key)
@@ -339,6 +343,54 @@ pub(super) fn read_motion(
         issues,
     );
     base
+}
+
+fn read_color_list(
+    section: &Table,
+    key: &str,
+    limits: (usize, usize),
+    target: &mut Vec<Rgb>,
+    issues: &mut Vec<SkinIssue>,
+) {
+    let Some(value) = section.get(key) else {
+        return;
+    };
+    let path = join_path("intro.colors", key);
+    let list = match Value::clone(value).try_into::<Vec<Rgb>>() {
+        Ok(list) => list,
+        Err(error) => {
+            issues.push(issue(&path, error.message().to_string()));
+            return;
+        }
+    };
+    if !(limits.0..=limits.1).contains(&list.len()) {
+        let message = format!(
+            "needs {} to {} colors, using the default",
+            limits.0, limits.1
+        );
+        issues.push(issue(&path, message));
+        return;
+    }
+    *target = list;
+}
+
+pub(super) fn read_intro_colors(table: &Table, issues: &mut Vec<SkinIssue>) -> IntroColors {
+    let mut colors = IntroColors::default();
+    let Some(value) = table.get("intro").and_then(|intro| intro.get("colors")) else {
+        return colors;
+    };
+    let Some(section) = value.as_table() else {
+        issues.push(issue(
+            "intro.colors",
+            "expected an [intro.colors] section".to_string(),
+        ));
+        return colors;
+    };
+    report_unknown_keys(section, "intro.colors", INTRO_COLOR_KEYS, issues);
+    read_color_list(section, "status", (2, 2), &mut colors.status, issues);
+    read_color_list(section, "greeting", (2, 4), &mut colors.greeting, issues);
+    read_color_list(section, "prompt", (2, 2), &mut colors.prompt, issues);
+    colors
 }
 
 pub(super) fn read_terminal(table: &Table, issues: &mut Vec<SkinIssue>) -> TerminalLook {

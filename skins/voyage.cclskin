@@ -58,6 +58,11 @@ fail = "✖"
 enabled = true
 speed = 1.0
 
+[intro.colors]
+status = ["#8196B5", "#8CD3E6"]
+greeting = ["#8CD3E6", "#FFFFFF", "#F2B84B"]
+prompt = ["#5B7092", "#F2B84B"]
+
 [intro.texts]
 prompt = "any key weighs anchor"
 
@@ -112,6 +117,7 @@ parallax = 0.3
 [[layer]]
 type = "meteors"
 every_s = 9.0
+trail = "#8CD3E6"
 parallax = 0.3
 
 [[layer]]

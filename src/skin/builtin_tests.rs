@@ -163,3 +163,11 @@ fn packaged_builtins_carry_no_comment_lines() {
         assert_eq!(comment, None, "{name}");
     }
 }
+
+#[test]
+fn packaged_builtins_set_their_own_intro_colors() {
+    let defaults = super::IntroColors::default();
+    for (name, skin) in load_each_builtin().iter().skip(1) {
+        assert_ne!(skin.intro_colors, defaults, "{name}");
+    }
+}

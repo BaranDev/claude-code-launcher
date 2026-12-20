@@ -232,6 +232,24 @@ pub(super) const INTRO_FIELDS: &[Field] = &[
         LINE,
         "Shown when there are no chats yet.",
     ),
+    field(
+        "intro.colors.status",
+        "Status line colors",
+        FieldKind::ColorList { min: 2, max: 2 },
+        "Two colors the status line fades between from left to right.",
+    ),
+    field(
+        "intro.colors.greeting",
+        "Greeting colors",
+        FieldKind::ColorList { min: 2, max: 4 },
+        "Two to four colors the greeting fades through from left to right.",
+    ),
+    field(
+        "intro.colors.prompt",
+        "Prompt colors",
+        FieldKind::ColorList { min: 2, max: 2 },
+        "The resting color of the key prompt, then the color it glows to.",
+    ),
 ];
 
 pub(super) const OUTRO_FIELDS: &[Field] = &[
