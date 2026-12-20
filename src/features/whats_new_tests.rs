@@ -184,13 +184,18 @@ fn small_terminals_get_a_short_message() {
 
 #[test]
 fn page_picks_the_releases_the_need_asks_for() {
-    let only = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, "1.1.0", false);
-    assert_eq!(only.title, "What's new in claude-launcher 1.1.0");
-    let only_versions: Vec<&str> = only.releases.iter().map(|r| r.version.as_str()).collect();
-    assert_eq!(only_versions, ["1.1.0"]);
-    let since = build_whats_new_page(&WhatsNewNeed::Since("1.0.1".into()), "1.1.0", false);
-    let since_versions: Vec<&str> = since.releases.iter().map(|r| r.version.as_str()).collect();
-    assert_eq!(since_versions, ["1.1.0", "1.0.2"]);
+    let fixture = "# Changelog\n\n## 3.0.0\n- c\n\n## 2.0.0\n- b\n\n## 1.0.0\n- a\n";
+    let releases = crate::updates::changelog::parse_changelog(fixture);
+    let versions = |after: Option<&str>| -> Vec<String> {
+        crate::updates::changelog::pick_releases(&releases, after, "3.0.0")
+            .into_iter()
+            .map(|release| release.version)
+            .collect()
+    };
+    assert_eq!(versions(None), ["3.0.0"]);
+    assert_eq!(versions(Some("1.0.0")), ["3.0.0", "2.0.0"]);
+    let page = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, "3.0.0", false);
+    assert_eq!(page.title, "What's new in claude-launcher 3.0.0");
 }
 
 #[test]
