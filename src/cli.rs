@@ -2,6 +2,7 @@ use std::io::{self, Write};
 
 use crate::app::{find_launcher_dir, read_active_skin_name};
 use crate::features::tab_status::hook::run_hook;
+use crate::maintenance::{run_reset, run_uninstall, run_update};
 use crate::skin::{check_skin, new_skin};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -11,6 +12,9 @@ pub enum Command {
     CheckSkin(Option<String>),
     NewSkin(String),
     Hook,
+    Uninstall,
+    Update,
+    Reset,
     Usage,
 }
 
@@ -23,6 +27,9 @@ pub fn parse_args(args: &[String]) -> Command {
         ["skin", "check", name] => Command::CheckSkin(Some(name.to_string())),
         ["skin", "new", name] => Command::NewSkin(name.to_string()),
         ["hook"] => Command::Hook,
+        ["uninstall"] => Command::Uninstall,
+        ["update"] => Command::Update,
+        ["reset"] => Command::Reset,
         _ => Command::Usage,
     }
 }
@@ -80,13 +87,19 @@ pub fn run_command(command: Command) -> i32 {
         Command::CheckSkin(name) => run_skin_check(name),
         Command::NewSkin(name) => run_skin_new(&name),
         Command::Hook => run_hook_command(),
+        Command::Uninstall => run_uninstall(),
+        Command::Update => run_update(),
+        Command::Reset => run_reset(),
         Command::Usage => {
             eprintln!(
                 "usage:
   claude-launcher                    open the launcher
   claude-launcher --version          print the version
   claude-launcher skin check [name]  check a skin (default: the active skin)
-  claude-launcher skin new <name>    create a skin to edit"
+  claude-launcher skin new <name>    create a skin to edit
+  claude-launcher update             update to the newest version
+  claude-launcher reset              go back to the default settings
+  claude-launcher uninstall          remove everything the launcher set up"
             );
             2
         }
@@ -135,6 +148,16 @@ mod tests {
     fn hook_takes_no_arguments() {
         assert_eq!(parse(&["hook"]), Command::Hook);
         assert_eq!(parse(&["hook", "x"]), Command::Usage);
+    }
+
+    #[test]
+    fn maintenance_commands_take_no_arguments() {
+        assert_eq!(parse(&["uninstall"]), Command::Uninstall);
+        assert_eq!(parse(&["update"]), Command::Update);
+        assert_eq!(parse(&["reset"]), Command::Reset);
+        for word in ["uninstall", "update", "reset"] {
+            assert_eq!(parse(&[word, "x"]), Command::Usage, "{word}");
+        }
     }
 
     #[test]

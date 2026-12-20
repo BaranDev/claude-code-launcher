@@ -1,46 +1,209 @@
 # claude-code-launcher
 
-[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml)
+[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher)
 
-A retro sunset launcher for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). Open your terminal, watch the sun rise over a neon grid, then jump back into any recent chat in its own folder, or start a new one.
+**Get back into any Claude Code chat, in the right folder, in seconds.**
+
+You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen projects. Each chat lives in the folder it started in, so getting back to one means remembering where it was, going there and resuming it. This launcher shows your recent chats from every project in one list. Pick one and it opens right there.
+
+```bash
+npx @barandev/claude-launcher
+```
 
 ![Launcher intro](assets/demo.gif)
 
 ## Features
 
-- Animated intro: a rising sun, a chrome title, a scrolling grid and shooting stars. Any key or click moves on.
-- Your 50 most recent Claude Code chats, searchable by name or by the prompts you typed, with title, age and folder.
-- A details pane for each chat: folder, git branch, model, prompt count, transcript size and the last prompts you typed.
-- Enter or double-click resumes the chat in its own folder. Type a folder path instead to start a new chat there.
-- Skins: change colors, the logo and the whole scene with a small `skin.toml` and PNG pictures.
-- A status menu (F1) that shows what your terminal supports, and a settings panel (Ctrl+O) with on/off switches and the skin list.
-- A waiting mark on the terminal tab: a red ring on the tab icon and a `!` in the title while Claude waits for you (see Tab status).
-- Runs on Windows (Windows Terminal), Linux and macOS.
-- Reads your local `~/.claude` history only. Nothing leaves your machine.
-
-Written in Rust: one small binary (under 2 MB) with no runtime to install. It starts in a few milliseconds and idles under 10 MB of memory.
-
-## Requirements
-
-- Claude Code, with `claude` on your PATH
-- Nothing else to run it. Building from source needs [Rust](https://rustup.rs).
-- Best in a truecolor, Unicode terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get a fallback: colors drop to 256 or 16, and without a UTF-8 locale every glyph is plain ASCII.
+- Recent chats from every project
+- Search by chat name or by what you typed
+- Resumes in the chat's own folder
+- New chat in any folder
+- Chat details at a glance
+- Back to the list when Claude exits
+- Red tab when Claude waits for you
+- Custom skins
+- Animated retro intro
+- Windows, Linux and macOS
+- Local only, nothing leaves your machine
+- One small Rust binary, starts in milliseconds
 
 ## Install
 
-The installers download the latest release binary into `bin/` and set up your shell. If the download fails, or you pass `-FromSource` / `--from-source`, they build it with `cargo build --release` instead.
+Try it without installing anything.
 
-### Windows
-
-```powershell
-git clone https://github.com/BaranDev/claude-code-launcher
-cd claude-code-launcher
-.\install.ps1 -Name "YourName"
+```bash
+npx @barandev/claude-launcher
 ```
 
-Add `-FromSource` to build it yourself. The installer adds a **Claude** profile and color scheme to Windows Terminal (as a settings fragment, so your `settings.json` is not touched). Restart Windows Terminal and pick **Claude** from the tab dropdown.
+Keep it. This gives you the short `ccl` command and the long `claude-launcher`.
 
-For the matching tab bar, add this theme to your Windows Terminal `settings.json` and set `"theme": "Claude"`:
+```bash
+npm i -g @barandev/claude-launcher
+ccl
+```
+
+No Node.js? Use a one-liner. It downloads the release binary and checks its SHA256 sum before installing.
+
+```powershell
+irm https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/install.ps1 | iex
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/install.sh | sh
+```
+
+On Windows the one-liner installs to `%LOCALAPPDATA%\Programs\claude-launcher` and adds that folder to your user PATH, leaving the rest of your PATH as it is. On Linux and macOS it installs to `~/.local/bin` and warns when that folder is not on your PATH. Open a new terminal afterwards. It also removes the `source` line an old version added to `~/.bashrc` or `~/.zshrc`.
+
+With [Rust](https://rustup.rs) you can build it from source. This installs `claude-launcher` only, and the welcome screen can add `ccl`.
+
+```bash
+cargo install --git https://github.com/BaranDev/claude-code-launcher
+```
+
+You need Claude Code with `claude` on your PATH. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It looks best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
+
+## First run
+
+The first start shows a welcome screen after the intro. Turn on what you want and press Enter, or press Esc to skip it. It shows only once, and every row except Skin is in the settings panel later (Ctrl+O).
+
+| Row | What it does |
+| --- | --- |
+| ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The row is locked when another `ccl` is already on your PATH |
+| Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
+| Tab status | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
+| Animations | The intro, the outro and the sun |
+| Skin | Left and Right pick a skin |
+
+Up and Down move between rows. Space, Left or Right change a row.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Any key or click | Skip the intro |
+| Up, Down, mouse wheel | Move through chats |
+| Typing | Search |
+| Enter or double-click | Resume the chat in its folder |
+| Ctrl+N | Start a new chat in a folder |
+| Ctrl+R | Rename the chat. Claude Code and `claude --resume` show the new name too |
+| `@` | Pick what to search |
+| F1 | Status menu with what your terminal supports, the version and the file paths |
+| Ctrl+O | Settings and skins |
+| Ctrl+A | Animations on or off |
+| Esc or Ctrl+C | Leave to the shell |
+| Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
+
+### Search
+
+The search bar starts with `@name`. Put a scope token anywhere in the bar to change what is searched.
+
+| Token | Searches |
+| --- | --- |
+| `@name` | Chat titles and folder names, fuzzy |
+| `@prompt` | Everything you typed in each chat. Every word must appear in one prompt, in any order |
+| `@folder` | Folders instead of chats, to start a new chat |
+
+Type `@` to open the list of tokens. Use `@name` and `@prompt` together to search both. Name matches come first, and the details pane shows the prompt that matched.
+
+### New chat
+
+Press Ctrl+N or type `@folder` to see the folders of your recent chats, newest first. Type to filter them, or type a path like `~/code` or `D:\work` to browse the disk. Tab opens a folder, Enter starts a new chat in it and Esc goes back. A path that does not exist yet asks `create <path> and start a chat there?` first, and Enter creates it. With no chats at all, the launcher opens here.
+
+### After Claude exits
+
+The chat list comes back, ready for your next pick. Esc leaves to the shell, still in the folder it started in. Ctrl+Q leaves with exit code 10, so a terminal tab that runs the launcher can close itself. The Windows Terminal profile from the welcome screen does this already. For a Unix terminal profile, use this as its command.
+
+```bash
+bash -ic 'claude-launcher; [ $? -eq 10 ] || exec bash'
+```
+
+## Tab status
+
+The terminal tab shows what Claude is doing, so you can work in another tab and still see when Claude needs you.
+
+| State | Ring | Title |
+| --- | --- | --- |
+| working | spinning | `<chat name>` |
+| your turn | red | `! <chat name>` |
+| needs approval | red | `! approve <tool> · <chat name>` |
+| asking a question | red | `! question · <chat name>` |
+| turn failed | red | `! error · <chat name>` |
+
+Pick which chats get it in the welcome screen or the settings panel (Ctrl+O).
+
+| Setting | Chats with the status |
+| --- | --- |
+| launcher chats (default) | Only chats started from the launcher |
+| every Claude chat | Every Claude chat, also the ones you start by hand |
+| off | None |
+
+Launcher chats get their hooks through `claude --settings`, so your own `settings.json` and hooks stay untouched. Every Claude chat merges the same hooks into `~/.claude/settings.json` after a one-time backup, and switching to another setting removes them again. Both set `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` so Claude Code does not overwrite the title, and the launcher removes that key from your `settings.json` only if it added it. The hook is the launcher binary itself. It takes a few milliseconds and never fails a Claude session. When the launcher's own path contains a quote, backtick, dollar sign or backslash, it skips the hooks and F1 says why.
+
+The chat name is the title from Ctrl+R or `/rename`, else your first prompt, else the folder name.
+
+The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most other terminals ignore it. A few terminals, older iTerm2 versions for example, show `OSC 9` as a desktop notification, so pick launcher chats or off there.
+
+## Skins
+
+A skin changes the colors, the logo, the greeting and the animated scene. The default skin, synthwave, is built in. Make your own, then pick it in the settings panel (Ctrl+O).
+
+```bash
+ccl skin new my-skin
+ccl skin check my-skin
+```
+
+[SKINS.md](SKINS.md) walks you through it and lists the limits.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `ccl` | Open the launcher |
+| `ccl update` | Update to the newest release |
+| `ccl reset` | Go back to the default settings |
+| `ccl uninstall` | Remove everything the launcher set up |
+| `ccl skin new <name>` | Create a skin to edit |
+| `ccl skin check [name]` | Check a skin, the active one by default |
+| `ccl --version` | Print the version |
+
+`ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`.
+
+### Update
+
+`ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A `cargo install` copy gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
+
+Copies older than 1.0.2 do not know `update` yet. Run the command you installed with again, either the `npm i -g` line, the one-liner or the `cargo install` line. The one-liner also updates a `ccl` that the welcome screen put in its folder.
+
+### Reset
+
+`ccl reset` explains what it does and asks first. It sets skin, animations and tab status back to the defaults, clears the picture cache, removes the launcher hooks from `~/.claude/settings.json` and shows the welcome screen again on the next start. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
+
+### Uninstall
+
+Run `ccl uninstall` before you remove the package. It lists what it found and asks first, then removes
+
+- the launcher hooks in `~/.claude/settings.json`, the `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` entry if the launcher added it, and `settings.json.launcher-backup`
+- `~/.claude/launcher/` with your settings, skins and cache
+- the Windows Terminal profile
+- the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
+
+Your chats and everything else in `~/.claude` stay. Close other launcher windows first. If it prints the usage text instead, your copy is older than 1.0.1, so [update](#update) it first. A theme or profile you added by hand to Windows Terminal stays, so remove it there. Then remove the package if you installed one, with `npm rm -g @barandev/claude-launcher` or `cargo uninstall claude-launcher`.
+
+## Configuration
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `CLAUDE_LAUNCHER_NAME` | your login name | The name in the greeting |
+| `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`, for when the detection guesses wrong |
+| `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
+| `CLAUDE_LAUNCHER_SKIN` | the skin picked in Ctrl+O | Use this skin while the variable is set, over the Ctrl+O choice |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code's own folder setting. The launcher reads your chats there, keeps its `launcher/` folder there and edits the `settings.json` there. In this README `~/.claude` stands for this folder |
+
+The launcher keeps its settings in `~/.claude/launcher/settings.toml`, your skins in `~/.claude/launcher/skins/` and converted pictures in `~/.claude/launcher/cache/`.
+
+### Windows Terminal theme
+
+For a matching tab bar, add this theme to your Windows Terminal `settings.json` and set `"theme": "Claude"`.
 
 ```json
 {
@@ -51,93 +214,9 @@ For the matching tab bar, add this theme to your Windows Terminal `settings.json
 }
 ```
 
-### Linux and macOS
-
-```bash
-git clone https://github.com/BaranDev/claude-code-launcher
-cd claude-code-launcher
-./install.sh
-```
-
-Add `--from-source` to build it yourself. The installer adds one `source` line to your `~/.bashrc` or `~/.zshrc`. Open a new terminal and run `claude-launcher`. To use it as your terminal's start command, set the profile command to `bash -ic 'claude-launcher; exec bash'`.
-
-Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macOS x64.
-
-## Controls
-
-| Key | Action |
-| --- | --- |
-| Any key or click | Skip the intro |
-| Up, Down, mouse wheel | Move through chats |
-| Typing | Search chats |
-| `@` | Open a list of search scopes (`@name`, `@prompt`, `@folder`). Up and Down choose, Tab or Enter inserts the token, Esc closes only the list, a click on a row inserts it |
-| Enter or double-click | Resume the selected chat in its folder |
-| Ctrl+R | Rename the highlighted chat. The search bar becomes a rename field with the current title; Enter saves, Esc cancels. It saves the name the way Claude Code's own `/rename` does, so `claude --resume` and Claude Code show it too. Does nothing in the folders view |
-| Ctrl+N | Open the folders view to start a new chat. The folder of the highlighted chat is preselected. Ctrl+N or Esc goes back to the chat list |
-| Enter or double-click in the folders view | Start a new chat in that folder |
-| Tab in the folders view | Open the highlighted folder, so its subfolders are listed |
-| Folder path + Enter | Start a new chat in that folder (still works from the chat list when no chat matches) |
-| Folder path that does not exist + Enter | The message row asks `create <path> and start a chat there?`. Enter creates the folder (parents too) and starts the chat there; Esc or any other key cancels and creates nothing. Plain words never trigger it, only text that looks like a path (`~/code/new`, `D:\work\new`, `./app`, quotes allowed). If a file is in the way or the folder cannot be created, the message row says why |
-| F1 | Open the status menu: what your terminal supports, the version and the file paths. Read-only. Esc closes it |
-| Ctrl+O | Open the settings panel. Up/Down move, Enter, Space, Left or Right flip a switch (saved at once), Enter on a skin makes it active. Esc or Ctrl+O closes it |
-| Ctrl+A | Turn the intro and outro animations off or on. On by default; the choice is kept in `~/.claude/launcher/settings.toml` |
-| Esc or Ctrl+C | Back to the shell |
-
-### Search
-
-The search bar starts with `@name ` already typed. Put a scope token anywhere in the bar to choose what is searched:
-
-| Token | Searches |
-| --- | --- |
-| `@name` | Chat titles and folder names, fuzzy |
-| `@prompt` | Every prompt of each chat. Each word you type must appear in one prompt, in any order |
-| `@folder` | Folders instead of chats, to start a new chat. `@name` and `@prompt` are ignored while it is in the bar |
-
-Type `@` and a list of the available scopes opens under the bar; keep typing to filter it. Tokens already in the bar are not offered again. Use both tokens to search both. With no token, names are searched. A line under the bar shows what is active, for example `name search enabled · prompt search enabled`. Name matches come first, then prompt-only matches, and the details pane shows the prompt that matched.
-
-### New chat
-
-Press Ctrl+N (or type `@folder`) to list the folders of your recent chats, newest first, with how many chats each has. Type to filter them. Type a path (`~/code`, `D:\work`, `./app`, quotes allowed) and the list shows that folder and its subfolders from disk instead. Tab opens the highlighted folder so you can walk down the tree, Enter starts a new chat in the highlighted folder, and Esc goes back to the chat list. The details pane shows the folder, how many chats it has, when it was last used and its latest chat titles. With no chats at all the launcher opens in this view.
-
-### Skins
-
-A skin changes the colors, the logo, the greeting texts and the animated scene. The default skin is called synthwave and is built into the binary. Make your own with:
-
-```bash
-claude-launcher skin new my-skin
-claude-launcher skin check my-skin
-```
-
-Then pick it in the settings panel (Ctrl+O). See [SKINS.md](SKINS.md) for a walk-through and the limits.
-
-### Tab status
-
-For chats started from the launcher, the tab shows what Claude is doing:
-
-| State | Ring | Title |
-| --- | --- | --- |
-| working | spinning | `<chat name>` |
-| your turn | red | `! <chat name>` |
-| needs approval | red | `! approve <tool> · <chat name>` |
-| asking a question | red | `! question · <chat name>` |
-| turn failed | red | `! error · <chat name>` |
-
-The launcher writes `~/.claude/launcher/tab-hooks.json` on every run and the wrapper starts `claude --settings` with it, so your own `settings.json` is never touched and your own hooks keep working. The wrapper also sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for that one `claude` process, so Claude Code does not overwrite the title, and it clears the ring and the title when `claude` exits. The chat name is the title from Ctrl+R or `/rename`, else the start of your first prompt, else the folder name. It is on by default; turn it off with the Tab status switch in the settings panel (Ctrl+O), which removes the file. The hook is the launcher binary itself (`claude-launcher hook`), a few milliseconds per call, and it never fails a Claude session. The launcher skips the file, and F1 says why, when its own path contains a quote, backtick, dollar sign or backslash.
-
-## Configuration
-
-| Variable | Default | Effect |
-| --- | --- | --- |
-| `CLAUDE_LAUNCHER_NAME` | your login name | The name in the greeting |
-| `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`. Set it when the detection guesses wrong |
-| `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
-| `CLAUDE_LAUNCHER_SKIN` | the skin saved in the settings panel (Ctrl+O) | Use this skin for one run, and on every launch while it is set (it wins over the settings panel choice) |
-
-Settings are saved in `~/.claude/launcher/settings.toml`, your skins live in `~/.claude/launcher/skins/` and converted pictures are cached in `~/.claude/launcher/cache/`. An old `~/.claude/launcher-animations-off` file is migrated into the settings on the first run.
-
 ## How it works
 
-The `claude-launcher` binary draws the intro, reads `~/.claude/history.jsonl` and the chat transcripts, and runs the picker. It prints your pick on stdout, and a small wrapper (`claude-launcher.ps1` on Windows, the `claude-launcher` shell function on Linux and macOS) changes into the folder and starts `claude`, so you stay in that folder after Claude Code exits.
+One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing leaves your machine.
 
 ## Building from source
 
@@ -146,14 +225,14 @@ cargo build --release
 cargo test
 ```
 
-The picture generators are Rust examples:
+The picture generators are Rust examples.
 
 ```bash
 cargo run --release --example make_assets   # terminal background and profile icon
 cargo run --release --example render_demo   # assets/demo.gif
 ```
 
-`cargo test --release --test budgets -- --ignored --nocapture` measures start time, memory, frame time, binary size and search time against the budgets.
+`cargo test --release --test budgets -- --ignored --nocapture` checks start time, memory, frame time, binary size and search time against the budgets.
 
 ## Contributing
 
@@ -162,5 +241,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as de
 ## License
 
 [MIT](LICENSE). Made by [Barandev](https://github.com/BaranDev).
+
+An unofficial community tool, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
 
 The pixel GitHub mark comes from GitHub's own favicon. GitHub and the GitHub logo are trademarks of GitHub, Inc.

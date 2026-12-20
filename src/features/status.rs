@@ -66,23 +66,6 @@ fn describe_yes_no(value: bool) -> &'static str {
     }
 }
 
-fn keep_path_end(path: &str, cells: usize) -> String {
-    if text::width(path) <= cells {
-        return path.to_string();
-    }
-    let mut kept: Vec<char> = Vec::new();
-    let mut used = 1;
-    for glyph in path.chars().rev() {
-        used += text::char_width(glyph);
-        if used > cells {
-            break;
-        }
-        kept.push(glyph);
-    }
-    kept.push('…');
-    kept.iter().rev().collect()
-}
-
 struct MenuBuilder<'a> {
     input: &'a StatusInput<'a>,
     size: (usize, usize),
@@ -198,7 +181,8 @@ impl<'a> MenuBuilder<'a> {
 
     fn push_path(&mut self, label: &str, path: &Path) {
         self.push_fact(label, "");
-        let shown = keep_path_end(&path.display().to_string(), self.width().saturating_sub(4));
+        let shown =
+            text::keep_path_end(&path.display().to_string(), self.width().saturating_sub(4));
         self.rows
             .push_text(self.input.colors.dim, &format!("    {shown}"));
     }

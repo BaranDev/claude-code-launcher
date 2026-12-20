@@ -35,6 +35,23 @@ pub fn clip(s: &str, cells: usize) -> String {
     clipped
 }
 
+pub fn keep_path_end(path: &str, cells: usize) -> String {
+    if width(path) <= cells {
+        return path.to_string();
+    }
+    let mut kept: Vec<char> = Vec::new();
+    let mut used = 1;
+    for glyph in path.chars().rev() {
+        used += char_width(glyph);
+        if used > cells {
+            break;
+        }
+        kept.push(glyph);
+    }
+    kept.push('…');
+    kept.iter().rev().collect()
+}
+
 fn split_long_word(word: &str, cells: usize) -> Vec<String> {
     let mut pieces = Vec::new();
     let mut rest = word;
@@ -172,6 +189,16 @@ pub fn is_format_char(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keep_path_end_keeps_the_end_and_fits() {
+        let path = "/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmpjyRyid/npm/ccl";
+        let kept = keep_path_end(path, 20);
+        assert_eq!(width(&kept), 20);
+        assert!(kept.starts_with('…'));
+        assert!(kept.ends_with("/npm/ccl"));
+        assert_eq!(keep_path_end("/short/ccl", 20), "/short/ccl");
+    }
 
     #[test]
     fn remove_control_chars_blanks_controls_and_format_chars_one_for_one() {

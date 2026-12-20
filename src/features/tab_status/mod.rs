@@ -4,12 +4,17 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use super::{Feature, Support};
+use crate::settings::{self, Settings};
 use crate::term::Caps;
 
+pub mod global;
 pub mod hook;
 pub mod name;
 
-fn find_hooks_file(launcher_dir: &Path) -> PathBuf {
+#[cfg(test)]
+mod global_tests;
+
+pub fn find_hooks_file(launcher_dir: &Path) -> PathBuf {
     launcher_dir.join("tab-hooks.json")
 }
 
@@ -42,13 +47,14 @@ fn build_group(matcher: Option<&str>, command: &str) -> Value {
     }
 }
 
-fn build_hooks_json(command: &str) -> Value {
+pub(super) fn build_hooks_json(command: &str) -> Value {
     let events = [
         ("SessionStart", None),
         ("UserPromptSubmit", None),
         ("PostToolUse", Some("*")),
         ("Stop", None),
         ("Interrupt", None),
+        ("SessionEnd", None),
         ("StopFailure", None),
         ("PermissionRequest", Some("*")),
         ("PreToolUse", Some("AskUserQuestion")),
@@ -72,18 +78,139 @@ pub fn remove_hooks_file(launcher_dir: &Path) {
     let _ = fs::remove_file(find_hooks_file(launcher_dir));
 }
 
-pub fn refresh_hooks_file(launcher_dir: &Path, is_enabled: bool) -> Option<String> {
-    let exe = std::env::current_exe().ok().filter(|_| is_enabled);
-    let Some(exe) = exe else {
+pub fn choose_hook_exe(installed: Option<PathBuf>, current_exe: &Path) -> Option<PathBuf> {
+    let is_cached = current_exe.to_string_lossy().contains("_npx");
+    installed.or_else(|| (!is_cached).then(|| current_exe.to_path_buf()))
+}
+
+fn build_hook_command(exe: &Path) -> Result<String, String> {
+    Ok(format!("{} hook", quote_exe(exe)?))
+}
+
+fn clear_global_hooks(settings: &mut Settings, claude_dir: &Path) -> Result<(), String> {
+    global::remove_global_hooks(claude_dir, settings.added_title_env)?;
+    settings.added_title_env = false;
+    Ok(())
+}
+
+fn set_global_hooks(settings: &mut Settings, claude_dir: &Path, exe: &Path) -> Result<(), String> {
+    let added_env = global::write_global_hooks(claude_dir, &build_hook_command(exe)?)?;
+    settings.added_title_env |= added_env;
+    Ok(())
+}
+
+fn write_launcher_hooks_file(launcher_dir: &Path, hook_exe: Option<&Path>) -> Result<(), String> {
+    let exe = hook_exe
+        .map(Path::to_path_buf)
+        .or_else(|| std::env::current_exe().ok())
+        .ok_or_else(|| "could not find the launcher program".to_string())?;
+    write_hooks_file(launcher_dir, &exe).inspect_err(|_| remove_hooks_file(launcher_dir))
+}
+
+fn clear_global_hooks_quietly(
+    settings: &mut Settings,
+    claude_dir: &Path,
+    should_report: bool,
+) -> Result<(), String> {
+    let cleared = clear_global_hooks(settings, claude_dir);
+    match should_report {
+        true => cleared,
+        false => Ok(()),
+    }
+}
+
+fn finish_launcher_mode(
+    settings: &mut Settings,
+    folders: (&Path, &Path),
+    should_report_global: bool,
+) -> Result<(), String> {
+    let (launcher_dir, claude_dir) = folders;
+    let cleared = clear_global_hooks_quietly(settings, claude_dir, should_report_global);
+    if cleared.is_err() && settings.tab_status != settings::TabStatus::Launcher {
         remove_hooks_file(launcher_dir);
+    }
+    cleared
+}
+
+fn apply_tab_status(
+    settings: &mut Settings,
+    choice: settings::TabStatus,
+    folders: (&Path, &Path),
+    hook_exe: Option<&Path>,
+    should_report_global: bool,
+) -> Result<(), String> {
+    let (launcher_dir, claude_dir) = folders;
+    match choice {
+        settings::TabStatus::Off => {
+            clear_global_hooks_quietly(settings, claude_dir, should_report_global)?;
+            remove_hooks_file(launcher_dir);
+            Ok(())
+        }
+        settings::TabStatus::Launcher => {
+            write_launcher_hooks_file(launcher_dir, hook_exe)?;
+            finish_launcher_mode(settings, folders, should_report_global)
+        }
+        settings::TabStatus::Everywhere => {
+            let exe = hook_exe
+                .ok_or_else(|| "tab status for every chat needs the ccl command on".to_string())?;
+            set_global_hooks(settings, claude_dir, exe)?;
+            remove_hooks_file(launcher_dir);
+            Ok(())
+        }
+    }
+}
+
+pub fn change_tab_status(
+    settings: &mut Settings,
+    choice: settings::TabStatus,
+    launcher_dir: &Path,
+    claude_dir: &Path,
+    hook_exe: &Path,
+) -> Result<(), String> {
+    apply_tab_status(
+        settings,
+        choice,
+        (launcher_dir, claude_dir),
+        Some(hook_exe),
+        true,
+    )?;
+    settings.tab_status = choice;
+    Ok(())
+}
+
+fn save_changed_title_env(
+    launcher_dir: &Path,
+    before: bool,
+    settings: &Settings,
+) -> Option<String> {
+    if settings.added_title_env == before {
         return None;
-    };
-    let error = write_hooks_file(launcher_dir, &exe).err()?;
-    remove_hooks_file(launcher_dir);
-    Some(format!(
-        "claude-launcher: tab status is off, could not write {}: {error}",
-        find_hooks_file(launcher_dir).display()
-    ))
+    }
+    let error = settings.save(launcher_dir).err()?;
+    Some(settings::describe_save_failure(launcher_dir, &error))
+}
+
+pub fn refresh_tab_hooks(
+    settings: &mut Settings,
+    launcher_dir: &Path,
+    claude_dir: &Path,
+    hook_exe: Option<&Path>,
+) -> Option<String> {
+    let before = settings.added_title_env;
+    let choice = settings.tab_status;
+    let is_everywhere = choice == settings::TabStatus::Everywhere;
+    let applied = apply_tab_status(
+        settings,
+        choice,
+        (launcher_dir, claude_dir),
+        hook_exe,
+        is_everywhere,
+    );
+    let save_warning = save_changed_title_env(launcher_dir, before, settings);
+    let apply_warning = applied
+        .err()
+        .map(|error| format!("claude-launcher: tab status: {error}"));
+    apply_warning.or(save_warning)
 }
 
 pub struct TabStatus;
@@ -96,8 +223,7 @@ impl Feature for TabStatus {
     fn notes(&self) -> Vec<String> {
         vec![
             "red ring and ! in the tab title while Claude waits for you".to_string(),
-            "applies to chats started from the launcher".to_string(),
-            "ctrl+o turns it off".to_string(),
+            "launcher chats, every Claude chat or off: pick in ctrl+o".to_string(),
         ]
     }
 
@@ -113,80 +239,4 @@ impl Feature for TabStatus {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-
-    fn hooks_text(launcher: &Path) -> String {
-        fs::read_to_string(launcher.join("tab-hooks.json")).unwrap()
-    }
-
-    #[test]
-    fn writes_hooks_file_with_quoted_forward_slash_path_and_spaces() {
-        assert_eq!(
-            quote_command_path("D:\\git clones\\bin\\claude-launcher.exe", true).unwrap(),
-            "\"D:/git clones/bin/claude-launcher.exe\""
-        );
-        let launcher = tempfile::tempdir().unwrap();
-        write_hooks_file(launcher.path(), Path::new("/opt/my tools/claude-launcher")).unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&hooks_text(launcher.path())).unwrap();
-        let command = &parsed["hooks"]["Stop"][0]["hooks"][0]["command"];
-        assert_eq!(command, "\"/opt/my tools/claude-launcher\" hook");
-    }
-
-    #[test]
-    fn refuses_unsafe_paths() {
-        for exe in ["/x/a\"b", "/x/a`b", "/x/a$b", "/x/a\\b"] {
-            assert!(quote_command_path(exe, false).is_err(), "{exe}");
-        }
-        for exe in ["/x/a\"b", "/x/a`b", "/x/a$b"] {
-            let launcher = tempfile::tempdir().unwrap();
-            assert!(write_hooks_file(launcher.path(), Path::new(exe)).is_err());
-            assert!(!launcher.path().join("tab-hooks.json").exists());
-        }
-        assert!(quote_command_path("/x/a\nb", false).is_err());
-        assert!(quote_command_path("C:\\x\\a$b\\l.exe", true).is_err());
-        assert!(quote_command_path("C:\\x\\l.exe", true).is_ok());
-    }
-
-    #[test]
-    fn removes_file_when_off() {
-        let launcher = tempfile::tempdir().unwrap();
-        write_hooks_file(launcher.path(), Path::new("/opt/l")).unwrap();
-        assert!(launcher.path().join("tab-hooks.json").is_file());
-        remove_hooks_file(launcher.path());
-        assert!(!launcher.path().join("tab-hooks.json").exists());
-        remove_hooks_file(launcher.path());
-    }
-
-    #[test]
-    fn hooks_file_parses_and_lists_all_events() {
-        let launcher = tempfile::tempdir().unwrap();
-        write_hooks_file(launcher.path(), Path::new("/opt/l")).unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&hooks_text(launcher.path())).unwrap();
-        let hooks = parsed["hooks"].as_object().unwrap();
-        let mut events: Vec<&str> = hooks.keys().map(String::as_str).collect();
-        events.sort_unstable();
-        assert_eq!(
-            events,
-            [
-                "Interrupt",
-                "PermissionRequest",
-                "PostToolUse",
-                "PreToolUse",
-                "SessionStart",
-                "Stop",
-                "StopFailure",
-                "UserPromptSubmit"
-            ]
-        );
-        assert_eq!(hooks["PreToolUse"][0]["matcher"], "AskUserQuestion");
-        assert_eq!(hooks["PermissionRequest"][0]["matcher"], "*");
-        assert_eq!(hooks["PostToolUse"][0]["matcher"], "*");
-        for groups in hooks.values() {
-            let entry = &groups[0]["hooks"][0];
-            assert_eq!(entry["type"], "command");
-            assert_eq!(entry["timeout"], 5);
-        }
-    }
-}
+mod tests;

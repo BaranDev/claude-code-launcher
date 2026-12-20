@@ -299,6 +299,17 @@ fn folder_view_renders_every_size_without_panic() {
 }
 
 #[test]
+fn ctrl_q_quits_from_folders() {
+    let root = tempfile::tempdir().unwrap();
+    let chats = chats_in(root.path(), &["alpha"]);
+    let (mut picker, layout) = open_folders(&chats, root.path());
+    assert_eq!(
+        picker.handle(ctrl('q'), &chats, &layout, root.path()),
+        Action::Done(Outcome::Quit)
+    );
+}
+
+#[test]
 fn esc_in_folders_with_no_chats_leaves() {
     let mut picker = Picker::new();
     picker.open(&[]);

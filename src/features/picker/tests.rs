@@ -257,6 +257,17 @@ fn double_click_resumes() {
 }
 
 #[test]
+fn ctrl_q_quits_from_the_chat_list() {
+    let chats = sample_chats();
+    let layout = layout_for(120, 40, true);
+    let mut picker = open_picker(&chats);
+    assert_eq!(
+        picker.handle(ctrl('q'), &chats, &layout, Path::new("/")),
+        Action::Done(Outcome::Quit)
+    );
+}
+
+#[test]
 fn esc_and_ctrl_c_leave() {
     let chats = sample_chats();
     let layout = layout_for(120, 40, true);

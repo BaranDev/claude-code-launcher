@@ -50,6 +50,7 @@ pub enum Outcome {
     NewChat { dir: String },
     SwitchSkin(String),
     Leave,
+    Quit,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -273,6 +274,7 @@ impl Picker {
         };
         match letter.to_ascii_lowercase() {
             'c' => Action::Done(Outcome::Leave),
+            'q' => Action::Done(Outcome::Quit),
             'o' => Action::OpenSettings,
             'n' => self.toggle_folder_view(chats),
             'r' if is_popup_open => Action::None,

@@ -11,11 +11,13 @@ use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
+use crate::features::settings_panel::setup_rows::SetupEnv;
 use crate::features::tab_status::hook::{TabState, build_sequence};
 use crate::features::tab_status::name::{find_chat_name, shorten_name};
-use crate::features::tab_status::refresh_hooks_file;
+use crate::features::tab_status::refresh_tab_hooks;
+use crate::features::welcome::run_welcome;
 use crate::scene::ImageSet;
-use crate::settings::{Settings, describe_save_failure};
+use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::detect_caps;
 use crate::term::session::{Session, write_to_console};
@@ -30,7 +32,7 @@ fn read_env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-fn find_home_dir() -> Option<PathBuf> {
+pub fn find_home_dir() -> Option<PathBuf> {
     let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     read_env(variable)
         .map(PathBuf::from)
@@ -38,8 +40,14 @@ fn find_home_dir() -> Option<PathBuf> {
         .filter(|home| !home.as_os_str().is_empty())
 }
 
+fn choose_claude_dir(config_dir: Option<String>, home: Option<PathBuf>) -> Option<PathBuf> {
+    config_dir
+        .map(PathBuf::from)
+        .or_else(|| home.map(|home| home.join(".claude")))
+}
+
 fn find_folders() -> Option<Folders> {
-    let claude = find_home_dir()?.join(".claude");
+    let claude = choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())?;
     let launcher = claude.join("launcher");
     let cache = launcher.join("cache");
     Some(Folders {
@@ -91,7 +99,7 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
             Some(("resuming", title))
         }
         Outcome::NewChat { dir } => Some(("new chat in", dir.clone())),
-        Outcome::SwitchSkin(_) | Outcome::Leave => None,
+        Outcome::SwitchSkin(_) | Outcome::Leave | Outcome::Quit => None,
     }
 }
 
@@ -105,7 +113,7 @@ fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
             find_chat_name(transcript, None, Some(dir))
         }
         Outcome::NewChat { dir } => find_leaf(dir),
-        Outcome::SwitchSkin(_) | Outcome::Leave => return None,
+        Outcome::SwitchSkin(_) | Outcome::Leave | Outcome::Quit => return None,
     };
     shorten_name(&raw)
 }
@@ -116,9 +124,9 @@ fn play_intro_when_enabled(
     receiver: &Receiver<Vec<Chat>>,
     name: &str,
     folders: &Folders,
-    has_animations: bool,
+    should_play_intro: bool,
 ) -> Vec<Chat> {
-    let load = match has_animations {
+    let load = match should_play_intro {
         true => play_intro(session, skin, receiver, name, &folders.cache),
         false => ChatLoad::Pending,
     };
@@ -140,10 +148,11 @@ fn run_picker_until_done(
     chats: &mut [Chat],
     name: &str,
     first_skin: (Skin, Vec<SkinIssue>),
+    first_warning: Option<String>,
 ) -> PickerEnd {
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
-    let mut warning = None;
+    let mut warning = first_warning;
     loop {
         let (images, _image_issues) =
             load_header_images(&skin, session.caps.colors, &folders.cache);
@@ -169,23 +178,40 @@ fn run_picker_until_done(
     }
 }
 
+fn show_welcome_once(
+    session: &mut Session,
+    settings: &mut Settings,
+    folders: &Folders,
+    name: &str,
+    first_skin: (Skin, Vec<SkinIssue>),
+) -> ((Skin, Vec<SkinIssue>), Option<String>) {
+    if settings.welcome_done {
+        return (first_skin, None);
+    }
+    let warning = run_welcome(session, settings, &folders.launcher, name, &first_skin.0);
+    (load_skin(&skin_name(settings), &folders.launcher), warning)
+}
+
 fn run_session(
     mut session: Session,
     settings: &mut Settings,
     folders: &Folders,
+    should_play_intro: bool,
 ) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
-    let has_animations = settings.animations;
+    let should_play_intro = should_play_intro && settings.animations;
     let mut chats = play_intro_when_enabled(
         &mut session,
         &first_skin.0,
         &receiver,
         &name,
         folders,
-        has_animations,
+        should_play_intro,
     );
+    let (first_skin, welcome_warning) =
+        show_welcome_once(&mut session, settings, folders, &name, first_skin);
     let end = run_picker_until_done(
         &mut session,
         settings,
@@ -193,6 +219,7 @@ fn run_session(
         &mut chats,
         &name,
         first_skin,
+        welcome_warning,
     );
     if let Some((label, title)) = describe_outro(&end.outcome, &chats).filter(|_| end.animations) {
         play_outro(&mut session, label, &title, &end.skin, &end.images);
@@ -222,20 +249,27 @@ pub fn read_active_skin_name(launcher_dir: &Path) -> String {
 }
 
 fn announce_tab_start(
-    launcher_dir: &Path,
-    is_enabled: bool,
+    settings: &mut Settings,
+    folders: (&Path, &Path),
+    hook_exe: Option<&Path>,
     tab_name: Option<String>,
     write: impl FnOnce(&[u8]),
 ) -> Option<String> {
-    let warning = refresh_hooks_file(launcher_dir, is_enabled);
-    let is_active = is_enabled && warning.is_none();
+    let (launcher_dir, claude_dir) = folders;
+    let warning = refresh_tab_hooks(settings, launcher_dir, claude_dir, hook_exe);
+    let is_active = settings.tab_status != TabStatus::Off && warning.is_none();
     if let Some(name) = tab_name.filter(|_| is_active) {
         write(build_sequence(&TabState::Quiet, &name).as_bytes());
     }
     warning
 }
 
-pub fn run() -> Outcome {
+pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    Settings::load(launcher_dir, claude_dir).tab_status
+}
+
+pub fn run(should_play_intro: bool) -> Outcome {
     let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows));
     let Some(folders) = find_folders() else {
         eprintln!("claude-launcher: could not find your home folder");
@@ -244,15 +278,18 @@ pub fn run() -> Outcome {
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
     let (outcome, save_warning, tab_name) = match Session::open(caps) {
-        Ok(session) => run_session(session, &mut settings, &folders),
+        Ok(session) => run_session(session, &mut settings, &folders, should_play_intro),
         Err(error) => {
             eprintln!("claude-launcher: no terminal available ({error})");
             (Outcome::Leave, None, None)
         }
     };
     let hooks_warning = announce_tab_start(
-        &folders.launcher,
-        settings.tab_status,
+        &mut settings,
+        (&folders.launcher, &folders.claude),
+        SetupEnv::detect(&folders.launcher)
+            .find_hook_exe()
+            .as_deref(),
         tab_name,
         write_to_console,
     );
@@ -347,30 +384,83 @@ mod tests {
         assert_eq!(launcher_name, Some("first prompt".to_string()));
     }
 
+    fn announce(
+        launcher: &Path,
+        claude: &Path,
+        tab_status: TabStatus,
+        written: &mut Vec<u8>,
+    ) -> Option<String> {
+        let mut settings = Settings {
+            tab_status,
+            ..Settings::default()
+        };
+        let exe = Path::new("/opt/claude-launcher");
+        announce_tab_start(
+            &mut settings,
+            (launcher, claude),
+            Some(exe),
+            Some("demo".into()),
+            |bytes| *written = bytes.to_vec(),
+        )
+    }
+
     #[test]
-    fn tab_start_is_written_only_when_the_hooks_file_is_in_place() {
-        let mut written = Vec::new();
+    fn claude_config_dir_wins_over_the_home_folder() {
+        let home = Some(PathBuf::from("/h"));
+        assert_eq!(
+            choose_claude_dir(Some("/c".to_string()), home.clone()),
+            Some(PathBuf::from("/c"))
+        );
+        assert_eq!(
+            choose_claude_dir(None, home),
+            Some(PathBuf::from("/h").join(".claude"))
+        );
+        assert_eq!(choose_claude_dir(None, None), None);
+    }
+
+    #[test]
+    fn tab_start_is_written_only_when_the_hooks_are_in_place() {
         let launcher = tempfile::tempdir().unwrap();
-        let warning = announce_tab_start(launcher.path(), true, Some("demo".into()), |bytes| {
-            written = bytes.to_vec()
-        });
+        let claude = tempfile::tempdir().unwrap();
+        let mut written = Vec::new();
+        let warning = announce(
+            launcher.path(),
+            claude.path(),
+            TabStatus::Launcher,
+            &mut written,
+        );
         assert_eq!(warning, None);
         assert_eq!(written, b"\x1b]9;4;0;0\x07\x1b]2;demo\x07");
 
-        let mut failed_write = Vec::new();
+        let mut everywhere_write = Vec::new();
+        announce(
+            launcher.path(),
+            claude.path(),
+            TabStatus::Everywhere,
+            &mut everywhere_write,
+        );
+        assert_eq!(everywhere_write, written);
+
         let root = tempfile::tempdir().unwrap();
         let blocked = root.path().join("file");
         std::fs::write(&blocked, "").unwrap();
-        let warning = announce_tab_start(&blocked, true, Some("demo".into()), |bytes| {
-            failed_write = bytes.to_vec()
-        });
+        let mut failed_write = Vec::new();
+        let warning = announce(
+            &blocked,
+            claude.path(),
+            TabStatus::Launcher,
+            &mut failed_write,
+        );
         assert!(warning.is_some());
         assert!(failed_write.is_empty());
 
         let mut disabled_write = Vec::new();
-        announce_tab_start(launcher.path(), false, Some("demo".into()), |bytes| {
-            disabled_write = bytes.to_vec()
-        });
+        announce(
+            launcher.path(),
+            claude.path(),
+            TabStatus::Off,
+            &mut disabled_write,
+        );
         assert!(disabled_write.is_empty());
     }
 

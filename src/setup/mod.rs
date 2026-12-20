@@ -1,0 +1,18 @@
+pub mod ccl;
+pub mod path_env;
+pub mod profile;
+#[cfg(windows)]
+mod registry;
+pub mod uninstall;
+pub mod update;
+
+#[cfg(test)]
+mod ccl_tests;
+#[cfg(test)]
+mod path_env_tests;
+#[cfg(test)]
+mod profile_tests;
+#[cfg(test)]
+mod uninstall_tests;
+#[cfg(test)]
+mod update_tests;
