@@ -119,6 +119,16 @@ impl<'a> Pane<'a> {
         self.add_blank();
     }
 
+    fn add_shaded_heading(&mut self, heading: &str) {
+        let shades = format!(
+            "{}{}{}",
+            self.painter.glyph(Mark::ShadeLight),
+            self.painter.glyph(Mark::ShadeMedium),
+            self.painter.glyph(Mark::ShadeDark)
+        );
+        self.add_heading(&format!("{shades} {heading}"));
+    }
+
     fn measure_wrap_width(&self) -> usize {
         self.width.saturating_sub(6).max(3)
     }
@@ -146,7 +156,7 @@ impl<'a> Pane<'a> {
             return;
         };
         self.add_blank();
-        self.add_heading("░▒▓ MATCHED PROMPT");
+        self.add_shaded_heading("MATCHED PROMPT");
         let excerpt = cut_excerpt_around_match(prompt, words, self.measure_wrap_width());
         let plain_style = self.painter.fg(self.colors.text);
         let match_style = format!("{}{BOLD}", self.painter.fg(self.colors.accent));
@@ -277,7 +287,7 @@ impl<'a> Pane<'a> {
         }
         here.sort_by_key(|chat| std::cmp::Reverse(chat.ts_ms));
         self.add_blank();
-        self.add_heading("░▒▓ RECENT CHATS");
+        self.add_shaded_heading("RECENT CHATS");
         let style = self.painter.fg(self.colors.text);
         for chat in here.iter().take(5) {
             let mut line = self.start_prompt_line(0);
@@ -289,7 +299,7 @@ impl<'a> Pane<'a> {
 
     fn add_recent_prompts(&mut self, chat: &Chat) {
         self.add_blank();
-        self.add_heading("░▒▓ RECENT PROMPTS");
+        self.add_shaded_heading("RECENT PROMPTS");
         for prompt in chat.prompts.iter().take(5) {
             let color = match prompt.starts_with('/') {
                 true => pick_palette_color(self.colors, 2),
@@ -426,6 +436,24 @@ mod tests {
                 .iter()
                 .any(|line| line.contains(&format!("{accent}{BOLD}needle")))
         );
+    }
+
+    #[test]
+    fn skin_shades_and_marks_reach_the_details_pane() {
+        let skin = crate::skin::parse_skin(
+            "[glyphs]\nshade_light = \"1\"\nshade_medium = \"2\"\nshade_dark = \"3\"\n\
+             detail = \"*\"\nseparator = \"|\"\n",
+            None,
+        )
+        .0;
+        let painter = Painter::new(ColorMode::TrueColor, true).with_glyphs(&skin.glyphs);
+        let text = lines_for(Via::Name, &[], 60, &painter)
+            .iter()
+            .map(|line| visible_text(line))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(text.contains("123 RECENT PROMPTS"));
+        assert!(text.contains("* active   just now  |  "));
     }
 
     #[test]

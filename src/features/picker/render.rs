@@ -1,7 +1,7 @@
 use crate::chats::{Chat, format_age, project_color};
 use crate::color::Rgb;
 use crate::features::details::details_lines;
-use crate::search::{Query, Searcher, Via, parse_query, scope_line};
+use crate::search::{Query, Searcher, Via, parse_query, scope_line_with};
 use crate::skin::{Colors, Skin};
 use crate::term::{BOLD, Mark, Painter};
 use crate::text;
@@ -252,7 +252,10 @@ fn draw_scope_line(screen: &mut Screen, view: &View, rect: Rect, indent: usize) 
     }
     let mut line = Line::new(view.painter, rect.w);
     line.pad_to(indent);
-    line.push(&view.fg(view.colors.dim), &scope_line(&view.query));
+    line.push(
+        &view.fg(view.colors.dim),
+        &scope_line_with(&view.query, &view.painter.glyph(Mark::Separator)),
+    );
     screen.put_line(rect.x, rect.y, line);
 }
 
@@ -461,7 +464,7 @@ fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     line.push("", " ");
     let mark = match (view.picker.is_confirming_create(), view.picker.is_notice) {
         (true, _) => "? ".to_string(),
-        (false, true) => "✔ ".to_string(),
+        (false, true) => format!("{} ", view.painter.glyph(Mark::Success)),
         (false, false) => format!("{} ", view.painter.glyph(Mark::Error)),
     };
     line.push(&style, &mark);

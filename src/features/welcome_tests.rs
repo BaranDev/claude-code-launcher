@@ -367,3 +367,12 @@ fn a_failure_line_stays_ascii_without_unicode() {
     assert!(plain.is_ascii(), "{plain}");
     assert!(plain.contains("x could not"), "{plain}");
 }
+
+#[test]
+fn footer_uses_the_skin_arrows_in_unicode_only() {
+    let skin = crate::skin::parse_skin("[glyphs]\nup = \"^\"\ndown = \"v\"\n", None).0;
+    let unicode = Painter::new(ColorMode::TrueColor, true).with_glyphs(&skin.glyphs);
+    assert!(find_footer_text(&unicode).starts_with("^v move"));
+    let ascii = Painter::new(ColorMode::TrueColor, false).with_glyphs(&skin.glyphs);
+    assert!(find_footer_text(&ascii).starts_with("Up/Down move"));
+}

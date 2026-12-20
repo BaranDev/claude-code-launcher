@@ -155,3 +155,79 @@ fn motion_plays_only_when_animations_and_the_skin_allow_it() {
     assert!(builtin_skin().intro.plays(true));
     assert!(!builtin_skin().intro.plays(false));
 }
+
+#[test]
+fn control_characters_are_removed_from_every_printed_text() {
+    let text = "name = \"A\\u0007B\"\nauthor = \"x\\u001b[2J\"\n[text]\ntitle = \"ONE\\nTWO\\u0007\"\n\
+                brand = \"b\\u001bb\"\ngreeting_night = \"hi\\u0007 {name}\"\n\
+                [tab]\nworking = \"w\\u0007\"\nyour_turn = \"\\u001b]0;x\\u0007!\"\nseparator = \"\\u0007\"\n\
+                [glyphs]\npointer = \"\\u0007\"\nspinner = [\"\\u001b\"]\n\
+                [intro.texts]\nprompt = \"go\\u0007\"\n[outro.texts]\nresuming = \"r\\u001b\"\n\
+                [terminal]\nfont = \"F\\u0007\"\n";
+    let (skin, issues) = parse_skin(text, None);
+    assert_eq!(skin.name, "AB");
+    assert_eq!(skin.author, "x[2J");
+    assert_eq!(skin.text.title, "ONE\nTWO");
+    assert_eq!(skin.text.brand, "bb");
+    assert_eq!(skin.text.greeting_night, "hi {name}");
+    assert_eq!(skin.tab.working, "w");
+    assert_eq!(skin.tab.your_turn, "]0;x!");
+    assert_eq!(skin.tab.separator, "·");
+    assert_eq!(skin.glyphs.pointer, "▶");
+    assert_eq!(skin.glyphs.spinner, vec!["⠋"]);
+    assert_eq!(skin.intro.find_text("prompt"), "go");
+    assert_eq!(skin.outro.find_text("resuming"), "r");
+    assert_eq!(skin.terminal.font, "F");
+    for path in [
+        "name",
+        "author",
+        "text.title",
+        "text.brand",
+        "tab.working",
+        "tab.separator",
+        "glyphs.pointer",
+        "glyphs.spinner[0]",
+        "intro.texts.prompt",
+        "outro.texts.resuming",
+        "terminal.font",
+    ] {
+        find_issue(&issues, path);
+    }
+}
+
+#[test]
+fn not_a_number_and_infinity_fall_back_with_issues() {
+    let text = "[scene]\nhorizon = nan\n[intro]\nspeed = nan\n[outro]\nspeed = inf\n\
+                [terminal]\nbackground_opacity = -inf\n\
+                [[layer]]\ntype = \"stars\"\ndensity = nan\n";
+    let (skin, issues) = parse_skin(text, None);
+    assert_eq!(skin.scene.horizon, 0.62);
+    assert_eq!(skin.intro.speed, 1.0);
+    assert_eq!(skin.outro.speed, 1.0);
+    assert_eq!(skin.terminal.background_opacity, 0.18);
+    for path in [
+        "scene.horizon",
+        "intro.speed",
+        "outro.speed",
+        "terminal.background_opacity",
+        "layer[0].density",
+    ] {
+        assert!(
+            find_issue(&issues, path)
+                .message
+                .contains("not a usable number")
+        );
+    }
+}
+
+#[test]
+fn the_last_ui_marks_are_skinnable() {
+    let skin = builtin_skin();
+    assert_eq!(skin.glyphs.shade_light, "░");
+    assert_eq!(skin.glyphs.shade_medium, "▒");
+    assert_eq!(skin.glyphs.shade_dark, "▓");
+    assert_eq!(skin.glyphs.switch_on, "●");
+    assert_eq!(skin.glyphs.switch_off, "○");
+    assert_eq!(skin.glyphs.switch_half, "◐");
+    assert_eq!(skin.glyphs.success, "✔");
+}

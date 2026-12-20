@@ -140,6 +140,48 @@ pub(super) const GLYPH_FIELDS: &[Field] = &[
         "Ends the press any key line and marks the chosen settings row.",
     ),
     field(
+        "glyphs.shade_light",
+        "Light shade",
+        FieldKind::Glyph,
+        "First of the three shades before a details heading.",
+    ),
+    field(
+        "glyphs.shade_medium",
+        "Medium shade",
+        FieldKind::Glyph,
+        "Second of the three shades before a details heading.",
+    ),
+    field(
+        "glyphs.shade_dark",
+        "Dark shade",
+        FieldKind::Glyph,
+        "Third of the three shades before a details heading.",
+    ),
+    field(
+        "glyphs.switch_on",
+        "Switch on",
+        FieldKind::Glyph,
+        "Shows a setting that is on, in Unicode mode.",
+    ),
+    field(
+        "glyphs.switch_off",
+        "Switch off",
+        FieldKind::Glyph,
+        "Shows a setting that is off, in Unicode mode.",
+    ),
+    field(
+        "glyphs.switch_half",
+        "Switch partly on",
+        FieldKind::Glyph,
+        "Shows the launcher chats only choice of the tab status setting.",
+    ),
+    field(
+        "glyphs.success",
+        "Success mark",
+        FieldKind::Glyph,
+        "Starts a good news message in the picker.",
+    ),
+    field(
         "glyphs.up",
         "Up arrow",
         FieldKind::Glyph,

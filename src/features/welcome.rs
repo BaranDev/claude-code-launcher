@@ -12,9 +12,9 @@ use super::settings_panel::setup_view::{SetupSource, push_setup_rows};
 use crate::scene::{Frame, ImageSet, Scene};
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Colors, Skin, list_skins};
-use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
+use crate::term::{Mark, Painter};
 
 pub struct WelcomeScreen {
     pub model: SetupModel,
@@ -95,10 +95,14 @@ impl WelcomeScreen {
     }
 }
 
-fn find_footer_text(is_unicode: bool) -> &'static str {
-    match is_unicode {
-        true => "↑↓ move   space change   enter start   esc skip",
-        false => "Up/Down move   space change   enter start   esc skip",
+pub fn find_footer_text(painter: &Painter) -> String {
+    match painter.is_unicode() {
+        true => format!(
+            "{}{} move   space change   enter start   esc skip",
+            painter.glyph(Mark::Up),
+            painter.glyph(Mark::Down)
+        ),
+        false => "Up/Down move   space change   enter start   esc skip".to_string(),
     }
 }
 
@@ -132,13 +136,14 @@ pub fn place_welcome_box(
         &source,
         (&screen.rows, screen.selected),
     );
+    let footer_text = find_footer_text(painter);
     let footer = match &screen.message {
         Some(message) => Footer {
             text: message,
             color: colors.accent,
         },
         None => Footer {
-            text: find_footer_text(painter.is_unicode()),
+            text: &footer_text,
             color: colors.dim,
         },
     };

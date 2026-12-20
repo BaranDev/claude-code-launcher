@@ -23,11 +23,18 @@ pub enum Mark {
     Fill,
     Empty,
     Next,
+    ShadeLight,
+    ShadeMedium,
+    ShadeDark,
+    SwitchOn,
+    SwitchOff,
+    SwitchHalf,
+    Success,
     Up,
     Down,
 }
 
-const MARK_COUNT: usize = 16;
+const MARK_COUNT: usize = 23;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Painter {
@@ -53,6 +60,13 @@ fn read_marks(glyphs: &Glyphs) -> [char; MARK_COUNT] {
         (&glyphs.fill, &fallback.fill),
         (&glyphs.empty, &fallback.empty),
         (&glyphs.next, &fallback.next),
+        (&glyphs.shade_light, &fallback.shade_light),
+        (&glyphs.shade_medium, &fallback.shade_medium),
+        (&glyphs.shade_dark, &fallback.shade_dark),
+        (&glyphs.switch_on, &fallback.switch_on),
+        (&glyphs.switch_off, &fallback.switch_off),
+        (&glyphs.switch_half, &fallback.switch_half),
+        (&glyphs.success, &fallback.success),
         (&glyphs.up, &fallback.up),
         (&glyphs.down, &fallback.down),
     ];

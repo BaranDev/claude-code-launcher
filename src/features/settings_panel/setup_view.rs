@@ -28,36 +28,42 @@ pub fn start_choice_line<'a>(rows: &mut Rows<'a>, colors: &Colors, is_selected: 
     line
 }
 
-fn describe_switch(colors: &Colors, is_unicode: bool, is_on: bool) -> (String, Rgb) {
-    match (is_on, is_unicode) {
-        (true, true) => ("● on".to_string(), colors.label),
-        (false, true) => ("○ off".to_string(), colors.dim),
+fn describe_switch(colors: &Colors, painter: &Painter, is_on: bool) -> (String, Rgb) {
+    match (is_on, painter.is_unicode()) {
+        (true, true) => (
+            format!("{} on", painter.glyph(Mark::SwitchOn)),
+            colors.label,
+        ),
+        (false, true) => (
+            format!("{} off", painter.glyph(Mark::SwitchOff)),
+            colors.dim,
+        ),
         (true, false) => ("[x] on".to_string(), colors.label),
         (false, false) => ("[ ] off".to_string(), colors.dim),
     }
 }
 
-fn describe_tab_status(colors: &Colors, is_unicode: bool, choice: TabStatus) -> (String, Rgb) {
+fn describe_tab_status(colors: &Colors, painter: &Painter, choice: TabStatus) -> (String, Rgb) {
     let (glyph, ascii, name, color) = match choice {
-        TabStatus::Launcher => ("◐", "[~]", "launcher chats", colors.label),
-        TabStatus::Everywhere => ("●", "[x]", "every Claude chat", colors.label),
-        TabStatus::Off => ("○", "[ ]", "off", colors.dim),
+        TabStatus::Launcher => (Mark::SwitchHalf, "[~]", "launcher chats", colors.label),
+        TabStatus::Everywhere => (Mark::SwitchOn, "[x]", "every Claude chat", colors.label),
+        TabStatus::Off => (Mark::SwitchOff, "[ ]", "off", colors.dim),
     };
-    let mark = match is_unicode {
-        true => glyph,
-        false => ascii,
+    let mark = match painter.is_unicode() {
+        true => painter.glyph(glyph),
+        false => ascii.to_string(),
     };
     (format!("{mark} {name}"), color)
 }
 
-fn describe_value(colors: &Colors, is_unicode: bool, value: &RowValue) -> (String, Rgb) {
+fn describe_value(colors: &Colors, painter: &Painter, value: &RowValue) -> (String, Rgb) {
     match value {
-        RowValue::Switch(is_on) => describe_switch(colors, is_unicode, *is_on),
-        RowValue::Tab(choice) => describe_tab_status(colors, is_unicode, *choice),
+        RowValue::Switch(is_on) => describe_switch(colors, painter, *is_on),
+        RowValue::Tab(choice) => describe_tab_status(colors, painter, *choice),
         RowValue::Locked => ("locked".to_string(), colors.dim),
         RowValue::Button => ("enter".to_string(), colors.dim),
         RowValue::Choice(name) => {
-            let arrows = match is_unicode {
+            let arrows = match painter.is_unicode() {
                 true => "‹ ›",
                 false => "< >",
             };
@@ -99,7 +105,7 @@ fn push_row(
 ) {
     let (row, is_selected, name_width) = placement;
     let (value, hints, failure) = read_summary_for(source, row);
-    let (state, state_color) = describe_value(colors, painter.is_unicode(), &value);
+    let (state, state_color) = describe_value(colors, painter, &value);
     let mut line = start_choice_line(rows, colors, is_selected);
     let name = source.model.find_row_label(row);
     line.push(&rows.style(colors.text), &format!("{name:<name_width$}  "));
@@ -164,5 +170,43 @@ pub fn push_setup_rows(
                 &format!("    Version {}", env!("CARGO_PKG_VERSION")),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::skin::{Skin, builtin_skin, parse_skin};
+    use crate::term::ColorMode;
+
+    fn painter_for(skin: &Skin, is_unicode: bool) -> Painter {
+        Painter::new(ColorMode::TrueColor, is_unicode).with_glyphs(&skin.glyphs)
+    }
+
+    #[test]
+    fn switch_marks_come_from_the_skin_in_unicode_mode() {
+        let colors = builtin_skin().colors;
+        let skin = parse_skin(
+            "[glyphs]\nswitch_on = \"+\"\nswitch_off = \"-\"\nswitch_half = \"~\"\n",
+            None,
+        )
+        .0;
+        let unicode = painter_for(&skin, true);
+        assert_eq!(describe_switch(&colors, &unicode, true).0, "+ on");
+        assert_eq!(describe_switch(&colors, &unicode, false).0, "- off");
+        let half = describe_tab_status(&colors, &unicode, TabStatus::Launcher).0;
+        assert_eq!(half, "~ launcher chats");
+        let ascii = painter_for(&skin, false);
+        assert_eq!(describe_switch(&colors, &ascii, true).0, "[x] on");
+        let everywhere = describe_tab_status(&colors, &ascii, TabStatus::Everywhere).0;
+        assert_eq!(everywhere, "[x] every Claude chat");
+    }
+
+    #[test]
+    fn default_switch_marks_equal_today() {
+        let colors = builtin_skin().colors;
+        let painter = painter_for(&builtin_skin(), true);
+        assert_eq!(describe_switch(&colors, &painter, true).0, "● on");
+        assert_eq!(describe_switch(&colors, &painter, false).0, "○ off");
     }
 }

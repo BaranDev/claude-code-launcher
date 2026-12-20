@@ -346,3 +346,11 @@ fn name_letters_stay_aligned_when_folding_changes_byte_lengths() {
     let letters = Searcher::new().find_name_letters(&chat, &parse_query("x"));
     assert_eq!(letters, vec![9]);
 }
+
+#[test]
+fn scope_line_takes_the_skin_separator() {
+    assert_eq!(
+        scope_line_with(&parse_query("@name @prompt"), "-"),
+        "name search enabled - prompt search enabled"
+    );
+}

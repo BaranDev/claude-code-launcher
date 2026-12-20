@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use toml::Table;
 
+use super::model::Texts;
 use super::sections_model::{Glyphs, Motion, TabMarks, TerminalLook};
 use super::{SkinIssue, fix_number, issue, join_path, read_section, report_unknown_keys};
 use crate::text;
@@ -36,6 +37,13 @@ pub(super) const GLYPH_KEYS: &[&str] = &[
     "fill",
     "empty",
     "next",
+    "shade_light",
+    "shade_medium",
+    "shade_dark",
+    "switch_on",
+    "switch_off",
+    "switch_half",
+    "success",
     "up",
     "down",
 ];
@@ -96,7 +104,25 @@ impl Default for RawMotion {
     }
 }
 
+pub(super) fn strip_controls(
+    value: &mut String,
+    keeps_newline: bool,
+    path: &str,
+    issues: &mut Vec<SkinIssue>,
+) {
+    let is_allowed = |glyph: char| !glyph.is_control() || (keeps_newline && glyph == '\n');
+    if value.chars().all(is_allowed) {
+        return;
+    }
+    issues.push(issue(
+        path,
+        "control characters are not allowed, they were removed".to_string(),
+    ));
+    *value = value.chars().filter(|glyph| is_allowed(*glyph)).collect();
+}
+
 fn fix_text(value: &mut String, max: usize, path: &str, issues: &mut Vec<SkinIssue>) {
+    strip_controls(value, false, path, issues);
     if value.chars().count() <= max {
         return;
     }
@@ -108,7 +134,8 @@ fn fix_text(value: &mut String, max: usize, path: &str, issues: &mut Vec<SkinIss
 }
 
 fn fix_glyph(value: &mut String, default: &str, path: &str, issues: &mut Vec<SkinIssue>) {
-    let is_one_cell = value.chars().count() == 1 && text::width(value) == 1;
+    let has_control = value.chars().any(char::is_control);
+    let is_one_cell = !has_control && value.chars().count() == 1 && text::width(value) == 1;
     if is_one_cell {
         return;
     }
@@ -144,6 +171,21 @@ fn fix_file_name(value: &mut Option<String>) {
     if value.as_deref() == Some("") {
         *value = None;
     }
+}
+
+pub(super) fn tidy_texts(mut texts: Texts, issues: &mut Vec<SkinIssue>) -> Texts {
+    strip_controls(&mut texts.title, true, "text.title", issues);
+    let singles = [
+        ("text.brand", &mut texts.brand),
+        ("text.greeting_morning", &mut texts.greeting_morning),
+        ("text.greeting_afternoon", &mut texts.greeting_afternoon),
+        ("text.greeting_evening", &mut texts.greeting_evening),
+        ("text.greeting_night", &mut texts.greeting_night),
+    ];
+    for (path, value) in singles {
+        strip_controls(value, false, path, issues);
+    }
+    texts
 }
 
 pub(super) fn read_tab(table: &Table, issues: &mut Vec<SkinIssue>) -> TabMarks {
@@ -186,6 +228,25 @@ pub(super) fn read_glyphs(table: &Table, issues: &mut Vec<SkinIssue>) -> Glyphs 
         ("fill", &mut glyphs.fill, &defaults.fill),
         ("empty", &mut glyphs.empty, &defaults.empty),
         ("next", &mut glyphs.next, &defaults.next),
+        (
+            "shade_light",
+            &mut glyphs.shade_light,
+            &defaults.shade_light,
+        ),
+        (
+            "shade_medium",
+            &mut glyphs.shade_medium,
+            &defaults.shade_medium,
+        ),
+        ("shade_dark", &mut glyphs.shade_dark, &defaults.shade_dark),
+        ("switch_on", &mut glyphs.switch_on, &defaults.switch_on),
+        ("switch_off", &mut glyphs.switch_off, &defaults.switch_off),
+        (
+            "switch_half",
+            &mut glyphs.switch_half,
+            &defaults.switch_half,
+        ),
+        ("success", &mut glyphs.success, &defaults.success),
         ("up", &mut glyphs.up, &defaults.up),
         ("down", &mut glyphs.down, &defaults.down),
     ];

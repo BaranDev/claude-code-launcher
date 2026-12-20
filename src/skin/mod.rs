@@ -92,8 +92,8 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
         &mut issues,
     );
     let skin = Skin {
-        name: read_text(&table, "name", "Unnamed", &mut issues),
-        author: read_text(&table, "author", "", &mut issues),
+        name: read_clean_text(&table, "name", "Unnamed", &mut issues),
+        author: read_clean_text(&table, "author", "", &mut issues),
         colors: tidy_colors(
             read_section(
                 &table,
@@ -121,18 +121,21 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
             ),
             &mut issues,
         ),
-        text: read_section(
-            &table,
-            "text",
-            &[
-                "title",
-                "title_image",
-                "brand",
-                "greeting_morning",
-                "greeting_afternoon",
-                "greeting_evening",
-                "greeting_night",
-            ],
+        text: sections::tidy_texts(
+            read_section(
+                &table,
+                "text",
+                &[
+                    "title",
+                    "title_image",
+                    "brand",
+                    "greeting_morning",
+                    "greeting_afternoon",
+                    "greeting_evening",
+                    "greeting_night",
+                ],
+                &mut issues,
+            ),
             &mut issues,
         ),
         logo: tidy_logo(
@@ -269,6 +272,17 @@ fn read_text(table: &Table, key: &str, fallback: &str, issues: &mut Vec<SkinIssu
             fallback.to_string()
         }
     }
+}
+
+fn read_clean_text(
+    table: &Table,
+    key: &str,
+    fallback: &str,
+    issues: &mut Vec<SkinIssue>,
+) -> String {
+    let mut text = read_text(table, key, fallback, issues);
+    sections::strip_controls(&mut text, false, key, issues);
+    text
 }
 
 fn read_section<T: DeserializeOwned + Default>(

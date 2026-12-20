@@ -147,6 +147,20 @@ fill = "█"
 empty = "░"
 # Ends the press any key line and marks the chosen settings row.
 next = "▸"
+# First of the three shades before a details heading.
+shade_light = "░"
+# Second of the three shades before a details heading.
+shade_medium = "▒"
+# Third of the three shades before a details heading.
+shade_dark = "▓"
+# Shows a setting that is on, in Unicode mode.
+switch_on = "●"
+# Shows a setting that is off, in Unicode mode.
+switch_off = "○"
+# Shows the launcher chats only choice of the tab status setting.
+switch_half = "◐"
+# Starts a good news message in the picker.
+success = "✔"
 # Shown in the key hints.
 up = "↑"
 down = "↓"
