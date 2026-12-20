@@ -21,6 +21,7 @@ npx @barandev/claude-launcher
 - Chat details at a glance
 - Back to the list when Claude exits
 - Red tab when Claude waits for you
+- A skin editor with a live preview in Ctrl+O
 - Skins that Claude makes for you in a short chat
 - Custom skins in one shareable file
 - Animated retro intro
@@ -146,7 +147,7 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most
 
 ## Skins
 
-A skin changes the colors, the logo, the greeting, the tab marks and the animated scene. Let Claude make one for you from a short chat in Ctrl+O, or edit a single `.cclskin` file by hand. Synthwave, bubblegum and voyage are built in. Pick yours in the settings panel (Ctrl+O).
+A skin changes the colors, the logo, the greeting, the tab marks and the animated scene. Build one in the editor in Ctrl+O, let Claude make one for you from a short chat, or edit a single `.cclskin` file by hand. Synthwave, bubblegum and voyage are built in. Pick yours in the settings panel (Ctrl+O).
 
 ```bash
 ccl skin new my-skin

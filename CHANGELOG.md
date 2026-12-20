@@ -6,6 +6,7 @@
 - What's new shows after updating and from F1
 - An Updates section in Ctrl+O with Check now and an auto-check switch
 - Unicode borders and letters like ğ now show when Windows Terminal is opened from the Run box or Start
+- A skin editor in Ctrl+O, Skins with a live preview, so you can make a skin without leaving the launcher
 - Have Claude make a skin for you from a short chat in Ctrl+O, Skins
 - A skin is now one `.cclskin` file with `skin new`, `unpack`, `pack` and `use`
 - Skins can set the tab marks, glyphs, intro and goodbye text, terminal look, meteor trails and mountain shade

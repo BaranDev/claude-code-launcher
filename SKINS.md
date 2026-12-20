@@ -1,8 +1,27 @@
 # Making a skin
 
-Let Claude make your skin, or edit one file by hand. A skin is one `.cclskin` file that holds its settings and its pictures, and nothing in it is ever run.
+Edit your skin in the launcher, let Claude make it, or edit one file by hand. A skin is one `.cclskin` file that holds its settings and its pictures, and nothing in it is ever run.
 
 Your skins live in `~/.claude/launcher/skins/` (on Windows, `%USERPROFILE%\.claude\launcher\skins\`).
+
+## Edit in the launcher
+
+Press Ctrl+O, go to **Skins** and pick **Create new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | Move |
+| Tab, Shift+Tab, Left, Right | Switch between sections and fields |
+| Enter | Edit the selected field |
+| Space | Flip a switch |
+| Left, Right on a number | Step it down or up |
+| Enter on a picture field | Type the path of a PNG, Tab completes it |
+| `n`, `c`, Del in Scene layers | Add, copy or remove a layer |
+| Alt+Up, Alt+Down in Scene layers | Move a layer in the stack |
+| Ctrl+S | Save |
+| Esc | Leave. With changes it asks to save, discard or keep editing |
+
+After a save the launcher asks if you want to use the skin now. The file lands in your skins folder like any other.
 
 ## The easy way, with Claude
 
