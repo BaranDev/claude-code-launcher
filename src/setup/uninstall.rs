@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
 use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim};
 use crate::setup::profile::{find_fragment_path, remove_profile};
+use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
 
 pub struct Targets {
     pub is_windows: bool,
@@ -129,6 +130,10 @@ impl Targets {
             let folder = self.launcher_dir.display();
             lines.push(format!("{folder} (settings, skins, cache)"));
         }
+        if matches!(read_skill_state(&self.claude_dir), SkillState::Ours(_)) {
+            let folder = find_skill_dir(&self.claude_dir);
+            lines.push(format!("ccl-skin skill {}", folder.display()));
+        }
         if is_present(&self.find_fragment()) {
             let fragment = self.find_fragment();
             lines.push(format!("Windows Terminal profile {}", fragment.display()));
@@ -165,6 +170,12 @@ impl Targets {
         }
     }
 
+    pub fn describe_user_skill(&self) -> Option<String> {
+        let is_theirs = read_skill_state(&self.claude_dir) == SkillState::Theirs;
+        let folder = find_skill_dir(&self.claude_dir);
+        is_theirs.then(|| format!("{} is not ours, so it stays.", folder.display()))
+    }
+
     pub fn has_skins(&self) -> bool {
         fs::read_dir(self.launcher_dir.join("skins"))
             .is_ok_and(|mut entries| entries.next().is_some())
@@ -173,6 +184,7 @@ impl Targets {
     pub fn reset_launcher(&self, should_keep_skins: bool) -> Vec<String> {
         let mut errors = Vec::new();
         self.remove_settings_changes(&mut errors);
+        remove_skill(&self.claude_dir);
         let Ok(entries) = fs::read_dir(&self.launcher_dir) else {
             return errors;
         };
@@ -196,6 +208,7 @@ impl Targets {
             errors: Vec::new(),
         };
         self.remove_settings_changes(&mut removal.errors);
+        remove_skill(&self.claude_dir);
         let removed = remove_dir_if_present(&self.launcher_dir);
         let failure = removed
             .err()

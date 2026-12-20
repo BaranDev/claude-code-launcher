@@ -81,6 +81,9 @@ pub fn run_uninstall() -> i32 {
         return 1;
     };
     let targets = Targets::detect(&launcher_dir);
+    if let Some(note) = targets.describe_user_skill() {
+        println!("{note}");
+    }
     let leftovers = targets.list_leftovers();
     if leftovers.is_empty() {
         println!("Nothing to remove.");
@@ -123,6 +126,9 @@ pub fn run_reset() -> i32 {
         return 1;
     };
     let targets = Targets::detect(&launcher_dir);
+    if let Some(note) = targets.describe_user_skill() {
+        println!("{note}");
+    }
     if !ask_to_reset() {
         println!("Nothing changed.");
         return 1;

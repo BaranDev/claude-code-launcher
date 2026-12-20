@@ -1,8 +1,9 @@
 use std::path::Path;
 
+use super::Outcome;
 use super::{Action, Picker};
 use crate::features::panel::StatusContext;
-use crate::features::settings_panel::run_settings;
+use crate::features::settings_panel::{SettingsResult, run_settings};
 use crate::features::status::{StatusExit, run_status};
 use crate::features::whats_new::show_current_whats_new;
 use crate::settings::{Settings, describe_save_failure};
@@ -40,7 +41,7 @@ fn run_status_first(
     }
 }
 
-fn show_whats_new(session: &mut Session, skin: &Skin) -> Option<String> {
+fn show_whats_new(session: &mut Session, skin: &Skin) -> Option<Outcome> {
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     show_current_whats_new(session, &skin.colors, &painter);
     None
@@ -54,14 +55,18 @@ pub(super) fn run_panels(
     settings: &mut Settings,
     updates: &mut UpdateSession,
     first: Panel,
-) -> Option<String> {
+) -> Option<Outcome> {
     let exit = run_status_first(session, backdrop, skin, context.launcher_dir, first);
     match exit {
         StatusExit::Closed => return None,
         StatusExit::OpenWhatsNew => return show_whats_new(session, skin),
         StatusExit::OpenSettings => {}
     }
-    run_settings(session, backdrop, skin, context, settings, updates).skin_changed
+    match run_settings(session, backdrop, skin, context, settings, updates) {
+        SettingsResult::Closed => None,
+        SettingsResult::SwitchSkin(name) => Some(Outcome::SwitchSkin(name)),
+        SettingsResult::StartSkinChat => Some(Outcome::SkinChat),
+    }
 }
 
 pub(super) fn save_animations_change(

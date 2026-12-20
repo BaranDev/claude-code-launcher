@@ -1,0 +1,209 @@
+use std::ffi::OsString;
+use std::fs;
+use std::path::Path;
+
+use super::skill::{
+    SkillState, build_skin_chat_args, find_skill_dir, install_skill, read_skill_state,
+    remove_skill, render_skill,
+};
+use crate::setup::uninstall::Targets;
+
+const OTHER_SKILL: &str = "---\nname: ccl-skin\ndescription: mine\n---\nmy own skill\n";
+
+fn write_skill_md(claude: &Path, text: &str) {
+    let folder = find_skill_dir(claude);
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("SKILL.md"), text).unwrap();
+}
+
+fn read_skill_md(claude: &Path) -> String {
+    fs::read_to_string(find_skill_dir(claude).join("SKILL.md")).unwrap()
+}
+
+fn make_targets(root: &Path) -> Targets {
+    let claude_dir = root.join(".claude");
+    Targets {
+        is_windows: false,
+        launcher_dir: claude_dir.join("launcher"),
+        claude_dir,
+        install_dir: root.join("bin"),
+        local_app_data: root.join("local"),
+        should_remove_title_env: false,
+        has_path_entry: false,
+        npm_bin_dir: None,
+    }
+}
+
+#[test]
+fn installs_when_missing_and_updates_when_older() {
+    let root = tempfile::tempdir().unwrap();
+    let claude = root.path().join(".claude");
+    let exe = Path::new("/opt/tools/claude-launcher");
+    assert_eq!(read_skill_state(&claude), SkillState::Missing);
+    let folder = install_skill(&claude, exe).unwrap();
+    assert_eq!(folder, find_skill_dir(&claude));
+    assert!(folder.join("reference.md").is_file());
+    let version = env!("CARGO_PKG_VERSION").to_string();
+    assert_eq!(read_skill_state(&claude), SkillState::Ours(version));
+    let older = read_skill_md(&claude).replace(env!("CARGO_PKG_VERSION"), "0.0.1");
+    write_skill_md(&claude, &older);
+    fs::write(folder.join("reference.md"), "stale").unwrap();
+    assert_eq!(
+        read_skill_state(&claude),
+        SkillState::Ours("0.0.1".to_string())
+    );
+    install_skill(&claude, exe).unwrap();
+    assert_eq!(read_skill_md(&claude), render_skill(exe));
+    assert_ne!(
+        fs::read_to_string(folder.join("reference.md")).unwrap(),
+        "stale"
+    );
+}
+
+#[test]
+fn a_newer_skill_is_not_overwritten() {
+    let root = tempfile::tempdir().unwrap();
+    let claude = root.path().join(".claude");
+    let newer =
+        render_skill(Path::new("claude-launcher")).replace(env!("CARGO_PKG_VERSION"), "99.0.0");
+    write_skill_md(&claude, &newer);
+    install_skill(&claude, Path::new("claude-launcher")).unwrap();
+    assert_eq!(read_skill_md(&claude), newer);
+}
+
+#[test]
+fn the_marker_sits_right_after_the_frontmatter() {
+    let text = render_skill(Path::new("claude-launcher"));
+    let mut lines = text.lines();
+    assert_eq!(lines.next(), Some("---"));
+    let after_frontmatter: Vec<&str> = lines.skip_while(|line| *line != "---").skip(1).collect();
+    assert_eq!(
+        after_frontmatter[0],
+        format!(
+            "<!-- ccl-skin skill written by claude-launcher {} -->",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+}
+
+#[test]
+fn user_owned_skill_is_left_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let targets = make_targets(root.path());
+    write_skill_md(&targets.claude_dir, OTHER_SKILL);
+    assert_eq!(read_skill_state(&targets.claude_dir), SkillState::Theirs);
+    let folder = install_skill(&targets.claude_dir, Path::new("claude-launcher")).unwrap();
+    assert_eq!(folder, find_skill_dir(&targets.claude_dir));
+    assert_eq!(read_skill_md(&targets.claude_dir), OTHER_SKILL);
+    assert!(!folder.join("reference.md").exists());
+    assert!(!remove_skill(&targets.claude_dir));
+    assert_eq!(read_skill_md(&targets.claude_dir), OTHER_SKILL);
+    assert!(
+        targets
+            .list_leftovers()
+            .iter()
+            .all(|line| !line.contains("skill"))
+    );
+    let note = targets.describe_user_skill().unwrap();
+    assert!(note.ends_with("is not ours, so it stays."), "{note}");
+    assert!(targets.reset_launcher(false).is_empty());
+    assert_eq!(read_skill_md(&targets.claude_dir), OTHER_SKILL);
+    targets.remove_leftovers(&|_| Ok(()));
+    assert_eq!(read_skill_md(&targets.claude_dir), OTHER_SKILL);
+}
+
+#[test]
+fn our_skill_is_listed_and_removed_by_reset_and_uninstall() {
+    let root = tempfile::tempdir().unwrap();
+    let targets = make_targets(root.path());
+    install_skill(&targets.claude_dir, Path::new("claude-launcher")).unwrap();
+    let listed = targets.list_leftovers();
+    let folder = find_skill_dir(&targets.claude_dir);
+    assert!(
+        listed
+            .iter()
+            .any(|line| line.contains("ccl-skin skill")
+                && line.contains(&folder.display().to_string())),
+        "{listed:?}"
+    );
+    assert!(targets.reset_launcher(false).is_empty());
+    assert!(!folder.exists());
+    install_skill(&targets.claude_dir, Path::new("claude-launcher")).unwrap();
+    let removal = targets.remove_leftovers(&|_| Ok(()));
+    assert!(removal.errors.is_empty(), "{:?}", removal.errors);
+    assert!(!folder.exists());
+}
+
+#[test]
+fn removing_our_skill_keeps_other_files_in_its_folder() {
+    let root = tempfile::tempdir().unwrap();
+    let claude = root.path().join(".claude");
+    let folder = install_skill(&claude, Path::new("claude-launcher")).unwrap();
+    fs::write(folder.join("notes.txt"), "keep").unwrap();
+    assert!(remove_skill(&claude));
+    assert!(!folder.join("SKILL.md").exists());
+    assert!(folder.join("notes.txt").is_file());
+}
+
+#[test]
+fn skill_names_the_launcher_path_and_all_questions() {
+    let exe = Path::new("/opt/my tools/claude-launcher");
+    let text = render_skill(exe);
+    assert!(text.contains("\"/opt/my tools/claude-launcher\" skin check"));
+    assert!(text.contains("\"/opt/my tools/claude-launcher\" skin pack"));
+    assert!(text.contains("\"/opt/my tools/claude-launcher\" skin use"));
+    assert!(!text.contains("{launcher}"));
+    assert!(!text.contains("{version}"));
+    for topic in [
+        "Vibe",
+        "Dark or light",
+        "Backdrop",
+        "Title text",
+        "Greeting tone",
+        "Marks to show",
+        "terminal profile",
+        "Skin name and author",
+    ] {
+        assert!(text.contains(topic), "{topic}");
+    }
+    for part in [
+        "zlib",
+        "struct",
+        "reference.md",
+        "2048",
+        "8 MB",
+        "64 frames",
+        "32 layers",
+        "48 MB",
+    ] {
+        assert!(text.contains(part), "{part}");
+    }
+}
+
+#[test]
+fn skill_prose_follows_the_house_rules() {
+    let text = render_skill(Path::new("claude-launcher"));
+    assert!(!text.contains('\u{2014}'));
+    let mut is_code = false;
+    for line in text.lines() {
+        is_code ^= line.starts_with("```");
+        let is_front = line.starts_with("name:") || line.starts_with("description:");
+        if is_code || is_front {
+            continue;
+        }
+        let prose = line.split('`').step_by(2).collect::<String>();
+        assert!(!prose.contains(';') && !prose.contains(':'), "{line}");
+    }
+}
+
+#[test]
+fn chat_args_name_the_session_and_call_the_skill() {
+    assert_eq!(
+        build_skin_chat_args(),
+        vec![
+            OsString::from("-n"),
+            OsString::from("CCL Skin Creation"),
+            OsString::from("/ccl-skin")
+        ]
+    );
+}

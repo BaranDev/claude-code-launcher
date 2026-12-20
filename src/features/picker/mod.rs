@@ -49,6 +49,7 @@ pub enum Outcome {
     Resume { dir: String, id: String },
     NewChat { dir: String },
     SwitchSkin(String),
+    SkinChat,
     Update { latest: String },
     Leave,
     Quit,

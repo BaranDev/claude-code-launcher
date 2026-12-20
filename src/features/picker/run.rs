@@ -125,8 +125,8 @@ pub fn run_picker(
                 picker.has_animations = settings.animations;
                 session.clear();
                 needs_draw = true;
-                if let Some(skin_name) = switched {
-                    return Outcome::SwitchSkin(skin_name);
+                if let Some(outcome) = switched {
+                    return outcome;
                 }
             }
             Action::None => {}

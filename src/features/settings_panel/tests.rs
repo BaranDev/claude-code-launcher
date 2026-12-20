@@ -6,6 +6,8 @@ use crate::features::panel::StatusContext;
 use crate::skin::{SkinEntry, SkinIssue, builtin_skin};
 use crate::term::{ColorMode, Painter};
 
+const SKIN_CHAT_LABEL: &str = "Have Claude create a Claude Launcher skin for you";
+
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
@@ -178,6 +180,9 @@ fn up_down_skip_headings() {
     assert!(pointer_row(&rig).contains("Tab status"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("ccl and claude-launcher commands"));
+    rig.press(key(KeyCode::Up));
+    assert_eq!(rig.state.selected, row_count + 2);
+    assert!(pointer_row(&rig).contains(SKIN_CHAT_LABEL));
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, row_count + 1);
     assert!(pointer_row(&rig).contains("mine"));
@@ -527,4 +532,80 @@ fn the_check_messages_render_in_the_footer() {
         );
         assert!(text.contains(expected), "{expected}: {text}");
     }
+}
+
+impl Rig {
+    fn select_skin_chat_row(&mut self) {
+        self.state.selected = self.model.list_panel_rows().len() + 2;
+    }
+}
+
+#[test]
+fn the_last_skins_row_offers_the_claude_skin_chat() {
+    let settings = Settings::default();
+    let text = panel_text(&settings, true, None, (100, 30), 0);
+    let lines: Vec<&str> = text.lines().collect();
+    let label_line = lines.iter().position(|line| line.contains(SKIN_CHAT_LABEL));
+    let mine_line = lines.iter().position(|line| line.contains("mine"));
+    assert!(label_line > mine_line, "{text}");
+}
+
+#[test]
+fn enter_on_the_skin_chat_row_installs_the_skill_then_asks_twice() {
+    let mut rig = Rig::new();
+    rig.select_skin_chat_row();
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    let skill = crate::skin::skill::find_skill_dir(&rig.model.env.claude_dir);
+    assert!(skill.join("SKILL.md").is_file());
+    assert_eq!(
+        rig.state.message,
+        Some(format!(
+            "Installed the ccl-skin skill to {}. Open a new chat named CCL Skin Creation now? enter yes, esc no",
+            skill.display()
+        ))
+    );
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
+}
+
+#[test]
+fn esc_on_the_skin_chat_prompt_clears_it_and_keeps_the_panel_open() {
+    let mut rig = Rig::new();
+    rig.select_skin_chat_row();
+    rig.press(key(KeyCode::Enter));
+    assert_eq!(rig.press(key(KeyCode::Esc)), SettingsStep::Redraw);
+    assert_eq!(rig.state.message, None);
+    assert_eq!(rig.press(key(KeyCode::Esc)), SettingsStep::Close);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+}
+
+#[test]
+fn moving_away_from_the_skin_chat_prompt_drops_it() {
+    let mut rig = Rig::new();
+    rig.select_skin_chat_row();
+    rig.press(key(KeyCode::Enter));
+    assert_eq!(rig.press(key(KeyCode::Up)), SettingsStep::Redraw);
+    assert_eq!(rig.state.message, None);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Apply(1));
+}
+
+#[test]
+fn a_failed_install_shows_the_error_and_never_starts_the_chat() {
+    let mut rig = Rig::new();
+    let claude = rig.model.env.claude_dir.clone();
+    std::fs::create_dir_all(claude.parent().unwrap()).unwrap();
+    std::fs::write(&claude, "not a folder").unwrap();
+    rig.select_skin_chat_row();
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    let message = rig.state.message.clone().unwrap();
+    assert!(message.starts_with("could not create "), "{message}");
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+}
+
+#[test]
+fn a_long_prompt_message_is_wrapped_into_the_panel() {
+    let settings = Settings::default();
+    let message = "Installed the ccl-skin skill to /home/someone/.claude/skills/ccl-skin. Open a new chat named CCL Skin Creation now? enter yes, esc no";
+    let text = panel_text(&settings, true, Some(message), (100, 30), 0);
+    assert!(text.contains("esc no"), "{text}");
+    assert!(text.contains("Installed the ccl-skin skill"), "{text}");
 }

@@ -1,0 +1,91 @@
+---
+name: ccl-skin
+description: Create a custom Claude Launcher skin with the user. Use when the user wants to design, make or change a claude-launcher skin, theme, colors, logo, backdrop or terminal look, or when the chat is named CCL Skin Creation.
+---
+<!-- ccl-skin skill written by claude-launcher {version} -->
+
+# Create a Claude Launcher skin
+
+## What claude-launcher is
+
+claude-launcher is a terminal program that opens before Claude Code. It lists the user's past chats and starts or resumes one. A skin changes how it looks. That covers the colors, the title and logo, the greeting, the animated backdrop, the marks shown on the terminal tab while Claude works, and optionally the Claude profile of Windows Terminal.
+
+The launcher binary is at `{launcher}`. Always call it by this exact path in the commands below. Do not rely on a `ccl` command existing.
+
+## Where skins live
+
+Skins live in the `skins` folder of the launcher. This chat already runs inside it, so the current folder is the skins folder. A finished skin is one file named `<name>.cclskin` in that folder. A skin under construction is a folder `<name>/` holding a `skin.toml` and its pictures.
+
+Read `reference.md` in this skill folder before writing any `skin.toml`. It lists every key, its kind, its default and its limits, generated from the launcher itself. The file is next to this one at `~/.claude/skills/ccl-skin/reference.md`. When the Claude config folder was moved with CLAUDE_CONFIG_DIR, it is under that folder instead.
+
+## Talk to the user first
+
+Ask these 8 questions one at a time and wait for each answer. Keep every question short. Skip any question the user already answered in their first message or an earlier answer.
+
+1. Vibe in a few words, or a reference such as a game, a film or the path of a picture.
+2. Dark or light, and the colors they love or hate.
+3. Backdrop (landscape, space, city, abstract or none) and motion (calm, lively or still).
+4. Title text, brand line, and whether they want a picture logo.
+5. Greeting tone and language.
+6. Marks to show while Claude works, waits, needs approval or hits an error.
+7. Whether the Claude terminal profile should use the skin too.
+8. Skin name and author.
+
+When all answers are in, say in two or three lines what you will build, then build it.
+
+## Build the skin
+
+1. Make the draft folder `<name>/` in the current folder. Use lowercase letters, digits and dashes for the name.
+2. Write `skin.toml` in it from the answers. Every key is optional, so set only the keys the skin needs.
+3. Make the pictures with a small Python script and save them next to `skin.toml`. Pillow may be missing, so use only the standard library. This writer makes an RGBA PNG from rows of `(r, g, b, a)` tuples.
+
+```python
+import struct
+import zlib
+
+
+def write_png(path, width, height, rows):
+    def chunk(kind, data):
+        body = kind + data
+        crc = zlib.crc32(body) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", crc)
+
+    raw = b"".join(
+        b"\x00" + b"".join(bytes(pixel) for pixel in row) for row in rows
+    )
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    with open(path, "wb") as handle:
+        handle.write(b"\x89PNG\r\n\x1a\n")
+        handle.write(chunk(b"IHDR", header))
+        handle.write(chunk(b"IDAT", zlib.compress(raw, 9)))
+        handle.write(chunk(b"IEND", b""))
+
+
+rows = [
+    [(255 * x // 63, 40, 255 * y // 31, 255) for x in range(64)]
+    for y in range(32)
+]
+write_png("backdrop.png", 64, 32, rows)
+```
+
+4. Run `"{launcher}" skin check <folder>` and fix every problem it prints. Run it again until it prints nothing to fix.
+5. Run `"{launcher}" skin pack <folder>` to make the `.cclskin` file.
+6. Run `"{launcher}" skin use <name>` to switch to it.
+7. Delete the draft folder `<name>/` so only the packed file stays.
+8. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O.
+
+## Limits
+
+- Every picture is at most 2048 by 2048 pixels and 8 MB.
+- An animation has at most 64 frames.
+- A skin has at most 32 layers.
+- The packed file is at most 48 MB.
+- Every glyph is exactly one terminal cell wide. Use single characters, not emoji sequences.
+- No control characters in any text.
+- The title is at most two lines. Write the lines with a newline between them, in the same style as `CLAUDE` then `LAUNCHER`.
+- Keep colors written as `#RRGGBB`.
+- Pictures in the skin file are referenced by plain file names with no folders.
+
+## Rules for your answers
+
+Keep the chat friendly and short. Do not touch files outside the `skins` folder. Never edit the user's other skins. If a check keeps failing, show the user the message and ask what they prefer.

@@ -22,6 +22,9 @@ mod sections;
 mod sections_model;
 #[cfg(test)]
 mod sections_tests;
+pub mod skill;
+#[cfg(test)]
+mod skill_tests;
 pub mod terminal_pictures;
 #[cfg(test)]
 pub(crate) mod test_png;

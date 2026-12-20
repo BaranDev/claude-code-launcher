@@ -1,4 +1,5 @@
 use std::ffi::{OsStr, OsString};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -6,6 +7,7 @@ use crate::app;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::find_hooks_file;
 use crate::settings::TabStatus;
+use crate::skin::skill::build_skin_chat_args;
 use crate::term::session::write_to_console;
 
 pub fn find_on_path(
@@ -55,15 +57,32 @@ fn describe_missing_folder(dir: &str) -> Option<String> {
     (!Path::new(dir).is_dir()).then(|| format!("the chat folder {dir} no longer exists"))
 }
 
+fn prepare_skins_dir(launcher_dir: Option<&Path>) -> Result<String, String> {
+    let Some(launcher_dir) = launcher_dir else {
+        return Err("could not find your home folder".to_string());
+    };
+    let skins = launcher_dir.join("skins");
+    fs::create_dir_all(&skins)
+        .map_err(|error| format!("could not create {}: {error}", skins.display()))?;
+    Ok(skins.to_string_lossy().into_owned())
+}
+
 pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
-    let (dir, resume_id) = match outcome {
-        Outcome::Resume { dir, id } => (dir, Some(id)),
-        Outcome::NewChat { dir } => (dir, None),
+    let launcher_dir = app::find_launcher_dir();
+    let (dir, resume_id, is_skin_chat) = match outcome {
+        Outcome::Resume { dir, id } => (dir, Some(id), false),
+        Outcome::NewChat { dir } => (dir, None, false),
+        Outcome::SkinChat => match prepare_skins_dir(launcher_dir.as_deref()) {
+            Ok(skins) => (skins, None, true),
+            Err(message) => {
+                eprintln!("claude-launcher: {message}");
+                return LaunchEnd::Failed(1);
+            }
+        },
         Outcome::Update { latest } => return LaunchEnd::Update(latest),
         Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
         Outcome::Quit => return LaunchEnd::Quit,
     };
-    let launcher_dir = app::find_launcher_dir();
     let hooks_file = launcher_dir
         .as_deref()
         .map(find_hooks_file)
@@ -82,13 +101,12 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
         );
         return LaunchEnd::Failed(127);
     };
+    let mut args = build_claude_args(resume_id.as_deref(), hooks_file.as_deref());
+    if is_skin_chat {
+        args.extend(build_skin_chat_args());
+    }
     let mut command = Command::new(claude);
-    command
-        .args(build_claude_args(
-            resume_id.as_deref(),
-            hooks_file.as_deref(),
-        ))
-        .current_dir(&dir);
+    command.args(args).current_dir(&dir);
     if cfg!(unix) {
         command.env("PWD", &dir);
     }
@@ -139,6 +157,33 @@ mod tests {
             describe_missing_folder(existing.path().to_str().unwrap()),
             None
         );
+    }
+
+    #[test]
+    fn the_skin_chat_args_follow_the_hooks_args() {
+        let hooks = Path::new("/h/tab-hooks.json");
+        let mut args = build_claude_args(None, Some(hooks));
+        args.extend(build_skin_chat_args());
+        assert_eq!(
+            args,
+            vec![
+                OsString::from("--settings"),
+                hooks.into(),
+                "-n".into(),
+                "CCL Skin Creation".into(),
+                "/ccl-skin".into()
+            ]
+        );
+    }
+
+    #[test]
+    fn the_skin_chat_folder_is_made_under_the_launcher_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let launcher = root.path().join("launcher");
+        let skins = prepare_skins_dir(Some(&launcher)).unwrap();
+        assert_eq!(Path::new(&skins), launcher.join("skins"));
+        assert!(launcher.join("skins").is_dir());
+        assert!(prepare_skins_dir(None).is_err());
     }
 
     #[test]
