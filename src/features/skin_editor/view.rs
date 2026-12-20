@@ -12,11 +12,6 @@ use crate::ui::{BoxStyle, Line, Rect, Screen};
 
 pub const CLAUDE_LINE: &str =
     "Looks too complex? Have Claude create a Claude Launcher skin for you.";
-const SUBJECT: &str = "skin editor";
-const MIN_COLUMNS: usize = 100;
-const MIN_ROWS: usize = 24;
-const PREVIEW_COLUMNS: usize = 120;
-const MAX_PREVIEW_WIDTH: usize = 80;
 const SECTIONS_WIDTH: usize = 20;
 const LABEL_WIDTH: usize = 22;
 const HINT_ROWS: usize = 4;
@@ -37,8 +32,8 @@ fn build_layout(state: &EditorState, size: (usize, usize)) -> Layout {
     };
     let sections = rect(0, SECTIONS_WIDTH);
     let rest = size.0 - SECTIONS_WIDTH;
-    if size.0 >= PREVIEW_COLUMNS {
-        let preview_w = (rest * 11 / 20).min(MAX_PREVIEW_WIDTH);
+    if size.0 >= 120 {
+        let preview_w = (rest * 11 / 20).min(80);
         return Layout {
             sections,
             fields: Some(rect(SECTIONS_WIDTH, rest - preview_w)),
@@ -307,8 +302,8 @@ pub fn render_editor(
     painter: &Painter,
 ) -> Vec<String> {
     let size = (usize::from(size.0), usize::from(size.1));
-    if is_too_small(size) || size.0 < MIN_COLUMNS || size.1 < MIN_ROWS {
-        return place_too_small_message(painter, colors, size.0, SUBJECT).rows;
+    if is_too_small(size) || size.0 < 100 || size.1 < 24 {
+        return place_too_small_message(painter, colors, size.0, "skin editor").rows;
     }
     let layout = build_layout(state, size);
     let mut drawing = Drawing {

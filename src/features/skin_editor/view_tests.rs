@@ -2,6 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::doc::{EditorDoc, read_value};
 use super::keys::{EditorStep, handle_editor_key};
+use super::rows::{Row, find_selected_row};
 use super::sections::list_sections;
 use super::start::{StartingPoint, open_doc};
 use super::state::{EditorState, Pane};
@@ -231,4 +232,25 @@ fn scene_layer_keys_add_open_copy_remove_and_move() {
         handle_editor_key(&mut state, &mut doc, key(KeyCode::Esc)),
         EditorStep::Close
     );
+}
+
+#[test]
+fn closing_a_layer_reselects_that_layer_row() {
+    let mut doc = open_test_doc();
+    let mut state = open_scene_layers();
+    state.field = 3;
+    handle_editor_key(&mut state, &mut doc, key(KeyCode::Enter));
+    assert_eq!(state.open_layer, Some(2));
+    handle_editor_key(&mut state, &mut doc, key(KeyCode::Esc));
+    let row = find_selected_row(&state, &doc).unwrap();
+    assert!(matches!(row, Row::Layer(2, _)), "{row:?}");
+}
+
+#[test]
+fn right_on_a_non_number_field_goes_to_the_next_pane() {
+    let mut doc = open_test_doc();
+    let mut state = new_state();
+    state.pane = Pane::Fields;
+    handle_editor_key(&mut state, &mut doc, key(KeyCode::Right));
+    assert_eq!(state.pane, Pane::Footer);
 }

@@ -5,9 +5,6 @@ use crate::skin::{Colors, ImageSet};
 use crate::term::Painter;
 use crate::ui::Line;
 
-const HEADER_ROWS: usize = 8;
-const SCENE_ROWS: usize = 8;
-
 pub struct PreviewSize {
     pub width: usize,
     pub height: usize,
@@ -31,7 +28,7 @@ pub fn build_preview_lines(
     let (skin, issues) = preview_skin(doc);
     let mode = painter.color_mode();
     let rows = size.height;
-    let (header_images, _) = ImageSet::load_for_header(&skin, mode, 34, HEADER_ROWS, cache_dir);
+    let (header_images, _) = ImageSet::load_for_header(&skin, mode, 34, 8, cache_dir);
     let today = jiff::civil::date(2026, 12, 19);
     let mut lines = header_lines(
         &[],
@@ -44,7 +41,7 @@ pub fn build_preview_lines(
         today,
     );
     lines.truncate(rows);
-    let scene_rows = rows.saturating_sub(lines.len() + 2).min(SCENE_ROWS);
+    let scene_rows = rows.saturating_sub(lines.len() + 2).min(8);
     if scene_rows > 0 {
         let (images, _) = ImageSet::load(&skin, mode, size.width, scene_rows, cache_dir);
         let scene = Scene::new(&skin, size.width, scene_rows);

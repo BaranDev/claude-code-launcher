@@ -308,7 +308,7 @@ fn handle_layer_command(
 
 fn handle_fields_key(state: &mut EditorState, doc: &mut EditorDoc, key: KeyEvent) -> EditorStep {
     let Some(row) = find_selected_row(state, doc) else {
-        return handle_empty_fields_key(state, key);
+        return handle_empty_fields_key(state, doc, key);
     };
     if let Some(step) = handle_layer_command(state, doc, key) {
         return step;
@@ -318,20 +318,20 @@ fn handle_fields_key(state: &mut EditorState, doc: &mut EditorDoc, key: KeyEvent
         KeyCode::Down => move_field(state, doc, 1),
         KeyCode::Enter => press_enter_on_row(state, doc, row),
         KeyCode::Char(' ') => flip_switch(state, doc, &row),
-        KeyCode::Right => step_on_right(state, doc, &row, 1.0),
+        KeyCode::Right => step_or_go_forward(state, doc, &row, 1.0),
         KeyCode::Left => step_or_go_back(state, doc, &row),
-        KeyCode::Esc => go_back_or_close(state),
+        KeyCode::Esc => go_back_or_close(state, doc),
         _ => EditorStep::Stay,
     }
 }
 
-fn handle_empty_fields_key(state: &mut EditorState, key: KeyEvent) -> EditorStep {
+fn handle_empty_fields_key(state: &mut EditorState, doc: &EditorDoc, key: KeyEvent) -> EditorStep {
     match key.code {
         KeyCode::Char('n') if is_layer_list(state) => {
             state.new_layer_type = Some(0);
             EditorStep::Redraw
         }
-        KeyCode::Esc => go_back_or_close(state),
+        KeyCode::Esc => go_back_or_close(state, doc),
         KeyCode::Left | KeyCode::Up => {
             state.pane = Pane::Sections;
             EditorStep::Redraw
@@ -344,10 +344,15 @@ fn handle_empty_fields_key(state: &mut EditorState, key: KeyEvent) -> EditorStep
     }
 }
 
-fn step_on_right(state: &mut EditorState, doc: &mut EditorDoc, row: &Row, sign: f64) -> EditorStep {
+fn step_or_go_forward(
+    state: &mut EditorState,
+    doc: &mut EditorDoc,
+    row: &Row,
+    sign: f64,
+) -> EditorStep {
     match row.find_field().and_then(find_step) {
         Some(_) => step_number(state, doc, row, sign),
-        None => EditorStep::Stay,
+        None => switch_pane(state, true),
     }
 }
 
@@ -356,21 +361,24 @@ fn step_or_go_back(state: &mut EditorState, doc: &mut EditorDoc, row: &Row) -> E
         return step_number(state, doc, row, -1.0);
     }
     if state.open_layer.is_some() {
-        return close_layer(state);
+        return close_layer(state, doc);
     }
     state.pane = Pane::Sections;
     EditorStep::Redraw
 }
 
-fn close_layer(state: &mut EditorState) -> EditorStep {
+fn close_layer(state: &mut EditorState, doc: &EditorDoc) -> EditorStep {
     let at = state.open_layer.take().unwrap_or(0);
-    state.field = at + 1;
+    state.field = list_rows(state, doc)
+        .iter()
+        .position(|row| matches!(row, Row::Layer(index, _) if *index == at))
+        .unwrap_or(0);
     EditorStep::Redraw
 }
 
-fn go_back_or_close(state: &mut EditorState) -> EditorStep {
+fn go_back_or_close(state: &mut EditorState, doc: &EditorDoc) -> EditorStep {
     match state.open_layer.is_some() {
-        true => close_layer(state),
+        true => close_layer(state, doc),
         false => EditorStep::Close,
     }
 }
