@@ -609,3 +609,41 @@ fn a_long_prompt_message_is_wrapped_into_the_panel() {
     assert!(text.contains("esc no"), "{text}");
     assert!(text.contains("Installed the ccl-skin skill"), "{text}");
 }
+
+#[test]
+fn a_skill_that_is_not_ours_is_refused_with_a_clear_message() {
+    let mut rig = Rig::new();
+    let folder = crate::skin::skill::find_skill_dir(&rig.model.env.claude_dir);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("SKILL.md"), "---\nname: ccl-skin\n---\nmine\n").unwrap();
+    rig.select_skin_chat_row();
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert_eq!(
+        rig.state.message,
+        Some(format!(
+            "A skill named ccl-skin that is not ours is in {}. Rename or remove it first.",
+            folder.display()
+        ))
+    );
+    assert!(!rig.state.is_asking_skin_chat());
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert_eq!(
+        std::fs::read_to_string(folder.join("SKILL.md")).unwrap(),
+        "---\nname: ccl-skin\n---\nmine\n"
+    );
+}
+
+#[test]
+fn wheel_click_or_a_new_message_ends_the_skin_chat_prompt() {
+    let mut rig = Rig::new();
+    rig.select_skin_chat_row();
+    rig.press(key(KeyCode::Enter));
+    assert!(rig.state.is_asking_skin_chat());
+    rig.state.drop_skin_chat_prompt();
+    assert!(!rig.state.is_asking_skin_chat());
+    assert_eq!(rig.state.message, None);
+    rig.press(key(KeyCode::Enter));
+    rig.state.message = Some("something else".to_string());
+    assert!(!rig.state.is_asking_skin_chat());
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+}

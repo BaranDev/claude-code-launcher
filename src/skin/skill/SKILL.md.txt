@@ -12,11 +12,13 @@ claude-launcher is a terminal program that opens before Claude Code. It lists th
 
 The launcher binary is at `{launcher}`. Always call it by this exact path in the commands below. Do not rely on a `ccl` command existing.
 
+Your Bash tool runs sh, so the commands below are written for sh with the path in single quotes. In PowerShell, write `& ` first and use the PowerShell form of the path, for example `& {launcher_ps} skin check <folder>`.
+
 ## Where skins live
 
 Skins live in the `skins` folder of the launcher. This chat already runs inside it, so the current folder is the skins folder. A finished skin is one file named `<name>.cclskin` in that folder. A skin under construction is a folder `<name>/` holding a `skin.toml` and its pictures.
 
-Read `reference.md` in this skill folder before writing any `skin.toml`. It lists every key, its kind, its default and its limits, generated from the launcher itself. The file is next to this one at `~/.claude/skills/ccl-skin/reference.md`. When the Claude config folder was moved with CLAUDE_CONFIG_DIR, it is under that folder instead.
+Read `reference.md` before writing any `skin.toml`. It is in the same folder as this SKILL.md and lists every key, its kind, its default and its limits, generated from the launcher itself.
 
 ## Talk to the user first
 
@@ -31,13 +33,39 @@ Ask these 8 questions one at a time and wait for each answer. Keep every questio
 7. Whether the Claude terminal profile should use the skin too.
 8. Skin name and author.
 
-When all answers are in, say in two or three lines what you will build, then build it.
+If the user answers with "you decide" or similar, pick something on theme yourself and say in one line what you picked. When all answers are in, say in two or three lines what you will build, then build it.
 
 ## Build the skin
 
 1. Make the draft folder `<name>/` in the current folder. Use lowercase letters, digits and dashes for the name.
-2. Write `skin.toml` in it from the answers. Every key is optional, so set only the keys the skin needs.
-3. Make the pictures with a small Python script and save them next to `skin.toml`. Pillow may be missing, so use only the standard library. This writer makes an RGBA PNG from rows of `(r, g, b, a)` tuples.
+2. Write `skin.toml` in it from the answers. Every key is optional, so set only the keys the skin needs. This small example shows the shape.
+
+```toml
+name = "Night Harbor"
+author = "Sam"
+
+[colors]
+background = "#10182B"
+text = "#E6EDF7"
+accent = "#FF8A3D"
+label = "#5FD3E8"
+
+[text]
+title = "NIGHT\nHARBOR"
+brand = "by Sam"
+greeting_morning = "good morning, {name}"
+
+[[layer]]
+type = "image"
+file = "boat.png"
+anchor = "bottom-left"
+offset = [2, 0]
+scale = "pixel"
+frames = 4
+fps = 8
+```
+
+3. Make the pictures with a small Python script and save them next to `skin.toml`. Pillow may be missing, so use only the standard library. Run the script with the first of `python3`, `python` or `py` that exists. If none exists, tell the user and ask whether you may install Python. Never install it silently. This writer makes an RGBA PNG from rows of `(r, g, b, a)` tuples. An animated picture is its frames placed side by side in one PNG.
 
 ```python
 import struct
@@ -68,9 +96,9 @@ rows = [
 write_png("backdrop.png", 64, 32, rows)
 ```
 
-4. Run `"{launcher}" skin check <folder>` and fix every problem it prints. Run it again until it prints nothing to fix.
-5. Run `"{launcher}" skin pack <folder>` to make the `.cclskin` file.
-6. Run `"{launcher}" skin use <name>` to switch to it.
+4. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
+5. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder.
+6. Run `{launcher_sh} skin use <name>` to switch to it.
 7. Delete the draft folder `<name>/` so only the packed file stays.
 8. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O.
 

@@ -6,9 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
-use self::skin_chat::{
-    SKIN_CHAT_LABEL, answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt,
-};
+use self::skin_chat::{answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt};
 use self::updates_rows::{begin_check, finish_check};
 use super::panel::{
     Footer, PlacedBox, Rows, StatusContext, Window, box_width, draw_over_backdrop, is_too_small,
@@ -47,7 +45,20 @@ pub struct SettingsState {
     pub selected: usize,
     pub message: Option<String>,
     pub found_update: Option<String>,
-    pub is_asking_skin_chat: bool,
+    pub skin_chat_prompt: Option<String>,
+}
+
+impl SettingsState {
+    pub fn is_asking_skin_chat(&self) -> bool {
+        self.skin_chat_prompt.is_some() && self.skin_chat_prompt == self.message
+    }
+
+    pub fn drop_skin_chat_prompt(&mut self) {
+        if self.is_asking_skin_chat() {
+            self.message = None;
+        }
+        self.skin_chat_prompt = None;
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,7 +153,10 @@ impl<'a> PanelBuilder<'a> {
     fn push_skin_chat_row(&mut self, row: usize) {
         let colors = self.input.colors;
         let mut line = start_choice_line(&mut self.rows, colors, row == self.selected);
-        line.push(&self.style(colors.label), SKIN_CHAT_LABEL);
+        line.push(
+            &self.style(colors.label),
+            "Have Claude create a Claude Launcher skin for you",
+        );
         self.rows.push_line(line);
     }
 
@@ -410,11 +424,15 @@ pub fn run_settings(
                 handle_settings_key(&mut state, settings, &mut model, key, skins.len())
             }
             Input::Wheel(step) => {
+                state.drop_skin_chat_prompt();
                 let row_count = model.list_panel_rows().len() + skins.len() + 1;
                 move_selection(&mut state, isize::from(step), row_count)
             }
             Input::Resize(..) => SettingsStep::Close,
-            Input::Click { .. } => SettingsStep::Stay,
+            Input::Click { .. } => {
+                state.drop_skin_chat_prompt();
+                SettingsStep::Redraw
+            }
         };
         match step {
             SettingsStep::Stay => {}

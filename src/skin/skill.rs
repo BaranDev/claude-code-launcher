@@ -4,10 +4,6 @@ use std::path::{Path, PathBuf};
 
 use super::render_reference;
 
-const TEMPLATE: &str = include_str!("skill/SKILL.md.txt");
-const MARKER_START: &str = "<!-- ccl-skin skill written by claude-launcher ";
-const MARKER_END: &str = " -->";
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SkillState {
     Missing,
@@ -22,8 +18,8 @@ pub fn find_skill_dir(claude_dir: &Path) -> PathBuf {
 fn read_marker_version(line: &str) -> Option<String> {
     let version = line
         .trim()
-        .strip_prefix(MARKER_START)?
-        .strip_suffix(MARKER_END)?;
+        .strip_prefix("<!-- ccl-skin skill written by claude-launcher ")?
+        .strip_suffix(" -->")?;
     Some(version.trim().to_string())
 }
 
@@ -64,10 +60,21 @@ fn is_newer_than_ours(installed: &str) -> bool {
     parse_version(installed).is_some_and(|found| Some(found) > current)
 }
 
+fn quote_for_sh(path: &str) -> String {
+    format!("'{}'", path.replace('\'', "'\\''"))
+}
+
+fn quote_for_powershell(path: &str) -> String {
+    format!("'{}'", path.replace('\'', "''"))
+}
+
 pub fn render_skill(launcher_exe: &Path) -> String {
-    TEMPLATE
+    let path = launcher_exe.display().to_string();
+    include_str!("skill/SKILL.md.txt")
         .replace("{version}", env!("CARGO_PKG_VERSION"))
-        .replace("{launcher}", &launcher_exe.display().to_string())
+        .replace("{launcher_sh}", &quote_for_sh(&path))
+        .replace("{launcher_ps}", &quote_for_powershell(&path))
+        .replace("{launcher}", &path)
 }
 
 fn write_skill_files(folder: &Path, launcher_exe: &Path) -> Result<(), String> {
@@ -97,15 +104,24 @@ pub fn install_skill(claude_dir: &Path, launcher_exe: &Path) -> Result<PathBuf, 
     }
 }
 
-pub fn remove_skill(claude_dir: &Path) -> bool {
+fn remove_file_if_present(path: &Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("could not remove {}: {error}", path.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
+pub fn remove_skill(claude_dir: &Path) -> Result<bool, String> {
     if !matches!(read_skill_state(claude_dir), SkillState::Ours(_)) {
-        return false;
+        return Ok(false);
     }
     let folder = find_skill_dir(claude_dir);
-    let is_removed = fs::remove_file(folder.join("SKILL.md")).is_ok();
-    let _ = fs::remove_file(folder.join("reference.md"));
+    remove_file_if_present(&folder.join("SKILL.md"))?;
+    remove_file_if_present(&folder.join("reference.md"))?;
     let _ = fs::remove_dir(&folder);
-    is_removed
+    Ok(true)
 }
 
 pub fn build_skin_chat_args() -> Vec<OsString> {

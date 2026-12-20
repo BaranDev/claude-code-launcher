@@ -184,7 +184,7 @@ impl Targets {
     pub fn reset_launcher(&self, should_keep_skins: bool) -> Vec<String> {
         let mut errors = Vec::new();
         self.remove_settings_changes(&mut errors);
-        remove_skill(&self.claude_dir);
+        errors.extend(remove_skill(&self.claude_dir).err());
         let Ok(entries) = fs::read_dir(&self.launcher_dir) else {
             return errors;
         };
@@ -208,7 +208,7 @@ impl Targets {
             errors: Vec::new(),
         };
         self.remove_settings_changes(&mut removal.errors);
-        remove_skill(&self.claude_dir);
+        removal.errors.extend(remove_skill(&self.claude_dir).err());
         let removed = remove_dir_if_present(&self.launcher_dir);
         let failure = removed
             .err()

@@ -96,7 +96,7 @@ fn user_owned_skill_is_left_alone() {
     assert_eq!(folder, find_skill_dir(&targets.claude_dir));
     assert_eq!(read_skill_md(&targets.claude_dir), OTHER_SKILL);
     assert!(!folder.join("reference.md").exists());
-    assert!(!remove_skill(&targets.claude_dir));
+    assert_eq!(remove_skill(&targets.claude_dir), Ok(false));
     assert_eq!(read_skill_md(&targets.claude_dir), OTHER_SKILL);
     assert!(
         targets
@@ -140,7 +140,7 @@ fn removing_our_skill_keeps_other_files_in_its_folder() {
     let claude = root.path().join(".claude");
     let folder = install_skill(&claude, Path::new("claude-launcher")).unwrap();
     fs::write(folder.join("notes.txt"), "keep").unwrap();
-    assert!(remove_skill(&claude));
+    assert_eq!(remove_skill(&claude), Ok(true));
     assert!(!folder.join("SKILL.md").exists());
     assert!(folder.join("notes.txt").is_file());
 }
@@ -149,10 +149,10 @@ fn removing_our_skill_keeps_other_files_in_its_folder() {
 fn skill_names_the_launcher_path_and_all_questions() {
     let exe = Path::new("/opt/my tools/claude-launcher");
     let text = render_skill(exe);
-    assert!(text.contains("\"/opt/my tools/claude-launcher\" skin check"));
-    assert!(text.contains("\"/opt/my tools/claude-launcher\" skin pack"));
-    assert!(text.contains("\"/opt/my tools/claude-launcher\" skin use"));
-    assert!(!text.contains("{launcher}"));
+    assert!(text.contains("'/opt/my tools/claude-launcher' skin check"));
+    assert!(text.contains("'/opt/my tools/claude-launcher' skin pack"));
+    assert!(text.contains("'/opt/my tools/claude-launcher' skin use"));
+    assert!(!text.contains("{launcher"));
     assert!(!text.contains("{version}"));
     for topic in [
         "Vibe",
@@ -206,4 +206,55 @@ fn chat_args_name_the_session_and_call_the_skill() {
             OsString::from("/ccl-skin")
         ]
     );
+}
+
+#[test]
+fn commands_are_quoted_for_sh_and_powershell() {
+    let dollar = render_skill(Path::new("/opt/my $tools/it's/claude-launcher"));
+    assert!(dollar.contains("'/opt/my $tools/it'\\''s/claude-launcher' skin check <folder>"));
+    assert!(dollar.contains("& '/opt/my $tools/it''s/claude-launcher' skin check <folder>"));
+    let spaced = render_skill(Path::new(
+        "C:\\Program Files\\claude launcher\\claude-launcher.exe",
+    ));
+    assert!(spaced.contains(
+        "& 'C:\\Program Files\\claude launcher\\claude-launcher.exe' skin check <folder>"
+    ));
+    assert!(!spaced.contains("\"C:\\Program Files"));
+}
+
+#[test]
+fn skill_gives_a_worked_example_and_fallbacks() {
+    let text = render_skill(Path::new("claude-launcher"));
+    for part in [
+        "title = \"NIGHT\\nHARBOR\"",
+        "type = \"image\"",
+        "frames = 4",
+        "exits with code 0",
+        "`python3`, `python` or `py`",
+        "Never install it silently",
+        "<name>.cclskin",
+        "you decide",
+        "in the same folder as this SKILL.md",
+    ] {
+        assert!(text.contains(part), "{part}");
+    }
+}
+
+#[test]
+fn the_worked_example_passes_skin_check() {
+    let text = render_skill(Path::new("claude-launcher"));
+    let start = text.find("```toml\n").unwrap() + 8;
+    let end = start + text[start..].find("```").unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("night-harbor");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("skin.toml"), &text[start..end]).unwrap();
+    fs::write(
+        folder.join("boat.png"),
+        crate::skin::test_png::encode_blank(64, 16),
+    )
+    .unwrap();
+    let mut out = Vec::new();
+    let code = crate::skin::check_skin(&folder.display().to_string(), root.path(), &mut out);
+    assert_eq!(code, 0, "{}", String::from_utf8_lossy(&out));
 }
