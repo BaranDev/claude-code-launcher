@@ -1,0 +1,119 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use toml::{Table, Value};
+
+use super::base64::{decode_base64, encode_base64};
+use super::{Layer, Skin, SkinIssue, issue, parse_skin};
+
+const MAX_PACKAGE_BYTES: u64 = 48 * 1024 * 1024;
+
+fn is_plain_file_name(name: &str) -> bool {
+    !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.contains("..")
+}
+
+fn decode_image(key: &str, value: &Value) -> Result<Vec<u8>, String> {
+    if !is_plain_file_name(key) {
+        return Err("the name must be a plain file name, so the picture is skipped".to_string());
+    }
+    let Some(text) = value.as_str() else {
+        return Err("expected the picture as base64 text in quotes".to_string());
+    };
+    decode_base64(text).map_err(|message| format!("{message}, so the picture is skipped"))
+}
+
+fn read_images(table: &Table, issues: &mut Vec<SkinIssue>) -> BTreeMap<String, Vec<u8>> {
+    let mut images = BTreeMap::new();
+    let Some(section) = table.get("images") else {
+        return images;
+    };
+    let Some(section) = section.as_table() else {
+        issues.push(issue("images", "expected an [images] section".to_string()));
+        return images;
+    };
+    for (key, value) in section {
+        match decode_image(key, value) {
+            Ok(bytes) => {
+                images.insert(key.clone(), bytes);
+            }
+            Err(message) => issues.push(issue(&format!("images.{key}"), message)),
+        }
+    }
+    images
+}
+
+fn drop_layers_without_pictures(skin: &mut Skin, issues: &mut Vec<SkinIssue>) {
+    let images = &skin.images;
+    let mut index = 0;
+    skin.layers.retain(|layer| {
+        index += 1;
+        let Layer::Image(image) = layer else {
+            return true;
+        };
+        let has_picture = images.contains_key(&image.file);
+        if !has_picture {
+            issues.push(issue(
+                &format!("layer[{}].file", index - 1),
+                format!(
+                    "`{}` is not in [images], so the layer is skipped",
+                    image.file
+                ),
+            ));
+        }
+        has_picture
+    });
+}
+
+fn explain_package_size(length: u64) -> String {
+    format!(
+        "the file is {} MB, larger than the 48 MB limit",
+        length.div_ceil(1024 * 1024)
+    )
+}
+
+pub fn load_skin_package(path: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
+    let unreadable =
+        |error: std::io::Error| issue("skin", format!("the skin file cannot be read: {error}"));
+    let length = fs::metadata(path).map_err(unreadable)?.len();
+    if length > MAX_PACKAGE_BYTES {
+        return Err(issue("skin", explain_package_size(length)));
+    }
+    let text = fs::read_to_string(path).map_err(unreadable)?;
+    let table = text.parse::<Table>().map_err(|error| {
+        issue(
+            "skin",
+            format!("the file is not valid TOML: {}", error.message()),
+        )
+    })?;
+    let (mut skin, mut issues) = parse_skin(&text, None);
+    skin.images = read_images(&table, &mut issues);
+    drop_layers_without_pictures(&mut skin, &mut issues);
+    Ok((skin, issues))
+}
+
+pub fn write_skin_package(
+    path: &Path,
+    toml_text: &str,
+    images: &BTreeMap<String, Vec<u8>>,
+) -> Result<(), String> {
+    let mut text = toml_text.trim_end().to_string();
+    text.push('\n');
+    if !images.is_empty() {
+        text.push_str("\n[images]\n");
+    }
+    for (key, bytes) in images {
+        let quoted_key = Value::String(key.clone());
+        let quoted_value = Value::String(encode_base64(bytes));
+        text.push_str(&format!("{quoted_key} = {quoted_value}\n"));
+    }
+    let mut temp_name = path.as_os_str().to_os_string();
+    temp_name.push(".tmp");
+    let temp = Path::new(&temp_name);
+    let unwritable = |error: std::io::Error| format!("could not write {}: {error}", path.display());
+    fs::write(temp, text).map_err(unwritable)?;
+    fs::rename(temp, path).map_err(|error| {
+        let _ = fs::remove_file(temp);
+        unwritable(error)
+    })
+}

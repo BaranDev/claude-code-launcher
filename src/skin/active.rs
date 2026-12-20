@@ -3,7 +3,10 @@ use std::path::{Component, Path};
 
 use toml::Table;
 
-use super::{BUILTIN_SKIN_NAME, Skin, SkinIssue, builtin_skin, parse_skin, resolve_skin_path};
+use super::{
+    BUILTIN_SKIN_NAME, Skin, SkinIssue, builtin_skin, load_skin_package, parse_skin,
+    resolve_skin_path,
+};
 
 fn make_issue(path: &str, message: String) -> SkinIssue {
     SkinIssue {
@@ -39,6 +42,10 @@ pub fn try_load_skin(name: &str, launcher_dir: &Path) -> Result<(Skin, Vec<SkinI
             "skin",
             format!("`{name}` is not a valid skin name"),
         ));
+    }
+    let package = launcher_dir.join("skins").join(format!("{name}.cclskin"));
+    if package.is_file() {
+        return load_skin_package(&package);
     }
     let folder = launcher_dir.join("skins").join(name);
     if folder.join("skin.toml").exists() {

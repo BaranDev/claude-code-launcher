@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -42,22 +42,26 @@ fn build_entry(name: &str, launcher_dir: &Path) -> SkinEntry {
     }
 }
 
-fn find_skin_folder_names(launcher_dir: &Path) -> Vec<String> {
+fn find_skin_names(launcher_dir: &Path) -> Vec<String> {
     let Ok(listing) = fs::read_dir(launcher_dir.join("skins")) else {
         return Vec::new();
     };
-    let mut names: Vec<String> = listing
-        .flatten()
-        .filter(|found| found.path().join("skin.toml").is_file())
-        .filter_map(|found| found.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    names.truncate(200);
-    names
+    let mut names: BTreeSet<String> = BTreeSet::new();
+    for found in listing.flatten() {
+        let path = found.path();
+        let is_package = path.is_file() && path.extension().is_some_and(|ext| ext == "cclskin");
+        let name = match (is_package, path.join("skin.toml").is_file()) {
+            (true, _) => path.file_stem(),
+            (false, true) => path.file_name(),
+            (false, false) => None,
+        };
+        names.extend(name.and_then(|name| name.to_str()).map(str::to_string));
+    }
+    names.into_iter().take(200).collect()
 }
 
 pub fn list_skins(launcher_dir: &Path) -> Vec<SkinEntry> {
-    let names = find_skin_folder_names(launcher_dir);
+    let names = find_skin_names(launcher_dir);
     let builtin_entry = match names.iter().any(|name| name == BUILTIN_SKIN_NAME) {
         true => build_entry(BUILTIN_SKIN_NAME, launcher_dir),
         false => SkinEntry {
@@ -125,8 +129,11 @@ pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
-fn load_image(dir: Option<&Path>, file: &str, frames: u32) -> Result<Sprite, String> {
-    let Some(dir) = dir else {
+fn load_image(skin: &Skin, file: &str, frames: u32) -> Result<Sprite, String> {
+    if let Some(bytes) = skin.images.get(file) {
+        return load_sprite_bytes(file, bytes, frames);
+    }
+    let Some(dir) = skin.dir.as_deref() else {
         return load_sprite_bytes("logo.png", BUILTIN_LOGO_PNG, frames);
     };
     let path = resolve_skin_path(dir, file)?;
@@ -134,7 +141,7 @@ fn load_image(dir: Option<&Path>, file: &str, frames: u32) -> Result<Sprite, Str
 }
 
 fn check_image(
-    dir: Option<&Path>,
+    skin: &Skin,
     label: String,
     file: &str,
     frames: u32,
@@ -144,15 +151,14 @@ fn check_image(
         label,
         file: file.to_string(),
         scale,
-        result: load_image(dir, file, frames),
+        result: load_image(skin, file, frames),
     }
 }
 
 fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
-    let dir = skin.dir.as_deref();
     let mut images = Vec::new();
     if let Some(file) = &skin.logo.file {
-        images.push(check_image(dir, "logo".to_string(), file, 1, None));
+        images.push(check_image(skin, "logo".to_string(), file, 1, None));
     }
     let layer_images = skin
         .layers
@@ -165,7 +171,7 @@ fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
     for (number, image) in layer_images {
         let label = format!("layer {number}");
         images.push(check_image(
-            dir,
+            skin,
             label,
             &image.file,
             image.frames,
@@ -173,10 +179,10 @@ fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
         ));
     }
     if let Some(file) = &skin.header.image {
-        images.push(check_image(dir, "header".to_string(), file, 1, None));
+        images.push(check_image(skin, "header".to_string(), file, 1, None));
     }
     if let Some(file) = &skin.text.title_image {
-        images.push(check_image(dir, "title".to_string(), file, 1, None));
+        images.push(check_image(skin, "title".to_string(), file, 1, None));
     }
     images
 }

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::Deserialize;
@@ -14,6 +15,7 @@ pub struct Skin {
     pub header: Header,
     pub scene: SceneSettings,
     pub layers: Vec<Layer>,
+    pub images: BTreeMap<String, Vec<u8>>,
     pub dir: Option<PathBuf>,
 }
 

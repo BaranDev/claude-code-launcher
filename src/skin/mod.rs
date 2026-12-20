@@ -1,14 +1,19 @@
 mod active;
+mod base64;
 pub mod cache;
 #[cfg(test)]
 mod check_tests;
 mod commands;
 mod entry;
+mod file;
+#[cfg(test)]
+mod file_tests;
 pub mod image;
 mod model;
 #[cfg(test)]
 mod test_png;
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 use serde::de::DeserializeOwned;
@@ -22,8 +27,10 @@ pub use model::{
 };
 
 pub use active::{load_skin, try_load_skin};
+pub use base64::{decode_base64, encode_base64};
 pub use commands::{check_skin, list_skins, new_skin};
 pub use entry::SkinEntry;
+pub use file::{load_skin_package, write_skin_package};
 pub use image::{ImageSet, Rgba, Sprite};
 
 const MAX_LAYERS: usize = 32;
@@ -65,6 +72,7 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
         "",
         &[
             "name", "author", "format", "colors", "text", "logo", "header", "scene", "layer",
+            "images",
         ],
         &mut issues,
     );
@@ -127,6 +135,7 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
             &mut issues,
         ),
         layers: read_layers(&table, &mut issues),
+        images: BTreeMap::new(),
         dir,
     };
     (skin, issues)
