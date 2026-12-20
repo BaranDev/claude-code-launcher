@@ -86,7 +86,10 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
             resume_id.as_deref(),
             hooks_file.as_deref(),
         ))
-        .current_dir(dir);
+        .current_dir(&dir);
+    if cfg!(unix) {
+        command.env("PWD", &dir);
+    }
     if hooks_file.is_some() {
         command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
     }
