@@ -61,8 +61,9 @@ age = ["#FF2A6D", "#FEDE5D", "#36F9F6", "#848BBD"]
 [text]
 # The big title. In the intro it is drawn with the built-in pixel font
 # (letters A-Z, digits, space and . , ! ? - : ' only, lowercase is drawn as capitals).
-# In the header it is shown letter-spaced, like C L A U D E.
-title = "CLAUDE"
+# In the header it is shown letter-spaced, like C L A U D E   L A U N C H E R.
+# One line break makes a two line title, and three lines are not allowed.
+title = "CLAUDE\nLAUNCHER"
 # Optional: a PNG to draw instead of the pixel-font title, for example "title.png".
 # title_image = "title.png"
 # Small signature shown next to the logo.
@@ -283,7 +284,7 @@ floor = ["#460C60", "#120528", "#080314"]
 # How fast the grid scrolls toward you. 0 stops it. Allowed 0 to 20.
 speed = 1.6
 
-# The CLAUDE title in pixel letters. It fades in during the intro.
+# The two line title in pixel letters. It fades in during the intro.
 [[layer]]
 type = "title"
 # Colors of the letters from top to bottom (any number, at least one).

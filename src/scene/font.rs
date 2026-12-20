@@ -1,5 +1,6 @@
 pub const GLYPH_WIDTH: usize = 5;
 pub const GLYPH_PITCH: usize = 7;
+pub const GLYPH_HEIGHT: usize = 7;
 
 pub fn glyph(ch: char) -> [&'static str; 7] {
     match ch.to_ascii_uppercase() {
@@ -141,6 +142,9 @@ pub fn has_glyph(ch: char) -> bool {
 }
 
 pub fn title_width(text: &str, scale: usize) -> usize {
-    let letters = text.chars().count();
+    title_width_for(text.chars().count(), scale)
+}
+
+pub fn title_width_for(letters: usize, scale: usize) -> usize {
     (letters * GLYPH_PITCH).saturating_sub(GLYPH_PITCH - GLYPH_WIDTH) * scale
 }

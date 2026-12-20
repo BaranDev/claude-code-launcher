@@ -173,8 +173,37 @@ fn fix_file_name(value: &mut Option<String>) {
     }
 }
 
+const TITLE_LINES_MAX: usize = 2;
+
+fn tidy_title_lines(title: &mut String, issues: &mut Vec<SkinIssue>) {
+    if title.is_empty() {
+        return;
+    }
+    let all: Vec<&str> = title.split('\n').collect();
+    let filled: Vec<&str> = all
+        .iter()
+        .copied()
+        .filter(|line| !line.is_empty())
+        .collect();
+    if filled.len() < all.len() {
+        issues.push(issue(
+            "text.title",
+            "empty lines are not allowed, they were removed".to_string(),
+        ));
+    }
+    if filled.len() > TITLE_LINES_MAX {
+        issues.push(issue(
+            "text.title",
+            format!("more than {TITLE_LINES_MAX} lines, the extra lines are cut off"),
+        ));
+    }
+    let kept: Vec<&str> = filled.into_iter().take(TITLE_LINES_MAX).collect();
+    *title = kept.join("\n");
+}
+
 pub(super) fn tidy_texts(mut texts: Texts, issues: &mut Vec<SkinIssue>) -> Texts {
     strip_controls(&mut texts.title, true, "text.title", issues);
+    tidy_title_lines(&mut texts.title, issues);
     let singles = [
         ("text.brand", &mut texts.brand),
         ("text.greeting_morning", &mut texts.greeting_morning),

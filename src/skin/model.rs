@@ -102,10 +102,24 @@ pub struct Texts {
     pub greeting_night: String,
 }
 
+impl Texts {
+    pub fn title_lines(&self) -> Vec<&str> {
+        self.title.split('\n').collect()
+    }
+
+    pub fn title_joined(&self) -> String {
+        self.title_lines().join(" ")
+    }
+
+    pub fn title_letter_count(&self) -> usize {
+        self.title.chars().filter(|glyph| *glyph != '\n').count()
+    }
+}
+
 impl Default for Texts {
     fn default() -> Texts {
         Texts {
-            title: "CLAUDE".to_string(),
+            title: "CLAUDE\nLAUNCHER".to_string(),
             title_image: None,
             brand: "Barandev".to_string(),
             greeting_morning: "good morning, {name}".to_string(),

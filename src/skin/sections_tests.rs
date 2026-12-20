@@ -231,3 +231,22 @@ fn the_last_ui_marks_are_skinnable() {
     assert_eq!(skin.glyphs.switch_half, "◐");
     assert_eq!(skin.glyphs.success, "✔");
 }
+
+#[test]
+fn three_line_title_is_an_issue() {
+    let (skin, issues) = parse_skin("[text]\ntitle = \"ONE\\nTWO\\nTHREE\"\n", None);
+    assert_eq!(skin.text.title, "ONE\nTWO");
+    find_issue(&issues, "text.title");
+}
+
+#[test]
+fn empty_title_line_is_an_issue() {
+    let (skin, issues) = parse_skin("[text]\ntitle = \"ONE\\n\\nTWO\"\n", None);
+    assert_eq!(skin.text.title, "ONE\nTWO");
+    find_issue(&issues, "text.title");
+}
+
+#[test]
+fn builtin_title_is_claude_launcher() {
+    assert_eq!(builtin_skin().text.title, "CLAUDE\nLAUNCHER");
+}

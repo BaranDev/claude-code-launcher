@@ -1033,3 +1033,25 @@ fn footer_hints_fit_every_width_and_drop_status_before_settings() {
     let wide = hints::pick_hints(false, true, true, 200);
     assert!(wide.iter().any(|hint| hint.key == "ctrl+o"));
 }
+
+#[test]
+fn header_joins_title_lines_with_a_space() {
+    let mut skin = builtin_skin();
+    skin.text.title = "CLAUDE\nLAUNCHER".to_string();
+    let lines = header_lines(
+        &sample_chats(),
+        &skin,
+        &ImageSet::default(),
+        &truecolor(),
+        168,
+        "Baran",
+        14,
+        jiff::civil::date(2026, 12, 18),
+    );
+    let text: Vec<String> = lines.iter().map(|line| visible_text(line)).collect();
+    assert!(
+        text.iter()
+            .any(|line| line.contains("C L A U D E   L A U N C H E R")),
+        "{text:?}"
+    );
+}

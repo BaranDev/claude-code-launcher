@@ -229,7 +229,7 @@ fn draw_layer(
         (Layer::Title { chrome }, _) => match art.title {
             Some(sprite) => pen.draw_title_image(sprite, &frame.title_alpha),
             None => pen.draw_title(
-                &skin.text.title,
+                &skin.text.title_lines(),
                 chrome,
                 skin.colors.shadow,
                 &frame.title_alpha,

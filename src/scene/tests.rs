@@ -450,3 +450,35 @@ fn title_image_fades_in_with_the_letters() {
         }
     }
 }
+
+fn differing_rows(a: &Canvas, b: &Canvas) -> Vec<usize> {
+    (0..a.h)
+        .filter(|y| (0..a.w).any(|x| a.get(x, *y) != b.get(x, *y)))
+        .collect()
+}
+
+fn assert_two_line_title_is_centered(width: usize, rows: usize) {
+    let frame = Frame::at(2.0);
+    let blank = render_with(&skin_with_title(""), width, rows, &frame);
+    let both = render_with(&skin_with_title("CLAUDE\nLAUNCHER"), width, rows, &frame);
+    let upper = render_with(&skin_with_title("CLAUDE"), width, rows, &frame);
+    let wide = render_with(&skin_with_title("LAUNCHER"), width, rows, &frame);
+    let columns = differing_columns(&both, &blank);
+    let off_center = (columns[0] + columns[columns.len() - 1] + 1) as isize - width as isize;
+    assert!(off_center.abs() <= 1, "off by {off_center} at {width}");
+    assert_eq!(columns, differing_columns(&wide, &blank));
+    let upper_columns = differing_columns(&upper, &blank);
+    let upper_off =
+        (upper_columns[0] + upper_columns[upper_columns.len() - 1] + 1) as isize - width as isize;
+    assert!(upper_off.abs() <= 1, "first line off by {upper_off}");
+    let rows_both = differing_rows(&both, &blank);
+    let rows_upper = differing_rows(&upper, &blank);
+    assert!(rows_both.len() > rows_upper.len(), "{rows_both:?}");
+    assert_eq!(rows_both[0], rows_upper[0]);
+}
+
+#[test]
+fn two_line_title_renders_both_lines_centered() {
+    assert_two_line_title_is_centered(120, 30);
+    assert_two_line_title_is_centered(80, 20);
+}

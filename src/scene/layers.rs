@@ -1,4 +1,4 @@
-use super::font::{GLYPH_PITCH, GLYPH_WIDTH, glyph, title_width};
+use super::font::{GLYPH_HEIGHT, GLYPH_PITCH, GLYPH_WIDTH, glyph, title_width, title_width_for};
 use super::{Frame, Rng, Star};
 use crate::canvas::Canvas;
 use crate::color::{Rgb, mix, ramp};
@@ -364,19 +364,52 @@ impl<'a> Pen<'a> {
         }
     }
 
-    pub fn draw_title(&mut self, text: &str, chrome: &[Rgb], shadow: Rgb, alphas: &[f32]) {
-        let scale = self.stage.scale;
+    pub fn draw_title(&mut self, lines: &[&str], chrome: &[Rgb], shadow: Rgb, alphas: &[f32]) {
+        let widest = lines
+            .iter()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0);
+        let scale = self.fit_title_scale(widest);
+        let line_height = GLYPH_HEIGHT * scale;
+        let block_height = lines.len() * line_height + lines.len().saturating_sub(1) * scale;
+        let top = (self.stage.hz as f32 * 0.05) as isize;
+        let lowest_top = self.canvas.h as isize - block_height as isize - 1;
+        let block_top = top.min(lowest_top).max(1);
+        let mut index = 0;
+        for (row, line) in lines.iter().enumerate() {
+            let line_top = block_top + (row * (line_height + scale)) as isize;
+            self.draw_title_line(line, line_top, scale, (chrome, shadow), (alphas, index));
+            index += line.chars().count();
+        }
+    }
+
+    fn fit_title_scale(&self, letters: usize) -> usize {
+        let fits = title_width_for(letters, self.stage.scale) <= self.stage.w;
+        match fits {
+            true => self.stage.scale,
+            false => 1,
+        }
+    }
+
+    fn draw_title_line(
+        &mut self,
+        text: &str,
+        line_top: isize,
+        scale: usize,
+        (chrome, shadow): (&[Rgb], Rgb),
+        (alphas, first_index): (&[f32], usize),
+    ) {
         let width = title_width(text, scale);
         let left = (self.stage.cx - width as f32 / 2.0) as isize;
         let sweep = left as f32 + ((self.t * 0.9) % 1.6 - 0.3) * width as f32;
-        let top = (self.stage.hz as f32 * 0.05) as isize;
         for (i, ch) in text.chars().enumerate() {
-            let alpha = alphas.get(i).copied().unwrap_or(1.0).min(1.0);
+            let alpha = alphas.get(first_index + i).copied().unwrap_or(1.0).min(1.0);
             if alpha <= 0.0 {
                 continue;
             }
             let gx = left + (i * GLYPH_PITCH * scale) as isize;
-            let gy = top.max(1) - ((1.0 - alpha) * 6.0) as isize;
+            let gy = line_top - ((1.0 - alpha) * 6.0) as isize;
             let points = glyph_points(ch, gx, gy, scale);
             for (x, y, _) in &points {
                 self.blend(x + 1, y + 1, self.cam, shadow, alpha * 0.85);

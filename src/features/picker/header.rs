@@ -134,7 +134,7 @@ fn push_stats(line: &mut Line, painter: &Painter, colors: &Colors, stats: &str, 
 
 fn render_thumbnail(skin: &Skin, images: &ImageSet, painter: &Painter) -> Vec<String> {
     let hidden_title = Frame {
-        title_alpha: vec![0.0; skin.text.title.chars().count().max(1)],
+        title_alpha: vec![0.0; skin.text.title_letter_count().max(1)],
         ..Frame::at(2.0)
     };
     Scene::new(skin, 34, 8)
@@ -154,7 +154,7 @@ pub fn header_lines(
     today: Date,
 ) -> Vec<String> {
     let colors = &skin.colors;
-    let title = space_title_letters(&skin.text.title);
+    let title = space_title_letters(&skin.text.title_joined());
     let greet = greeting(&skin.text, name, hour);
     let (stats, top) = describe_stats(chats, today, &painter.glyph(Mark::Separator));
     let stats_w = text::width(&stats) + top.map_or(0, text::width);

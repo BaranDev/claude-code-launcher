@@ -258,7 +258,7 @@ fn warn_about_size(image: &CheckedImage) -> Option<String> {
 fn warn_about_title(skin: &Skin) -> Option<String> {
     let mut missing: Vec<char> = skin
         .text
-        .title
+        .title_joined()
         .chars()
         .filter(|glyph| !has_glyph(*glyph))
         .collect();

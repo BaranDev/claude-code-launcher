@@ -63,7 +63,7 @@ fn fade_in(t: f32, delay: f32, span: f32) -> f32 {
 fn stage_frame(skin: &Skin, t: f32, pan: f32, cam: usize) -> Frame {
     let settle = (t - 1.6).clamp(0.0, 1.0);
     let bob = (((t - 1.6) * 1.1 - 0.5).sin() - 0.48) * 0.3 * settle;
-    let letters = skin.text.title.chars().count();
+    let letters = skin.text.title_letter_count();
     Frame {
         t,
         rise: ease_out(t),
