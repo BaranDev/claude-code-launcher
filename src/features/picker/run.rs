@@ -120,7 +120,8 @@ pub fn run_picker(
                 let Some(first) = panels::Panel::from_action(&action) else {
                     continue;
                 };
-                let switched = panels::run_panels(session, &rows, skin, status, settings, first);
+                let switched =
+                    panels::run_panels(session, &rows, skin, status, settings, updates, first);
                 picker.has_animations = settings.animations;
                 session.clear();
                 needs_draw = true;

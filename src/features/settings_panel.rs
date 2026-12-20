@@ -1,24 +1,30 @@
 use std::path::Path;
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
+use self::updates_rows::{begin_check, finish_check};
 use super::panel::{
     Footer, PlacedBox, Rows, StatusContext, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
 use crate::color::Rgb;
+use crate::features::whats_new::show_current_whats_new;
 use crate::settings::{Settings, describe_save_failure};
+use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
+use crate::updates::offer::UpdateSession;
 
 pub mod setup_env;
 pub mod setup_rows;
 pub mod setup_view;
+pub mod updates_rows;
 
 const SUBJECT: &str = "settings panel";
 
@@ -36,6 +42,7 @@ pub struct SettingsInput<'a> {
 pub struct SettingsState {
     pub selected: usize,
     pub message: Option<String>,
+    pub found_update: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +51,9 @@ pub enum SettingsStep {
     Redraw,
     Close,
     Apply(usize),
+    CheckUpdates,
+    OfferUpdate,
+    OpenWhatsNew,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,6 +107,7 @@ impl<'a> PanelBuilder<'a> {
         let source = SetupSource {
             model: self.input.model,
             is_animated: self.input.settings.animations,
+            is_update_check: self.input.settings.update_check,
             skin: self.input.active_skin,
         };
         push_setup_rows(
@@ -189,6 +200,16 @@ fn save_after_change(state: &mut SettingsState, settings: &Settings, launcher_di
         .map(|error| describe_save_failure(launcher_dir, &error));
 }
 
+fn flip_update_check(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+) -> SettingsStep {
+    settings.update_check = !settings.update_check;
+    save_after_change(state, settings, launcher_dir);
+    SettingsStep::Redraw
+}
+
 fn flip_animations(
     state: &mut SettingsState,
     settings: &mut Settings,
@@ -245,7 +266,23 @@ fn change_selected_row(
     };
     match row {
         SetupRow::Animations => flip_animations(state, settings, &model.env.launcher_dir),
+        SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
+        SetupRow::CheckNow | SetupRow::WhatsNew => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
+    }
+}
+
+fn press_enter_on_row(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    model: &mut SetupModel,
+) -> SettingsStep {
+    let row = model.list_panel_rows().get(state.selected).copied();
+    match (row, &state.found_update) {
+        (Some(SetupRow::CheckNow), Some(_)) => SettingsStep::OfferUpdate,
+        (Some(SetupRow::CheckNow), None) => SettingsStep::CheckUpdates,
+        (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
+        _ => change_selected_row(state, settings, model, Direction::Forward),
     }
 }
 
@@ -254,10 +291,10 @@ fn choose_row(
     settings: &mut Settings,
     model: &mut SetupModel,
 ) -> SettingsStep {
-    match state.selected.checked_sub(model.list_panel_rows().len()) {
-        Some(skin_index) => SettingsStep::Apply(skin_index),
-        None => change_selected_row(state, settings, model, Direction::Forward),
-    }
+    let Some(skin_index) = state.selected.checked_sub(model.list_panel_rows().len()) else {
+        return press_enter_on_row(state, settings, model);
+    };
+    SettingsStep::Apply(skin_index)
 }
 
 pub fn handle_settings_key(
@@ -290,6 +327,7 @@ pub fn run_settings(
     skin: &Skin,
     context: &StatusContext,
     settings: &mut Settings,
+    updates: &mut UpdateSession,
 ) -> SettingsResult {
     let skins = list_menu_skins(context);
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
@@ -297,9 +335,13 @@ pub fn run_settings(
     let mut model = SetupModel::open(SetupEnv::detect(context.launcher_dir), settings, false);
     let mut state = SettingsState::default();
     let mut needs_draw = true;
+    let mut pending: Option<Receiver<Result<String, String>>> = None;
     loop {
         if session.size() != opened_size {
             return SettingsResult { skin_changed: None };
+        }
+        if finish_check(&mut state, &mut pending, env!("CARGO_PKG_VERSION")) {
+            needs_draw = true;
         }
         if needs_draw {
             let input = SettingsInput {
@@ -333,6 +375,26 @@ pub fn run_settings(
             SettingsStep::Stay => {}
             SettingsStep::Redraw => needs_draw = true,
             SettingsStep::Close => return SettingsResult { skin_changed: None },
+            SettingsStep::CheckUpdates => {
+                if pending.is_none() {
+                    let kind = updates.kind;
+                    let launcher_dir = context.launcher_dir.to_path_buf();
+                    pending = Some(begin_check(&mut state, launcher_dir, move || {
+                        fetch_latest_for(kind)
+                    }));
+                }
+                needs_draw = true;
+            }
+            SettingsStep::OfferUpdate => {
+                if let Some(latest) = state.found_update.take() {
+                    updates.request_offer(latest);
+                }
+                return SettingsResult { skin_changed: None };
+            }
+            SettingsStep::OpenWhatsNew => {
+                show_current_whats_new(session, &skin.colors, &painter);
+                needs_draw = true;
+            }
             SettingsStep::Apply(index) => {
                 let skin_changed = pick_new_skin(&skins, index, context.active_skin);
                 return SettingsResult { skin_changed };
@@ -346,3 +408,6 @@ mod tests;
 
 #[cfg(test)]
 mod setup_rows_tests;
+
+#[cfg(test)]
+mod updates_rows_tests;

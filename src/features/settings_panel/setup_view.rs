@@ -10,6 +10,7 @@ use crate::ui::Line;
 pub struct SetupSource<'a> {
     pub model: &'a SetupModel,
     pub is_animated: bool,
+    pub is_update_check: bool,
     pub skin: &'a str,
 }
 
@@ -54,6 +55,7 @@ fn describe_value(colors: &Colors, is_unicode: bool, value: &RowValue) -> (Strin
         RowValue::Switch(is_on) => describe_switch(colors, is_unicode, *is_on),
         RowValue::Tab(choice) => describe_tab_status(colors, is_unicode, *choice),
         RowValue::Locked => ("locked".to_string(), colors.dim),
+        RowValue::Button => ("enter".to_string(), colors.dim),
         RowValue::Choice(name) => {
             let arrows = match is_unicode {
                 true => "‹ ›",
@@ -75,6 +77,12 @@ fn read_summary_for(
             None,
         ),
         SetupRow::Skin => (RowValue::Choice(source.skin.to_string()), Vec::new(), None),
+        SetupRow::AutoUpdate => (
+            RowValue::Switch(source.is_update_check),
+            list_default_hints(row),
+            None,
+        ),
+        SetupRow::CheckNow | SetupRow::WhatsNew => (RowValue::Button, Vec::new(), None),
         SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
             let summary = source.model.describe_row(row);
             (summary.value, summary.hints, summary.failure)
@@ -116,6 +124,21 @@ fn find_name_width(list: &[SetupRow]) -> usize {
         .unwrap_or(0)
 }
 
+fn push_group_heading(rows: &mut Rows, row: SetupRow) {
+    let title = match row {
+        SetupRow::Animations => "IN THE LAUNCHER",
+        SetupRow::AutoUpdate => "Updates",
+        SetupRow::Ccl
+        | SetupRow::Profile
+        | SetupRow::TabStatus
+        | SetupRow::Skin
+        | SetupRow::CheckNow
+        | SetupRow::WhatsNew => return,
+    };
+    rows.push_blank();
+    rows.push_heading(title);
+}
+
 pub fn push_setup_rows(
     rows: &mut Rows,
     painter: &Painter,
@@ -127,10 +150,7 @@ pub fn push_setup_rows(
     let name_width = find_name_width(list);
     rows.push_heading("ON THIS COMPUTER");
     for (index, row) in list.iter().enumerate() {
-        if *row == SetupRow::Animations {
-            rows.push_blank();
-            rows.push_heading("IN THE LAUNCHER");
-        }
+        push_group_heading(rows, *row);
         push_row(
             rows,
             painter,
@@ -138,5 +158,11 @@ pub fn push_setup_rows(
             source,
             (*row, index == selected, name_width),
         );
+        if *row == SetupRow::WhatsNew {
+            rows.push_text(
+                colors.dim,
+                &format!("    Version {}", env!("CARGO_PKG_VERSION")),
+            );
+        }
     }
 }

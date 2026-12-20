@@ -114,3 +114,32 @@ fn a_later_picker_ignores_the_key_rule() {
         Some("1.0.9".to_string())
     );
 }
+
+#[test]
+fn a_requested_offer_ignores_the_typing_and_skip_rules() {
+    let mut updates = UpdateSession::idle(InstallKind::Installer);
+    updates.request_offer("1.0.9".to_string());
+    assert_eq!(
+        updates.take_offer("1.0.9", true, true),
+        Some("1.0.9".to_string())
+    );
+    assert_eq!(updates.take_offer("", false, false), None);
+}
+
+#[test]
+fn a_requested_offer_still_needs_a_newer_version() {
+    let mut updates = UpdateSession::idle(InstallKind::Installer);
+    updates.request_offer("0.0.1".to_string());
+    assert_eq!(updates.take_offer("", false, true), None);
+}
+
+#[test]
+fn a_requested_offer_shows_again_after_an_earlier_offer() {
+    let mut updates = session_with_latest("1.0.9");
+    updates.take_offer("", false, true);
+    updates.request_offer("1.0.9".to_string());
+    assert_eq!(
+        updates.take_offer("", true, true),
+        Some("1.0.9".to_string())
+    );
+}

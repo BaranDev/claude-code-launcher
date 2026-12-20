@@ -73,6 +73,11 @@ pub fn build_whats_new_page(need: &WhatsNewNeed, current: &str, can_update: bool
     }
 }
 
+pub fn show_current_whats_new(session: &mut Session, colors: &Colors, painter: &Painter) {
+    let page = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, env!("CARGO_PKG_VERSION"), false);
+    run_whats_new(session, &page, colors, painter);
+}
+
 fn push_release(rows: &mut Rows, colors: &Colors, release: &Release) {
     rows.push_heading(&release.version);
     for line in &release.lines {

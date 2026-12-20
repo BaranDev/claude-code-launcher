@@ -160,7 +160,7 @@ fn enter_space_left_right_flip_a_switch_and_save() {
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 3);
+    assert_eq!(row_count, 6);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -169,6 +169,10 @@ fn up_down_skip_headings() {
     assert!(skin_row.contains("synthwave"), "{skin_row}");
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, row_count - 1);
+    assert!(pointer_row(&rig).contains("What's new"));
+    for _ in 0..3 {
+        rig.press(key(KeyCode::Up));
+    }
     assert!(pointer_row(&rig).contains("Animations"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Tab status"));
@@ -221,6 +225,7 @@ fn switch_rows_show_state_and_hint() {
     assert!(on.contains("Skins"), "{on}");
     assert!(on.contains("○ off"), "{on}");
     settings.animations = false;
+    settings.update_check = false;
     let off = panel_text(&settings, true, None, (100, 30), 0);
     assert!(!off.contains("● on"), "{off}");
 }
@@ -422,4 +427,104 @@ fn a_failed_row_shows_its_reason_and_changes_nothing_else() {
     assert!(!rig.model.wanted.ccl_on);
     let failure = rig.model.describe_row(SetupRow::Ccl).failure.unwrap();
     assert!(failure.contains("could not"), "{failure}");
+}
+
+#[test]
+fn the_panel_shows_the_updates_section_in_unicode_and_ascii() {
+    let version = format!("Version {}", env!("CARGO_PKG_VERSION"));
+    for unicode in [true, false] {
+        let text = panel_text(&Settings::default(), unicode, None, (100, 50), 0);
+        for expected in [
+            "Updates",
+            "Update checks",
+            "Check now",
+            "What's new",
+            &version,
+        ] {
+            assert!(text.contains(expected), "{unicode} {expected}: {text}");
+        }
+        assert!(text.find("Animations").unwrap() < text.find("Updates").unwrap());
+        assert!(text.find("Version").unwrap() < text.find("Skins").unwrap());
+    }
+    let ascii = panel_text(&Settings::default(), false, None, (100, 50), 0);
+    assert!(ascii.is_ascii(), "{ascii}");
+}
+
+#[test]
+fn button_rows_show_an_enter_hint() {
+    let text = panel_text(&Settings::default(), true, None, (100, 50), 0);
+    let line = text
+        .lines()
+        .find(|line| line.contains("Check now"))
+        .unwrap();
+    assert!(
+        line.trim_end()
+            .trim_end_matches('│')
+            .trim_end()
+            .ends_with("enter"),
+        "{line}"
+    );
+}
+
+#[test]
+fn toggling_update_checks_flips_and_saves_the_setting() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::AutoUpdate);
+    assert!(rig.settings.update_check);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert!(!rig.settings.update_check);
+    let claude = tempfile::tempdir().unwrap();
+    assert!(!Settings::load(&rig.launcher_dir(), claude.path()).update_check);
+    assert_eq!(rig.press(key(KeyCode::Char(' '))), SettingsStep::Redraw);
+    assert!(rig.settings.update_check);
+}
+
+#[test]
+fn enter_on_check_now_asks_for_a_check() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::CheckNow);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::CheckUpdates);
+    assert_eq!(rig.press(key(KeyCode::Char(' '))), SettingsStep::Stay);
+}
+
+#[test]
+fn enter_on_check_now_after_a_find_offers_the_update() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::CheckNow);
+    rig.state.found_update = Some("9.9.9".to_string());
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OfferUpdate);
+}
+
+#[test]
+fn enter_on_whats_new_opens_the_page() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::WhatsNew);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OpenWhatsNew);
+}
+
+#[test]
+fn the_check_messages_render_in_the_footer() {
+    use super::updates_rows::describe_check;
+    let results = [
+        (
+            Ok("9.9.9".to_string()),
+            "claude-launcher 9.9.9 is out. Press enter to see it.",
+        ),
+        (Ok("1.0.5".to_string()), "You have the newest version."),
+        (
+            Err("no network".to_string()),
+            "Could not check, no network.",
+        ),
+    ];
+    for (result, expected) in results {
+        let outcome = describe_check(&result, "1.0.5");
+        let text = panel_text(
+            &Settings::default(),
+            true,
+            Some(&outcome.message),
+            (120, 50),
+            0,
+        );
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
 }

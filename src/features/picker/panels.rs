@@ -4,11 +4,12 @@ use super::{Action, Picker};
 use crate::features::panel::StatusContext;
 use crate::features::settings_panel::run_settings;
 use crate::features::status::{StatusExit, run_status};
-use crate::features::whats_new::{WhatsNewNeed, build_whats_new_page, run_whats_new};
+use crate::features::whats_new::show_current_whats_new;
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::Skin;
 use crate::term::Painter;
 use crate::term::session::Session;
+use crate::updates::offer::UpdateSession;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Panel {
@@ -41,8 +42,7 @@ fn run_status_first(
 
 fn show_whats_new(session: &mut Session, skin: &Skin) -> Option<String> {
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
-    let page = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, env!("CARGO_PKG_VERSION"), false);
-    run_whats_new(session, &page, &skin.colors, &painter);
+    show_current_whats_new(session, &skin.colors, &painter);
     None
 }
 
@@ -52,6 +52,7 @@ pub(super) fn run_panels(
     skin: &Skin,
     context: &StatusContext,
     settings: &mut Settings,
+    updates: &mut UpdateSession,
     first: Panel,
 ) -> Option<String> {
     let exit = run_status_first(session, backdrop, skin, context.launcher_dir, first);
@@ -60,7 +61,7 @@ pub(super) fn run_panels(
         StatusExit::OpenWhatsNew => return show_whats_new(session, skin),
         StatusExit::OpenSettings => {}
     }
-    run_settings(session, backdrop, skin, context, settings).skin_changed
+    run_settings(session, backdrop, skin, context, settings, updates).skin_changed
 }
 
 pub(super) fn save_animations_change(

@@ -81,9 +81,12 @@ impl WelcomeScreen {
                 self.skin_index = cycle_index(self.skin_index, self.skins.len(), direction);
                 true
             }
-            SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
-                self.model.change_row(row, direction)
-            }
+            SetupRow::Ccl
+            | SetupRow::Profile
+            | SetupRow::TabStatus
+            | SetupRow::AutoUpdate
+            | SetupRow::CheckNow
+            | SetupRow::WhatsNew => self.model.change_row(row, direction),
         };
         match is_changed {
             true => WelcomeStep::Redraw,
@@ -119,6 +122,7 @@ pub fn place_welcome_box(
     let source = SetupSource {
         model: &screen.model,
         is_animated: screen.is_animated,
+        is_update_check: false,
         skin: &screen.skins[screen.skin_index],
     };
     push_setup_rows(

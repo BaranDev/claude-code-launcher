@@ -9,7 +9,7 @@ use crate::setup::profile::{
 
 pub use super::setup_env::SetupEnv;
 
-const ROW_COUNT: usize = 5;
+const ROW_COUNT: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -18,6 +18,9 @@ pub enum SetupRow {
     TabStatus,
     Animations,
     Skin,
+    AutoUpdate,
+    CheckNow,
+    WhatsNew,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +35,7 @@ pub enum RowValue {
     Tab(TabStatus),
     Locked,
     Choice(String),
+    Button,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,6 +72,9 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::TabStatus => "Tab status",
         SetupRow::Animations => "Animations",
         SetupRow::Skin => "Skin",
+        SetupRow::AutoUpdate => "Update checks",
+        SetupRow::CheckNow => "Check now",
+        SetupRow::WhatsNew => "What's new",
     }
 }
 
@@ -80,7 +87,8 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
             "launcher chats · every Claude chat · off",
         ],
         SetupRow::Animations => &["intro, outro and the sun"],
-        SetupRow::Skin => &[],
+        SetupRow::Skin | SetupRow::CheckNow | SetupRow::WhatsNew => &[],
+        SetupRow::AutoUpdate => &["look for a new version when the launcher opens"],
     };
     lines.iter().map(ToString::to_string).collect()
 }
@@ -143,6 +151,7 @@ impl SetupModel {
         list_setup_rows(self.env.is_windows)
             .into_iter()
             .filter(|row| *row != SetupRow::Skin)
+            .chain([SetupRow::AutoUpdate, SetupRow::CheckNow, SetupRow::WhatsNew])
             .collect()
     }
 
@@ -154,7 +163,11 @@ impl SetupModel {
                 self.wanted.tab_status = cycle_tab_status(self.wanted.tab_status, direction);
                 true
             }
-            SetupRow::Animations | SetupRow::Skin => false,
+            SetupRow::Animations
+            | SetupRow::Skin
+            | SetupRow::AutoUpdate
+            | SetupRow::CheckNow
+            | SetupRow::WhatsNew => false,
         }
     }
 
@@ -188,7 +201,8 @@ impl SetupModel {
             SetupRow::Ccl => RowValue::Switch(self.wanted.ccl_on),
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
-            SetupRow::Animations | SetupRow::Skin => RowValue::Switch(false),
+            SetupRow::CheckNow | SetupRow::WhatsNew => RowValue::Button,
+            SetupRow::Animations | SetupRow::Skin | SetupRow::AutoUpdate => RowValue::Switch(false),
         }
     }
 

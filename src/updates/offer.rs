@@ -5,7 +5,7 @@ use super::check::{is_check_allowed, should_offer, start_update_check};
 use crate::app::find_launcher_dir;
 use crate::features::settings_panel::setup_rows::SetupEnv;
 use crate::settings::Settings;
-use crate::setup::update::{InstallKind, classify_install, fetch_latest_for};
+use crate::setup::update::{InstallKind, classify_install, fetch_latest_for, is_newer};
 
 pub struct UpdateSession {
     pub kind: InstallKind,
@@ -14,6 +14,7 @@ pub struct UpdateSession {
     pub failure: Option<String>,
     pub has_seen_keys: bool,
     pub is_first_picker: bool,
+    pub is_requested: bool,
     receiver: Option<Receiver<Result<String, String>>>,
 }
 
@@ -26,6 +27,7 @@ impl UpdateSession {
             failure: None,
             has_seen_keys: false,
             is_first_picker: true,
+            is_requested: false,
             receiver: None,
         }
     }
@@ -75,20 +77,36 @@ impl UpdateSession {
         }
     }
 
+    pub fn request_offer(&mut self, latest: String) {
+        self.latest = Some(latest);
+        self.is_shown = false;
+        self.is_requested = true;
+    }
+
     pub fn take_offer(
         &mut self,
         skip_version: &str,
         has_pressed_key: bool,
         is_first_picker: bool,
     ) -> Option<String> {
-        if self.is_shown || self.failure.is_some() || (has_pressed_key && is_first_picker) {
+        if self.is_shown || self.failure.is_some() {
+            return None;
+        }
+        let is_held_back = has_pressed_key && is_first_picker && !self.is_requested;
+        if is_held_back {
             return None;
         }
         let latest = self.latest.clone()?;
-        if !should_offer(&latest, env!("CARGO_PKG_VERSION"), skip_version) {
+        let current = env!("CARGO_PKG_VERSION");
+        let is_wanted = match self.is_requested {
+            true => is_newer(&latest, current),
+            false => should_offer(&latest, current, skip_version),
+        };
+        if !is_wanted {
             return None;
         }
         self.is_shown = true;
+        self.is_requested = false;
         Some(latest)
     }
 }
