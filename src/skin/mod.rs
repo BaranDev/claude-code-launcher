@@ -4,6 +4,7 @@ pub mod cache;
 #[cfg(test)]
 mod check_tests;
 mod commands;
+mod derived;
 mod entry;
 mod file;
 #[cfg(test)]
@@ -41,6 +42,7 @@ pub use sections_model::{Glyphs, Motion, TabMarks, TerminalLook, TerminalScheme}
 pub use active::{load_skin, try_load_skin};
 pub use base64::{decode_base64, encode_base64};
 pub use commands::{check_skin, list_skins, new_skin};
+pub use derived::{read_tab_marks, write_tab_marks};
 pub use entry::SkinEntry;
 pub use file::{load_skin_package, read_skin_package_summary, write_skin_package};
 pub use image::{ImageSet, Rgba, Sprite};

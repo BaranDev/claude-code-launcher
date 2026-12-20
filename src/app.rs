@@ -22,7 +22,7 @@ use crate::features::whats_new::{
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::ccl::drop_unwanted_ccl;
-use crate::skin::{Skin, SkinIssue, load_skin};
+use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
 use crate::term::{Painter, detect_caps, is_pseudo_console};
 use crate::updates::offer::UpdateSession;
@@ -305,7 +305,7 @@ fn announce_tab_start(
     let warning = refresh_tab_hooks(settings, launcher_dir, claude_dir, hook_exe);
     let is_active = settings.tab_status != TabStatus::Off && warning.is_none();
     if let Some(name) = tab_name.filter(|_| is_active) {
-        write(build_sequence(&TabState::Quiet, &name).as_bytes());
+        write(build_sequence(&TabState::Quiet, &name, &TabMarks::default()).as_bytes());
     }
     warning
 }

@@ -4,6 +4,8 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::name::find_chat_name;
+use crate::app::find_launcher_dir;
+use crate::skin::{TabMarks, read_tab_marks};
 use crate::text::{self, clip};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,24 +49,51 @@ fn keep_printable(text: &str) -> String {
         .collect()
 }
 
-pub fn build_sequence(state: &TabState, name: &str) -> String {
+fn build_title(head: &[&str], name: &str) -> String {
+    let marks: Vec<&str> = head
+        .iter()
+        .copied()
+        .filter(|mark| !mark.is_empty())
+        .collect();
+    match marks.is_empty() {
+        true => name.to_string(),
+        false => format!("{} {name}", marks.join(" ")),
+    }
+}
+
+pub fn build_sequence(state: &TabState, name: &str, marks: &TabMarks) -> String {
     let name = keep_printable(name);
+    let separator = marks.separator.as_str();
     let (ring, title) = match state {
-        TabState::Working => ("3;0", name),
-        TabState::YourTurn => ("2;100", format!("! {name}")),
+        TabState::Working => ("3;0", build_title(&[&marks.working], &name)),
+        TabState::YourTurn => ("2;100", build_title(&[&marks.your_turn], &name)),
         TabState::Approval(tool) => (
             "2;100",
-            format!("! approve {} · {name}", clip(&keep_printable(tool), 24)),
+            build_title(
+                &[&marks.approval, &clip(&keep_printable(tool), 24), separator],
+                &name,
+            ),
         ),
-        TabState::Question => ("2;100", format!("! question · {name}")),
-        TabState::Failed => ("2;100", format!("! error · {name}")),
+        TabState::Question => ("2;100", build_title(&[&marks.question, separator], &name)),
+        TabState::Failed => ("2;100", build_title(&[&marks.error, separator], &name)),
         TabState::Quiet => ("0;0", name),
         TabState::Ended => ("0;0", String::new()),
+    };
+    let ring = match marks.progress {
+        true => ring,
+        false => "0;0",
     };
     format!("\u{1b}]9;4;{ring}\u{7}\u{1b}]2;{title}\u{7}")
 }
 
 pub fn run_hook(input: &mut impl Read) -> Option<String> {
+    let marks = find_launcher_dir()
+        .map(|dir| read_tab_marks(&dir))
+        .unwrap_or_default();
+    run_hook_with_marks(input, &marks)
+}
+
+fn run_hook_with_marks(input: &mut impl Read, marks: &TabMarks) -> Option<String> {
     let mut bytes = Vec::new();
     input.take(16 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
     let parsed: HookInput = serde_json::from_slice(&bytes).ok()?;
@@ -72,13 +101,15 @@ pub fn run_hook(input: &mut impl Read) -> Option<String> {
     let state = find_tab_state(&event, parsed.tool_name.as_deref())?;
     let transcript = parsed.transcript_path.as_deref().map(Path::new);
     let name = find_chat_name(transcript, parsed.prompt.as_deref(), parsed.cwd.as_deref());
-    let sequence = build_sequence(&state, &name);
+    let sequence = build_sequence(&state, &name, marks);
     Some(serde_json::json!({ "terminalSequence": sequence }).to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::skin::write_tab_marks;
+    use std::fs;
 
     fn state(event: &str, tool: Option<&str>) -> Option<TabState> {
         find_tab_state(event, tool)
@@ -145,26 +176,37 @@ mod tests {
             (TabState::Ended, "\u{1b}]9;4;0;0\u{7}\u{1b}]2;\u{7}"),
         ];
         for (tab_state, expected) in table {
-            assert_eq!(build_sequence(&tab_state, "chat"), expected);
+            assert_eq!(
+                build_sequence(&tab_state, "chat", &TabMarks::default()),
+                expected
+            );
         }
     }
 
     #[test]
     fn title_strips_control_bytes_and_c1() {
         let hostile = "a\u{1b}]0;x\u{7}b\u{9c}c\nd\u{7f}e\u{85}f\u{2028}g\u{2029}h\u{202e}i\u{200b}j\u{feff}k";
-        let sequence = build_sequence(&TabState::YourTurn, hostile);
+        let sequence = build_sequence(&TabState::YourTurn, hostile, &TabMarks::default());
         assert_eq!(
             sequence,
             "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! a]0;xbcdefghijk\u{7}"
         );
-        let tool = build_sequence(&TabState::Approval("Ba\u{1b}sh\u{7}".to_string()), "n");
+        let tool = build_sequence(
+            &TabState::Approval("Ba\u{1b}sh\u{7}".to_string()),
+            "n",
+            &TabMarks::default(),
+        );
         assert!(tool.ends_with("! approve Bash · n\u{7}"));
-        let long = build_sequence(&TabState::Approval("t".repeat(30)), "n");
+        let long = build_sequence(
+            &TabState::Approval("t".repeat(30)),
+            "n",
+            &TabMarks::default(),
+        );
         assert!(long.contains(&format!("! approve {}… · n", "t".repeat(23))));
     }
 
     fn run(stdin: &str) -> Option<String> {
-        run_hook(&mut stdin.as_bytes())
+        run_hook_with_marks(&mut stdin.as_bytes(), &TabMarks::default())
     }
 
     fn sequence_of(output: &str) -> String {
@@ -217,7 +259,10 @@ mod tests {
         assert_eq!(run(""), None);
         assert_eq!(run(r#"{"cwd":"/x"}"#), None);
         assert_eq!(run(r#"{"hook_event_name":5}"#), None);
-        assert_eq!(run_hook(&mut BrokenReader), None);
+        assert_eq!(
+            run_hook_with_marks(&mut BrokenReader, &TabMarks::default()),
+            None
+        );
     }
 
     struct BrokenReader;
@@ -239,5 +284,110 @@ mod tests {
         .to_string();
         let sequence = sequence_of(&run(&input).unwrap());
         assert_eq!(sequence, "\u{1b}]9;4;0;0\u{7}\u{1b}]2;demo\u{7}");
+    }
+
+    fn all_states() -> [TabState; 7] {
+        [
+            TabState::Working,
+            TabState::YourTurn,
+            TabState::Approval("Bash".to_string()),
+            TabState::Question,
+            TabState::Failed,
+            TabState::Quiet,
+            TabState::Ended,
+        ]
+    }
+
+    #[test]
+    fn default_marks_match_todays_sequences() {
+        let marks = TabMarks::default();
+        let expected = [
+            "\u{1b}]9;4;3;0\u{7}\u{1b}]2;chat\u{7}",
+            "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! chat\u{7}",
+            "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! approve Bash · chat\u{7}",
+            "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! question · chat\u{7}",
+            "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! error · chat\u{7}",
+            "\u{1b}]9;4;0;0\u{7}\u{1b}]2;chat\u{7}",
+            "\u{1b}]9;4;0;0\u{7}\u{1b}]2;\u{7}",
+        ];
+        for (tab_state, literal) in all_states().iter().zip(expected) {
+            assert_eq!(build_sequence(tab_state, "chat", &marks), literal);
+        }
+    }
+
+    #[test]
+    fn custom_marks_are_used() {
+        let marks = TabMarks {
+            working: "~".to_string(),
+            your_turn: ">>".to_string(),
+            approval: "ok?".to_string(),
+            question: "?".to_string(),
+            error: "X".to_string(),
+            separator: "|".to_string(),
+            progress: true,
+        };
+        let title = |tab_state: TabState| build_sequence(&tab_state, "chat", &marks);
+        assert!(title(TabState::Working).ends_with("]2;~ chat\u{7}"));
+        assert!(title(TabState::YourTurn).ends_with("]2;>> chat\u{7}"));
+        assert!(title(TabState::Approval("Bash".to_string())).ends_with("]2;ok? Bash | chat\u{7}"));
+        assert!(title(TabState::Question).ends_with("]2;? | chat\u{7}"));
+        assert!(title(TabState::Failed).ends_with("]2;X | chat\u{7}"));
+    }
+
+    #[test]
+    fn progress_off_never_shows_the_ring() {
+        let marks = TabMarks {
+            progress: false,
+            ..TabMarks::default()
+        };
+        for tab_state in all_states() {
+            let on = build_sequence(&tab_state, "chat", &TabMarks::default());
+            let off = build_sequence(&tab_state, "chat", &marks);
+            assert!(off.starts_with("\u{1b}]9;4;0;0\u{7}"), "{tab_state:?}");
+            assert_eq!(
+                off.split_once('\u{7}').unwrap().1,
+                on.split_once('\u{7}').unwrap().1
+            );
+        }
+    }
+
+    #[test]
+    fn hook_falls_back_and_clips_marks() {
+        let defaults = TabMarks::default();
+        let missing = tempfile::tempdir().unwrap();
+        assert_eq!(read_tab_marks(missing.path()), defaults);
+
+        let broken = tempfile::tempdir().unwrap();
+        fs::write(broken.path().join("tab-marks.toml"), "your_turn = [").unwrap();
+        assert_eq!(read_tab_marks(broken.path()), defaults);
+
+        let big = tempfile::tempdir().unwrap();
+        let text = format!("your_turn = \"{}\"\n", "x".repeat(10 * 1024));
+        fs::write(big.path().join("tab-marks.toml"), text).unwrap();
+        assert_eq!(read_tab_marks(big.path()), defaults);
+
+        let long = tempfile::tempdir().unwrap();
+        let text = format!(
+            "your_turn = \"{}\"\nerror = \"a\\u001bb\"\n",
+            "y".repeat(100)
+        );
+        fs::write(long.path().join("tab-marks.toml"), text).unwrap();
+        let marks = read_tab_marks(long.path());
+        assert_eq!(marks.your_turn, format!("{}…", "y".repeat(23)));
+        assert_eq!(marks.error, "ab");
+        assert_eq!(marks.question, defaults.question);
+    }
+
+    #[test]
+    fn written_marks_read_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let marks = TabMarks {
+            your_turn: "go".to_string(),
+            separator: String::new(),
+            progress: false,
+            ..TabMarks::default()
+        };
+        write_tab_marks(dir.path(), &marks).unwrap();
+        assert_eq!(read_tab_marks(dir.path()), marks);
     }
 }
