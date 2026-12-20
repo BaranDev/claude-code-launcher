@@ -90,7 +90,7 @@ fn is_device_name(name: &str) -> bool {
     matches!(lower.as_str(), "con" | "nul" | "aux" | "prn") || numbered("com") || numbered("lpt")
 }
 
-pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
+pub fn check_new_skin_name(name: &str, launcher_dir: &Path) -> Result<(), String> {
     if !is_valid_new_name(name) {
         return Err(format!(
             "`{name}` is not a valid skin name. Use 1 to {MAX_NAME_LENGTH} letters, digits, - or _."
@@ -98,10 +98,16 @@ pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
     }
     let skins_dir = launcher_dir.join("skins");
     let package = skins_dir.join(format!("{name}.cclskin"));
-    let folder = skins_dir.join(name);
-    if folder.exists() || package.exists() {
+    if skins_dir.join(name).exists() || package.exists() {
         return Err(format!("{} already exists", package.display()));
     }
+    Ok(())
+}
+
+pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
+    check_new_skin_name(name, launcher_dir)?;
+    let skins_dir = launcher_dir.join("skins");
+    let package = skins_dir.join(format!("{name}.cclskin"));
     fs::create_dir_all(&skins_dir)
         .map_err(|error| format!("could not create {}: {error}", package.display()))?;
     let images = BTreeMap::from([("logo.png".to_string(), BUILTIN_LOGO_PNG.to_vec())]);

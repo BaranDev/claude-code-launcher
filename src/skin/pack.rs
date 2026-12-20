@@ -62,7 +62,7 @@ fn list_required_files(skin: &Skin, text: &str) -> Vec<String> {
         .collect()
 }
 
-fn read_pictures(
+pub(crate) fn read_pictures(
     folder: &Path,
     skin: &Skin,
     text: &str,

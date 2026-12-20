@@ -56,9 +56,10 @@ pub use builtin::{
     read_builtin_author,
 };
 pub use check::check_skin;
-pub use commands::{list_skins, new_skin};
+pub use commands::{check_new_skin_name, list_skins, new_skin};
 pub use derived::{read_tab_marks, write_tab_marks};
 pub use entry::SkinEntry;
+pub(crate) use file::drop_layers_without_pictures;
 pub use file::{
     load_skin_package, load_skin_package_bytes, read_skin_package_summary, write_skin_package,
 };
@@ -66,6 +67,7 @@ pub use image::{ImageSet, Rgba, Sprite};
 #[cfg(test)]
 use layer_read::layer_keys;
 use layer_read::read_layers;
+pub(crate) use pack::read_pictures;
 pub use pack::{find_name_clash, load_skin_target, pack_skin, unpack_skin, use_skin};
 use read_helpers::{
     closest_key, decode_table, issue, join_path, read_clean_text, read_section, report_unknown_keys,
@@ -73,7 +75,9 @@ use read_helpers::{
 use tidy::{fix_number, tidy_colors, tidy_logo, tidy_scene};
 
 pub use reference::render_reference;
-pub use schema::{Field, FieldKind, list_fields, list_layer_fields};
+pub use schema::{
+    Field, FieldKind, LAYER_TYPE_NAMES, fallback_default, list_fields, list_layer_fields,
+};
 
 pub const BUILTIN_SKIN_NAME: &str = "synthwave";
 pub const BUILTIN_SKIN_TOML: &str = include_str!("../../skins/synthwave/skin.toml");

@@ -42,7 +42,7 @@ fn read_images(table: &Table, issues: &mut Vec<SkinIssue>) -> BTreeMap<String, V
     images
 }
 
-fn drop_layers_without_pictures(skin: &mut Skin, issues: &mut Vec<SkinIssue>) {
+pub(crate) fn drop_layers_without_pictures(skin: &mut Skin, issues: &mut Vec<SkinIssue>) {
     let images = &skin.images;
     let mut index = 0;
     skin.layers.retain(|layer| {

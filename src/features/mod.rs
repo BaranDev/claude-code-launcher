@@ -4,6 +4,7 @@ pub mod outro;
 pub mod panel;
 pub mod picker;
 pub mod settings_panel;
+pub mod skin_editor;
 pub mod status;
 pub mod tab_status;
 pub mod update_prompt;
