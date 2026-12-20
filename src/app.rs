@@ -172,6 +172,7 @@ fn run_picker_until_done(
         let outcome = run_picker(
             session, chats, &skin, &images, settings, name, &status, updates,
         );
+        updates.finish_picker(matches!(outcome, Outcome::SwitchSkin(_)));
         let Outcome::SwitchSkin(chosen) = outcome else {
             return PickerEnd {
                 outcome,

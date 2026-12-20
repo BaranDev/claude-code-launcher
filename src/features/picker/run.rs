@@ -45,7 +45,6 @@ pub fn run_picker(
     if let Some(failure) = updates.failure.clone() {
         picker.show_error(failure);
     }
-    let mut has_pressed_key = false;
     let mut size = (0, 0);
     let mut header = Vec::new();
     let mut needs_draw = true;
@@ -74,7 +73,11 @@ pub fn run_picker(
             needs_draw = false;
         }
         updates.poll();
-        let offer = updates.take_offer(&settings.skip_version, has_pressed_key, true);
+        let offer = updates.take_offer(
+            &settings.skip_version,
+            updates.has_seen_keys,
+            updates.is_first_picker,
+        );
         if let Some(latest) = offer {
             let backdrop = render_picker(&picker, chats, skin, &header, &layout, &painter);
             let scene = PromptScene {
@@ -103,7 +106,9 @@ pub fn run_picker(
         let Some(input) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
-        has_pressed_key |= matches!(input, Input::Key(_));
+        if matches!(input, Input::Key(_)) {
+            updates.note_key_pressed();
+        }
         let action = picker.handle(input, chats, &layout, &home);
         picker.apply_saved_title(chats);
         panels::save_animations_change(&mut picker, settings, status.launcher_dir);

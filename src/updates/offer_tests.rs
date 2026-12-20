@@ -91,3 +91,26 @@ fn start_stays_idle_when_the_setting_is_off() {
     updates.poll();
     assert_eq!(updates.latest, None);
 }
+
+#[test]
+fn keys_seen_in_the_first_picker_hold_the_offer_across_a_skin_switch() {
+    let mut updates = session_with_latest("1.0.9");
+    updates.note_key_pressed();
+    updates.finish_picker(true);
+    assert!(updates.is_first_picker);
+    let (seen, first) = (updates.has_seen_keys, updates.is_first_picker);
+    assert_eq!(updates.take_offer("", seen, first), None);
+}
+
+#[test]
+fn a_later_picker_ignores_the_key_rule() {
+    let mut updates = session_with_latest("1.0.9");
+    updates.note_key_pressed();
+    updates.finish_picker(false);
+    assert!(!updates.is_first_picker);
+    let (seen, first) = (updates.has_seen_keys, updates.is_first_picker);
+    assert_eq!(
+        updates.take_offer("", seen, first),
+        Some("1.0.9".to_string())
+    );
+}

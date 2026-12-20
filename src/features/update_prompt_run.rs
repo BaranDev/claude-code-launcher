@@ -4,8 +4,8 @@ use std::time::Duration;
 use super::panel::{PlacedBox, draw_over_backdrop};
 use super::update_prompt::{
     PromptChoice, PromptState, PromptStep, build_changelog_page, find_prompt_rect,
-    handle_prompt_click, handle_prompt_key, is_prompt_too_small, render_update_prompt,
-    save_skipped_version,
+    handle_prompt_click, handle_prompt_key, is_prompt_too_small, render_fetching_prompt,
+    render_update_prompt, save_skipped_version,
 };
 use super::whats_new::{WhatsNewExit, run_whats_new};
 use crate::settings::Settings;
@@ -14,6 +14,7 @@ use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
+use crate::ui::Rect;
 use crate::updates::changelog::fetch_changelog;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,8 +32,17 @@ pub struct PromptScene<'a> {
 fn read_changelog_choice(
     session: &mut Session,
     state: &PromptState,
+    kind: InstallKind,
+    area: Rect,
     scene: &PromptScene,
 ) -> WhatsNewExit {
+    let fetching = PlacedBox {
+        rows: render_fetching_prompt(state, kind, scene.colors, scene.painter),
+        left: area.x,
+        top: area.y,
+        start: 0,
+    };
+    draw_over_backdrop(session, scene.backdrop, &fetching);
     let page = build_changelog_page(
         &state.latest,
         env!("CARGO_PKG_VERSION"),
@@ -90,7 +100,8 @@ pub fn run_update_prompt(
                 return PromptExit::Closed(message);
             }
             PromptStep::Choose(PromptChoice::ReadChangelog) => {
-                if read_changelog_choice(session, &state, scene) == WhatsNewExit::Update {
+                if read_changelog_choice(session, &state, kind, area, scene) == WhatsNewExit::Update
+                {
                     return PromptExit::Update;
                 }
                 needs_draw = true;

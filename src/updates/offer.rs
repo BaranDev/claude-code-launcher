@@ -12,6 +12,8 @@ pub struct UpdateSession {
     pub latest: Option<String>,
     pub is_shown: bool,
     pub failure: Option<String>,
+    pub has_seen_keys: bool,
+    pub is_first_picker: bool,
     receiver: Option<Receiver<Result<String, String>>>,
 }
 
@@ -22,6 +24,8 @@ impl UpdateSession {
             latest: None,
             is_shown: false,
             failure: None,
+            has_seen_keys: false,
+            is_first_picker: true,
             receiver: None,
         }
     }
@@ -45,6 +49,16 @@ impl UpdateSession {
             fetch_latest_for(kind)
         });
         UpdateSession::with_receiver(kind, receiver)
+    }
+
+    pub fn note_key_pressed(&mut self) {
+        self.has_seen_keys = true;
+    }
+
+    pub fn finish_picker(&mut self, is_skin_switch: bool) {
+        if !is_skin_switch {
+            self.is_first_picker = false;
+        }
     }
 
     pub fn poll(&mut self) {

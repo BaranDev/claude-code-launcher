@@ -153,6 +153,31 @@ pub fn render_update_prompt(
     colors: &Colors,
     painter: &Painter,
 ) -> Vec<String> {
+    build_prompt_rows(state, kind, colors, painter, None)
+}
+
+pub fn render_fetching_prompt(
+    state: &PromptState,
+    kind: InstallKind,
+    colors: &Colors,
+    painter: &Painter,
+) -> Vec<String> {
+    build_prompt_rows(
+        state,
+        kind,
+        colors,
+        painter,
+        Some("Fetching the changelog..."),
+    )
+}
+
+fn build_prompt_rows(
+    state: &PromptState,
+    kind: InstallKind,
+    colors: &Colors,
+    painter: &Painter,
+    status: Option<&str>,
+) -> Vec<String> {
     let manual = match state.can_update {
         true => Vec::new(),
         false => text::wrap(describe_manual_update(kind), BOX_WIDTH - 4, usize::MAX),
@@ -186,6 +211,9 @@ pub fn render_update_prompt(
         2,
         &format!("You have {}.", env!("CARGO_PKG_VERSION")),
     );
+    if let Some(status) = status {
+        put_text(&mut screen, painter, &painter.fg(colors.dim), 3, status);
+    }
     let buttons = build_button_line(state, colors, painter, BOX_WIDTH - 4);
     screen.put_line(2, BUTTON_ROW, buttons);
     for (offset, part) in manual.iter().enumerate() {

@@ -213,3 +213,27 @@ fn a_skip_save_failure_comes_back_as_a_message() {
     let message = save_skipped_version(&mut settings, "1.0.9", &blocker.join("inside"));
     assert!(message.is_some());
 }
+
+#[test]
+fn the_fetching_render_says_why_it_pauses() {
+    let painter = Painter::new(ColorMode::TrueColor, true);
+    let state = state(true);
+    let rows = render_fetching_prompt(
+        &state,
+        InstallKind::Installer,
+        &builtin_skin().colors,
+        &painter,
+    );
+    let text: Vec<String> = rows.iter().map(|line| visible_text(line)).collect();
+    assert!(text.join("\n").contains("Fetching the changelog..."));
+    assert_eq!(
+        rows.len(),
+        render_update_prompt(
+            &state,
+            InstallKind::Installer,
+            &builtin_skin().colors,
+            &painter
+        )
+        .len()
+    );
+}
