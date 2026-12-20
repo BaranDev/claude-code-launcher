@@ -1,0 +1,50 @@
+function parseVersion(text) {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(text));
+  return match ? match.slice(1).map(Number) : null;
+}
+
+function isNewer(latest, current) {
+  const next = parseVersion(latest);
+  const now = parseVersion(current);
+  if (!next || !now) {
+    return false;
+  }
+  const difference = next.map((part, index) => part - now[index]).find((delta) => delta !== 0);
+  return difference > 0;
+}
+
+async function fetchLatestVersion() {
+  const response = await fetch("https://registry.npmjs.org/@barandev/claude-launcher/latest");
+  if (!response.ok) {
+    throw new Error(`the npm registry answered ${response.status}`);
+  }
+  return (await response.json()).version;
+}
+
+async function updateFromNpm({ current, isNpx, fetchLatest, installVersion, print, printError }) {
+  if (isNpx) {
+    print("npx @barandev/claude-launcher@latest always runs the newest version.");
+    return 0;
+  }
+  let latest;
+  try {
+    latest = await fetchLatest();
+  } catch (error) {
+    printError(`claude-launcher: could not check for updates: ${error.message}`);
+    return 1;
+  }
+  if (!isNewer(latest, current)) {
+    print(`claude-launcher ${current} is the newest version.`);
+    return 0;
+  }
+  print(`Updating claude-launcher ${current} -> ${latest}`);
+  const status = installVersion(latest);
+  if (status !== 0) {
+    printError("claude-launcher: npm could not update it, see its message above");
+    return 1;
+  }
+  print(`Updated to claude-launcher ${latest}.`);
+  return 0;
+}
+
+module.exports = { isNewer, fetchLatestVersion, updateFromNpm };

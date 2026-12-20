@@ -4,6 +4,7 @@ pub mod profile;
 #[cfg(windows)]
 mod registry;
 pub mod uninstall;
+pub mod update;
 
 #[cfg(test)]
 mod ccl_tests;
@@ -13,3 +14,5 @@ mod path_env_tests;
 mod profile_tests;
 #[cfg(test)]
 mod uninstall_tests;
+#[cfg(test)]
+mod update_tests;

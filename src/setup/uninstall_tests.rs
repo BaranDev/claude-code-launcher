@@ -198,3 +198,66 @@ fn cleanup_script_waits_for_the_launcher_then_removes_quoted_paths() {
         "{script}"
     );
 }
+
+fn set_up_launcher_folder(targets: &Targets) {
+    write(
+        &targets.launcher_dir.join("settings.toml"),
+        "skin = \"mine\"\nwelcome_done = true",
+    );
+    write(&targets.launcher_dir.join("tab-hooks.json"), "{}");
+    write(&targets.launcher_dir.join("cache/picture.bin"), "pixels");
+    write(&targets.launcher_dir.join("assets/icon.png"), "icon");
+    write(&targets.launcher_dir.join("skins/mine/skin.toml"), "");
+}
+
+fn list_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn reset_keeps_assets_skins_and_the_install() {
+    let root = TempDir::new().unwrap();
+    let targets = make_targets(root.path(), true);
+    set_up_everything(&targets);
+    set_up_launcher_folder(&targets);
+    assert!(targets.has_skins());
+    let errors = targets.reset_launcher(true);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(list_names(&targets.launcher_dir), ["assets", "skins"]);
+    assert_eq!(
+        read_json(&targets.claude_dir.join("settings.json")),
+        json!({"model": "opus"})
+    );
+    assert!(
+        !targets
+            .claude_dir
+            .join("settings.json.launcher-backup")
+            .exists()
+    );
+    assert!(find_fragment_path(&targets.local_app_data).exists());
+    assert!(targets.install_dir.join("ccl.exe").exists());
+}
+
+#[test]
+fn reset_without_keeping_skins_leaves_only_assets() {
+    let root = TempDir::new().unwrap();
+    let targets = make_targets(root.path(), true);
+    set_up_launcher_folder(&targets);
+    let errors = targets.reset_launcher(false);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(list_names(&targets.launcher_dir), ["assets"]);
+    assert!(!targets.has_skins());
+}
+
+#[test]
+fn reset_on_a_fresh_machine_does_nothing() {
+    let root = TempDir::new().unwrap();
+    let targets = make_targets(root.path(), true);
+    assert!(targets.reset_launcher(false).is_empty());
+    assert!(!targets.launcher_dir.exists());
+}
