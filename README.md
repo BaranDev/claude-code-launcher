@@ -186,6 +186,23 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it on the ta
 
 Settings are saved in `~/.claude/launcher/settings.toml`, your skins live in `~/.claude/launcher/skins/` and converted pictures are cached in `~/.claude/launcher/cache/`. An old `~/.claude/launcher-animations-off` file is migrated into the settings on the first run.
 
+## Uninstall
+
+Run this first, while the launcher is still installed:
+
+```bash
+claude-launcher uninstall
+```
+
+It lists what it found and asks before it removes anything:
+
+- the tab status hooks in `~/.claude/settings.json`, the `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` entry if the launcher added it, and `settings.json.launcher-backup`
+- `~/.claude/launcher/`, with your settings, skins and cache
+- the Windows Terminal profile fragment
+- the `claude-launcher` and `ccl` copies that the welcome screen or a one-liner installed and, on Windows, their folder and its entry in your user PATH. The rest of your PATH stays as it is
+
+Your chats and everything else in `~/.claude` stay. Close other launcher windows first. A theme or profile you added by hand to your own Windows Terminal `settings.json` stays too; remove it there. Then remove the package itself if you installed one: `npm rm -g @barandev/claude-launcher` or `cargo uninstall claude-launcher`.
+
 ## How it works
 
 The `claude-launcher` binary draws the intro, reads `~/.claude/history.jsonl` and the chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder and shows the chat list again when Claude exits. There are no shell wrappers. After you leave with Esc, your shell is still in the folder it started in, not the project folder.
