@@ -171,3 +171,10 @@ fn packaged_builtins_set_their_own_intro_colors() {
         assert_ne!(skin.intro_colors, defaults, "{name}");
     }
 }
+
+#[test]
+fn builtin_packages_have_no_carriage_returns() {
+    for (name, bytes) in list_builtin_skins() {
+        assert!(!bytes.contains(&b'\r'), "{name} has a carriage return");
+    }
+}
