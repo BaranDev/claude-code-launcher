@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.0.5
+## 1.1.0
+- An update prompt with Update, Read changelog, Later and Skip
+- What's new shows after updating and from F1
+- An Updates section in Ctrl+O with Check now and an auto-check switch
 - Unicode borders and letters like ğ now show when Windows Terminal is opened from the Run box or Start
 
 ## 1.0.2

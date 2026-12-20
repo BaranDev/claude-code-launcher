@@ -9,40 +9,40 @@ fn session_with_latest(latest: &str) -> UpdateSession {
 
 #[test]
 fn late_offer_waits_when_a_key_was_pressed() {
-    let mut updates = session_with_latest("1.0.9");
+    let mut updates = session_with_latest("9.9.9");
     assert_eq!(updates.take_offer("", true, true), None);
     assert!(!updates.is_shown);
 }
 
 #[test]
 fn offer_is_shown_once_per_process() {
-    let mut updates = session_with_latest("1.0.9");
+    let mut updates = session_with_latest("9.9.9");
     assert_eq!(
         updates.take_offer("", false, true),
-        Some("1.0.9".to_string())
+        Some("9.9.9".to_string())
     );
     assert_eq!(updates.take_offer("", false, false), None);
 }
 
 #[test]
 fn a_failed_update_silences_the_offer() {
-    let mut updates = session_with_latest("1.0.9");
+    let mut updates = session_with_latest("9.9.9");
     updates.failure = Some("x".into());
     assert_eq!(updates.take_offer("", false, true), None);
 }
 
 #[test]
 fn skipped_version_is_not_offered() {
-    let mut updates = session_with_latest("1.0.9");
-    assert_eq!(updates.take_offer("1.0.9", false, true), None);
+    let mut updates = session_with_latest("9.9.9");
+    assert_eq!(updates.take_offer("9.9.9", false, true), None);
 }
 
 #[test]
 fn keys_do_not_hold_back_a_later_picker() {
-    let mut updates = session_with_latest("1.0.9");
+    let mut updates = session_with_latest("9.9.9");
     assert_eq!(
         updates.take_offer("", true, false),
-        Some("1.0.9".to_string())
+        Some("9.9.9".to_string())
     );
 }
 
@@ -65,9 +65,9 @@ fn poll_picks_up_the_answer_once_it_arrives() {
     let mut updates = UpdateSession::with_receiver(InstallKind::Npm, receiver);
     updates.poll();
     assert_eq!(updates.latest, None);
-    sender.send(Ok("1.0.9".to_string())).unwrap();
+    sender.send(Ok("9.9.9".to_string())).unwrap();
     updates.poll();
-    assert_eq!(updates.latest.as_deref(), Some("1.0.9"));
+    assert_eq!(updates.latest.as_deref(), Some("9.9.9"));
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn start_stays_idle_when_the_setting_is_off() {
 
 #[test]
 fn keys_seen_in_the_first_picker_hold_the_offer_across_a_skin_switch() {
-    let mut updates = session_with_latest("1.0.9");
+    let mut updates = session_with_latest("9.9.9");
     updates.note_key_pressed();
     updates.finish_picker(true);
     assert!(updates.is_first_picker);
@@ -104,24 +104,24 @@ fn keys_seen_in_the_first_picker_hold_the_offer_across_a_skin_switch() {
 
 #[test]
 fn a_later_picker_ignores_the_key_rule() {
-    let mut updates = session_with_latest("1.0.9");
+    let mut updates = session_with_latest("9.9.9");
     updates.note_key_pressed();
     updates.finish_picker(false);
     assert!(!updates.is_first_picker);
     let (seen, first) = (updates.has_seen_keys, updates.is_first_picker);
     assert_eq!(
         updates.take_offer("", seen, first),
-        Some("1.0.9".to_string())
+        Some("9.9.9".to_string())
     );
 }
 
 #[test]
 fn a_requested_offer_ignores_the_typing_and_skip_rules() {
     let mut updates = UpdateSession::idle(InstallKind::Installer);
-    updates.request_offer("1.0.9".to_string());
+    updates.request_offer("9.9.9".to_string());
     assert_eq!(
-        updates.take_offer("1.0.9", true, true),
-        Some("1.0.9".to_string())
+        updates.take_offer("9.9.9", true, true),
+        Some("9.9.9".to_string())
     );
     assert_eq!(updates.take_offer("", false, false), None);
 }
@@ -135,11 +135,11 @@ fn a_requested_offer_still_needs_a_newer_version() {
 
 #[test]
 fn a_requested_offer_shows_again_after_an_earlier_offer() {
-    let mut updates = session_with_latest("1.0.9");
+    let mut updates = session_with_latest("9.9.9");
     updates.take_offer("", false, true);
-    updates.request_offer("1.0.9".to_string());
+    updates.request_offer("9.9.9".to_string());
     assert_eq!(
         updates.take_offer("", true, true),
-        Some("1.0.9".to_string())
+        Some("9.9.9".to_string())
     );
 }

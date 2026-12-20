@@ -83,7 +83,7 @@ jobs:
 
   publish-npm:
     name: Publish to npm
-    needs: build
+    needs: [build, release]
     runs-on: ubuntu-latest
     environment: release
     permissions:

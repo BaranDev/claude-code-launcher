@@ -172,6 +172,8 @@ ccl skin check my-skin
 
 `ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A `cargo install` copy gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
 
+The launcher also looks for a new release in the background, at most twice a day. It talks only to GitHub or the npm registry and sends nothing about you. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
+
 Copies older than 1.0.2 do not know `update` yet. Run the command you installed with again, either the `npm i -g` line, the one-liner or the `cargo install` line. The one-liner also updates a `ccl` that the welcome screen put in its folder.
 
 ### Reset
@@ -197,6 +199,7 @@ Your chats and everything else in `~/.claude` stay. Close other launcher windows
 | `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`, for when the detection guesses wrong |
 | `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
 | `CLAUDE_LAUNCHER_SKIN` | the skin picked in Ctrl+O | Use this skin while the variable is set, over the Ctrl+O choice |
+| `CLAUDE_LAUNCHER_NO_UPDATE_CHECK` | unset | `1` turns the update check off |
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code's own folder setting. The launcher reads your chats there, keeps its `launcher/` folder there and edits the `settings.json` there. In this README `~/.claude` stands for this folder |
 
 The launcher keeps its settings in `~/.claude/launcher/settings.toml`, your skins in `~/.claude/launcher/skins/` and converted pictures in `~/.claude/launcher/cache/`.

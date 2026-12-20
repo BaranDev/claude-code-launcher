@@ -184,13 +184,13 @@ fn small_terminals_get_a_short_message() {
 
 #[test]
 fn page_picks_the_releases_the_need_asks_for() {
-    let only = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, "1.0.5", false);
-    assert_eq!(only.title, "What's new in claude-launcher 1.0.5");
+    let only = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, "1.1.0", false);
+    assert_eq!(only.title, "What's new in claude-launcher 1.1.0");
     let only_versions: Vec<&str> = only.releases.iter().map(|r| r.version.as_str()).collect();
-    assert_eq!(only_versions, ["1.0.5"]);
-    let since = build_whats_new_page(&WhatsNewNeed::Since("1.0.1".into()), "1.0.5", false);
+    assert_eq!(only_versions, ["1.1.0"]);
+    let since = build_whats_new_page(&WhatsNewNeed::Since("1.0.1".into()), "1.1.0", false);
     let since_versions: Vec<&str> = since.releases.iter().map(|r| r.version.as_str()).collect();
-    assert_eq!(since_versions, ["1.0.5", "1.0.2"]);
+    assert_eq!(since_versions, ["1.1.0", "1.0.2"]);
 }
 
 #[test]
