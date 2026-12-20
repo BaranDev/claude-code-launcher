@@ -75,7 +75,7 @@ pub fn fetch_latest_version() -> Result<String, String> {
     let json = run_and_capture(Command::new("curl").args([
         "-fsSL",
         "--max-time",
-        "30",
+        "10",
         "-H",
         "Accept: application/vnd.github+json",
         "https://api.github.com/repos/BaranDev/claude-code-launcher/releases/latest",
@@ -93,7 +93,7 @@ pub fn fetch_npm_version() -> Result<String, String> {
     let json = run_and_capture(Command::new("curl").args([
         "-fsSL",
         "--max-time",
-        "30",
+        "10",
         "https://registry.npmjs.org/@barandev/claude-launcher/latest",
     ]))?;
     read_npm_version(&json).ok_or_else(|| "npm sent no usable version".to_string())
