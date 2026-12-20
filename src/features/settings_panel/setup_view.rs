@@ -1,4 +1,4 @@
-use super::setup_rows::{RowValue, SetupModel, SetupRow, find_row_name, list_default_hints};
+use super::setup_rows::{RowValue, SetupModel, SetupRow, list_default_hints};
 use crate::color::Rgb;
 use crate::features::panel::Rows;
 use crate::settings::TabStatus;
@@ -101,7 +101,7 @@ fn push_row(
     let (value, hints, failure) = read_summary_for(source, row);
     let (state, state_color) = describe_value(colors, painter.is_unicode(), &value);
     let mut line = start_choice_line(rows, colors, is_selected);
-    let name = find_row_name(row);
+    let name = source.model.find_row_label(row);
     line.push(&rows.style(colors.text), &format!("{name:<name_width$}  "));
     line.push(&rows.style(state_color), &state);
     rows.push_line(line);
@@ -117,9 +117,9 @@ fn push_row(
     }
 }
 
-fn find_name_width(list: &[SetupRow]) -> usize {
+fn find_name_width(model: &SetupModel, list: &[SetupRow]) -> usize {
     list.iter()
-        .map(|row| text::width(find_row_name(*row)))
+        .map(|row| text::width(model.find_row_label(*row)))
         .max()
         .unwrap_or(0)
 }
@@ -147,7 +147,7 @@ pub fn push_setup_rows(
     list: (&[SetupRow], usize),
 ) {
     let (list, selected) = list;
-    let name_width = find_name_width(list);
+    let name_width = find_name_width(source.model, list);
     rows.push_heading("ON THIS COMPUTER");
     for (index, row) in list.iter().enumerate() {
         push_group_heading(rows, *row);

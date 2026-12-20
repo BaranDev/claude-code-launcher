@@ -288,7 +288,7 @@ fn the_screen_greets_by_name_and_shows_headings_and_the_exact_footer() {
     );
     assert!(text.contains("ON THIS COMPUTER"), "{text}");
     assert!(text.contains("IN THE LAUNCHER"), "{text}");
-    assert!(text.contains("ccl command"), "{text}");
+    assert!(text.contains("ccl and claude-launcher commands"), "{text}");
     assert!(text.contains("Terminal profile"), "{text}");
     assert!(text.contains("Tab status"), "{text}");
     assert!(text.contains("launcher chats"), "{text}");

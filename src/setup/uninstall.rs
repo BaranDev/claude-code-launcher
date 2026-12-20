@@ -4,6 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
+use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim};
 use crate::setup::profile::{find_fragment_path, remove_profile};
 
 pub struct Targets {
@@ -14,6 +15,7 @@ pub struct Targets {
     pub local_app_data: PathBuf,
     pub should_remove_title_env: bool,
     pub has_path_entry: bool,
+    pub npm_bin_dir: Option<PathBuf>,
 }
 
 pub struct Removal {
@@ -85,10 +87,28 @@ impl Targets {
     }
 
     pub fn list_install_files(&self) -> Vec<PathBuf> {
-        list_install_names(self.is_windows)
+        let mut files: Vec<PathBuf> = list_install_names(self.is_windows)
             .iter()
             .map(|name| self.install_dir.join(name))
             .filter(|path| is_ours(path, self.is_windows))
+            .collect();
+        let shims: Vec<PathBuf> = self
+            .list_npm_shims()
+            .into_iter()
+            .filter(|path| !files.contains(path))
+            .collect();
+        files.extend(shims);
+        files
+    }
+
+    fn list_npm_shims(&self) -> Vec<PathBuf> {
+        let Some(bin_dir) = &self.npm_bin_dir else {
+            return Vec::new();
+        };
+        ["ccl.cmd", "ccl.ps1", "ccl"]
+            .iter()
+            .map(|name| bin_dir.join(name))
+            .filter(|path| is_written_shim(path))
             .collect()
     }
 
@@ -252,7 +272,9 @@ impl Targets {
         let env = crate::features::settings_panel::setup_env::SetupEnv::detect(launcher_dir);
         let settings = crate::settings::Settings::load(&env.launcher_dir, &env.claude_dir);
         let install_dir = env.find_install_dir();
+        let npm_bin_dir = find_npm_bin_dir(&env.read_ccl_state(), &env.search_path, env.is_windows);
         Targets {
+            npm_bin_dir,
             is_windows: env.is_windows,
             has_path_entry: env.is_windows && is_in_user_path(&install_dir),
             local_app_data: env.find_local_app_data(),

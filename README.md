@@ -68,7 +68,7 @@ The first start shows a welcome screen after the intro. Turn on what you want an
 
 | Row | What it does |
 | --- | --- |
-| ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The row is locked when another `ccl` is already on your PATH |
+| ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
 | Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
 | Tab status | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
@@ -166,7 +166,7 @@ ccl skin check my-skin
 | `ccl skin check [name]` | Check a skin, the active one by default |
 | `ccl --version` | Print the version |
 
-`ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`.
+`ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`. You can turn the `ccl` alias off in the ccl command row of Ctrl+O, and it stays off after updates.
 
 ### Update
 

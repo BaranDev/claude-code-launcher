@@ -177,7 +177,7 @@ fn up_down_skip_headings() {
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Tab status"));
     rig.press(key(KeyCode::Up));
-    assert!(pointer_row(&rig).contains("ccl command"));
+    assert!(pointer_row(&rig).contains("ccl and claude-launcher commands"));
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, row_count + 1);
     assert!(pointer_row(&rig).contains("mine"));
@@ -385,7 +385,7 @@ fn the_panel_lists_the_setup_rows_under_two_headings() {
     let text = panel_text(&Settings::default(), true, None, (100, 40), 0);
     for expected in [
         "ON THIS COMPUTER",
-        "ccl command",
+        "ccl and claude-launcher commands",
         "type ccl in any terminal to open the launcher",
         "Tab status",
         "launcher chats",

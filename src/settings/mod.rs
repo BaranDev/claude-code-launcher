@@ -44,6 +44,7 @@ pub struct Settings {
     pub skin: String,
     pub animations: bool,
     pub tab_status: TabStatus,
+    pub ccl_wanted: bool,
     pub added_title_env: bool,
     pub welcome_done: bool,
     pub update_check: bool,
@@ -87,6 +88,7 @@ impl Default for Settings {
             skin: "synthwave".to_string(),
             animations: true,
             tab_status: TabStatus::Launcher,
+            ccl_wanted: true,
             added_title_env: false,
             welcome_done: false,
             update_check: true,
@@ -150,6 +152,7 @@ mod tests {
             skin: "retro".to_string(),
             animations: false,
             tab_status: TabStatus::Off,
+            ccl_wanted: false,
             added_title_env: false,
             welcome_done: true,
             update_check: false,
@@ -308,6 +311,12 @@ mod tests {
         let claude = tempfile::tempdir().unwrap();
         fs::write(launcher.path().join("settings.toml"), text).unwrap();
         Settings::load(launcher.path(), claude.path())
+    }
+
+    #[test]
+    fn ccl_is_wanted_unless_the_file_says_otherwise() {
+        assert!(load_text("").ccl_wanted);
+        assert!(!load_text("ccl_wanted = false\n").ccl_wanted);
     }
 
     #[test]

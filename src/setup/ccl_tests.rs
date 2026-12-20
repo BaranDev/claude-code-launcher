@@ -109,10 +109,12 @@ fn windows_style_install_copies_both_exes_and_records_the_path_step() {
         find_installed_exe(&install, true),
         Some(install.join("claude-launcher.exe"))
     );
-    remove_ccl(&install, true).unwrap();
-    assert!(!install.join("claude-launcher.exe").exists());
+    remove_ccl_alias(&install, true).unwrap();
     assert!(!install.join("ccl.exe").exists());
-    assert_eq!(find_installed_exe(&install, true), None);
+    assert_eq!(
+        find_installed_exe(&install, true),
+        Some(install.join("claude-launcher.exe"))
+    );
 }
 
 #[test]
@@ -145,9 +147,9 @@ fn unix_install_makes_a_copy_and_a_symlink_and_removes_them() {
         find_installed_exe(&install, false),
         Some(install.join("claude-launcher"))
     );
-    remove_ccl(&install, false).unwrap();
-    remove_ccl(&install, false).unwrap();
-    assert!(!install.join("claude-launcher").exists());
+    remove_ccl_alias(&install, false).unwrap();
+    remove_ccl_alias(&install, false).unwrap();
+    assert!(install.join("claude-launcher").exists());
     assert!(fs::symlink_metadata(install.join("ccl")).is_err());
 }
 
@@ -189,4 +191,14 @@ fn ccl_cmd_in_the_install_dir_is_not_ours() {
     fs::write(install.path().join("ccl.cmd"), b"x").unwrap();
     let state = read_ccl_state(install.path(), &search_path_of(&[install.path()]), true);
     assert_eq!(state, CclState::Locked(install.path().join("ccl.cmd")));
+}
+
+#[test]
+fn removing_the_alias_keeps_claude_launcher_exe() {
+    let install = tempdir().unwrap();
+    fs::write(install.path().join("claude-launcher.exe"), b"b").unwrap();
+    fs::write(install.path().join("ccl.exe"), b"b").unwrap();
+    remove_ccl_alias(install.path(), true).unwrap();
+    assert!(install.path().join("claude-launcher.exe").is_file());
+    assert!(!install.path().join("ccl.exe").exists());
 }

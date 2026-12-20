@@ -4,17 +4,19 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::launch::find_on_path;
+use crate::setup::ccl_npm::{is_owned_shim, remove_npm_ccl};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CclState {
     On,
     Off,
+    Npm(PathBuf),
     Locked(PathBuf),
 }
 
 fn list_ccl_names(is_windows: bool) -> &'static [&'static str] {
     match is_windows {
-        true => &["ccl.exe", "ccl.cmd"],
+        true => &["ccl.exe", "ccl.cmd", "ccl.ps1", "ccl"],
         false => &["ccl"],
     }
 }
@@ -59,9 +61,24 @@ pub fn read_ccl_state(install_dir: &Path, search_path: &OsStr, is_windows: bool)
     if is_present(&install_dir.join(names[0])) {
         return CclState::On;
     }
-    match find_on_path(search_path, names, &|path| path.is_file()) {
-        Some(found) => CclState::Locked(found),
+    let is_candidate = |path: &Path| path.is_file() && is_plausible_ccl(path, is_windows);
+    match find_on_path(search_path, names, &is_candidate) {
+        Some(found) => classify_found_ccl(found),
         None => CclState::Off,
+    }
+}
+
+fn is_plausible_ccl(path: &Path, is_windows: bool) -> bool {
+    let is_bare = path.file_name() == Some(OsStr::new("ccl"));
+    !(is_windows && is_bare) || is_owned_shim(path)
+}
+
+fn classify_found_ccl(found: PathBuf) -> CclState {
+    let is_exe = found.extension() == Some(OsStr::new("exe"));
+    let folder = found.parent().map(Path::to_path_buf);
+    match (is_exe, is_owned_shim(&found), folder) {
+        (false, true, Some(folder)) => CclState::Npm(folder),
+        _ => CclState::Locked(found),
     }
 }
 
@@ -70,7 +87,7 @@ pub fn find_installed_exe(install_dir: &Path, is_windows: bool) -> Option<PathBu
     exe.is_file().then_some(exe)
 }
 
-fn format_io_error(action: &str, path: &Path, error: io::Error) -> String {
+pub(super) fn format_io_error(action: &str, path: &Path, error: io::Error) -> String {
     format!("could not {action} {}: {error}", path.display())
 }
 
@@ -111,13 +128,13 @@ fn mark_executable(_path: &Path) -> Result<(), String> {
 }
 
 #[cfg(unix)]
-fn link_ccl(link: &Path) -> Result<(), String> {
+pub(super) fn link_ccl(link: &Path) -> Result<(), String> {
     std::os::unix::fs::symlink(name_launcher_file(false), link)
         .map_err(|error| format_io_error("link", link, error))
 }
 
 #[cfg(not(unix))]
-fn link_ccl(_link: &Path) -> Result<(), String> {
+pub(super) fn link_ccl(_link: &Path) -> Result<(), String> {
     Err("symbolic links are not supported on this system".to_string())
 }
 
@@ -150,7 +167,7 @@ pub fn install_ccl(
     add_to_path(install_dir)
 }
 
-fn remove_or_park(path: &Path) -> Result<(), String> {
+pub(super) fn remove_or_park(path: &Path) -> Result<(), String> {
     let old = name_old_copy(path);
     let _ = fs::remove_file(&old);
     match fs::remove_file(path) {
@@ -160,13 +177,26 @@ fn remove_or_park(path: &Path) -> Result<(), String> {
     }
 }
 
-pub fn remove_ccl(install_dir: &Path, is_windows: bool) -> Result<(), String> {
-    let names: &[&str] = match is_windows {
-        true => &["claude-launcher.exe", "ccl.exe"],
-        false => &["claude-launcher", "ccl"],
+pub fn remove_ccl_alias(install_dir: &Path, is_windows: bool) -> Result<(), String> {
+    let name = match is_windows {
+        true => "ccl.exe",
+        false => "ccl",
     };
-    for name in names {
-        remove_or_park(&install_dir.join(name))?;
+    remove_or_park(&install_dir.join(name))
+}
+
+pub fn drop_unwanted_ccl(
+    is_wanted: bool,
+    install_dir: &Path,
+    search_path: &OsStr,
+    is_windows: bool,
+) -> Result<(), String> {
+    if is_wanted {
+        return Ok(());
     }
-    Ok(())
+    match read_ccl_state(install_dir, search_path, is_windows) {
+        CclState::On => remove_ccl_alias(install_dir, is_windows),
+        CclState::Npm(bin_dir) => remove_npm_ccl(&bin_dir),
+        CclState::Off | CclState::Locked(_) => Ok(()),
+    }
 }

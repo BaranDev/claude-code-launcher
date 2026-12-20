@@ -411,3 +411,6 @@ mod setup_rows_tests;
 
 #[cfg(test)]
 mod updates_rows_tests;
+
+#[cfg(test)]
+mod setup_rows_ccl_tests;

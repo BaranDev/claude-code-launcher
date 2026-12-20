@@ -25,6 +25,7 @@ fn make_targets(root: &Path, is_windows: bool) -> Targets {
         local_app_data: root.join("local"),
         should_remove_title_env: true,
         has_path_entry: is_windows,
+        npm_bin_dir: None,
     }
 }
 
@@ -260,4 +261,27 @@ fn reset_on_a_fresh_machine_does_nothing() {
     let targets = make_targets(root.path(), true);
     assert!(targets.reset_launcher(false).is_empty());
     assert!(!targets.launcher_dir.exists());
+}
+
+#[test]
+fn uninstall_removes_the_npm_shims_the_launcher_wrote_and_keeps_npms_own() {
+    let root = TempDir::new().unwrap();
+    let mut targets = make_targets(root.path(), true);
+    let bin = root.path().join("npm");
+    write(
+        &bin.join("claude-launcher.cmd"),
+        "@barandev\\claude-launcher",
+    );
+    write(&bin.join("ccl.ps1"), "@barandev/claude-launcher");
+    crate::setup::ccl_npm::write_npm_ccl(&bin, true).unwrap();
+    write(&bin.join("ccl.ps1"), "@barandev/claude-launcher");
+    targets.npm_bin_dir = Some(bin.clone());
+    let listed = targets.list_install_files();
+    assert!(listed.contains(&bin.join("ccl.cmd")));
+    assert!(listed.contains(&bin.join("ccl")));
+    assert!(!listed.contains(&bin.join("ccl.ps1")));
+    targets.remove_leftovers(&|_| Ok(()));
+    assert!(!bin.join("ccl.cmd").exists());
+    assert!(bin.join("ccl.ps1").is_file());
+    assert!(bin.join("claude-launcher.cmd").is_file());
 }

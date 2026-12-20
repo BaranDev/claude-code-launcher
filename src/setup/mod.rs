@@ -1,4 +1,5 @@
 pub mod ccl;
+pub mod ccl_npm;
 pub mod path_env;
 pub mod profile;
 #[cfg(windows)]
@@ -6,6 +7,8 @@ mod registry;
 pub mod uninstall;
 pub mod update;
 
+#[cfg(test)]
+mod ccl_npm_tests;
 #[cfg(test)]
 mod ccl_tests;
 #[cfg(test)]

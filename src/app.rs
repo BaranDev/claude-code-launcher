@@ -21,6 +21,7 @@ use crate::features::whats_new::{
 };
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
+use crate::setup::ccl::drop_unwanted_ccl;
 use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::session::{Session, write_to_console};
 use crate::term::{Painter, detect_caps, is_pseudo_console};
@@ -306,6 +307,17 @@ pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {
     Settings::load(launcher_dir, claude_dir).tab_status
 }
 
+fn drop_unwanted_ccl_quietly(settings: &Settings, launcher_dir: &Path) {
+    let env = SetupEnv::detect(launcher_dir);
+    let install_dir = env.find_install_dir();
+    let _ = drop_unwanted_ccl(
+        settings.ccl_wanted,
+        &install_dir,
+        &env.search_path,
+        env.is_windows,
+    );
+}
+
 pub fn run(should_play_intro: bool, updates: &mut UpdateSession) -> Outcome {
     let caps = detect_caps(
         &|name| std::env::var(name).ok(),
@@ -318,6 +330,7 @@ pub fn run(should_play_intro: bool, updates: &mut UpdateSession) -> Outcome {
     };
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
+    drop_unwanted_ccl_quietly(&settings, &folders.launcher);
     let (outcome, save_warning, tab_name) = match Session::open(caps) {
         Ok(session) => run_session(session, &mut settings, &folders, should_play_intro, updates),
         Err(error) => {

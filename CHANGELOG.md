@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.1.0
+- The launcher now recognizes its own `ccl`, including the one from `npm i -g`, and Ctrl+O can turn just that alias off and keep it off after updates
 - An update prompt with Update, Read changelog, Later and Skip
 - What's new shows after updating and from F1
 - An Updates section in Ctrl+O with Check now and an auto-check switch
