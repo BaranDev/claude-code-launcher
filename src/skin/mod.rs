@@ -74,6 +74,7 @@ use read_helpers::{
 };
 use tidy::{fix_number, tidy_colors, tidy_logo, tidy_scene};
 
+pub use layer_read::{MAX_LAYERS, describe_layer_limit};
 pub use reference::render_reference;
 pub use schema::{
     Field, FieldKind, LAYER_TYPE_NAMES, fallback_default, list_fields, list_layer_fields,

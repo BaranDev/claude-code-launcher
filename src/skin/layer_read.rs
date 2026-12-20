@@ -1,22 +1,16 @@
 use toml::{Table, Value};
 
+use super::schema::LAYER_TYPE_NAMES;
 use super::tidy::tidy_layer;
 use super::{
     Layer, SkinIssue, closest_key, decode_table, issue, join_path, model, report_unknown_keys,
 };
 
-pub(super) const MAX_LAYERS: usize = 32;
-const LAYER_TYPES: [&str; 9] = [
-    "sky",
-    "stars",
-    "meteors",
-    "sun",
-    "mountains",
-    "horizon",
-    "grid",
-    "title",
-    "image",
-];
+pub const MAX_LAYERS: usize = 32;
+
+pub fn describe_layer_limit(count: usize) -> String {
+    format!("{count} layers found, only the first {MAX_LAYERS} are used")
+}
 
 pub(super) fn layer_keys(layer_type: &str) -> &'static [&'static str] {
     match layer_type {
@@ -44,13 +38,7 @@ pub(super) fn read_layers(table: &Table, issues: &mut Vec<SkinIssue>) -> Vec<Lay
         return model::default_layers();
     };
     if items.len() > MAX_LAYERS {
-        issues.push(issue(
-            "layer",
-            format!(
-                "{} layers found, only the first {MAX_LAYERS} are used",
-                items.len()
-            ),
-        ));
+        issues.push(issue("layer", describe_layer_limit(items.len())));
     }
     items
         .iter()
@@ -72,8 +60,8 @@ pub(super) fn read_layer(item: &Value, path: &str, issues: &mut Vec<SkinIssue>) 
         ));
         return None;
     };
-    if !LAYER_TYPES.contains(&layer_type) {
-        let hint = closest_key(layer_type, &LAYER_TYPES)
+    if !LAYER_TYPE_NAMES.contains(&layer_type) {
+        let hint = closest_key(layer_type, &LAYER_TYPE_NAMES)
             .map(|candidate| format!(", did you mean `{candidate}`?"))
             .unwrap_or_default();
         issues.push(issue(
