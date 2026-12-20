@@ -13,6 +13,10 @@ mod model;
 mod pack;
 #[cfg(test)]
 mod pack_tests;
+mod reference;
+mod schema;
+#[cfg(test)]
+mod schema_tests;
 #[cfg(test)]
 mod test_png;
 
@@ -36,6 +40,8 @@ pub use entry::SkinEntry;
 pub use file::{load_skin_package, read_skin_package_summary, write_skin_package};
 pub use image::{ImageSet, Rgba, Sprite};
 pub use pack::{find_name_clash, load_skin_target, pack_skin, unpack_skin, use_skin};
+pub use reference::render_reference;
+pub use schema::{Field, FieldKind, list_fields, list_layer_fields};
 
 const MAX_LAYERS: usize = 32;
 const MAX_LOGO_SIZE: u8 = 20;
