@@ -23,7 +23,7 @@ mod sections_model;
 #[cfg(test)]
 mod sections_tests;
 #[cfg(test)]
-mod test_png;
+pub(crate) mod test_png;
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};

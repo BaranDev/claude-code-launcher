@@ -13,6 +13,7 @@ use super::{
     write_skin_package,
 };
 use crate::settings::Settings;
+use crate::setup::apply_skin::apply_active_skin;
 
 fn list_referenced_files(skin: &Skin) -> Vec<String> {
     let layer_files = skin.layers.iter().filter_map(|layer| match layer {
@@ -226,8 +227,19 @@ fn save_active_skin(name: &str, launcher_dir: &Path, claude_dir: &Path) -> Resul
 }
 
 pub fn use_skin(name: &str, launcher_dir: &Path, claude_dir: &Path) -> Result<(), String> {
+    use_skin_with(name, launcher_dir, claude_dir, None)
+}
+
+pub fn use_skin_with(
+    name: &str,
+    launcher_dir: &Path,
+    claude_dir: &Path,
+    local_app_data: Option<&Path>,
+) -> Result<(), String> {
     try_load_skin(name, launcher_dir).map_err(|problem| problem.message)?;
-    save_active_skin(name, launcher_dir, claude_dir)
+    save_active_skin(name, launcher_dir, claude_dir)?;
+    apply_active_skin(launcher_dir, local_app_data)
+        .map_err(|error| format!("the skin was saved, but applying it failed: {error}"))
 }
 
 pub fn find_name_clash(name: &str, launcher_dir: &Path) -> Option<SkinIssue> {

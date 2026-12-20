@@ -1,0 +1,121 @@
+use std::fs;
+use std::path::Path;
+
+use tempfile::tempdir;
+
+use super::apply_skin::*;
+use super::profile::find_fragment_path;
+use crate::features::settings_panel::setup_env::SetupEnv;
+use crate::skin::read_tab_marks;
+use crate::skin::test_png::encode_solid;
+
+const SKIN_TEXT: &str = "name = \"Mine\"\n\n[tab]\nyour_turn = \"*\"\n\n[terminal]\nicon = \"icon.png\"\nbackground = \"bg.png\"\nopacity = 70\n";
+
+fn build_env(launcher: &Path, local: &Path, tools: &Path) -> SetupEnv {
+    fs::write(tools.join("pwsh.exe"), b"").unwrap();
+    SetupEnv {
+        is_windows: true,
+        home: launcher.to_path_buf(),
+        local_app_data: Some(local.to_path_buf()),
+        search_path: tools.as_os_str().to_os_string(),
+        launcher_dir: launcher.to_path_buf(),
+        claude_dir: launcher.to_path_buf(),
+        current_exe: Some(tools.join("claude-launcher.exe")),
+        add_to_path: Box::new(|_| Ok(())),
+    }
+}
+
+fn write_skin(launcher: &Path, text: &str) {
+    let folder = launcher.join("skins").join("mine");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("skin.toml"), text).unwrap();
+    fs::write(folder.join("icon.png"), encode_solid(2, 2, [1, 2, 3, 255])).unwrap();
+    fs::write(folder.join("bg.png"), encode_solid(2, 2, [4, 5, 6, 255])).unwrap();
+    fs::write(launcher.join("settings.toml"), "skin = \"mine\"\n").unwrap();
+}
+
+#[test]
+fn apply_writes_marks_assets_and_stamp() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    write_skin(launcher.path(), SKIN_TEXT);
+    let fragment = find_fragment_path(local.path());
+    fs::create_dir_all(fragment.parent().unwrap()).unwrap();
+    fs::write(&fragment, "{}").unwrap();
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    assert!(needs_apply(launcher.path()));
+    apply_skin_in(launcher.path(), &env).unwrap();
+    assert_eq!(read_tab_marks(launcher.path()).your_turn, "*");
+    let assets = launcher.path().join("assets");
+    let icon = fs::read(assets.join("icon.png")).unwrap();
+    assert_eq!(
+        icon,
+        fs::read(launcher.path().join("skins/mine/icon.png")).unwrap()
+    );
+    let text = fs::read_to_string(&fragment).unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed["profiles"][0]["opacity"], 70);
+    let stamp = fs::read_to_string(launcher.path().join("applied-skin.txt")).unwrap();
+    assert!(stamp.starts_with("mine\n"), "{stamp}");
+    assert!(!needs_apply(launcher.path()));
+}
+
+#[test]
+fn apply_leaves_the_terminal_alone_when_the_profile_is_off() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    write_skin(launcher.path(), SKIN_TEXT);
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    apply_skin_in(launcher.path(), &env).unwrap();
+    assert!(!find_fragment_path(local.path()).exists());
+    assert!(!launcher.path().join("assets").exists());
+    assert!(launcher.path().join("tab-marks.toml").is_file());
+    assert!(launcher.path().join("applied-skin.txt").is_file());
+}
+
+#[test]
+fn needs_apply_after_edit_in_place() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    write_skin(launcher.path(), SKIN_TEXT);
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    apply_skin_in(launcher.path(), &env).unwrap();
+    assert!(!needs_apply(launcher.path()));
+    let edited = SKIN_TEXT.replace("opacity = 70", "opacity = 60");
+    fs::write(launcher.path().join("skins/mine/skin.toml"), edited).unwrap();
+    assert!(needs_apply(launcher.path()));
+}
+
+#[test]
+fn needs_apply_when_the_active_skin_name_changes() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    write_skin(launcher.path(), SKIN_TEXT);
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    apply_skin_in(launcher.path(), &env).unwrap();
+    fs::write(
+        launcher.path().join("settings.toml"),
+        "skin = \"synthwave\"\n",
+    )
+    .unwrap();
+    assert!(needs_apply(launcher.path()));
+}
+
+#[test]
+fn missing_pictures_become_an_error_not_a_panic() {
+    let launcher = tempdir().unwrap();
+    let local = tempdir().unwrap();
+    let tools = tempdir().unwrap();
+    write_skin(launcher.path(), SKIN_TEXT);
+    fs::remove_file(launcher.path().join("skins/mine/icon.png")).unwrap();
+    let fragment = find_fragment_path(local.path());
+    fs::create_dir_all(fragment.parent().unwrap()).unwrap();
+    fs::write(&fragment, "{}").unwrap();
+    let env = build_env(launcher.path(), local.path(), tools.path());
+    let error = apply_skin_in(launcher.path(), &env).unwrap_err();
+    assert!(error.contains("assets"), "{error}");
+}

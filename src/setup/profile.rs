@@ -4,11 +4,76 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::color::Rgb;
+use crate::skin::{Colors, Skin, TerminalLook, TerminalScheme, resolve_skin_path};
+
 pub fn build_launch_expression(exe: &Path) -> String {
     format!("& '{}'", exe.display().to_string().replace('\'', "''"))
 }
 
-pub fn build_fragment(shell: &Path, launch: &str, assets_dir: &Path) -> Value {
+fn format_hex(color: Rgb) -> String {
+    format!("#{:02X}{:02X}{:02X}", color.0, color.1, color.2)
+}
+
+pub fn derive_scheme(colors: &Colors) -> TerminalScheme {
+    TerminalScheme {
+        background: colors.background,
+        foreground: colors.text,
+        cursor: colors.accent,
+        selection: colors.border_footer,
+        black: Rgb(38, 35, 53),
+        red: Rgb(254, 68, 80),
+        green: Rgb(114, 241, 184),
+        yellow: Rgb(254, 222, 93),
+        blue: Rgb(46, 226, 250),
+        purple: colors.border_list,
+        cyan: colors.border_details,
+        white: colors.text,
+        bright_black: colors.dim,
+        bright_red: colors.accent,
+        bright_green: Rgb(166, 255, 214),
+        bright_yellow: Rgb(255, 245, 157),
+        bright_blue: Rgb(141, 152, 252),
+        bright_purple: Rgb(208, 111, 243),
+        bright_cyan: Rgb(158, 255, 253),
+        bright_white: Rgb(255, 255, 255),
+    }
+}
+
+fn build_scheme(scheme: &TerminalScheme) -> Value {
+    json!({
+        "name": "Claude",
+        "background": format_hex(scheme.background),
+        "foreground": format_hex(scheme.foreground),
+        "cursorColor": format_hex(scheme.cursor),
+        "selectionBackground": format_hex(scheme.selection),
+        "black": format_hex(scheme.black),
+        "red": format_hex(scheme.red),
+        "green": format_hex(scheme.green),
+        "yellow": format_hex(scheme.yellow),
+        "blue": format_hex(scheme.blue),
+        "purple": format_hex(scheme.purple),
+        "cyan": format_hex(scheme.cyan),
+        "white": format_hex(scheme.white),
+        "brightBlack": format_hex(scheme.bright_black),
+        "brightRed": format_hex(scheme.bright_red),
+        "brightGreen": format_hex(scheme.bright_green),
+        "brightYellow": format_hex(scheme.bright_yellow),
+        "brightBlue": format_hex(scheme.bright_blue),
+        "brightPurple": format_hex(scheme.bright_purple),
+        "brightCyan": format_hex(scheme.bright_cyan),
+        "brightWhite": format_hex(scheme.bright_white)
+    })
+}
+
+pub fn build_fragment(
+    shell: &Path,
+    launch: &str,
+    assets_dir: &Path,
+    look: &TerminalLook,
+    colors: &Colors,
+) -> Value {
+    let scheme = look.scheme.clone().unwrap_or_else(|| derive_scheme(colors));
     json!({
         "profiles": [{
             "guid": "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}",
@@ -19,42 +84,20 @@ pub fn build_fragment(shell: &Path, launch: &str, assets_dir: &Path) -> Value {
             ),
             "startingDirectory": "%USERPROFILE%",
             "icon": assets_dir.join("icon.png").display().to_string(),
-            "tabColor": "#FF2A6D",
+            "tabColor": format_hex(colors.accent),
             "tabTitle": "CLAUDE",
             "colorScheme": "Claude",
-            "font": { "face": "Cascadia Code", "size": 11 },
+            "font": { "face": look.font, "size": look.font_size },
             "cursorShape": "filledBox",
             "padding": "10",
-            "opacity": 90,
-            "useAcrylic": true,
+            "opacity": look.opacity,
+            "useAcrylic": look.acrylic,
             "backgroundImage": assets_dir.join("bg.png").display().to_string(),
-            "backgroundImageOpacity": 0.18,
+            "backgroundImageOpacity": (f64::from(look.background_opacity) * 10_000.0).round() / 10_000.0,
             "backgroundImageStretchMode": "uniformToFill",
             "backgroundImageAlignment": "bottom"
         }],
-        "schemes": [{
-            "name": "Claude",
-            "background": "#1A1528",
-            "foreground": "#E8E3F5",
-            "cursorColor": "#FF2A6D",
-            "selectionBackground": "#495495",
-            "black": "#262335",
-            "red": "#FE4450",
-            "green": "#72F1B8",
-            "yellow": "#FEDE5D",
-            "blue": "#2EE2FA",
-            "purple": "#B967FF",
-            "cyan": "#36F9F6",
-            "white": "#E8E3F5",
-            "brightBlack": "#848BBD",
-            "brightRed": "#FF2A6D",
-            "brightGreen": "#A6FFD6",
-            "brightYellow": "#FFF59D",
-            "brightBlue": "#8D98FC",
-            "brightPurple": "#D06FF3",
-            "brightCyan": "#9EFFFD",
-            "brightWhite": "#FFFFFF"
-        }]
+        "schemes": [build_scheme(&scheme)]
     })
 }
 
@@ -67,16 +110,35 @@ pub fn find_fragment_path(local_app_data: &Path) -> PathBuf {
         .join("claude-code-launcher.json")
 }
 
-pub fn write_assets(assets_dir: &Path) -> io::Result<()> {
-    fs::create_dir_all(assets_dir)?;
-    fs::write(
-        assets_dir.join("icon.png"),
+fn read_skin_picture(skin: &Skin, file: Option<&String>, bundled: &[u8]) -> io::Result<Vec<u8>> {
+    let Some(file) = file else {
+        return Ok(bundled.to_vec());
+    };
+    if let Some(bytes) = skin.images.get(file) {
+        return Ok(bytes.clone());
+    }
+    let dir = skin
+        .dir
+        .as_ref()
+        .ok_or_else(|| io::Error::other(format!("the picture {file} is not in the skin")))?;
+    let path = resolve_skin_path(dir, file).map_err(io::Error::other)?;
+    fs::read(path)
+}
+
+pub fn write_assets_for(assets_dir: &Path, skin: &Skin) -> io::Result<()> {
+    let icon = read_skin_picture(
+        skin,
+        skin.terminal.icon.as_ref(),
         include_bytes!("../../assets/icon.png"),
     )?;
-    fs::write(
-        assets_dir.join("bg.png"),
+    let background = read_skin_picture(
+        skin,
+        skin.terminal.background.as_ref(),
         include_bytes!("../../assets/bg.png"),
-    )
+    )?;
+    fs::create_dir_all(assets_dir)?;
+    fs::write(assets_dir.join("icon.png"), icon)?;
+    fs::write(assets_dir.join("bg.png"), background)
 }
 
 pub fn write_profile(
@@ -84,14 +146,16 @@ pub fn write_profile(
     assets_dir: &Path,
     shell: &Path,
     launch: &str,
+    skin: &Skin,
 ) -> Result<(), String> {
-    write_assets(assets_dir).map_err(|error| format!("could not write the assets: {error}"))?;
+    write_assets_for(assets_dir, skin)
+        .map_err(|error| format!("could not write the assets: {error}"))?;
     let path = find_fragment_path(local_app_data);
     let folder = path.parent().unwrap_or(local_app_data);
     fs::create_dir_all(folder)
         .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
-    let text = serde_json::to_string_pretty(&build_fragment(shell, launch, assets_dir))
-        .map_err(|error| error.to_string())?;
+    let fragment = build_fragment(shell, launch, assets_dir, &skin.terminal, &skin.colors);
+    let text = serde_json::to_string_pretty(&fragment).map_err(|error| error.to_string())?;
     fs::write(&path, text).map_err(|error| format!("could not write {}: {error}", path.display()))
 }
 

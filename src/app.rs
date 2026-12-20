@@ -21,6 +21,7 @@ use crate::features::whats_new::{
 };
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
+use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
 use crate::setup::ccl::drop_unwanted_ccl;
 use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
@@ -188,7 +189,9 @@ fn run_picker_until_done(
             };
         };
         let saved = save_chosen_skin(settings, &chosen, &folders.launcher);
-        warning = warning.or(saved);
+        warning = warning
+            .or(saved)
+            .or_else(|| apply_skin_quietly(&folders.launcher));
         (skin, skin_issues) = load_skin(&chosen, &folders.launcher);
         active_skin = chosen;
     }
@@ -339,6 +342,9 @@ pub fn run(should_play_intro: bool, updates: &mut UpdateSession) -> Outcome {
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
     drop_unwanted_ccl_quietly(&settings, &folders.launcher);
+    let apply_warning = needs_apply(&folders.launcher)
+        .then(|| apply_skin_quietly(&folders.launcher))
+        .flatten();
     let (outcome, save_warning, tab_name) = match Session::open(caps) {
         Ok(session) => run_session(session, &mut settings, &folders, should_play_intro, updates),
         Err(error) => {
@@ -357,6 +363,7 @@ pub fn run(should_play_intro: bool, updates: &mut UpdateSession) -> Outcome {
     );
     let warnings = migration_warning
         .into_iter()
+        .chain(apply_warning)
         .chain(save_warning)
         .chain(hooks_warning);
     for warning in warnings {

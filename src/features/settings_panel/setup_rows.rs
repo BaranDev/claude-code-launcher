@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::app::read_active_skin_name;
 use crate::features::tab_status::change_tab_status;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::ccl::{CclState, find_installed_exe, install_ccl, remove_ccl_alias};
@@ -7,6 +8,7 @@ use crate::setup::ccl_npm::{CclHome, remove_npm_ccl, write_npm_ccl};
 use crate::setup::profile::{
     build_launch_expression, is_profile_on, remove_profile, write_profile,
 };
+use crate::skin::load_skin;
 
 pub use super::setup_env::SetupEnv;
 
@@ -389,11 +391,16 @@ impl SetupModel {
             .find_shell()
             .ok_or_else(|| "PowerShell was not found on your PATH".to_string())?;
         let assets_dir = self.env.launcher_dir.join("assets");
+        let (skin, _) = load_skin(
+            &read_active_skin_name(&self.env.launcher_dir),
+            &self.env.launcher_dir,
+        );
         write_profile(
             &self.env.find_local_app_data(),
             &assets_dir,
             &shell,
             &launch,
+            &skin,
         )?;
         self.actual.profile_on = true;
         self.notes[SetupRow::Profile as usize] =

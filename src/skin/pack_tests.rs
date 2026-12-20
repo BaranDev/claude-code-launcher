@@ -2,8 +2,9 @@ use std::fs;
 use std::path::Path;
 
 use super::pack::replace_folder;
+use super::pack::use_skin_with;
 use super::test_png::encode_solid;
-use super::{check_skin, new_skin, pack_skin, try_load_skin, unpack_skin, use_skin};
+use super::{check_skin, new_skin, pack_skin, try_load_skin, unpack_skin};
 use crate::settings::Settings;
 
 const SKIN_TEXT: &str = "name = \"Round\"\n\n[colors]\naccent = \"#112233\"\n\n[logo]\nfile = \"logo.png\"\n\n[[layer]]\ntype = \"image\"\nfile = \"art.png\"\n";
@@ -105,11 +106,14 @@ fn pack_fails_cleanly_and_leaves_no_files() {
 fn use_skin_needs_a_real_skin_and_saves_the_choice() {
     let launcher = tempfile::tempdir().unwrap();
     let claude = tempfile::tempdir().unwrap();
-    let missing = use_skin("nope", launcher.path(), claude.path()).unwrap_err();
+    let local = tempfile::tempdir().unwrap();
+    let local_path = Some(local.path());
+    let missing = use_skin_with("nope", launcher.path(), claude.path(), local_path).unwrap_err();
     assert!(missing.contains("no skin named"), "{missing}");
     write_folder_skin(launcher.path(), "mine", "name = \"Mine\"\n");
-    use_skin("mine", launcher.path(), claude.path()).unwrap();
+    use_skin_with("mine", launcher.path(), claude.path(), local_path).unwrap();
     assert_eq!(Settings::load(launcher.path(), claude.path()).skin, "mine");
+    assert!(launcher.path().join("applied-skin.txt").is_file());
 }
 
 #[test]
