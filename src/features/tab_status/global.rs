@@ -209,6 +209,13 @@ pub fn write_global_hooks(claude_dir: &Path, command: &str) -> Result<bool, Stri
     Ok(added_env)
 }
 
+pub fn has_launcher_changes(claude_dir: &Path, should_remove_title_env: bool) -> bool {
+    let Ok(Some(before)) = read_user_settings(&find_settings_file(claude_dir)) else {
+        return false;
+    };
+    remove_launcher_hooks(before.clone(), should_remove_title_env) != before
+}
+
 pub fn remove_global_hooks(claude_dir: &Path, should_remove_title_env: bool) -> Result<(), String> {
     let path = find_settings_file(claude_dir);
     let Some(before) = read_user_settings(&path)? else {
