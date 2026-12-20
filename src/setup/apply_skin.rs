@@ -77,6 +77,10 @@ pub fn apply_skin_in(launcher_dir: &Path, env: &SetupEnv) -> Result<Vec<String>,
     Ok(warnings)
 }
 
+pub(super) fn join_warnings(warnings: &[String]) -> Option<String> {
+    (!warnings.is_empty()).then(|| warnings.join(". "))
+}
+
 pub fn apply_active_skin(
     launcher_dir: &Path,
     local_app_data: Option<&Path>,
@@ -86,7 +90,7 @@ pub fn apply_active_skin(
         env.local_app_data = Some(path.to_path_buf());
     }
     let warnings = apply_skin_in(launcher_dir, &env)?;
-    Ok((!warnings.is_empty()).then(|| warnings.join("; ")))
+    Ok(join_warnings(&warnings))
 }
 
 pub fn apply_skin_quietly(launcher_dir: &Path) -> Option<String> {

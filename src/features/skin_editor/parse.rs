@@ -1,7 +1,7 @@
 use toml::Value;
 
 use crate::color::Rgb;
-use crate::skin::FieldKind;
+use crate::skin::{FieldKind, MAX_LIST_ITEMS};
 use crate::text;
 
 fn format_color(color: Rgb) -> String {
@@ -69,6 +69,9 @@ fn parse_peaks(input: &str) -> Result<Value, String> {
     if numbers.len() % 2 != 0 {
         return Err("Type pairs of position and height.".to_string());
     }
+    if numbers.len() > MAX_LIST_ITEMS * 2 {
+        return Err(format!("Give {MAX_LIST_ITEMS} pairs at most."));
+    }
     let pairs = numbers
         .chunks(2)
         .map(|pair| Value::Array(pair.iter().map(|number| Value::Float(*number)).collect()))
@@ -94,6 +97,9 @@ fn parse_glyph_list(input: &str) -> Result<Value, String> {
     if !is_valid {
         return Err("Type single characters separated by commas or spaces.".to_string());
     }
+    if items.len() > MAX_LIST_ITEMS {
+        return Err(format!("Give {MAX_LIST_ITEMS} characters at most."));
+    }
     Ok(Value::Array(
         items
             .into_iter()
@@ -103,10 +109,9 @@ fn parse_glyph_list(input: &str) -> Result<Value, String> {
 }
 
 fn explain_color_count(min: usize, max: usize) -> String {
-    match (min == max, max == usize::MAX) {
-        (true, _) => format!("Give exactly {min}."),
-        (false, true) => format!("Give at least {min}."),
-        (false, false) => format!("Give {min} to {max}."),
+    match min == max {
+        true => format!("Give exactly {min}."),
+        false => format!("Give {min} to {max}."),
     }
 }
 

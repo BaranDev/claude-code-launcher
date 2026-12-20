@@ -5,11 +5,10 @@ use toml::{Table, Value};
 
 use super::model::Texts;
 use super::sections_model::{Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
-use super::{SkinIssue, fix_number, issue, join_path, read_section, report_unknown_keys};
+use super::{SkinIssue, cap_list, fix_number, issue, join_path, read_section, report_unknown_keys};
 use crate::color::Rgb;
 use crate::text;
 
-const MARK_MAX: usize = 24;
 const LINE_MAX: usize = 60;
 
 pub(super) const TAB_KEYS: &[&str] = &[
@@ -231,7 +230,7 @@ pub(super) fn read_tab(table: &Table, issues: &mut Vec<SkinIssue>) -> TabMarks {
         ("tab.error", &mut marks.error),
     ];
     for (path, mark) in labels {
-        fix_text(mark, MARK_MAX, path, issues);
+        fix_text(mark, 24, path, issues);
     }
     fix_glyph(
         &mut marks.separator,
@@ -298,6 +297,7 @@ fn tidy_spinner(frames: &mut Vec<String>, default: &[String], issues: &mut Vec<S
         *frames = default.to_vec();
         return;
     }
+    cap_list(frames, "glyphs.spinner", issues);
     for (index, frame) in frames.iter_mut().enumerate() {
         let path = format!("glyphs.spinner[{index}]");
         fix_glyph(frame, &default[index % default.len()], &path, issues);

@@ -239,3 +239,50 @@ fn pack_carries_the_terminal_pictures() {
     assert!(skin.images.contains_key("icon.png"));
     assert!(skin.images.contains_key("bg.png"));
 }
+
+#[test]
+fn a_package_without_a_logo_checks_clean() {
+    let launcher = tempfile::tempdir().unwrap();
+    let text = "name = \"Plain\"\n\n[[layer]]\ntype = \"image\"\nfile = \"art.png\"\n";
+    let folder = write_folder_skin(launcher.path(), "plain", text);
+    fs::write(folder.join("art.png"), encode_solid(4, 2, [9, 8, 7, 255])).unwrap();
+    pack_skin(&folder, launcher.path(), false).unwrap();
+    fs::remove_dir_all(&folder).unwrap();
+    let (code, shown) = run_check("plain", launcher.path());
+    assert_eq!(code, 0, "{shown}");
+    assert!(!shown.contains("is not in [images]"), "{shown}");
+}
+
+#[test]
+fn a_package_with_an_explicit_logo_missing_still_warns() {
+    let launcher = tempfile::tempdir().unwrap();
+    let text = "name = \"Gap\"\n\n[logo]\nfile = \"logo.png\"\n\n[[layer]]\ntype = \"image\"\nfile = \"art.png\"\n";
+    let images = std::collections::BTreeMap::from([(
+        "art.png".to_string(),
+        encode_solid(4, 2, [9, 8, 7, 255]),
+    )]);
+    let package = launcher.path().join("skins");
+    fs::create_dir_all(&package).unwrap();
+    super::file::write_skin_package(&package.join("gap.cclskin"), text, &images).unwrap();
+    let (_, shown) = run_check("gap", launcher.path());
+    assert!(shown.contains("is not in [images]"), "{shown}");
+}
+
+#[test]
+fn an_image_key_named_skin_toml_never_overwrites_the_skin_file() {
+    let launcher = tempfile::tempdir().unwrap();
+    let skins = launcher.path().join("skins");
+    fs::create_dir_all(&skins).unwrap();
+    let images = std::collections::BTreeMap::from([("skin.toml".to_string(), b"HELLO".to_vec())]);
+    super::file::write_skin_package(&skins.join("evil.cclskin"), "name = \"Evil\"\n", &images)
+        .unwrap();
+    let (skin, issues) = try_load_skin("evil", launcher.path()).unwrap();
+    assert!(skin.images.is_empty());
+    assert!(
+        issues.iter().any(|found| found.path == "images.skin.toml"),
+        "{issues:?}"
+    );
+    let target = unpack_skin("evil", launcher.path(), false).unwrap();
+    let text = fs::read_to_string(target.join("skin.toml")).unwrap();
+    assert!(text.contains("Evil"), "{text}");
+}

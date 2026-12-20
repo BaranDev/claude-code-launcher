@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 
 pub use defaults::fallback_default;
 
+pub const MAX_LIST_ITEMS: usize = 64;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FieldKind {
     Color,
@@ -53,7 +55,7 @@ pub(super) const fn number(min: f32, max: f32, step: f32) -> FieldKind {
 pub(super) const fn gradient(min: usize) -> FieldKind {
     FieldKind::ColorList {
         min,
-        max: usize::MAX,
+        max: MAX_LIST_ITEMS,
     }
 }
 

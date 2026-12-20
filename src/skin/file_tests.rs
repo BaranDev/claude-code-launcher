@@ -134,7 +134,12 @@ fn missing_logo_picture_is_reported_and_checked() {
     let skins = launcher.path().join("skins");
     fs::create_dir_all(&skins).unwrap();
     let images = BTreeMap::from([("other.png".to_string(), png)]);
-    write_skin_package(&skins.join("nologo.cclskin"), "name = \"N\"", &images).unwrap();
+    write_skin_package(
+        &skins.join("nologo.cclskin"),
+        "name = \"N\"\n\n[logo]\nfile = \"logo.png\"\n",
+        &images,
+    )
+    .unwrap();
     let (skin, _) = try_load_skin("nologo", launcher.path()).unwrap();
     let cache = tempfile::tempdir().unwrap();
     let (_, issues) = ImageSet::load(&skin, ColorMode::TrueColor, 34, 8, cache.path());

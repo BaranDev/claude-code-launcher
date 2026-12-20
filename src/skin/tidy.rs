@@ -1,7 +1,8 @@
 use crate::color::Rgb;
 
 use super::{
-    Colors, ImageLayer, Layer, Logo, Scale, SceneSettings, SkinIssue, issue, join_path, model,
+    Colors, ImageLayer, Layer, Logo, MAX_LIST_ITEMS, Scale, SceneSettings, SkinIssue, issue,
+    join_path, model,
 };
 
 const MAX_LOGO_SIZE: u8 = 20;
@@ -49,12 +50,27 @@ pub(super) fn fix_number(
     }
 }
 
+pub(super) fn cap_list<T>(items: &mut Vec<T>, path: &str, issues: &mut Vec<SkinIssue>) {
+    if items.len() <= MAX_LIST_ITEMS {
+        return;
+    }
+    issues.push(issue(
+        path,
+        format!(
+            "has {} items, using the first {MAX_LIST_ITEMS}",
+            items.len()
+        ),
+    ));
+    items.truncate(MAX_LIST_ITEMS);
+}
+
 pub(super) fn fix_gradient(
     colors: &mut Vec<Rgb>,
     default: Vec<Rgb>,
     path: &str,
     issues: &mut Vec<SkinIssue>,
 ) {
+    cap_list(colors, path, issues);
     if colors.is_empty() {
         issues.push(issue(
             path,
@@ -115,6 +131,7 @@ pub(super) fn tidy_layer(mut layer: Layer, path: &str, issues: &mut Vec<SkinIssu
             fix_gradient(colors, model::sun_colors(), &at("colors"), issues);
         }
         Layer::Mountains { peaks, .. } => {
+            cap_list(peaks, &at("peaks"), issues);
             for peak in peaks.iter_mut().flatten() {
                 fix_number(peak, 0.0, (0.0, 1.0), &at("peaks"), issues);
             }

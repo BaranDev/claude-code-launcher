@@ -7,7 +7,7 @@ use toml::{Table, Value};
 
 use super::active::load_skin_file;
 use super::commands::is_valid_new_name;
-use super::file::read_text_before_images;
+use super::file::{is_plain_file_name, read_text_before_images};
 use super::{
     Layer, Skin, SkinIssue, issue, load_skin_package, parse_skin, resolve_skin_path, try_load_skin,
     write_skin_package,
@@ -30,10 +30,6 @@ fn list_referenced_files(skin: &Skin) -> Vec<String> {
         .chain(skin.terminal.background.clone())
         .chain(layer_files)
         .collect()
-}
-
-fn is_plain_file_name(name: &str) -> bool {
-    !name.contains(['/', '\\', ':']) && !name.contains("..")
 }
 
 fn read_picture(folder: &Path, file: &str) -> Result<Vec<u8>, String> {

@@ -201,3 +201,12 @@ fn a_builtin_package_writes_its_own_terminal_pictures() {
     assert!(!stamp.contains(&format!("{:016x}", fnv1a(BUILTIN_SKIN_TOML.as_bytes()))));
     assert!(!needs_apply(launcher.path()));
 }
+
+#[test]
+fn several_warnings_are_joined_without_semicolons() {
+    let warnings = vec!["first problem".to_string(), "second problem".to_string()];
+    let joined = join_warnings(&warnings).unwrap();
+    assert_eq!(joined, "first problem. second problem");
+    assert!(!joined.contains(';'));
+    assert_eq!(join_warnings(&[]), None);
+}

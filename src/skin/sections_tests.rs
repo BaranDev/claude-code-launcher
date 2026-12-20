@@ -250,3 +250,35 @@ fn empty_title_line_is_an_issue() {
 fn builtin_title_is_claude_launcher() {
     assert_eq!(builtin_skin().text.title, "CLAUDE\nLAUNCHER");
 }
+
+#[test]
+fn long_lists_are_cut_at_the_cap_with_an_issue() {
+    let many = |count: usize, item: &str| vec![item; count].join(", ");
+    let text = format!(
+        "[glyphs]\nspinner = [{}]\n\n[colors]\nneon = [{}]\n\n[[layer]]\ntype = \"mountains\"\npeaks = [{}]\n",
+        many(70, "\"a\""),
+        many(70, "\"#112233\""),
+        many(70, "[0.5, 0.5]"),
+    );
+    let (skin, issues) = parse_skin(&text, None);
+    assert_eq!(skin.glyphs.spinner.len(), MAX_LIST_ITEMS);
+    assert_eq!(skin.colors.neon.len(), MAX_LIST_ITEMS);
+    let Some(crate::skin::Layer::Mountains { peaks, .. }) = skin.layers.first() else {
+        panic!("no mountains layer");
+    };
+    assert_eq!(peaks.len(), MAX_LIST_ITEMS);
+    find_issue(&issues, "glyphs.spinner");
+    find_issue(&issues, "colors.neon");
+    find_issue(&issues, "layer[0].peaks");
+}
+
+#[test]
+fn lists_at_the_cap_raise_no_issue() {
+    let text = format!(
+        "[glyphs]\nspinner = [{}]\n",
+        vec!["\"a\""; MAX_LIST_ITEMS].join(", ")
+    );
+    let (skin, issues) = parse_skin(&text, None);
+    assert_eq!(skin.glyphs.spinner.len(), MAX_LIST_ITEMS);
+    assert!(issues.is_empty(), "{issues:?}");
+}

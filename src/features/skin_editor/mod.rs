@@ -5,6 +5,8 @@ pub mod layers;
 pub mod leave_prompt;
 pub mod lookup;
 pub mod parse;
+#[cfg(test)]
+mod parse_tests;
 pub mod start;
 
 #[cfg(test)]

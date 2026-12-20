@@ -146,6 +146,8 @@ pub struct Logo {
     pub size: u8,
     pub tint: Tint,
     pub shadow: bool,
+    #[serde(skip)]
+    pub is_file_explicit: bool,
 }
 
 impl Default for Logo {
@@ -155,6 +157,7 @@ impl Default for Logo {
             size: 10,
             tint: Tint::Neon,
             shadow: true,
+            is_file_explicit: false,
         }
     }
 }

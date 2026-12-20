@@ -8,13 +8,20 @@ use toml::{Table, Value};
 use super::base64::{decode_base64, encode_base64};
 use super::{Layer, Skin, SkinIssue, issue, parse_skin};
 
-fn is_plain_file_name(name: &str) -> bool {
+pub(super) fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.contains("..")
 }
 
+fn is_plain_png_name(name: &str) -> bool {
+    is_plain_file_name(name) && name.to_ascii_lowercase().ends_with(".png")
+}
+
 fn decode_image(key: &str, value: &Value) -> Result<Vec<u8>, String> {
-    if !is_plain_file_name(key) {
-        return Err("the name must be a plain file name, so the picture is skipped".to_string());
+    if !is_plain_png_name(key) {
+        return Err(
+            "the name must be a plain file name ending in .png, so the picture is skipped"
+                .to_string(),
+        );
     }
     let Some(text) = value.as_str() else {
         return Err("expected the picture as base64 text in quotes".to_string());

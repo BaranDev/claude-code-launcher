@@ -41,7 +41,7 @@ mod tidy;
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
-use toml::Table;
+use toml::{Table, Value};
 
 pub use model::{
     Anchor, Colors, Header, ImageLayer, Layer, Logo, Scale, SceneSettings, Skin, SkinIssue, Texts,
@@ -73,12 +73,13 @@ pub use pack::{find_name_clash, load_skin_target, pack_skin, unpack_skin, use_sk
 use read_helpers::{
     closest_key, decode_table, issue, join_path, read_clean_text, read_section, report_unknown_keys,
 };
-use tidy::{fix_number, tidy_colors, tidy_logo, tidy_scene};
+use tidy::{cap_list, fix_number, tidy_colors, tidy_logo, tidy_scene};
 
 pub use layer_read::{MAX_LAYERS, describe_layer_limit};
 pub use reference::render_reference;
 pub use schema::{
-    Field, FieldKind, LAYER_TYPE_NAMES, fallback_default, list_fields, list_layer_fields,
+    Field, FieldKind, LAYER_TYPE_NAMES, MAX_LIST_ITEMS, fallback_default, list_fields,
+    list_layer_fields,
 };
 
 pub const BUILTIN_SKIN_NAME: &str = "synthwave";
@@ -87,6 +88,18 @@ pub const BUILTIN_LOGO_PNG: &[u8] = include_bytes!("../../skins/synthwave/logo.p
 
 pub fn builtin_skin() -> Skin {
     parse_skin(BUILTIN_SKIN_TOML, None).0
+}
+
+fn read_logo(table: &Table, issues: &mut Vec<SkinIssue>) -> Logo {
+    let mut logo = tidy_logo(
+        read_section(table, "logo", &["file", "size", "tint", "shadow"], issues),
+        issues,
+    );
+    logo.is_file_explicit = table
+        .get("logo")
+        .and_then(Value::as_table)
+        .is_some_and(|section| section.contains_key("file"));
+    logo
 }
 
 pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue>) {
@@ -157,15 +170,7 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
             ),
             &mut issues,
         ),
-        logo: tidy_logo(
-            read_section(
-                &table,
-                "logo",
-                &["file", "size", "tint", "shadow"],
-                &mut issues,
-            ),
-            &mut issues,
-        ),
+        logo: read_logo(&table, &mut issues),
         header: read_section(&table, "header", &["image"], &mut issues),
         scene: tidy_scene(
             read_section(&table, "scene", &["horizon"], &mut issues),

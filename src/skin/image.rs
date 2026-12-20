@@ -492,7 +492,7 @@ impl Importer<'_> {
         };
         let embedded = BUILTIN_LOGO_PNG;
         let has_source = self.dir.is_some() || self.images.contains_key(file);
-        if !has_source && self.is_package {
+        if !has_source && self.is_package && skin.logo.is_file_explicit {
             self.report(
                 "logo.file",
                 format!("`{file}` is not in [images], so the built-in logo is used"),

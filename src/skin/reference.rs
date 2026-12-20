@@ -12,16 +12,12 @@ fn format_count(count: usize) -> String {
 }
 
 fn describe_color_list(min: usize, max: usize) -> String {
-    match (min == max, max == usize::MAX) {
-        (true, _) => format!(
+    match min == max {
+        true => format!(
             "List of exactly {} written as `#RRGGBB`.",
             format_count(min)
         ),
-        (false, true) => format!(
-            "List of colors written as `#RRGGBB`, at least {} and no upper limit.",
-            format_count(min)
-        ),
-        (false, false) => format!(
+        false => format!(
             "List of colors written as `#RRGGBB`, from {min} to {}.",
             format_count(max)
         ),

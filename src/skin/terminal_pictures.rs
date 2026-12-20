@@ -7,13 +7,12 @@ use super::{Skin, SkinIssue, issue, resolve_skin_path};
 
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 2048;
-const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
 pub fn find_png_problem(bytes: &[u8]) -> Option<String> {
     if bytes.len() > MAX_BYTES {
         return Some("is bigger than 8 MiB".to_string());
     }
-    if !bytes.starts_with(&PNG_SIGNATURE) {
+    if !bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
         return Some("is not a PNG file".to_string());
     }
     let reader = match Decoder::new(Cursor::new(bytes)).read_info() {

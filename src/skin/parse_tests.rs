@@ -23,7 +23,9 @@ fn empty_file_equals_builtin_defaults() {
     assert!(issues.is_empty(), "{issues:?}");
     assert_eq!(empty.colors, builtin.colors);
     assert_eq!(empty.text, builtin.text);
-    assert_eq!(empty.logo, builtin.logo);
+    let mut explicit = empty.logo.clone();
+    explicit.is_file_explicit = builtin.logo.is_file_explicit;
+    assert_eq!(explicit, builtin.logo);
     assert_eq!(empty.layers, builtin.layers);
     assert_eq!(builtin.dir, None);
 }

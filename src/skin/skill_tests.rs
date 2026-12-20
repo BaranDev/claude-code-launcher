@@ -258,3 +258,9 @@ fn the_worked_example_passes_skin_check() {
     let code = crate::skin::check_skin(&folder.display().to_string(), root.path(), &mut out);
     assert_eq!(code, 0, "{}", String::from_utf8_lossy(&out));
 }
+
+#[test]
+fn skill_tells_how_to_replace_an_existing_package() {
+    let text = render_skill(Path::new("/opt/claude-launcher"));
+    assert!(text.contains("`--force`"));
+}

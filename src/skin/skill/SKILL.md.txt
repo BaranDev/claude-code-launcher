@@ -97,7 +97,7 @@ write_png("backdrop.png", 64, 32, rows)
 ```
 
 4. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
-5. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder.
+5. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder. If that file already exists and the user wants it replaced, run the same command with `--force` added.
 6. Run `{launcher_sh} skin use <name>` to switch to it.
 7. Delete the draft folder `<name>/` so only the packed file stays.
 8. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O.

@@ -25,7 +25,7 @@ struct CheckedImage {
 }
 
 fn load_embedded_fallback(skin: &Skin, file: &str, frames: u32) -> Result<Sprite, String> {
-    match skin.is_package() || file != "logo.png" {
+    match (skin.is_package() && skin.logo.is_file_explicit) || file != "logo.png" {
         true => Err(format!("`{file}` is not in [images]")),
         false => load_sprite_bytes("logo.png", BUILTIN_LOGO_PNG, frames),
     }
