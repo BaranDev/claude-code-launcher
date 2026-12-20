@@ -10,6 +10,9 @@ mod file;
 mod file_tests;
 pub mod image;
 mod model;
+mod pack;
+#[cfg(test)]
+mod pack_tests;
 #[cfg(test)]
 mod test_png;
 
@@ -32,6 +35,7 @@ pub use commands::{check_skin, list_skins, new_skin};
 pub use entry::SkinEntry;
 pub use file::{load_skin_package, read_skin_package_summary, write_skin_package};
 pub use image::{ImageSet, Rgba, Sprite};
+pub use pack::{find_name_clash, load_skin_target, pack_skin, unpack_skin, use_skin};
 
 const MAX_LAYERS: usize = 32;
 const MAX_LOGO_SIZE: u8 = 20;

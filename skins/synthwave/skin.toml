@@ -1,8 +1,9 @@
 # Synthwave: the default skin of claude-launcher.
 #
-# A skin is this one file plus the PNG pictures it points to, all in one folder.
+# A skin is this one file plus the PNG pictures it points to.
 # To make your own, run:   claude-launcher skin new my-skin
-# That copies this file into ~/.claude/launcher/skins/my-skin/ so you can edit it.
+# That writes ~/.claude/launcher/skins/my-skin.cclskin. Run   claude-launcher skin unpack my-skin
+# to turn it into a folder you can edit by hand, and   claude-launcher skin pack <folder>   to pack it again.
 #
 # Every key is optional. A key you delete falls back to the default value shown here.
 # Colors are written as "#RRGGBB" in quotes, for example "#FF2A6D".

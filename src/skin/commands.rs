@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use super::image::{fit_sprite, load_sprite, load_sprite_bytes};
 use super::{
     BUILTIN_LOGO_PNG, BUILTIN_SKIN_NAME, BUILTIN_SKIN_TOML, Layer, Scale, Skin, SkinEntry,
-    SkinIssue, Sprite, Tint, builtin_skin, read_skin_package_summary, resolve_skin_path,
-    try_load_skin,
+    SkinIssue, Sprite, Tint, builtin_skin, find_name_clash, load_skin_target,
+    read_skin_package_summary, resolve_skin_path, try_load_skin, write_skin_package,
 };
 use crate::color::Rgb;
 use crate::scene::{has_glyph, logo_cells};
@@ -86,7 +86,7 @@ pub fn list_skins(launcher_dir: &Path) -> Vec<SkinEntry> {
         .collect()
 }
 
-fn is_valid_new_name(name: &str) -> bool {
+pub(super) fn is_valid_new_name(name: &str) -> bool {
     let is_allowed = |glyph: char| glyph.is_ascii_alphanumeric() || glyph == '-' || glyph == '_';
     (1..=MAX_NAME_LENGTH).contains(&name.chars().count())
         && name.chars().all(is_allowed)
@@ -103,17 +103,6 @@ fn is_device_name(name: &str) -> bool {
     matches!(lower.as_str(), "con" | "nul" | "aux" | "prn") || numbered("com") || numbered("lpt")
 }
 
-fn create_skin_folder(folder: &Path, files: &[(&str, &[u8])]) -> io::Result<()> {
-    fs::create_dir(folder)?;
-    let written = files
-        .iter()
-        .try_for_each(|(name, bytes)| fs::write(folder.join(name), bytes));
-    if written.is_err() {
-        let _ = fs::remove_dir_all(folder);
-    }
-    written
-}
-
 pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
     if !is_valid_new_name(name) {
         return Err(format!(
@@ -121,18 +110,16 @@ pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
         ));
     }
     let skins_dir = launcher_dir.join("skins");
+    let package = skins_dir.join(format!("{name}.cclskin"));
     let folder = skins_dir.join(name);
-    if folder.exists() {
-        return Err(format!("{} already exists", folder.display()));
+    if folder.exists() || package.exists() {
+        return Err(format!("{} already exists", package.display()));
     }
-    let unwritable = |error: io::Error| format!("could not create {}: {error}", folder.display());
-    fs::create_dir_all(&skins_dir).map_err(unwritable)?;
-    let files: [(&str, &[u8]); 2] = [
-        ("skin.toml", BUILTIN_SKIN_TOML.as_bytes()),
-        ("logo.png", BUILTIN_LOGO_PNG),
-    ];
-    create_skin_folder(&folder, &files).map_err(unwritable)?;
-    Ok(folder)
+    fs::create_dir_all(&skins_dir)
+        .map_err(|error| format!("could not create {}: {error}", package.display()))?;
+    let images = BTreeMap::from([("logo.png".to_string(), BUILTIN_LOGO_PNG.to_vec())]);
+    write_skin_package(&package, BUILTIN_SKIN_TOML, &images)?;
+    Ok(package)
 }
 
 fn load_embedded_fallback(skin: &Skin, file: &str, frames: u32) -> Result<Sprite, String> {
@@ -376,8 +363,11 @@ fn write_report(
 }
 
 pub fn check_skin(name: &str, launcher_dir: &Path, out: &mut impl Write) -> i32 {
-    let (written, exit_code) = match try_load_skin(name, launcher_dir) {
-        Ok((skin, issues)) => (write_report(name, &skin, &issues, out), 0),
+    let (written, exit_code) = match load_skin_target(name, launcher_dir) {
+        Ok((skin, mut issues)) => {
+            issues.extend(find_name_clash(name, launcher_dir));
+            (write_report(name, &skin, &issues, out), 0)
+        }
         Err(issue) => (
             write_safe_line(out, &format!("Skin `{name}` cannot be loaded. {issue}")),
             1,
@@ -396,7 +386,7 @@ mod tests {
 
     use super::*;
     use crate::skin::test_png::encode_solid;
-    use crate::skin::{builtin_skin, load_skin, parse_skin};
+    use crate::skin::{builtin_skin, load_skin, load_skin_package};
 
     fn write_skin(launcher: &Path, name: &str, text: &str) -> std::path::PathBuf {
         let folder = launcher.join("skins").join(name);
@@ -414,14 +404,13 @@ mod tests {
     const IMAGE_LAYER: &str = "[[layer]]\ntype = \"image\"\nfile = \"ship.png\"\n";
 
     #[test]
-    fn new_skin_copies_default() {
+    fn new_skin_writes_the_default_as_a_file() {
         let launcher = tempfile::tempdir().unwrap();
-        let folder = new_skin("mine", launcher.path()).unwrap();
-        assert_eq!(folder, launcher.path().join("skins").join("mine"));
-        assert!(folder.join("logo.png").is_file());
-        let text = fs::read_to_string(folder.join("skin.toml")).unwrap();
-        let (_, issues) = parse_skin(&text, Some(folder));
-        assert!(issues.is_empty());
+        let package = new_skin("mine", launcher.path()).unwrap();
+        assert_eq!(package, launcher.path().join("skins").join("mine.cclskin"));
+        let (skin, issues) = load_skin_package(&package).unwrap();
+        assert!(issues.is_empty(), "{issues:?}");
+        assert!(skin.images.contains_key("logo.png"));
     }
 
     #[test]
@@ -589,15 +578,6 @@ mod tests {
         }
         assert!(new_skin("com10", launcher.path()).is_ok());
         assert!(new_skin("console", launcher.path()).is_ok());
-    }
-
-    #[test]
-    fn failed_skin_creation_removes_the_half_written_folder() {
-        let launcher = tempfile::tempdir().unwrap();
-        let folder = launcher.path().join("skins").join("half");
-        let files: [(&str, &[u8]); 2] = [("skin.toml", b"name = \"x\""), ("missing/logo.png", b"")];
-        assert!(create_skin_folder(&folder, &files).is_err());
-        assert!(!folder.exists());
     }
 
     #[test]

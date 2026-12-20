@@ -163,7 +163,10 @@ ccl skin check my-skin
 | `ccl reset` | Go back to the default settings |
 | `ccl uninstall` | Remove everything the launcher set up |
 | `ccl skin new <name>` | Create a skin to edit |
-| `ccl skin check [name]` | Check a skin, the active one by default |
+| `ccl skin pack <folder> [--force]` | Pack a skin folder into one `.cclskin` file |
+| `ccl skin unpack <name> [--force]` | Unpack a skin file into a folder to edit |
+| `ccl skin use <name>` | Switch to a skin |
+| `ccl skin check [name\|folder\|file]` | Check a skin, the active one by default |
 | `ccl --version` | Print the version |
 
 `ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`. You can turn the `ccl` alias off in the ccl command row of Ctrl+O, and it stays off after updates.

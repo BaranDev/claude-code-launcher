@@ -24,7 +24,7 @@ fn is_unsafe_name(name: &str) -> bool {
     !is_single_name || name.contains(['/', '\\', ':']) || name.contains("..")
 }
 
-fn load_skin_file(folder: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
+pub(super) fn load_skin_file(folder: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
     let file = resolve_skin_path(folder, "skin.toml")
         .map_err(|message| make_issue("skin.toml", message))?;
     let text = fs::read_to_string(&file)

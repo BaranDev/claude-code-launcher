@@ -83,7 +83,7 @@ fn check_package_size(path: &Path) -> Result<(), SkinIssue> {
     }
 }
 
-fn read_text_before_images(path: &Path) -> Result<String, SkinIssue> {
+pub(super) fn read_text_before_images(path: &Path) -> Result<String, SkinIssue> {
     let reader = BufReader::new(File::open(path).map_err(explain_unreadable)?);
     let mut text = String::new();
     for line in reader.lines() {

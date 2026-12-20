@@ -10,7 +10,7 @@ Your skins live in `~/.claude/launcher/skins/<name>/` (on Windows, `%USERPROFILE
 claude-launcher skin new my-skin
 ```
 
-This copies the default skin ("synthwave") into `~/.claude/launcher/skins/my-skin/`: its `skin.toml`, with a comment on every key, and its `logo.png`. Names may use letters, digits, `-` and `_`, up to 40 characters.
+This writes the default skin ("synthwave") to `~/.claude/launcher/skins/my-skin.cclskin`, one file holding its settings and its `logo.png`. To edit it by hand, run `claude-launcher skin unpack my-skin` for a folder with `skin.toml` (a comment on every key) and the pictures, then `claude-launcher skin pack <folder>` to pack it again. Use `claude-launcher skin use my-skin` to switch to it. Names may use letters, digits, `-` and `_`, up to 40 characters.
 
 ## 2. Change one color
 
