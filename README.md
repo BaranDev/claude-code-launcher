@@ -65,6 +65,10 @@ cargo install --git https://github.com/BaranDev/claude-code-launcher
 
 Release binaries exist for Windows x64, Linux x64 (static), macOS arm64 and macOS x64.
 
+### Update
+
+Run the command you installed with again. `npm i -g @barandev/claude-launcher` installs the newest release from npm. The one-liner replaces the copy in its folder, including a `ccl` the welcome screen put there. From source, run the `cargo install` line again. `npx @barandev/claude-launcher@latest` always runs the newest release.
+
 ### First run
 
 The first time the launcher opens, it shows a welcome screen after the intro:
@@ -193,6 +197,8 @@ Run this first, while the launcher is still installed:
 ```bash
 claude-launcher uninstall
 ```
+
+If it prints the usage text instead, your copy is older than 1.0.1: [update](#update) it, then run the command again.
 
 It lists what it found and asks before it removes anything:
 
