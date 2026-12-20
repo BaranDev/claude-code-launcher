@@ -2,6 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use toml::Value;
 
 use super::doc::{EditorDoc, read_value, set_value};
+use super::import_input::{handle_import_key, open_import_input};
 use super::layers::{
     add_layer, describe_layer_cap, duplicate_layer, list_layer_types, move_layer, remove_layer,
     set_layer_value,
@@ -166,7 +167,7 @@ fn press_enter_on_row(state: &mut EditorState, doc: &mut EditorDoc, row: Row) ->
         FieldKind::Switch => flip_switch(state, doc, &row),
         FieldKind::Choice(_) => cycle_choice(state, doc, &row),
         FieldKind::Image => {
-            state.message = set_value(doc, field, "").err();
+            open_import_input(state);
             EditorStep::Redraw
         }
         _ => {
@@ -430,6 +431,9 @@ pub fn handle_editor_key(
     let is_ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     if is_ctrl && key.code == KeyCode::Char('s') {
         return EditorStep::Save;
+    }
+    if state.import_path.is_some() {
+        return handle_import_key(state, doc, key);
     }
     if state.input.is_some() {
         return handle_input_key(state, doc, key);

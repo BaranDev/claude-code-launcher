@@ -46,7 +46,7 @@ fn explain_file_size(name: &str, size: u64) -> String {
     )
 }
 
-fn read_png_bytes(path: &Path) -> Result<Vec<u8>, String> {
+pub fn read_png_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let name = extract_file_name(path);
     let unreadable = |error: std::io::Error| format!("{name} could not be read: {error}");
     let metadata = fs::metadata(path).map_err(unreadable)?;

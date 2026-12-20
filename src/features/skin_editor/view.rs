@@ -105,6 +105,9 @@ impl<'a> Drawing<'a> {
     }
 
     fn describe_value(&self, row: &Row, is_selected: bool) -> (String, Vec<crate::color::Rgb>) {
+        if let (true, Some(typed)) = (is_selected, &self.state.import_path) {
+            return (format!("PNG path: {typed}_"), Vec::new());
+        }
         if let (true, Some(input)) = (is_selected, &self.state.input) {
             return (format!("{input}_"), Vec::new());
         }
@@ -270,6 +273,9 @@ impl<'a> Drawing<'a> {
     }
 
     fn describe_hints(&self) -> &'static str {
+        if self.state.import_path.is_some() {
+            return "Type the PNG path   Tab complete   Enter import   Esc cancel";
+        }
         if self.state.input.is_some() {
             return "Type the value   Enter set   Esc cancel";
         }

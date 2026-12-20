@@ -13,6 +13,7 @@ pub struct EditorState {
     pub field: usize,
     pub pane: Pane,
     pub input: Option<String>,
+    pub import_path: Option<String>,
     pub is_preview_open: bool,
     pub message: Option<String>,
     pub open_layer: Option<usize>,
@@ -27,6 +28,7 @@ impl EditorState {
             field: 0,
             pane: Pane::Sections,
             input: None,
+            import_path: None,
             is_preview_open: false,
             message: None,
             open_layer: None,
@@ -36,7 +38,7 @@ impl EditorState {
     }
 
     pub fn is_typing(&self) -> bool {
-        self.input.is_some() || self.new_layer_type.is_some()
+        self.input.is_some() || self.import_path.is_some() || self.new_layer_type.is_some()
     }
 }
 

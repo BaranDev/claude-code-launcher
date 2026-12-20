@@ -1,4 +1,6 @@
 pub mod doc;
+pub mod import;
+pub mod import_input;
 pub mod layers;
 pub mod lookup;
 pub mod parse;
@@ -6,6 +8,8 @@ pub mod start;
 
 #[cfg(test)]
 mod doc_tests;
+#[cfg(test)]
+mod import_tests;
 pub mod keys;
 #[cfg(test)]
 mod layers_tests;
