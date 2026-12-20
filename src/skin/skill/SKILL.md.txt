@@ -107,7 +107,7 @@ write_png("backdrop.png", 64, 32, rows)
 - Every picture is at most 2048 by 2048 pixels and 8 MB.
 - An animation has at most 64 frames.
 - A skin has at most 32 layers.
-- The packed file is at most 48 MB.
+- The packed file should stay under 48 MB. That is a soft limit. A bigger file still works but gives a warning and loads slower.
 - Every glyph is exactly one terminal cell wide. Use single characters, not emoji sequences.
 - No control characters in any text.
 - The title is at most two lines. Write the lines with a newline between them, in the same style as `CLAUDE` then `LAUNCHER`.

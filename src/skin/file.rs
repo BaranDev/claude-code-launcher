@@ -71,25 +71,20 @@ pub(crate) fn drop_layers_without_pictures(skin: &mut Skin, issues: &mut Vec<Ski
     });
 }
 
-pub const MAX_PACKAGE_BYTES: u64 = 48 * 1024 * 1024;
+pub fn find_size_warning(length: u64) -> Option<&'static str> {
+    (length > 48 * 1024 * 1024)
+        .then_some("This skin is over 48 MB and is getting big. It still works but loads slower.")
+}
 
-pub fn explain_package_size(length: u64) -> String {
-    format!(
-        "the file is {} MB, larger than the 48 MB limit",
-        length.div_ceil(1024 * 1024)
-    )
+fn add_size_warning(path: &Path, issues: &mut Vec<SkinIssue>) {
+    let length = fs::metadata(path).map_or(0, |meta| meta.len());
+    if let Some(warning) = find_size_warning(length) {
+        issues.push(issue("skin", warning.to_string()));
+    }
 }
 
 fn explain_unreadable(error: std::io::Error) -> SkinIssue {
     issue("skin", format!("the skin file cannot be read: {error}"))
-}
-
-fn check_package_size(path: &Path) -> Result<(), SkinIssue> {
-    let length = fs::metadata(path).map_err(explain_unreadable)?.len();
-    match length > MAX_PACKAGE_BYTES {
-        true => Err(issue("skin", explain_package_size(length))),
-        false => Ok(()),
-    }
 }
 
 pub(super) fn read_text_before_images(path: &Path) -> Result<String, SkinIssue> {
@@ -107,19 +102,21 @@ pub(super) fn read_text_before_images(path: &Path) -> Result<String, SkinIssue> 
 }
 
 pub fn read_skin_package_summary(path: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
-    check_package_size(path)?;
     let text = read_text_before_images(path)?;
     if let Err(error) = text.parse::<Table>() {
         let message = format!("the file is not valid TOML: {}", error.message());
         return Err(issue("skin", message));
     }
-    Ok(parse_skin(&text, None))
+    let (skin, mut issues) = parse_skin(&text, None);
+    add_size_warning(path, &mut issues);
+    Ok((skin, issues))
 }
 
 pub fn load_skin_package(path: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
-    check_package_size(path)?;
     let bytes = fs::read(path).map_err(explain_unreadable)?;
-    load_skin_package_bytes(&bytes)
+    let (skin, mut issues) = load_skin_package_bytes(&bytes)?;
+    add_size_warning(path, &mut issues);
+    Ok((skin, issues))
 }
 
 pub fn load_skin_package_bytes(bytes: &[u8]) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {

@@ -1,6 +1,6 @@
 use crossterm::event::KeyCode;
 
-use super::doc::{read_value, save_doc, save_doc_within, set_value};
+use super::doc::{read_value, save_doc, set_value};
 use super::keys::{EditorStep, handle_editor_key};
 use super::layers::{add_layer, set_layer_value};
 use super::run::route_key;
@@ -177,8 +177,6 @@ fn saving_again_replaces_the_file_this_session_made() {
 fn save_failures_read_without_colons() {
     let launcher = tempfile::tempdir().unwrap();
     let mut doc = open_doc(StartingPoint::Blank, "mine", launcher.path(), "synthwave").unwrap();
-    let too_big = save_doc_within(&mut doc, launcher.path(), 1).unwrap_err();
-    assert!(!too_big.contains(": "), "{too_big}");
     std::fs::write(launcher.path().join("skins"), b"a file").unwrap();
     let blocked = save_doc(&mut doc, launcher.path()).unwrap_err();
     assert!(!blocked.contains(": "), "{blocked}");

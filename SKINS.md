@@ -166,7 +166,7 @@ If a skin is broken, the panel lists it with the reason, and the launcher falls 
 
 | Limit | Value |
 | --- | --- |
-| Size of one `.cclskin` file | 48 MB |
+| Size of one `.cclskin` file | 48 MB (soft limit, a bigger file still works but gives a warning and loads slower) |
 | Size of one image | 2048 x 2048 pixels |
 | Size of one image on disk | 8 MB |
 | Layers in a skin | 32 (layers past the 32nd are dropped, with a warning in `skin check`) |

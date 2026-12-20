@@ -1,12 +1,13 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::fs::File;
 use std::path::Path;
 
 use super::base64::{decode_base64, encode_base64};
 use super::file::{load_skin_package, write_skin_package};
 use super::test_png::encode_rgba;
-use super::{ImageSet, SkinIssue, check_skin, list_skins, try_load_skin};
+use super::{
+    ImageSet, SkinIssue, check_skin, list_skins, read_skin_package_summary, try_load_skin,
+};
 use crate::term::ColorMode;
 
 const SKIN_TEXT: &str = "name = \"Round\"\n\n[colors]\naccent = \"#112233\"\n\n[logo]\nfile = \"logo.png\"\n\n[[layer]]\ntype = \"image\"\nfile = \"art.png\"\n";
@@ -70,15 +71,25 @@ fn broken_embedded_images_become_issues() {
 }
 
 #[test]
-fn oversize_package_is_refused() {
+fn oversize_package_loads_with_a_warning() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("big.cclskin");
-    File::create(&path)
-        .unwrap()
-        .set_len(48 * 1024 * 1024 + 1)
-        .unwrap();
-    let refused = load_skin_package(&path).unwrap_err();
-    assert!(refused.message.contains("48 MB"), "{}", refused.message);
+    let text = format!("name = \"Big\"\n# {}\n", "x".repeat(48 * 1024 * 1024));
+    fs::write(&path, text).unwrap();
+    let (skin, issues) = load_skin_package(&path).unwrap();
+    assert_eq!(skin.name, "Big");
+    assert!(
+        issues
+            .iter()
+            .any(|found| found.message.contains("over 48 MB")),
+        "{issues:?}"
+    );
+    let (_, summary) = read_skin_package_summary(&path).unwrap();
+    assert!(
+        summary
+            .iter()
+            .any(|found| found.message.contains("over 48 MB"))
+    );
 }
 
 fn write_package_file(dir: &Path, name: &str, text: &str) -> std::path::PathBuf {

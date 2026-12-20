@@ -8,10 +8,14 @@ use super::keys::handle_editor_key;
 use super::leave_prompt::LeaveTarget;
 use super::state::{EditorExit, EditorState, EditorStep};
 use super::view::{is_editor_too_small, render_editor};
-use crate::skin::Skin;
+use crate::skin::{Skin, find_size_warning};
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
+
+fn path_length(path: &Path) -> u64 {
+    std::fs::metadata(path).map_or(0, |meta| meta.len())
+}
 
 pub fn save_and_report(
     state: &mut EditorState,
@@ -20,6 +24,10 @@ pub fn save_and_report(
 ) -> Option<EditorExit> {
     let pending = state.pending_exit.take();
     match save_doc(doc, launcher_dir) {
+        Ok(path) if find_size_warning(path_length(&path)).is_some() => {
+            state.message = find_size_warning(path_length(&path)).map(str::to_string);
+            None
+        }
         Ok(_) if pending == Some(LeaveTarget::AskClaude) => {
             Some(EditorExit::SavedAskClaude(doc.name.clone()))
         }

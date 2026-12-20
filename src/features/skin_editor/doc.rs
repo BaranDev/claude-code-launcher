@@ -7,9 +7,8 @@ use toml::{Table, Value};
 use super::lookup::{find_default, find_path, put_path};
 use super::parse::parse_input;
 use crate::skin::{
-    Field, FieldKind, MAX_PACKAGE_BYTES, Skin, SkinIssue, build_skin_package, builtin_skin,
-    check_new_skin_name, drop_layers_without_pictures, explain_package_size, list_fields,
-    list_layer_fields, parse_skin, write_package_text,
+    Field, FieldKind, Skin, SkinIssue, build_skin_package, builtin_skin, check_new_skin_name,
+    drop_layers_without_pictures, list_fields, list_layer_fields, parse_skin, write_package_text,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,14 +89,6 @@ fn list_layer_pictures(doc: &EditorDoc, at: usize) -> Vec<String> {
 }
 
 pub fn save_doc(doc: &mut EditorDoc, launcher_dir: &Path) -> Result<PathBuf, String> {
-    save_doc_within(doc, launcher_dir, MAX_PACKAGE_BYTES)
-}
-
-pub fn save_doc_within(
-    doc: &mut EditorDoc,
-    launcher_dir: &Path,
-    limit: u64,
-) -> Result<PathBuf, String> {
     if !doc.has_saved {
         check_new_skin_name(&doc.name, launcher_dir)?;
     }
@@ -106,13 +97,6 @@ pub fn save_doc_within(
     let mut kept = doc.images.clone();
     kept.retain(|name, _| referenced.contains(name));
     let package = build_skin_package(&text, &kept)?;
-    let length = package.len() as u64;
-    if length > limit {
-        return Err(format!(
-            "The skin cannot be saved because {}",
-            explain_package_size(length)
-        ));
-    }
     let skins_dir = launcher_dir.join("skins");
     fs::create_dir_all(&skins_dir)
         .map_err(|error| format!("Could not create {} because {error}", skins_dir.display()))?;

@@ -1,7 +1,9 @@
 use toml::{Table, Value};
 
-use super::doc::{EditorDoc, save_doc, save_doc_within};
+use super::doc::{EditorDoc, save_doc};
+use super::run::save_and_report;
 use super::start::{StartingPoint, open_doc};
+use super::state::EditorState;
 
 fn open_blank(launcher: &std::path::Path) -> EditorDoc {
     open_doc(StartingPoint::Blank, "mine", launcher, "synthwave").unwrap()
@@ -33,14 +35,18 @@ fn save_prunes_unreferenced_pictures() {
 }
 
 #[test]
-fn save_refuses_over_the_file_cap() {
+fn save_over_the_soft_cap_writes_and_warns() {
     let launcher = tempfile::tempdir().unwrap();
     let mut doc = open_blank(launcher.path());
-    doc.images.insert("old.png".to_string(), vec![9; 64]);
+    doc.table.insert(
+        "author".to_string(),
+        Value::String("a".repeat(49 * 1024 * 1024)),
+    );
     doc.is_dirty = true;
-    let error = save_doc_within(&mut doc, launcher.path(), 200).unwrap_err();
-    assert!(error.contains("larger than the 48 MB limit"), "{error}");
-    assert!(!launcher.path().join("skins").join("mine.cclskin").exists());
-    assert!(doc.images.contains_key("old.png"));
-    assert!(doc.is_dirty);
+    let mut state = EditorState::new(launcher.path().join("cache"));
+    assert_eq!(save_and_report(&mut state, &mut doc, launcher.path()), None);
+    let message = state.message.unwrap();
+    assert!(message.contains("over 48 MB"), "{message}");
+    assert!(launcher.path().join("skins").join("mine.cclskin").is_file());
+    assert!(!doc.is_dirty);
 }

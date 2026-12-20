@@ -4,7 +4,7 @@ use std::path::Path;
 use crate::app::{find_launcher_dir, read_active_skin_name};
 use crate::features::tab_status::hook::run_hook;
 use crate::maintenance::{run_reset, run_uninstall, run_update};
-use crate::skin::{check_skin, new_skin, pack_skin, unpack_skin, use_skin};
+use crate::skin::{check_skin, find_size_warning, new_skin, pack_skin, unpack_skin, use_skin};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -92,8 +92,13 @@ fn run_skin_new(name: &str) -> i32 {
 
 fn run_skin_pack(folder: &str, should_overwrite: bool) -> i32 {
     run_with_launcher_dir(|launcher_dir| {
-        pack_skin(Path::new(folder), launcher_dir, should_overwrite)
-            .map(|package| format!("Packed {}", package.display()))
+        pack_skin(Path::new(folder), launcher_dir, should_overwrite).map(|package| {
+            let length = std::fs::metadata(&package).map_or(0, |meta| meta.len());
+            if let Some(warning) = find_size_warning(length) {
+                eprintln!("{warning}");
+            }
+            format!("Packed {}", package.display())
+        })
     })
 }
 

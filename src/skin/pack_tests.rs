@@ -183,7 +183,7 @@ fn unpack_errs_on_a_missing_package_and_refuses_bad_names() {
 }
 
 #[test]
-fn pack_removes_a_package_that_fails_validation() {
+fn pack_keeps_a_package_over_the_soft_cap() {
     let source = tempfile::tempdir().unwrap();
     let launcher = tempfile::tempdir().unwrap();
     let folder = source.path().join("huge");
@@ -194,13 +194,9 @@ fn pack_removes_a_package_that_fails_validation() {
     )
     .unwrap();
     fs::write(folder.join("art.png"), vec![0u8; 37 * 1024 * 1024]).unwrap();
-    let error = pack_skin(&folder, launcher.path(), false).unwrap_err();
-    assert!(error.contains("limit"), "{error}");
-    let left: Vec<_> = fs::read_dir(launcher.path().join("skins"))
-        .unwrap()
-        .flatten()
-        .collect();
-    assert!(left.is_empty(), "{left:?}");
+    let package = pack_skin(&folder, launcher.path(), false).unwrap();
+    let length = fs::metadata(&package).unwrap().len();
+    assert!(super::find_size_warning(length).is_some());
 }
 
 #[test]
