@@ -26,11 +26,11 @@ Ask these 8 questions one at a time and wait for each answer. Keep every questio
 
 1. Vibe in a few words, or a reference such as a game, a film or the path of a picture.
 2. Dark or light, and the colors they love or hate.
-3. Backdrop (landscape, space, city, abstract or none) and motion (calm, lively or still).
-4. Title text, brand line, and whether they want a picture logo.
+3. "What do you want to use as a background? If you already have a picture, give me its path." If they have none, offer the built-in scene (landscape, space, city, abstract or none) and the motion (calm, lively or still), made from the launcher's own layer types that need no picture files.
+4. Title text, brand line, and whether they want a picture logo. If they do, ask for the path of the picture they want to use.
 5. Greeting tone and language.
 6. Marks to show while Claude works, waits, needs approval or hits an error.
-7. Whether the Claude terminal profile should use the skin too.
+7. Whether the Claude terminal profile should use the skin too. If it should, ask whether they have a picture for its background (the path) or want the skin colors only.
 8. Skin name and author.
 
 If the user answers with "you decide" or similar, pick something on theme yourself and say in one line what you picked. When all answers are in, say in two or three lines what you will build, then build it.
@@ -65,36 +65,7 @@ frames = 4
 fps = 8
 ```
 
-3. Make the pictures with a small Python script and save them next to `skin.toml`. Pillow may be missing, so use only the standard library. Run the script with the first of `python3`, `python` or `py` that exists. If none exists, tell the user and ask whether you may install Python. Never install it silently. This writer makes an RGBA PNG from rows of `(r, g, b, a)` tuples. An animated picture is its frames placed side by side in one PNG.
-
-```python
-import struct
-import zlib
-
-
-def write_png(path, width, height, rows):
-    def chunk(kind, data):
-        body = kind + data
-        crc = zlib.crc32(body) & 0xFFFFFFFF
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", crc)
-
-    raw = b"".join(
-        b"\x00" + b"".join(bytes(pixel) for pixel in row) for row in rows
-    )
-    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    with open(path, "wb") as handle:
-        handle.write(b"\x89PNG\r\n\x1a\n")
-        handle.write(chunk(b"IHDR", header))
-        handle.write(chunk(b"IDAT", zlib.compress(raw, 9)))
-        handle.write(chunk(b"IEND", b""))
-
-
-rows = [
-    [(255 * x // 63, 40, 255 * y // 31, 255) for x in range(64)]
-    for y in range(32)
-]
-write_png("backdrop.png", 64, 32, rows)
-```
+3. Copy the pictures the user gave by path into the draft folder under plain file names, and use only those. Never create, draw or generate pictures, and never suggest image generators or AI tools. Without a picture, build the backdrop from layers that need no files (see the layer types in `reference.md`). If a given path is missing, or `skin check` reports a picture over the limits, show the message and ask for another picture.
 
 4. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
 5. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder. If that file already exists and the user wants it replaced, run the same command with `--force` added.

@@ -25,7 +25,7 @@ After a save the launcher asks if you want to use the skin now. The file lands i
 
 ## The easy way, with Claude
 
-Start `claude-launcher`, press Ctrl+O, go to **Skins** and pick **Have Claude create a Claude Launcher skin for you**. The launcher installs the `ccl-skin` skill into your Claude folder and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is never overwritten.
+Start `claude-launcher`, press Ctrl+O, go to **Skins** and pick **Have Claude create a Claude Launcher skin for you**. The launcher installs the `ccl-skin` skill into your Claude folder and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. It only asks for pictures you already have (a path) and never makes pictures itself. Without one it builds the backdrop from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is never overwritten.
 
 ## By hand
 

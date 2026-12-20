@@ -157,7 +157,7 @@ fn skill_names_the_launcher_path_and_all_questions() {
     for topic in [
         "Vibe",
         "Dark or light",
-        "Backdrop",
+        "use as a background",
         "Title text",
         "Greeting tone",
         "Marks to show",
@@ -167,8 +167,6 @@ fn skill_names_the_launcher_path_and_all_questions() {
         assert!(text.contains(topic), "{topic}");
     }
     for part in [
-        "zlib",
-        "struct",
         "reference.md",
         "2048",
         "8 MB",
@@ -230,8 +228,7 @@ fn skill_gives_a_worked_example_and_fallbacks() {
         "type = \"image\"",
         "frames = 4",
         "exits with code 0",
-        "`python3`, `python` or `py`",
-        "Never install it silently",
+        "If you already have a picture, give me its path.",
         "<name>.cclskin",
         "you decide",
         "in the same folder as this SKILL.md",
@@ -263,4 +260,14 @@ fn the_worked_example_passes_skin_check() {
 fn skill_tells_how_to_replace_an_existing_package() {
     let text = render_skill(Path::new("/opt/claude-launcher"));
     assert!(text.contains("`--force`"));
+}
+
+#[test]
+fn skill_never_makes_pictures() {
+    let text = render_skill(Path::new("claude-launcher"));
+    for banned in ["python", "Python", "write_png", "zlib", "```python"] {
+        assert!(!text.contains(banned), "{banned}");
+    }
+    assert!(text.contains("Never create, draw or generate pictures"));
+    assert!(text.contains("layers that need no files"));
 }
