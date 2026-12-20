@@ -436,6 +436,35 @@ pub fn handle_editor_key(
     if is_ctrl && key.code == KeyCode::Char('s') {
         return EditorStep::Save;
     }
+    if is_ctrl && key.code == KeyCode::Char('c') {
+        return request_leave(state, doc, LeaveTarget::Close);
+    }
+    if state.is_preview_only() {
+        return handle_preview_only_key(state, doc, key);
+    }
+    handle_pane_key(state, doc, key, is_ctrl)
+}
+
+fn handle_preview_only_key(
+    state: &mut EditorState,
+    doc: &mut EditorDoc,
+    key: KeyEvent,
+) -> EditorStep {
+    if let Some(step) = handle_shared_key(state, key) {
+        return step;
+    }
+    match key.code {
+        KeyCode::Esc => handle_pane_key(state, doc, key, false),
+        _ => EditorStep::Stay,
+    }
+}
+
+fn handle_pane_key(
+    state: &mut EditorState,
+    doc: &mut EditorDoc,
+    key: KeyEvent,
+    is_ctrl: bool,
+) -> EditorStep {
     if state.import_path.is_some() {
         return handle_import_key(state, doc, key);
     }

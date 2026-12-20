@@ -12,11 +12,11 @@ use crate::term::{ColorMode, Painter};
 
 const FOOTER_TEXT: &str = "Looks too complex? Have Claude create a Claude Launcher skin for you.";
 
-fn key(code: KeyCode) -> KeyEvent {
+pub(super) fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
 
-fn ctrl(letter: char) -> KeyEvent {
+pub(super) fn ctrl(letter: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL)
 }
 
@@ -34,7 +34,7 @@ fn strip_escapes(line: &str) -> String {
     text
 }
 
-fn open_test_doc() -> EditorDoc {
+pub(super) fn open_test_doc() -> EditorDoc {
     let launcher = tempfile::tempdir().unwrap();
     open_doc(
         StartingPoint::Builtin("synthwave".to_string()),
@@ -45,11 +45,16 @@ fn open_test_doc() -> EditorDoc {
     .unwrap()
 }
 
-fn new_state() -> EditorState {
+pub(super) fn new_state() -> EditorState {
     EditorState::new(tempfile::tempdir().unwrap().keep())
 }
 
-fn draw(state: &EditorState, doc: &EditorDoc, size: (u16, u16), unicode: bool) -> String {
+pub(super) fn draw(
+    state: &EditorState,
+    doc: &EditorDoc,
+    size: (u16, u16),
+    unicode: bool,
+) -> String {
     let painter = Painter::new(ColorMode::TrueColor, unicode);
     let rows = render_editor(state, doc, size, &Colors::default(), &painter);
     rows.iter()
@@ -265,7 +270,7 @@ fn import_errors_show_while_the_path_input_is_open() {
     state.import_path = Some("missing.png".to_string());
     state.message = Some("missing.png is not a PNG picture".to_string());
     let frame = draw(&state, &doc, (140, 40), true);
-    assert!(frame.contains("PNG path: missing.png_"), "{frame}");
+    assert!(frame.contains("PNG path  missing.png_"), "{frame}");
     assert!(
         frame.contains("missing.png is not a PNG picture"),
         "{frame}"

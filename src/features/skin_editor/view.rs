@@ -16,6 +16,7 @@ pub const CLAUDE_LINE: &str =
 const SECTIONS_WIDTH: usize = 20;
 const LABEL_WIDTH: usize = 22;
 const HINT_ROWS: usize = 4;
+const PNG_LABEL: &str = "PNG path  ";
 
 struct Layout {
     sections: Rect,
@@ -34,7 +35,7 @@ fn build_layout(state: &EditorState, size: (usize, usize)) -> Layout {
     let sections = rect(0, SECTIONS_WIDTH);
     let rest = size.0 - SECTIONS_WIDTH;
     if size.0 >= 120 {
-        let preview_w = (rest * 11 / 20).min(80);
+        let preview_w = (rest * 2 / 5).min(80);
         return Layout {
             sections,
             fields: Some(rect(SECTIONS_WIDTH, rest - preview_w)),
@@ -105,12 +106,26 @@ impl<'a> Drawing<'a> {
         }
     }
 
-    fn describe_value(&self, row: &Row, is_selected: bool) -> (String, Vec<crate::color::Rgb>) {
+    fn keep_typed_tail(&self, typed: &str, room: usize) -> String {
+        let room = match self.painter.is_unicode() {
+            true => room,
+            false => room.saturating_sub(2),
+        };
+        text::keep_path_end(&format!("{typed}_"), room)
+    }
+
+    fn describe_value(
+        &self,
+        row: &Row,
+        is_selected: bool,
+        room: usize,
+    ) -> (String, Vec<crate::color::Rgb>) {
         if let (true, Some(typed)) = (is_selected, &self.state.import_path) {
-            return (format!("PNG path: {typed}_"), Vec::new());
+            let tail = self.keep_typed_tail(typed, room.saturating_sub(PNG_LABEL.len()));
+            return (format!("{PNG_LABEL}{tail}"), Vec::new());
         }
         if let (true, Some(input)) = (is_selected, &self.state.input) {
-            return (format!("{input}_"), Vec::new());
+            return (self.keep_typed_tail(input, room), Vec::new());
         }
         if let Row::Layer(_, kind) = row {
             return ((*kind).to_string(), Vec::new());
@@ -147,8 +162,10 @@ impl<'a> Drawing<'a> {
             _ => LABEL_WIDTH,
         };
         line.push_within(&self.painter.fg(color), &label, label_cells);
-        line.pad_to(self.pointer(false).len() + LABEL_WIDTH + 1);
-        let (shown, swatches) = self.describe_value(row, is_selected);
+        let value_start = self.pointer(false).len() + LABEL_WIDTH + 1;
+        line.pad_to(value_start);
+        let (shown, swatches) =
+            self.describe_value(row, is_selected, width.saturating_sub(value_start));
         line.push(
             &self.painter.fg(self.colors.dim),
             &self.painter.plain(&shown),
@@ -292,10 +309,10 @@ impl<'a> Drawing<'a> {
         let is_layer_list = self.state.section == SCENE_SECTION && self.state.open_layer.is_none();
         match is_layer_list {
             true => {
-                "Up/Down move   Enter open   n add   c copy   Del remove   Alt+Up/Down order   Tab pane   Ctrl+S save   Esc close"
+                "Ctrl+S save   Esc close   Enter open   n add   c copy   Del remove   Alt+Up/Down order   Tab pane"
             }
             false => {
-                "Up/Down move   Enter edit   Space toggle   Left/Right step   Tab pane   p preview   Ctrl+S save   Esc close"
+                "Ctrl+S save   Esc close   Enter edit   Space toggle   Left/Right step   Tab pane   p preview"
             }
         }
     }
@@ -311,6 +328,25 @@ pub fn is_editor_too_small(size: (usize, usize)) -> bool {
     is_too_small(size) || size.0 < 100 || size.1 < 24
 }
 
+fn build_too_small_rows(
+    doc: &EditorDoc,
+    colors: &Colors,
+    painter: &Painter,
+    size: (usize, usize),
+) -> Vec<String> {
+    let mut rows = place_too_small_message(painter, colors, size.0, "skin editor").rows;
+    if !doc.is_dirty {
+        return rows;
+    }
+    let warning = "Unsaved changes. Make the window bigger to save or discard them.";
+    for part in text::wrap(warning, size.0, 3) {
+        let mut line = Line::new(painter, size.0);
+        line.push(&painter.fg(colors.accent), &part);
+        rows.push(line.finish());
+    }
+    rows
+}
+
 pub fn render_editor(
     state: &EditorState,
     doc: &EditorDoc,
@@ -320,7 +356,7 @@ pub fn render_editor(
 ) -> Vec<String> {
     let size = (usize::from(size.0), usize::from(size.1));
     if is_editor_too_small(size) {
-        return place_too_small_message(painter, colors, size.0, "skin editor").rows;
+        return build_too_small_rows(doc, colors, painter, size);
     }
     let layout = build_layout(state, size);
     let mut drawing = Drawing {

@@ -23,6 +23,7 @@ pub struct EditorState {
     pub leave_prompt: Option<LeaveTarget>,
     pub pending_exit: Option<LeaveTarget>,
     pub cache_dir: PathBuf,
+    pub columns: usize,
 }
 
 impl EditorState {
@@ -40,7 +41,12 @@ impl EditorState {
             leave_prompt: None,
             pending_exit: None,
             cache_dir,
+            columns: 200,
         }
+    }
+
+    pub fn is_preview_only(&self) -> bool {
+        self.is_preview_open && self.columns < 120
     }
 
     pub fn is_typing(&self) -> bool {

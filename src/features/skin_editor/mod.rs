@@ -29,4 +29,6 @@ pub mod view;
 pub mod view_fields;
 
 #[cfg(test)]
+mod review_tests;
+#[cfg(test)]
 mod view_tests;

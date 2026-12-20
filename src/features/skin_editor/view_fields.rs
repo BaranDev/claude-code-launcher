@@ -36,13 +36,17 @@ pub fn format_input_text(value: Option<&Value>) -> String {
     }
 }
 
+fn describe_flag(flag: bool) -> &'static str {
+    match flag {
+        true => "on",
+        false => "off",
+    }
+}
+
 pub fn format_shown_value(value: Option<&Value>, kind: &FieldKind) -> String {
     match (value, kind) {
         (None, _) => "not set".to_string(),
-        (Some(Value::Boolean(flag)), _) => match flag {
-            true => "on".to_string(),
-            false => "off".to_string(),
-        },
+        (Some(Value::Boolean(flag)), _) => describe_flag(*flag).to_string(),
         (Some(Value::String(text)), FieldKind::Image) if text.is_empty() => "none".to_string(),
         (Some(Value::String(text)), _) if text.is_empty() => "empty".to_string(),
         (Some(other), _) => format_input_text(Some(other)),

@@ -257,7 +257,8 @@ pub fn push_new_skin_rows(rows: &mut Rows, colors: &Colors, flow: &NewSkinFlow) 
     match flow {
         NewSkinFlow::Start(at) => push_start_rows(rows, colors, *at),
         NewSkinFlow::Name { typed, .. } => {
-            rows.push_text(colors.text, &format!("      Name: {typed}_"));
+            rows.mark_focus();
+            rows.push_text(colors.text, &format!("      Name  {typed}_"));
         }
     }
 }

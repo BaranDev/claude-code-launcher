@@ -21,6 +21,10 @@ impl Rig {
 }
 
 fn panel_with_flow(flow: &NewSkinFlow) -> String {
+    panel_with_flow_at(flow, (100, 40), 0)
+}
+
+fn panel_with_flow_at(flow: &NewSkinFlow, size: (usize, usize), selected: usize) -> String {
     let painter = Painter::new(ColorMode::TrueColor, true);
     let colors = builtin_skin().colors;
     let skins = skins();
@@ -36,7 +40,7 @@ fn panel_with_flow(flow: &NewSkinFlow) -> String {
         message: None,
         new_skin: Some(flow),
     };
-    place_settings_box(&input, (100, 40), 0)
+    place_settings_box(&input, size, selected)
         .rows
         .iter()
         .map(|row| visible_text(row))
@@ -78,7 +82,7 @@ fn create_row_asks_start_then_name() {
     rig.press(key(KeyCode::Backspace));
     rig.type_text("-x");
     let named = panel_with_flow(rig.state.new_skin.as_ref().unwrap());
-    assert!(named.contains("Name: a-x_"), "{named}");
+    assert!(named.contains("Name  a-x_"), "{named}");
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OpenEditor);
     assert_eq!(
         take_editor_request(&mut rig.state),
@@ -189,4 +193,17 @@ fn asking_claude_from_the_editor_opens_the_skin_chat_question() {
     finish_editor(&mut rig.state, &rig.model, EditorExit::AskClaude);
     assert!(rig.state.is_asking_skin_chat());
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
+}
+
+#[test]
+fn the_name_row_stays_visible_on_a_short_terminal() {
+    let settings = Settings::default();
+    let create_row = quiet_model(&settings).list_panel_rows().len() + 2;
+    let flow = NewSkinFlow::Name {
+        start: StartingPoint::Blank,
+        typed: "abc".to_string(),
+    };
+    let text = panel_with_flow_at(&flow, (100, 24), create_row);
+    assert!(text.contains("Name  abc_"), "{text}");
+    assert!(!text.contains("Name:"), "{text}");
 }

@@ -121,11 +121,9 @@ pub fn set_layer_value(
     if at >= count_layers(doc) {
         return Err(format!("There is no layer {at}."));
     }
-    put_path(
-        &mut doc.table,
-        &format!("layers.{at}.{}", field.path),
-        value,
-    )?;
-    doc.is_dirty = true;
+    let path = format!("layers.{at}.{}", field.path);
+    let is_changed = read_value(doc, &path).as_ref() != Some(&value);
+    put_path(&mut doc.table, &path, value)?;
+    doc.is_dirty |= is_changed;
     Ok(())
 }

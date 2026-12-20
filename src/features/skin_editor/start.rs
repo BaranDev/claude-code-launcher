@@ -100,15 +100,17 @@ pub fn open_doc(
     active_skin: &str,
 ) -> Result<EditorDoc, String> {
     check_new_skin_name(name, launcher_dir)?;
-    let (table, images) = match start {
+    let (mut table, images) = match start {
         StartingPoint::CopyActive => read_active_source(active_skin, launcher_dir)?,
         StartingPoint::Builtin(builtin) => read_builtin_source(&builtin)?,
         StartingPoint::Blank => read_blank_source()?,
     };
+    table.insert("name".to_string(), Value::String(name.to_string()));
     Ok(EditorDoc {
         name: name.to_string(),
         table,
         images,
         is_dirty: false,
+        has_saved: false,
     })
 }

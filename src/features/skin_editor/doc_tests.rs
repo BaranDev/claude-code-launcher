@@ -91,6 +91,7 @@ fn open_doc_starting_points() {
     .unwrap();
     let mut expected = BUILTIN_SKIN_TOML.parse::<Table>().unwrap();
     expected.remove("images");
+    expected.insert("name".to_string(), Value::String("copy".to_string()));
     assert_eq!(copy.table, expected);
     for (name, _) in list_builtin_skins() {
         let doc = open_doc(
@@ -135,7 +136,7 @@ fn copy_active_packs_a_folder_skin_with_its_pictures() {
     )
     .unwrap();
     assert_eq!(doc.images.get("ship.png"), Some(&picture));
-    assert_eq!(doc.table["name"].as_str(), Some("Folder"));
+    assert_eq!(doc.table["name"].as_str(), Some("copy"));
     let path = save_doc(&mut doc, launcher.path()).unwrap();
     let bytes = std::fs::read(path).unwrap();
     let (skin, issues) = load_skin_package_bytes(&bytes).unwrap();

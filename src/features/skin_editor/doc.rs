@@ -8,8 +8,8 @@ use super::lookup::{find_default, find_path, put_path};
 use super::parse::parse_input;
 use crate::skin::{
     Field, FieldKind, MAX_PACKAGE_BYTES, Skin, SkinIssue, build_skin_package, builtin_skin,
-    drop_layers_without_pictures, explain_package_size, list_fields, list_layer_fields, parse_skin,
-    write_package_text,
+    check_new_skin_name, drop_layers_without_pictures, explain_package_size, list_fields,
+    list_layer_fields, parse_skin, write_package_text,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +18,7 @@ pub struct EditorDoc {
     pub table: Table,
     pub images: BTreeMap<String, Vec<u8>>,
     pub is_dirty: bool,
+    pub has_saved: bool,
 }
 
 pub fn read_value(doc: &EditorDoc, path: &str) -> Option<Value> {
@@ -28,13 +29,14 @@ pub fn read_value(doc: &EditorDoc, path: &str) -> Option<Value> {
 
 pub fn set_value(doc: &mut EditorDoc, field: &Field, input: &str) -> Result<(), String> {
     let value = parse_input(&field.kind, input)?;
+    let is_changed = read_value(doc, field.path).as_ref() != Some(&value);
     put_path(&mut doc.table, field.path, value)?;
-    doc.is_dirty = true;
+    doc.is_dirty |= is_changed;
     Ok(())
 }
 
 fn write_table_text(table: &Table) -> Result<String, String> {
-    toml::to_string(table).map_err(|error| format!("The skin cannot be written: {error}"))
+    toml::to_string(table).map_err(|error| format!("The skin cannot be written, {error}"))
 }
 
 pub fn preview_skin(doc: &EditorDoc) -> (Skin, Vec<SkinIssue>) {
@@ -96,6 +98,9 @@ pub fn save_doc_within(
     launcher_dir: &Path,
     limit: u64,
 ) -> Result<PathBuf, String> {
+    if !doc.has_saved {
+        check_new_skin_name(&doc.name, launcher_dir)?;
+    }
     let text = write_table_text(&doc.table)?;
     let referenced = list_referenced_pictures(doc);
     let mut kept = doc.images.clone();
@@ -103,14 +108,18 @@ pub fn save_doc_within(
     let package = build_skin_package(&text, &kept)?;
     let length = package.len() as u64;
     if length > limit {
-        return Err(format!("Cannot save: {}", explain_package_size(length)));
+        return Err(format!(
+            "The skin cannot be saved because {}",
+            explain_package_size(length)
+        ));
     }
     let skins_dir = launcher_dir.join("skins");
     fs::create_dir_all(&skins_dir)
-        .map_err(|error| format!("Could not create {}: {error}", skins_dir.display()))?;
+        .map_err(|error| format!("Could not create {} because {error}", skins_dir.display()))?;
     let path = skins_dir.join(format!("{}.cclskin", doc.name));
     write_package_text(&path, &package)?;
     doc.images = kept;
     doc.is_dirty = false;
+    doc.has_saved = true;
     Ok(path)
 }

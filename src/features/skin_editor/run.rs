@@ -74,6 +74,7 @@ pub fn run_skin_editor(
         let step = match received {
             Input::Key(key) => {
                 let (columns, rows) = session.size();
+                state.columns = columns;
                 let is_small = is_editor_too_small((columns, rows));
                 route_key(&mut state, &mut doc, key, is_small)
             }
