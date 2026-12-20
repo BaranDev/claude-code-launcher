@@ -13,7 +13,6 @@ use crate::term::session::Session;
 use crate::text;
 use crate::updates::changelog::{EMBEDDED_CHANGELOG, Release, parse_changelog, pick_releases};
 
-const SUBJECT: &str = "what's new page";
 const UPDATE_BUTTON: &str = "[ Update ]";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,7 +120,7 @@ pub fn place_whats_new_box(
     painter: &Painter,
 ) -> PlacedBox {
     if is_too_small(size) {
-        return place_too_small_message(painter, colors, size.0, SUBJECT);
+        return place_too_small_message(painter, colors, size.0, "what's new page");
     }
     let rows = build_rows(page, painter, colors, size.0);
     let footer_text = describe_footer(page);

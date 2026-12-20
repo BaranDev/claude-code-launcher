@@ -191,3 +191,33 @@ fn page_picks_the_releases_the_need_asks_for() {
     let since_versions: Vec<&str> = since.releases.iter().map(|r| r.version.as_str()).collect();
     assert_eq!(since_versions, ["1.0.5", "1.0.2"]);
 }
+
+#[test]
+fn clicking_the_rendered_update_label_updates() {
+    let painter = Painter::new(ColorMode::Palette16, true);
+    let colors = builtin_skin().colors;
+    let size = (100, 30);
+    let update = page(vec![sample_release()], true);
+    let placed = place_whats_new_box(&update, 0, size, &colors, &painter);
+    let (row, text) = placed
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(index, line)| (index, visible_text(line)))
+        .find(|(_, text)| text.contains("Update"))
+        .unwrap();
+    let column = text[..text.find("Update").unwrap()].chars().count();
+    let click = |offset: usize| {
+        handle_whats_new_click(
+            &update,
+            size,
+            0,
+            (placed.left + column + offset) as u16,
+            (placed.top + row) as u16,
+            &colors,
+            &painter,
+        )
+    };
+    assert_eq!(click(0), WhatsNewStep::Update);
+    assert_eq!(click("Update".len() - 1), WhatsNewStep::Update);
+}

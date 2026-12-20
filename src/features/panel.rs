@@ -203,7 +203,10 @@ impl<'a> Rows<'a> {
         let indent = " ".repeat(text::width(marker));
         let room = self.width.saturating_sub(text::width(marker));
         for (index, part) in text::wrap(item, room, usize::MAX).iter().enumerate() {
-            let lead = if index == 0 { marker } else { &indent };
+            let lead = match index == 0 {
+                true => marker,
+                false => &indent,
+            };
             self.push_text(color, &format!("{lead}{part}"));
         }
     }
