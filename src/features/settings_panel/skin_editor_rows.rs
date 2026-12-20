@@ -2,6 +2,7 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::SettingsResult;
 use super::SettingsState;
 use super::SettingsStep;
 use super::setup_rows::SetupModel;
@@ -192,6 +193,22 @@ pub fn answer_use_prompt(state: &mut SettingsState, key: KeyEvent) -> Option<Set
 pub fn take_used_skin(state: &mut SettingsState) -> Option<String> {
     state.message = None;
     state.use_prompt.take()
+}
+
+pub fn finish_use_skin(state: &mut SettingsState) -> SettingsResult {
+    match take_used_skin(state) {
+        Some(name) => SettingsResult::SwitchSkin(name),
+        None => SettingsResult::Closed,
+    }
+}
+
+pub fn push_skin_chat_row(rows: &mut Rows, colors: &Colors, is_selected: bool) {
+    let mut line = start_choice_line(rows, colors, is_selected);
+    line.push(
+        &rows.style(colors.label),
+        "Have Claude create a Claude Launcher skin for you",
+    );
+    rows.push_line(line);
 }
 
 pub fn finish_editor(state: &mut SettingsState, model: &SetupModel, exit: EditorExit) {

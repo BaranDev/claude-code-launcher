@@ -8,8 +8,8 @@ use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
 use self::skin_chat::{answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt};
 use self::skin_editor_rows::{
-    NewSkinFlow, answer_use_prompt, handle_new_skin_key, push_create_row, push_new_skin_rows,
-    run_new_skin_editor, start_new_skin, take_used_skin,
+    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, push_create_row,
+    push_new_skin_rows, push_skin_chat_row, run_new_skin_editor, start_new_skin,
 };
 use self::updates_rows::{begin_check, finish_check};
 use super::panel::{
@@ -163,17 +163,7 @@ impl<'a> PanelBuilder<'a> {
         if let Some(flow) = self.input.new_skin {
             push_new_skin_rows(&mut self.rows, colors, flow);
         }
-        self.push_skin_chat_row(create_row + 1);
-    }
-
-    fn push_skin_chat_row(&mut self, row: usize) {
-        let colors = self.input.colors;
-        let mut line = start_choice_line(&mut self.rows, colors, row == self.selected);
-        line.push(
-            &self.style(colors.label),
-            "Have Claude create a Claude Launcher skin for you",
-        );
-        self.rows.push_line(line);
+        push_skin_chat_row(&mut self.rows, colors, create_row + 1 == self.selected);
     }
 
     fn push_skin(&mut self, row: usize, entry: &SkinEntry) {
@@ -486,12 +476,7 @@ pub fn run_settings(
                 skins = list_menu_skins(context);
                 needs_draw = true;
             }
-            SettingsStep::UseNewSkin => {
-                return match take_used_skin(&mut state) {
-                    Some(name) => SettingsResult::SwitchSkin(name),
-                    None => SettingsResult::Closed,
-                };
-            }
+            SettingsStep::UseNewSkin => return finish_use_skin(&mut state),
             SettingsStep::Apply(index) => {
                 return match pick_new_skin(&skins, index, context.active_skin) {
                     Some(name) => SettingsResult::SwitchSkin(name),

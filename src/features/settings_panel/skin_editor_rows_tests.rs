@@ -1,4 +1,6 @@
-use super::skin_editor_rows::{NewSkinFlow, finish_editor, take_editor_request, take_used_skin};
+use super::skin_editor_rows::{
+    NewSkinFlow, finish_editor, finish_use_skin, take_editor_request, take_used_skin,
+};
 use super::*;
 use crate::features::skin_editor::doc::save_doc;
 use crate::features::skin_editor::start::{StartingPoint, open_doc};
@@ -156,13 +158,9 @@ fn save_then_use_switches_the_active_skin() {
         Some("Use mine2 now? enter yes, esc no")
     );
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::UseNewSkin);
-    let name = take_used_skin(&mut rig.state).unwrap();
-    assert_eq!(name, "mine2");
-    assert!(crate::skin::try_load_skin(&name, &launcher).is_ok());
-    rig.settings.skin = name;
-    rig.settings.save(&launcher).unwrap();
-    let claude = tempfile::tempdir().unwrap();
-    assert_eq!(Settings::load(&launcher, claude.path()).skin, "mine2");
+    let result = finish_use_skin(&mut rig.state);
+    assert_eq!(result, SettingsResult::SwitchSkin("mine2".to_string()));
+    assert!(crate::skin::try_load_skin("mine2", &launcher).is_ok());
 }
 
 #[test]
