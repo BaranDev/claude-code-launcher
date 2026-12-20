@@ -6,7 +6,7 @@ use crate::color::Rgb;
 use crate::features::intro::greeting;
 use crate::scene::{Frame, ImageSet, Scene, logo_cells};
 use crate::skin::{Colors, Skin, Tint};
-use crate::term::{BOLD, Painter};
+use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::Line;
 
@@ -41,13 +41,18 @@ fn space_title_letters(title: &str) -> String {
     letters.join(" ")
 }
 
-fn describe_stats(chats: &[Chat], today: Date) -> (String, Option<&str>) {
+fn describe_stats<'a>(
+    chats: &'a [Chat],
+    today: Date,
+    separator: &str,
+) -> (String, Option<&'a str>) {
     let Some(top) = find_most_active(chats) else {
-        let empty = "no chats yet  ·  type a folder below to start your first one";
-        return (empty.to_string(), None);
+        let empty =
+            format!("no chats yet  {separator}  type a folder below to start your first one");
+        return (empty, None);
     };
     let counts = format!(
-        "{} chats  ·  {} today  ·  most active: ",
+        "{} chats  {separator}  {} today  {separator}  most active: ",
         chats.len(),
         count_today(chats, today)
     );
@@ -151,7 +156,7 @@ pub fn header_lines(
     let colors = &skin.colors;
     let title = space_title_letters(&skin.text.title);
     let greet = greeting(&skin.text, name, hour);
-    let (stats, top) = describe_stats(chats, today);
+    let (stats, top) = describe_stats(chats, today, &painter.glyph(Mark::Separator));
     let stats_w = text::width(&stats) + top.map_or(0, text::width);
     let text_w = [text::width(&title), text::width(&greet), stats_w]
         .into_iter()

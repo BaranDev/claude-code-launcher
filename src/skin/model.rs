@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use super::sections_model::{Glyphs, Motion, TabMarks, TerminalLook};
 use crate::color::Rgb;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +16,11 @@ pub struct Skin {
     pub header: Header,
     pub scene: SceneSettings,
     pub layers: Vec<Layer>,
+    pub tab: TabMarks,
+    pub glyphs: Glyphs,
+    pub intro: Motion,
+    pub outro: Motion,
+    pub terminal: TerminalLook,
     pub images: BTreeMap<String, Vec<u8>>,
     pub dir: Option<PathBuf>,
 }

@@ -34,7 +34,7 @@ pub fn run_picker(
     status: &StatusContext,
     updates: &mut UpdateSession,
 ) -> Outcome {
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let home = std::env::home_dir().unwrap_or_default();
     let now = jiff::Zoned::now();
     let has_chats = !chats.is_empty();

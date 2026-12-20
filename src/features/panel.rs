@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::color::Rgb;
 use crate::skin::{Colors, SkinIssue};
 use crate::term::session::Session;
-use crate::term::{BOLD, Painter, RESET};
+use crate::term::{BOLD, Mark, Painter, RESET};
 use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
 
@@ -37,6 +37,12 @@ pub struct Rows<'a> {
     pub width: usize,
     lines: Vec<String>,
     focus_line: usize,
+}
+
+impl Rows<'_> {
+    pub fn glyph(&self, mark: Mark) -> String {
+        self.painter.glyph(mark)
+    }
 }
 
 pub fn box_width(columns: usize) -> usize {

@@ -16,9 +16,9 @@ use crate::features::whats_new::show_current_whats_new;
 use crate::settings::{Settings, describe_save_failure};
 use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
-use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
+use crate::term::{Mark, Painter};
 use crate::updates::offer::UpdateSession;
 
 pub mod setup_env;
@@ -150,8 +150,9 @@ impl<'a> PanelBuilder<'a> {
         let Some(issue) = entry.issues.first() else {
             return;
         };
+        let mark = format!("    {} ", self.rows.glyph(Mark::Fail));
         self.rows
-            .push_wrapped(colors.accent, "    ✗ ", &issue.to_string());
+            .push_wrapped(colors.accent, &mark, &issue.to_string());
     }
 
     fn build(mut self) -> Rows<'a> {
@@ -330,7 +331,7 @@ pub fn run_settings(
     updates: &mut UpdateSession,
 ) -> SettingsResult {
     let skins = list_menu_skins(context);
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let opened_size = session.size();
     let mut model = SetupModel::open(SetupEnv::detect(context.launcher_dir), settings, false);
     let mut state = SettingsState::default();

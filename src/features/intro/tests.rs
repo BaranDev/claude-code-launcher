@@ -1,6 +1,6 @@
 use super::*;
 use crate::color::Rgb;
-use crate::skin::builtin_skin;
+use crate::skin::{builtin_skin, parse_skin};
 use crate::term::{ColorMode, Painter, detect_caps};
 
 fn visible_text(line: &str) -> String {
@@ -18,11 +18,14 @@ fn visible_text(line: &str) -> String {
 }
 
 fn frame_text(w: usize, t: f32, u: f32) -> String {
-    let skin = builtin_skin();
-    let scene = Scene::new(&skin, w, 29);
+    frame_text_for(&builtin_skin(), w, t, u)
+}
+
+fn frame_text_for(skin: &Skin, w: usize, t: f32, u: f32) -> String {
+    let scene = Scene::new(skin, w, 29);
     let canvas = intro_frame(
         &scene,
-        &skin,
+        skin,
         &ImageSet::default(),
         t,
         u,
@@ -116,6 +119,55 @@ fn closing_fades_to_dark() {
 #[test]
 fn status_line_is_centered_text() {
     assert!(frame_text(120, 2.0, 0.0).contains("syncing chats"));
+}
+
+fn skin_from(text: &str) -> Skin {
+    parse_skin(text, None).0
+}
+
+#[test]
+fn speed_scales_frame_time() {
+    assert_eq!(frame_budget(1.0, 1.0), Duration::from_secs_f32(1.0 / 30.0));
+    assert_eq!(frame_budget(1.0, 2.0), Duration::from_secs_f32(1.0 / 60.0));
+    assert_eq!(frame_budget(1.0, 9.0), frame_budget(1.0, 2.0));
+    assert_eq!(frame_budget(1.0, 0.1), Duration::from_secs_f32(1.0 / 15.0));
+    assert_eq!(
+        frame_budget(100.0, 2.0),
+        Duration::from_secs_f32(1.0 / 24.0)
+    );
+}
+
+#[test]
+fn skin_texts_and_glyphs_reach_the_prompt_line() {
+    let skin = skin_from("[glyphs]\nnext = \"»\"\n[intro.texts]\nprompt = \"go on\"\n");
+    assert!(frame_text_for(&skin, 120, 2.0, 0.0).contains("go on  »"));
+}
+
+#[test]
+fn status_line_uses_skin_texts_and_marker() {
+    let skin = builtin_skin();
+    assert_eq!(
+        describe_status(&skin, false, 3, 0.0, true),
+        "◆ 3 chats ready"
+    );
+    assert_eq!(
+        describe_status(&skin, false, 0, 0.0, true),
+        "◆ no chats yet, type a folder next to start one"
+    );
+    assert_eq!(
+        describe_status(&skin, true, 0, 0.0, true),
+        "⠋ syncing chats"
+    );
+    assert_eq!(
+        describe_status(&skin, true, 0, 0.0, false),
+        "| syncing chats"
+    );
+    let custom = skin_from(
+        "[glyphs]\nmarker = \"*\"\nspinner = [\"a\", \"b\"]\n[intro.texts]\n\
+         ready = \"{count} here\"\nloading = \"wait\"\n",
+    );
+    assert_eq!(describe_status(&custom, false, 7, 0.0, true), "* 7 here");
+    assert_eq!(describe_status(&custom, true, 0, 0.0, true), "a wait");
 }
 
 #[test]

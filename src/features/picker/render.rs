@@ -3,7 +3,7 @@ use crate::color::Rgb;
 use crate::features::details::details_lines;
 use crate::search::{Query, Searcher, Via, parse_query, scope_line};
 use crate::skin::{Colors, Skin};
-use crate::term::{BOLD, Painter};
+use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
 
@@ -178,7 +178,7 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
         false => width,
     };
     line.push("", " ");
-    line.push(&view.fg(colors.accent), "›");
+    line.push(&view.fg(colors.accent), &view.painter.glyph(Mark::Prompt));
     line.push("", " ");
     let (edited, cursor) = view.picker.edited_text();
     let window = find_query_window(edited, cursor, area.saturating_sub(line.count_used_cells()));
@@ -286,14 +286,14 @@ fn build_chat_row<'a>(
         line = line.on_background(colors.highlight_bg);
     }
     let pointer = match is_selected {
-        true => "▶",
-        false => " ",
+        true => view.painter.glyph(Mark::Pointer),
+        false => " ".to_string(),
     };
     let bar = view.fg(pick_bar_color(colors, &chat.leaf));
     line.push("", " ");
-    line.push(&view.fg(colors.pointer), pointer);
+    line.push(&view.fg(colors.pointer), &pointer);
     line.push("", " ");
-    line.push(&bar, "▌");
+    line.push(&bar, &view.painter.glyph(Mark::Bar));
     line.push("", " ");
     let age = format_age(view.now_ms, chat.ts_ms);
     line.push(
@@ -361,7 +361,10 @@ fn build_scrollbar_cell<'a>(view: &View<'a>, row: usize, first: usize, rows: usi
     let bar_len = (rows * rows / total).max(1);
     let bar_top = first * (rows - bar_len) / (total - rows);
     if (bar_top..bar_top + bar_len).contains(&row) {
-        cell.push(&view.fg(view.colors.scrollbar), "┃");
+        cell.push(
+            &view.fg(view.colors.scrollbar),
+            &view.painter.glyph(Mark::Scrollbar),
+        );
     }
     cell
 }
@@ -457,11 +460,11 @@ fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     let mut line = Line::new(view.painter, rect.w);
     line.push("", " ");
     let mark = match (view.picker.is_confirming_create(), view.picker.is_notice) {
-        (true, _) => "? ",
-        (false, true) => "✔ ",
-        (false, false) => "✖ ",
+        (true, _) => "? ".to_string(),
+        (false, true) => "✔ ".to_string(),
+        (false, false) => format!("{} ", view.painter.glyph(Mark::Error)),
     };
-    line.push(&style, mark);
+    line.push(&style, &mark);
     line.push(&style, message);
     screen.put_line(rect.x, rect.y, line);
 }
@@ -489,7 +492,11 @@ fn build_footer_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
             _ => "   ",
         };
         line.push("", gap);
-        line.push(&key_style, hint.key);
+        let key = hint
+            .key
+            .replace('↑', &view.painter.glyph(Mark::Up))
+            .replace('↓', &view.painter.glyph(Mark::Down));
+        line.push(&key_style, &key);
         line.push("", " ");
         line.push(&action_style, &hint.action);
     }

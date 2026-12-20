@@ -1,0 +1,292 @@
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+use toml::Table;
+
+use super::sections_model::{Glyphs, Motion, TabMarks, TerminalLook};
+use super::{SkinIssue, fix_number, issue, join_path, read_section, report_unknown_keys};
+use crate::text;
+
+const MARK_MAX: usize = 24;
+const LINE_MAX: usize = 60;
+
+pub(super) const TAB_KEYS: &[&str] = &[
+    "working",
+    "your_turn",
+    "approval",
+    "question",
+    "error",
+    "separator",
+    "progress",
+];
+
+pub(super) const GLYPH_KEYS: &[&str] = &[
+    "spinner",
+    "pointer",
+    "bar",
+    "scrollbar",
+    "prompt",
+    "detail",
+    "marker",
+    "separator",
+    "ok",
+    "fail",
+    "error",
+    "rule",
+    "fill",
+    "empty",
+    "next",
+    "up",
+    "down",
+];
+
+pub(super) const MOTION_KEYS: &[&str] = &["enabled", "speed", "texts"];
+pub(super) const INTRO_TEXT_KEYS: &[&str] = &["prompt", "loading", "ready", "empty"];
+pub(super) const OUTRO_TEXT_KEYS: &[&str] = &["resuming", "new_chat"];
+
+pub(super) const TERMINAL_KEYS: &[&str] = &[
+    "icon",
+    "background",
+    "background_opacity",
+    "opacity",
+    "acrylic",
+    "font",
+    "font_size",
+    "scheme",
+];
+
+pub(super) const SCHEME_KEYS: &[&str] = &[
+    "background",
+    "foreground",
+    "cursor",
+    "selection",
+    "black",
+    "red",
+    "green",
+    "yellow",
+    "blue",
+    "purple",
+    "cyan",
+    "white",
+    "bright_black",
+    "bright_red",
+    "bright_green",
+    "bright_yellow",
+    "bright_blue",
+    "bright_purple",
+    "bright_cyan",
+    "bright_white",
+];
+
+#[derive(Deserialize)]
+#[serde(default)]
+struct RawMotion {
+    enabled: bool,
+    speed: f32,
+    texts: BTreeMap<String, String>,
+}
+
+impl Default for RawMotion {
+    fn default() -> RawMotion {
+        RawMotion {
+            enabled: true,
+            speed: 1.0,
+            texts: BTreeMap::new(),
+        }
+    }
+}
+
+fn fix_text(value: &mut String, max: usize, path: &str, issues: &mut Vec<SkinIssue>) {
+    if value.chars().count() <= max {
+        return;
+    }
+    issues.push(issue(
+        path,
+        format!("longer than {max} characters, the end is cut off"),
+    ));
+    *value = value.chars().take(max).collect();
+}
+
+fn fix_glyph(value: &mut String, default: &str, path: &str, issues: &mut Vec<SkinIssue>) {
+    let is_one_cell = value.chars().count() == 1 && text::width(value) == 1;
+    if is_one_cell {
+        return;
+    }
+    issues.push(issue(
+        path,
+        format!("needs exactly one character that fills one cell, using `{default}`"),
+    ));
+    *value = default.to_string();
+}
+
+fn fix_whole(
+    value: &mut u8,
+    default: u8,
+    range: (u8, u8),
+    path: &str,
+    issues: &mut Vec<SkinIssue>,
+) {
+    let clamped = (*value).clamp(range.0, range.1);
+    if clamped == *value {
+        return;
+    }
+    issues.push(issue(
+        path,
+        format!(
+            "{value} is out of range, using {clamped} (allowed {} to {}, usual {default})",
+            range.0, range.1
+        ),
+    ));
+    *value = clamped;
+}
+
+fn fix_file_name(value: &mut Option<String>) {
+    if value.as_deref() == Some("") {
+        *value = None;
+    }
+}
+
+pub(super) fn read_tab(table: &Table, issues: &mut Vec<SkinIssue>) -> TabMarks {
+    let mut marks: TabMarks = read_section(table, "tab", TAB_KEYS, issues);
+    let defaults = TabMarks::default();
+    let labels = [
+        ("tab.working", &mut marks.working),
+        ("tab.your_turn", &mut marks.your_turn),
+        ("tab.approval", &mut marks.approval),
+        ("tab.question", &mut marks.question),
+        ("tab.error", &mut marks.error),
+    ];
+    for (path, mark) in labels {
+        fix_text(mark, MARK_MAX, path, issues);
+    }
+    fix_glyph(
+        &mut marks.separator,
+        &defaults.separator,
+        "tab.separator",
+        issues,
+    );
+    marks
+}
+
+pub(super) fn read_glyphs(table: &Table, issues: &mut Vec<SkinIssue>) -> Glyphs {
+    let mut glyphs: Glyphs = read_section(table, "glyphs", GLYPH_KEYS, issues);
+    let defaults = Glyphs::default();
+    let slots = [
+        ("pointer", &mut glyphs.pointer, &defaults.pointer),
+        ("bar", &mut glyphs.bar, &defaults.bar),
+        ("scrollbar", &mut glyphs.scrollbar, &defaults.scrollbar),
+        ("prompt", &mut glyphs.prompt, &defaults.prompt),
+        ("detail", &mut glyphs.detail, &defaults.detail),
+        ("marker", &mut glyphs.marker, &defaults.marker),
+        ("separator", &mut glyphs.separator, &defaults.separator),
+        ("ok", &mut glyphs.ok, &defaults.ok),
+        ("fail", &mut glyphs.fail, &defaults.fail),
+        ("error", &mut glyphs.error, &defaults.error),
+        ("rule", &mut glyphs.rule, &defaults.rule),
+        ("fill", &mut glyphs.fill, &defaults.fill),
+        ("empty", &mut glyphs.empty, &defaults.empty),
+        ("next", &mut glyphs.next, &defaults.next),
+        ("up", &mut glyphs.up, &defaults.up),
+        ("down", &mut glyphs.down, &defaults.down),
+    ];
+    for (name, glyph, default) in slots {
+        fix_glyph(glyph, default, &join_path("glyphs", name), issues);
+    }
+    tidy_spinner(&mut glyphs.spinner, &defaults.spinner, issues);
+    glyphs
+}
+
+fn tidy_spinner(frames: &mut Vec<String>, default: &[String], issues: &mut Vec<SkinIssue>) {
+    if frames.is_empty() {
+        issues.push(issue(
+            "glyphs.spinner",
+            "needs at least one frame, using the default".to_string(),
+        ));
+        *frames = default.to_vec();
+        return;
+    }
+    for (index, frame) in frames.iter_mut().enumerate() {
+        let path = format!("glyphs.spinner[{index}]");
+        fix_glyph(frame, &default[index % default.len()], &path, issues);
+    }
+}
+
+pub(super) fn read_motion(
+    table: &Table,
+    key: &str,
+    mut base: Motion,
+    text_keys: &[&str],
+    issues: &mut Vec<SkinIssue>,
+) -> Motion {
+    let raw: RawMotion = read_section(table, key, MOTION_KEYS, issues);
+    let texts_path = join_path(key, "texts");
+    if let Some(texts) = table
+        .get(key)
+        .and_then(|section| section.get("texts"))
+        .and_then(|texts| texts.as_table())
+    {
+        report_unknown_keys(texts, &texts_path, text_keys, issues);
+    }
+    for (name, mut text_value) in raw.texts {
+        if !text_keys.contains(&name.as_str()) {
+            continue;
+        }
+        fix_text(
+            &mut text_value,
+            LINE_MAX,
+            &join_path(&texts_path, &name),
+            issues,
+        );
+        base.texts.insert(name, text_value);
+    }
+    base.enabled = raw.enabled;
+    base.speed = raw.speed;
+    fix_number(
+        &mut base.speed,
+        1.0,
+        (0.5, 2.0),
+        &join_path(key, "speed"),
+        issues,
+    );
+    base
+}
+
+pub(super) fn read_terminal(table: &Table, issues: &mut Vec<SkinIssue>) -> TerminalLook {
+    let mut look: TerminalLook = read_section(table, "terminal", TERMINAL_KEYS, issues);
+    if let Some(scheme) = table
+        .get("terminal")
+        .and_then(|section| section.get("scheme"))
+        .and_then(|scheme| scheme.as_table())
+    {
+        report_unknown_keys(scheme, "terminal.scheme", SCHEME_KEYS, issues);
+    }
+    let defaults = TerminalLook::default();
+    fix_file_name(&mut look.icon);
+    fix_file_name(&mut look.background);
+    fix_number(
+        &mut look.background_opacity,
+        defaults.background_opacity,
+        (0.0, 1.0),
+        "terminal.background_opacity",
+        issues,
+    );
+    fix_whole(
+        &mut look.opacity,
+        defaults.opacity,
+        (0, 100),
+        "terminal.opacity",
+        issues,
+    );
+    fix_whole(
+        &mut look.font_size,
+        defaults.font_size,
+        (6, 32),
+        "terminal.font_size",
+        issues,
+    );
+    fix_text(&mut look.font, LINE_MAX, "terminal.font", issues);
+    if look.font.trim().is_empty() {
+        look.font = defaults.font;
+    }
+    look
+}

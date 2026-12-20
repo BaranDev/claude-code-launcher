@@ -97,6 +97,107 @@ shadow = true
 # Values outside that range are pulled back into it.
 horizon = 0.62
 
+# Marks put in front of the chat name in the tab title (Windows Terminal and others).
+[tab]
+# Shown while Claude works. Empty means the title is just the chat name.
+working = ""
+# Shown when Claude waits for you.
+your_turn = "!"
+# Shown when Claude asks to run a tool. The tool name follows.
+approval = "! approve"
+# Shown when Claude asks you a question.
+question = "! question"
+# Shown when a turn ends in an error.
+error = "! error"
+# One character between the mark and the chat name.
+separator = "·"
+# true shows the Windows Terminal progress ring on the tab, false hides it.
+progress = true
+
+# Characters the launcher draws in Unicode mode. Each one must fill exactly one cell.
+# A wider or empty value is replaced by the default. ASCII mode ignores this section.
+[glyphs]
+# Frames of the sync spinner in the intro, one character each.
+spinner = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+# Points at the selected row and the goodbye label.
+pointer = "▶"
+# The bar in front of each chat and the typing cursor.
+bar = "▌"
+# One cell of the scroll bar.
+scrollbar = "┃"
+# Starts the search bar and each prompt line.
+prompt = "›"
+# Starts each line of the details pane.
+detail = "◢"
+# Starts the status line of the intro.
+marker = "◆"
+# Sits between values on one line.
+separator = "·"
+# Marks a feature that works fully.
+ok = "✓"
+# Marks a feature that is unavailable or a skin issue.
+fail = "✗"
+# Starts an error message in the picker.
+error = "✖"
+# The line drawn under headings.
+rule = "━"
+# A filled cell of the goodbye progress bar.
+fill = "█"
+# An empty cell of the goodbye progress bar.
+empty = "░"
+# Ends the press any key line and marks the chosen settings row.
+next = "▸"
+# Shown in the key hints.
+up = "↑"
+down = "↓"
+
+# The intro animation played when the launcher opens.
+[intro]
+# false skips the intro for this skin. It also needs the global animations switch.
+enabled = true
+# Pace from 0.5 (slow) to 2 (fast). 1 is the usual pace.
+speed = 1.0
+
+# Texts of the intro.
+[intro.texts]
+# Asks for a key press once the intro has played.
+prompt = "press any key or click"
+# Shown with the spinner while chats load.
+loading = "syncing chats"
+# Shown when chats are loaded. {count} is replaced by the number of chats.
+ready = "{count} chats ready"
+# Shown when there are no chats yet.
+empty = "no chats yet, type a folder next to start one"
+
+# The goodbye animation played when a chat starts.
+[outro]
+# false skips the goodbye animation for this skin. It also needs the global animations switch.
+enabled = true
+# Pace from 0.5 (slow) to 2 (fast). 1 is the usual pace.
+speed = 1.0
+
+# Texts of the outro.
+[outro.texts]
+# Shown above the chat title when a chat is resumed.
+resuming = "resuming"
+# Shown above the folder when a new chat starts.
+new_chat = "new chat in"
+
+# Look of the Claude Windows Terminal profile. Used on Windows only.
+# Optional keys not listed here: icon and background (PNG files next to this file)
+# and a [terminal.scheme] table with the 20 terminal colors.
+[terminal]
+# How strongly the background picture shows, from 0 to 1.
+background_opacity = 0.18
+# Opacity of the terminal window in percent, from 0 to 100.
+opacity = 90
+# Blurs what is behind the terminal window.
+acrylic = true
+# Font face of the profile.
+font = "Cascadia Code"
+# Font size in points, from 6 to 32.
+font_size = 11
+
 # The scene is a stack of layers drawn in order, back to front.
 # Each layer starts with [[layer]] and a type. The types are:
 #   sky, stars, meteors, sun, mountains, horizon, grid, title, image

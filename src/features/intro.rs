@@ -6,7 +6,7 @@ use crate::canvas::Canvas;
 use crate::chats::Chat;
 use crate::color::{Rgb, ease_out, mix};
 use crate::scene::{Frame, ImageSet, Scene, darken_canvas, draw_logo};
-use crate::skin::{Skin, Texts, Tint};
+use crate::skin::{Glyphs, Skin, Texts, Tint};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 use crate::term::{Caps, ColorMode, Painter};
@@ -108,17 +108,16 @@ fn put_overlay_line(
     canvas.put_text(shifted_row, col, text, stops);
 }
 
-fn typed_greeting(greet: &str, t: f32) -> String {
+fn typed_greeting(greet: &str, t: f32, bar: &str) -> String {
     let count = ((t - 0.95).max(0.0) * 35.0) as usize;
     let typed: String = greet.chars().take(count).collect();
     if typed.is_empty() {
         return typed;
     }
     let is_typing = typed.chars().count() < greet.chars().count();
-    let cursor = if is_typing || (t * 4.0) as i64 % 2 == 1 {
-        "▌"
-    } else {
-        " "
+    let cursor = match is_typing || (t * 4.0) as i64 % 2 == 1 {
+        true => bar,
+        false => " ",
     };
     format!("{typed}{cursor}")
 }
@@ -170,7 +169,7 @@ fn draw_overlay(
         status,
         &status_stops,
     );
-    let typed = typed_greeting(greet, t);
+    let typed = typed_greeting(greet, t, &skin.glyphs.bar);
     let greet_col = centered_column(w, text::width(greet));
     if !typed.is_empty() {
         let stops = [Rgb(54, 249, 246), Rgb(255, 255, 255), PINK];
@@ -185,14 +184,14 @@ fn draw_overlay(
     }
     if t > 1.8 && u == 0.0 {
         let glow = mix(Rgb(73, 84, 149), PINK, 0.5 + 0.5 * (t * 3.0).sin());
-        let prompt = "press any key or click  ▸";
-        let prompt_col = centered_column(w, text::width(prompt));
+        let prompt = format!("{}  {}", skin.intro.find_text("prompt"), skin.glyphs.next);
+        let prompt_col = centered_column(w, text::width(&prompt));
         put_overlay_line(
             canvas,
             rows.saturating_sub(2),
             shift,
             prompt_col,
-            prompt,
+            &prompt,
             &[glow, glow],
         );
     }
@@ -209,22 +208,33 @@ fn draw_overlay(
     }
 }
 
-fn describe_status(is_loading: bool, chat_count: usize, t: f32, is_unicode: bool) -> String {
+fn describe_status(
+    skin: &Skin,
+    is_loading: bool,
+    chat_count: usize,
+    t: f32,
+    is_unicode: bool,
+) -> String {
+    let texts = &skin.intro;
     if is_loading {
-        let spinner: Vec<char> = if is_unicode {
-            "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏".chars().collect()
-        } else {
-            "|/-\\".chars().collect()
+        let spinner: Vec<String> = match is_unicode {
+            true => skin.glyphs.spinner.clone(),
+            false => "|/-\\".chars().map(String::from).collect(),
         };
         return format!(
-            "{} syncing chats",
-            spinner[(t * 12.0) as usize % spinner.len()]
+            "{} {}",
+            spinner[(t * 12.0) as usize % spinner.len()],
+            texts.find_text("loading")
         );
     }
+    let marker = &skin.glyphs.marker;
     if chat_count > 0 {
-        return format!("◆ {chat_count} chats ready");
+        let ready = texts
+            .find_text("ready")
+            .replace("{count}", &chat_count.to_string());
+        return format!("{marker} {ready}");
     }
-    "◆ no chats yet, type a folder next to start one".to_string()
+    format!("{marker} {}", texts.find_text("empty"))
 }
 
 struct Stage {
@@ -298,9 +308,22 @@ fn has_close_request() -> bool {
     requested
 }
 
-fn frame_budget(t: f32) -> Duration {
-    let fps = if t < 90.0 { 30.0 } else { 12.0 };
-    Duration::from_secs_f32(1.0 / fps)
+fn frame_budget(t: f32, speed: f32) -> Duration {
+    let fps = match t < 90.0 {
+        true => 30.0,
+        false => 12.0,
+    };
+    Duration::from_secs_f32(1.0 / (fps * speed.clamp(0.5, 2.0)))
+}
+
+fn pick_skin_glyphs(skin: &Skin, is_unicode: bool) -> Skin {
+    match is_unicode {
+        true => skin.clone(),
+        false => Skin {
+            glyphs: Glyphs::default(),
+            ..skin.clone()
+        },
+    }
 }
 
 fn sleep_until(deadline: Instant) {
@@ -326,6 +349,8 @@ pub fn play_intro(
         loading.poll(chats);
         return loading.into_chat_load();
     }
+    let skin = &pick_skin_glyphs(skin, session.caps.unicode);
+    let speed = skin.intro.speed.clamp(0.5, 2.0);
     let greet = greeting(&skin.text, name, read_local_hour());
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
     let mut stage = build_stage(session, skin, size, cache_dir);
@@ -334,7 +359,7 @@ pub fn play_intro(
     session.clear();
     loop {
         let frame_start = Instant::now();
-        let t = start.elapsed().as_secs_f32();
+        let t = start.elapsed().as_secs_f32() * speed;
         if has_close_request() && closing_since.is_none() && t > 0.15 {
             closing_since = Some(t);
         }
@@ -352,6 +377,7 @@ pub fn play_intro(
         }
         loading.poll(chats);
         let status = describe_status(
+            skin,
             loading.is_loading(),
             loading.count(),
             t,
@@ -373,7 +399,7 @@ pub fn play_intro(
             .map(|line| painter.plain(line).into_owned())
             .collect();
         session.draw_rows(&lines, 0);
-        sleep_until(frame_start + frame_budget(t));
+        sleep_until(frame_start + frame_budget(t, speed));
     }
     session.clear();
     loading.poll(chats);

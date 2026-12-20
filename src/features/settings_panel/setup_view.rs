@@ -3,7 +3,7 @@ use crate::color::Rgb;
 use crate::features::panel::Rows;
 use crate::settings::TabStatus;
 use crate::skin::Colors;
-use crate::term::Painter;
+use crate::term::{Mark, Painter};
 use crate::text;
 use crate::ui::Line;
 
@@ -21,10 +21,10 @@ pub fn start_choice_line<'a>(rows: &mut Rows<'a>, colors: &Colors, is_selected: 
         line = line.on_background(colors.highlight_bg);
     }
     let pointer = match is_selected {
-        true => "▸ ",
-        false => "  ",
+        true => rows.glyph(Mark::Next),
+        false => " ".to_string(),
     };
-    line.push(&rows.style(colors.pointer), &format!("  {pointer}"));
+    line.push(&rows.style(colors.pointer), &format!("  {pointer} "));
     line
 }
 
@@ -110,10 +110,10 @@ fn push_row(
     }
     if let Some(reason) = failure {
         let mark = match painter.is_unicode() {
-            true => "      ✗ ",
-            false => "      x ",
+            true => format!("      {} ", painter.glyph(Mark::Fail)),
+            false => "      x ".to_string(),
         };
-        rows.push_wrapped(colors.accent, mark, &reason);
+        rows.push_wrapped(colors.accent, &mark, &reason);
     }
 }
 

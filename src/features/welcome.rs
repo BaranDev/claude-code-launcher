@@ -233,7 +233,7 @@ pub fn run_welcome(
         .map(|entry| entry.name)
         .collect();
     let mut screen = WelcomeScreen::new(model, settings, skins);
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let input = WelcomeInput {
         name,
         colors: &skin.colors,

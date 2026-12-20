@@ -103,7 +103,7 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
                 .map_or_else(|| dir.clone(), |chat| chat.title.clone());
             Some(("resuming", title))
         }
-        Outcome::NewChat { dir } => Some(("new chat in", dir.clone())),
+        Outcome::NewChat { dir } => Some(("new_chat", dir.clone())),
         Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave | Outcome::Quit => None,
     }
 }
@@ -123,6 +123,10 @@ fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
         }
     };
     shorten_name(&raw)
+}
+
+fn should_play_intro_for(requested: bool, skin: &Skin, animations: bool) -> bool {
+    requested && skin.intro.plays(animations)
 }
 
 fn play_intro_when_enabled(
@@ -220,7 +224,7 @@ fn show_whats_new_once(
         .save(&folders.launcher)
         .err()
         .map(|error| describe_save_failure(&folders.launcher, &error));
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let page = build_whats_new_page(&need, current, false);
     run_whats_new(session, &page, &skin.colors, &painter);
     warning
@@ -236,7 +240,8 @@ fn run_session(
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
-    let should_play_intro = should_play_intro && settings.animations;
+    let should_play_intro =
+        should_play_intro_for(should_play_intro, &first_skin.0, settings.animations);
     let mut chats = play_intro_when_enabled(
         &mut session,
         &first_skin.0,
@@ -259,7 +264,10 @@ fn run_session(
         welcome_warning,
         updates,
     );
-    if let Some((label, title)) = describe_outro(&end.outcome, &chats).filter(|_| end.animations) {
+    let outro =
+        describe_outro(&end.outcome, &chats).filter(|_| end.skin.outro.plays(end.animations));
+    if let Some((key, title)) = outro {
+        let label = end.skin.outro.find_text(key);
         play_outro(&mut session, label, &title, &end.skin, &end.images);
     }
     drain_pending_input();
@@ -519,11 +527,21 @@ mod tests {
     }
 
     #[test]
+    fn intro_off_in_skin_skips_intro() {
+        let quiet = crate::skin::parse_skin("[intro]\nenabled = false\n", None).0;
+        let loud = crate::skin::builtin_skin();
+        assert!(should_play_intro_for(true, &loud, true));
+        assert!(!should_play_intro_for(true, &quiet, true));
+        assert!(!should_play_intro_for(true, &loud, false));
+        assert!(!should_play_intro_for(false, &loud, true));
+    }
+
+    #[test]
     fn outro_describes_new_chat_and_skips_leave() {
         let new_chat = Outcome::NewChat { dir: "/tmp".into() };
         assert_eq!(
             describe_outro(&new_chat, &[]),
-            Some(("new chat in", "/tmp".to_string()))
+            Some(("new_chat", "/tmp".to_string()))
         );
         assert_eq!(describe_outro(&Outcome::Leave, &[]), None);
     }

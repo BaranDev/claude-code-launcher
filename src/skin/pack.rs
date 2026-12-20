@@ -25,6 +25,8 @@ fn list_referenced_files(skin: &Skin) -> Vec<String> {
         .into_iter()
         .chain(skin.header.image.clone())
         .chain(skin.text.title_image.clone())
+        .chain(skin.terminal.icon.clone())
+        .chain(skin.terminal.background.clone())
         .chain(layer_files)
         .collect()
 }

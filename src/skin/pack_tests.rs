@@ -219,3 +219,19 @@ fn a_folder_in_the_working_directory_does_not_hijack_a_skin_name() {
     assert_eq!(code, 1);
     assert!(text.contains("no skin named"), "{text}");
 }
+
+#[test]
+fn pack_carries_the_terminal_pictures() {
+    let source = tempfile::tempdir().unwrap();
+    let launcher = tempfile::tempdir().unwrap();
+    let folder = source.path().join("term");
+    fs::create_dir_all(&folder).unwrap();
+    let text = "[terminal]\nicon = \"icon.png\"\nbackground = \"bg.png\"\n";
+    fs::write(folder.join("skin.toml"), text).unwrap();
+    fs::write(folder.join("icon.png"), encode_solid(2, 2, [1, 2, 3, 255])).unwrap();
+    fs::write(folder.join("bg.png"), encode_solid(4, 4, [4, 5, 6, 255])).unwrap();
+    pack_skin(&folder, launcher.path(), false).unwrap();
+    let (skin, _) = try_load_skin("term", launcher.path()).unwrap();
+    assert!(skin.images.contains_key("icon.png"));
+    assert!(skin.images.contains_key("bg.png"));
+}

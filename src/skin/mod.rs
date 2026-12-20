@@ -17,6 +17,10 @@ mod reference;
 mod schema;
 #[cfg(test)]
 mod schema_tests;
+mod sections;
+mod sections_model;
+#[cfg(test)]
+mod sections_tests;
 #[cfg(test)]
 mod test_png;
 
@@ -32,6 +36,7 @@ pub use model::{
     Anchor, Colors, Header, ImageLayer, Layer, Logo, Scale, SceneSettings, Skin, SkinIssue, Texts,
     Tint,
 };
+pub use sections_model::{Glyphs, Motion, TabMarks, TerminalLook, TerminalScheme};
 
 pub use active::{load_skin, try_load_skin};
 pub use base64::{decode_base64, encode_base64};
@@ -82,7 +87,7 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
         "",
         &[
             "name", "author", "format", "colors", "text", "logo", "header", "scene", "layer",
-            "images",
+            "images", "tab", "glyphs", "intro", "outro", "terminal",
         ],
         &mut issues,
     );
@@ -145,6 +150,23 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
             &mut issues,
         ),
         layers: read_layers(&table, &mut issues),
+        tab: sections::read_tab(&table, &mut issues),
+        glyphs: sections::read_glyphs(&table, &mut issues),
+        intro: sections::read_motion(
+            &table,
+            "intro",
+            Motion::default_intro(),
+            sections::INTRO_TEXT_KEYS,
+            &mut issues,
+        ),
+        outro: sections::read_motion(
+            &table,
+            "outro",
+            Motion::default_outro(),
+            sections::OUTRO_TEXT_KEYS,
+            &mut issues,
+        ),
+        terminal: sections::read_terminal(&table, &mut issues),
         images: BTreeMap::new(),
         dir,
     };

@@ -4,7 +4,7 @@ use super::render::{pick_age_color, pick_bar_color};
 use crate::chats::{Chat, format_age};
 use crate::features::details::folder_details_lines;
 use crate::skin::{Colors, Skin};
-use crate::term::{BOLD, Painter};
+use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::{Line, Rect, Screen};
 
@@ -36,17 +36,20 @@ pub(super) fn build_folder_row<'a>(
     }
     let (parent, leaf) = split_leaf(&row.dir);
     let pointer = match is_selected {
-        true => "▶",
-        false => " ",
+        true => painter.glyph(Mark::Pointer),
+        false => " ".to_string(),
     };
     let leaf_style = match is_selected {
         true => format!("{}{BOLD}", painter.fg(colors.text)),
         false => painter.fg(colors.text),
     };
     line.push("", " ");
-    line.push(&painter.fg(colors.pointer), pointer);
+    line.push(&painter.fg(colors.pointer), &pointer);
     line.push("", " ");
-    line.push(&painter.fg(pick_bar_color(colors, leaf)), "▌");
+    line.push(
+        &painter.fg(pick_bar_color(colors, leaf)),
+        &painter.glyph(Mark::Bar),
+    );
     line.push("", " ");
     let age = row
         .last_ms

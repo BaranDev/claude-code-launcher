@@ -5,4 +5,4 @@ pub mod paint;
 pub mod session;
 
 pub use caps::{Caps, ColorMode, Source, detect_caps, is_pseudo_console};
-pub use paint::{BOLD, Painter, RESET};
+pub use paint::{BOLD, Mark, Painter, RESET};

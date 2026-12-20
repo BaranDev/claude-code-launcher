@@ -5,7 +5,7 @@ use toml::Value;
 use super::schema::LAYER_TYPE_NAMES;
 use super::{BUILTIN_SKIN_TOML, layer_keys, list_fields, list_layer_fields, render_reference};
 
-const FULL_SAMPLE: &str = r##"
+pub(super) const FULL_SAMPLE: &str = r##"
 name = "Sample"
 author = "Tester"
 format = 2
@@ -307,4 +307,40 @@ fn layer_fields_match_the_loader_known_keys() {
         from_loader.sort_unstable();
         assert_eq!(from_schema, from_loader, "{layer_type}");
     }
+}
+
+fn list_section_fields(section: &str) -> Vec<String> {
+    let prefix = format!("{section}.");
+    let mut found: Vec<String> = list_fields()
+        .iter()
+        .filter_map(|field| field.path.strip_prefix(&prefix))
+        .map(str::to_string)
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+fn sort_keys(keys: &[&str], prefix: &str) -> Vec<String> {
+    let mut sorted: Vec<String> = keys.iter().map(|key| format!("{prefix}{key}")).collect();
+    sorted.sort_unstable();
+    sorted
+}
+
+#[test]
+fn section_fields_match_the_loader_known_keys() {
+    use super::sections::*;
+    assert_eq!(list_section_fields("tab"), sort_keys(TAB_KEYS, ""));
+    assert_eq!(list_section_fields("glyphs"), sort_keys(GLYPH_KEYS, ""));
+    let mut intro = sort_keys(&MOTION_KEYS[..2], "");
+    intro.extend(sort_keys(INTRO_TEXT_KEYS, "texts."));
+    intro.sort_unstable();
+    assert_eq!(list_section_fields("intro"), intro);
+    let mut outro = sort_keys(&MOTION_KEYS[..2], "");
+    outro.extend(sort_keys(OUTRO_TEXT_KEYS, "texts."));
+    outro.sort_unstable();
+    assert_eq!(list_section_fields("outro"), outro);
+    let mut terminal = sort_keys(&TERMINAL_KEYS[..7], "");
+    terminal.extend(sort_keys(SCHEME_KEYS, "scheme."));
+    terminal.sort_unstable();
+    assert_eq!(list_section_fields("terminal"), terminal);
 }

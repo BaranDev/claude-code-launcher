@@ -4,7 +4,7 @@ use crate::color::{Rgb, ramp};
 use crate::scene::{ImageSet, logo_cells};
 use crate::skin::{Skin, Tint};
 use crate::term::session::Session;
-use crate::term::{BOLD, Caps, ColorMode, Painter};
+use crate::term::{BOLD, Caps, ColorMode, Mark, Painter};
 use crate::text;
 use crate::ui::{Line, Screen};
 
@@ -74,7 +74,7 @@ fn build_backdrop(
 ) -> Vec<String> {
     let (w, h) = size;
     let mut screen = Screen::new(w, h);
-    let label_text = format!("▶ {label}");
+    let label_text = format!("{} {label}", painter.glyph(Mark::Pointer));
     let mut label_line = Line::new(painter, text::width(&label_text));
     label_line.push(&painter.fg(skin.colors.dim), &label_text);
     let label_column = center_column(w, text::width(&label_text));
@@ -98,17 +98,25 @@ fn build_bar_row(filled: usize, skin: &Skin, painter: &Painter, w: usize) -> Str
             true => ramp(&skin.colors.neon, index as f32 / (BAR_CELLS - 1) as f32),
             false => skin.colors.border_footer,
         };
-        let glyph = if index < filled { "█" } else { "░" };
-        line.push(&painter.fg(color), glyph);
+        let glyph = match index < filled {
+            true => painter.glyph(Mark::Fill),
+            false => painter.glyph(Mark::Empty),
+        };
+        line.push(&painter.fg(color), &glyph);
     }
     let mut screen = Screen::new(w, 1);
     screen.put_line(center_column(w, BAR_CELLS), 0, line);
     screen.into_lines().remove(0)
 }
 
+fn frame_pause(speed: f32) -> Duration {
+    Duration::from_micros((11_000.0 / speed.clamp(0.5, 2.0)) as u64)
+}
+
 pub fn play_outro(session: &mut Session, label: &str, title: &str, skin: &Skin, images: &ImageSet) {
     let size = session.size();
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
+    let pause = frame_pause(skin.outro.speed);
     let bar_row = size.1 / 2 + 1;
     session.clear();
     let backdrop = build_backdrop(label, title, skin, images, &painter, size);
@@ -118,7 +126,7 @@ pub fn play_outro(session: &mut Session, label: &str, title: &str, skin: &Skin, 
             let row = build_bar_row(filled, skin, &painter, size.0);
             session.draw_rows(&[row], bar_row);
         }
-        std::thread::sleep(Duration::from_millis(11));
+        std::thread::sleep(pause);
     }
     session.clear();
 }
@@ -208,6 +216,32 @@ mod tests {
         assert_eq!(half.matches('█').count(), 18);
         assert_eq!(full.matches('█').count(), BAR_CELLS);
         assert_eq!(text::width(&full), 80);
+    }
+
+    #[test]
+    fn speed_scales_the_pause() {
+        assert_eq!(frame_pause(1.0), Duration::from_millis(11));
+        assert_eq!(frame_pause(2.0), Duration::from_micros(5500));
+        assert_eq!(frame_pause(9.0), frame_pause(2.0));
+        assert_eq!(frame_pause(0.1), Duration::from_millis(22));
+    }
+
+    #[test]
+    fn skin_glyphs_draw_the_bar_and_the_pointer() {
+        let (skin, _) = crate::skin::parse_skin(
+            "[glyphs]\nfill = \"#\"\nempty = \"-\"\npointer = \">\"\n",
+            None,
+        );
+        let custom = Painter::new(ColorMode::TrueColor, true).with_glyphs(&skin.glyphs);
+        let bar = visible(&build_bar_row(10, &skin, &custom, 80));
+        assert_eq!(bar.matches('#').count(), 10);
+        assert_eq!(bar.matches('-').count(), BAR_CELLS - 10);
+        let rows = build_backdrop("go", "t", &skin, &ImageSet::default(), &custom, (80, 24));
+        assert!(visible(&rows[10]).contains("> go"));
+        let ascii = Painter::new(ColorMode::TrueColor, false).with_glyphs(&skin.glyphs);
+        let plain = visible(&build_bar_row(10, &skin, &ascii, 80));
+        assert_eq!(plain.matches('#').count(), 10);
+        assert_eq!(plain.matches('.').count(), BAR_CELLS - 10);
     }
 
     #[test]

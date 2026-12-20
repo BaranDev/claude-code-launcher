@@ -1,15 +1,68 @@
 use std::borrow::Cow;
 
 use crate::color::{Rgb, ansi16, xterm256};
+use crate::skin::Glyphs;
 use crate::term::ColorMode;
 
 pub const RESET: &str = "\x1b[0m";
 pub const BOLD: &str = "\x1b[1m";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Pointer,
+    Bar,
+    Scrollbar,
+    Prompt,
+    Detail,
+    Marker,
+    Separator,
+    Ok,
+    Fail,
+    Error,
+    Rule,
+    Fill,
+    Empty,
+    Next,
+    Up,
+    Down,
+}
+
+const MARK_COUNT: usize = 16;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Painter {
     mode: ColorMode,
     unicode: bool,
+    marks: [char; MARK_COUNT],
+}
+
+fn read_marks(glyphs: &Glyphs) -> [char; MARK_COUNT] {
+    let fallback = Glyphs::default();
+    let pairs = [
+        (&glyphs.pointer, &fallback.pointer),
+        (&glyphs.bar, &fallback.bar),
+        (&glyphs.scrollbar, &fallback.scrollbar),
+        (&glyphs.prompt, &fallback.prompt),
+        (&glyphs.detail, &fallback.detail),
+        (&glyphs.marker, &fallback.marker),
+        (&glyphs.separator, &fallback.separator),
+        (&glyphs.ok, &fallback.ok),
+        (&glyphs.fail, &fallback.fail),
+        (&glyphs.error, &fallback.error),
+        (&glyphs.rule, &fallback.rule),
+        (&glyphs.fill, &fallback.fill),
+        (&glyphs.empty, &fallback.empty),
+        (&glyphs.next, &fallback.next),
+        (&glyphs.up, &fallback.up),
+        (&glyphs.down, &fallback.down),
+    ];
+    pairs.map(|(chosen, default)| {
+        chosen
+            .chars()
+            .next()
+            .or_else(|| default.chars().next())
+            .unwrap_or('?')
+    })
 }
 
 fn ascii_glyph(glyph: char) -> char {
@@ -32,7 +85,25 @@ fn ascii_glyph(glyph: char) -> char {
 
 impl Painter {
     pub fn new(mode: ColorMode, unicode: bool) -> Painter {
-        Painter { mode, unicode }
+        Painter {
+            mode,
+            unicode,
+            marks: read_marks(&Glyphs::default()),
+        }
+    }
+
+    pub fn with_glyphs(self, glyphs: &Glyphs) -> Painter {
+        match self.unicode {
+            true => Painter {
+                marks: read_marks(glyphs),
+                ..self
+            },
+            false => self,
+        }
+    }
+
+    pub fn glyph(&self, mark: Mark) -> String {
+        self.marks[mark as usize].to_string()
     }
 
     pub fn is_unicode(&self) -> bool {
@@ -102,6 +173,36 @@ mod tests {
             Painter::new(ColorMode::Palette16, true).bg(Rgb(26, 21, 40)),
             "\x1b[40m"
         );
+    }
+
+    fn custom_glyphs() -> Glyphs {
+        Glyphs {
+            pointer: "➤".to_string(),
+            fill: "#".to_string(),
+            ..Glyphs::default()
+        }
+    }
+
+    #[test]
+    fn unicode_painter_uses_the_skin_glyphs() {
+        let painter = Painter::new(ColorMode::TrueColor, true).with_glyphs(&custom_glyphs());
+        assert_eq!(painter.glyph(Mark::Pointer), "➤");
+        assert_eq!(painter.glyph(Mark::Fill), "#");
+        assert_eq!(painter.glyph(Mark::Bar), "▌");
+    }
+
+    #[test]
+    fn new_painter_has_the_default_glyphs() {
+        let painter = Painter::new(ColorMode::TrueColor, true);
+        assert_eq!(painter.glyph(Mark::Pointer), "▶");
+        assert_eq!(painter.glyph(Mark::Down), "↓");
+    }
+
+    #[test]
+    fn ascii_mode_ignores_glyphs() {
+        let painter = Painter::new(ColorMode::TrueColor, false).with_glyphs(&custom_glyphs());
+        assert_eq!(painter.plain(&painter.glyph(Mark::Pointer)), ">");
+        assert_eq!(painter.plain(&painter.glyph(Mark::Fill)), "#");
     }
 
     #[test]

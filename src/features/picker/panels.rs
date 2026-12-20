@@ -41,7 +41,7 @@ fn run_status_first(
 }
 
 fn show_whats_new(session: &mut Session, skin: &Skin) -> Option<String> {
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     show_current_whats_new(session, &skin.colors, &painter);
     None
 }
