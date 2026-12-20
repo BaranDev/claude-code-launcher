@@ -209,7 +209,7 @@ mod tests {
         assert_eq!(fit_text(&ascii(), "hello world", 6), "hel...");
         assert_eq!(fit_text(&unicode(), "hello", 2), "he");
         assert_eq!(fit_text(&unicode(), "hello", 0), "");
-        assert_eq!(fit_text(&ascii(), "▶ ğ", 9), "> ?");
+        assert_eq!(fit_text(&ascii(), "▶ ğ★", 9), "> ğ?");
         assert_eq!(fit_text(&unicode(), "a\x1bb", 9), "a b");
     }
 

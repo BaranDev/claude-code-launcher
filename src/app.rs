@@ -19,8 +19,8 @@ use crate::features::welcome::run_welcome;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::skin::{Skin, SkinIssue, load_skin};
-use crate::term::detect_caps;
 use crate::term::session::{Session, write_to_console};
+use crate::term::{detect_caps, is_pseudo_console};
 
 struct Folders {
     claude: PathBuf,
@@ -270,7 +270,11 @@ pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {
 }
 
 pub fn run(should_play_intro: bool) -> Outcome {
-    let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows));
+    let caps = detect_caps(
+        &|name| std::env::var(name).ok(),
+        cfg!(windows),
+        is_pseudo_console(),
+    );
     let Some(folders) = find_folders() else {
         eprintln!("claude-launcher: could not find your home folder");
         return Outcome::Leave;

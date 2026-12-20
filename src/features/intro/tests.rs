@@ -60,7 +60,7 @@ fn caps_with(pairs: &'static [(&'static str, &'static str)]) -> crate::term::Cap
             .find(|(key, _)| *key == name)
             .map(|(_, value)| value.to_string())
     };
-    detect_caps(&env, true)
+    detect_caps(&env, true, false)
 }
 
 #[test]

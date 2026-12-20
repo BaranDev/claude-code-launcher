@@ -139,6 +139,7 @@ mod tests {
                     .map(|(_, value)| value.to_string())
             },
             windows,
+            false,
         )
     }
 

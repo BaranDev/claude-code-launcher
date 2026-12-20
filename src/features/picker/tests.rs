@@ -461,7 +461,7 @@ fn chat_list_labels_and_count() {
 }
 
 #[test]
-fn ascii_terminals_get_ascii_only() {
+fn ascii_terminals_get_ascii_glyphs_and_keep_letters() {
     let skin = builtin_skin();
     let chats = sample_chats();
     let painter = Painter::new(ColorMode::Palette16, false);
@@ -480,7 +480,9 @@ fn ascii_terminals_get_ascii_only() {
     picker.message = Some("folder is gone: x".to_string());
     let layout = layout_for(120, 40, true).with_message_row();
     for row in render_picker(&picker, &chats, &skin, &header, &layout, &painter) {
-        assert!(visible_text(&row).is_ascii(), "{row:?}");
+        let text = visible_text(&row);
+        let is_ascii_or_letter = |glyph: char| glyph.is_ascii() || glyph.is_alphanumeric();
+        assert!(text.chars().all(is_ascii_or_letter), "{row:?}");
     }
 }
 

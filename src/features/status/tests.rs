@@ -20,6 +20,7 @@ fn caps_with(pairs: &[(&str, &str)]) -> Caps {
                 .map(|(_, value)| value.clone())
         },
         true,
+        false,
     )
 }
 

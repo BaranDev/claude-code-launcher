@@ -68,7 +68,7 @@ impl Painter {
 }
 
 fn translate_char(glyph: char) -> String {
-    if glyph.is_ascii() {
+    if glyph.is_ascii() || glyph.is_alphanumeric() {
         return glyph.to_string();
     }
     if glyph == '…' {
@@ -109,6 +109,10 @@ mod tests {
         assert_eq!(
             Painter::new(ColorMode::Palette16, false).plain("▶ a·b…★"),
             "> a-b...?"
+        );
+        assert_eq!(
+            Painter::new(ColorMode::Palette16, false).plain("Ağalibeyli ŞÜÖÇİı é"),
+            "Ağalibeyli ŞÜÖÇİı é"
         );
         assert_eq!(
             Painter::new(ColorMode::Palette16, true).plain("▶ a·b…★"),
