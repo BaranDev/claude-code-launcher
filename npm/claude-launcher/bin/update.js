@@ -47,4 +47,41 @@ async function updateFromNpm({ current, isNpx, fetchLatest, installVersion, prin
   return 0;
 }
 
-module.exports = { isNewer, fetchLatestVersion, updateFromNpm };
+async function findNewerVersion({ current, fetchLatest }) {
+  try {
+    const latest = await fetchLatest();
+    return isNewer(latest, current) ? latest : null;
+  } catch {
+    return null;
+  }
+}
+
+async function restartUpdated({
+  current,
+  isNpx,
+  fetchLatest,
+  installVersion,
+  runNpxVersion,
+  startUpdated,
+  startOld,
+  printError,
+}) {
+  const latest = await findNewerVersion({ current, fetchLatest });
+  if (!latest) {
+    return startOld();
+  }
+  if (isNpx) {
+    try {
+      return runNpxVersion(latest);
+    } catch {
+      return startOld();
+    }
+  }
+  if (installVersion(latest) !== 0) {
+    printError(`claude-launcher: npm could not install ${latest}`);
+    return startOld();
+  }
+  return startUpdated();
+}
+
+module.exports = { isNewer, fetchLatestVersion, updateFromNpm, restartUpdated };
