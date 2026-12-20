@@ -118,6 +118,7 @@ fn about_shows_version_and_paths() {
 fn status_is_read_only_and_points_to_ctrl_o() {
     let text = menu_text(&caps_with(&[]), (120, 60));
     assert!(text.contains("Ctrl+O opens settings"), "{text}");
+    assert!(text.contains("Ctrl+N shows what's new"), "{text}");
     assert!(!text.contains("Animations"));
     assert!(!text.lines().any(|line| line.trim() == "Skins"));
     assert!(!text.contains('▸'));
@@ -219,6 +220,11 @@ fn escape_f1_and_ctrl_c_close_and_ctrl_o_opens_settings() {
     assert_eq!(
         handle_status_key(&mut state, ctrl_o),
         StatusStep::OpenSettings
+    );
+    let ctrl_n = KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL);
+    assert_eq!(
+        handle_status_key(&mut state, ctrl_n),
+        StatusStep::OpenWhatsNew
     );
     assert_eq!(
         handle_status_key(&mut state, key(KeyCode::Char('z'))),

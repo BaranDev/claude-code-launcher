@@ -223,6 +223,7 @@ fn enter_applies_the_choices_and_marks_the_welcome_done() {
     handle_welcome_key(&mut screen, key(KeyCode::Right));
     assert!(finish_welcome(&mut screen, &mut settings));
     assert!(settings.welcome_done);
+    assert_eq!(settings.last_run_version, env!("CARGO_PKG_VERSION"));
     assert!(!settings.animations);
     assert_eq!(settings.skin, "mine");
     let claude = rig.root.path().join("home").join(".claude");
@@ -263,6 +264,7 @@ fn esc_applies_nothing_but_marks_the_welcome_done() {
     let screen = rig.screen(false, &settings);
     skip_welcome(&screen, &mut settings);
     assert!(settings.welcome_done);
+    assert_eq!(settings.last_run_version, env!("CARGO_PKG_VERSION"));
     assert!(settings.animations);
     let bin = rig.root.path().join("home").join(".local").join("bin");
     assert!(!bin.join("claude-launcher").exists());

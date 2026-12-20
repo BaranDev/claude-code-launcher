@@ -198,4 +198,13 @@ impl<'a> Rows<'a> {
             self.push_text(color, &format!("{indent}{part}"));
         }
     }
+
+    pub fn push_hanging(&mut self, color: Rgb, marker: &str, item: &str) {
+        let indent = " ".repeat(text::width(marker));
+        let room = self.width.saturating_sub(text::width(marker));
+        for (index, part) in text::wrap(item, room, usize::MAX).iter().enumerate() {
+            let lead = if index == 0 { marker } else { &indent };
+            self.push_text(color, &format!("{lead}{part}"));
+        }
+    }
 }

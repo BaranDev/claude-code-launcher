@@ -36,12 +36,14 @@ pub enum StatusStep {
     Redraw,
     Close,
     OpenSettings,
+    OpenWhatsNew,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatusExit {
     Closed,
     OpenSettings,
+    OpenWhatsNew,
 }
 
 fn describe_source(source: Source) -> &'static str {
@@ -197,6 +199,8 @@ impl<'a> MenuBuilder<'a> {
         self.rows
             .push_text(self.input.colors.dim, "Ctrl+O opens settings");
         self.rows
+            .push_text(self.input.colors.dim, "Ctrl+N shows what's new");
+        self.rows
     }
 }
 
@@ -231,6 +235,7 @@ fn handle_control_key(code: KeyCode) -> StatusStep {
     match code {
         KeyCode::Char('c') => StatusStep::Close,
         KeyCode::Char('o') => StatusStep::OpenSettings,
+        KeyCode::Char('n') => StatusStep::OpenWhatsNew,
         _ => StatusStep::Stay,
     }
 }
@@ -295,6 +300,7 @@ pub fn run_status(
             StatusStep::Redraw => needs_draw = true,
             StatusStep::Close => return StatusExit::Closed,
             StatusStep::OpenSettings => return StatusExit::OpenSettings,
+            StatusStep::OpenWhatsNew => return StatusExit::OpenWhatsNew,
         }
     }
 }

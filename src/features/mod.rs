@@ -7,9 +7,12 @@ pub mod settings_panel;
 pub mod status;
 pub mod tab_status;
 pub mod welcome;
+pub mod whats_new;
 
 #[cfg(test)]
 mod welcome_tests;
+#[cfg(test)]
+mod whats_new_tests;
 
 use crate::search::scopes::SCOPES;
 use crate::term::{Caps, ColorMode};

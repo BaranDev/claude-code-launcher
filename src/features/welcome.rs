@@ -172,6 +172,9 @@ pub fn finish_welcome(screen: &mut WelcomeScreen, settings: &mut Settings) -> bo
     settings.animations = screen.is_animated;
     settings.skin = screen.skins[screen.skin_index].clone();
     settings.welcome_done = is_applied;
+    if is_applied {
+        settings.last_run_version = env!("CARGO_PKG_VERSION").to_string();
+    }
     let launcher_dir = &screen.model.env.launcher_dir;
     let saved = settings.save(launcher_dir);
     screen.message = saved
@@ -183,6 +186,7 @@ pub fn finish_welcome(screen: &mut WelcomeScreen, settings: &mut Settings) -> bo
 
 pub fn skip_welcome(screen: &WelcomeScreen, settings: &mut Settings) -> Option<String> {
     settings.welcome_done = true;
+    settings.last_run_version = env!("CARGO_PKG_VERSION").to_string();
     let launcher_dir = &screen.model.env.launcher_dir;
     let error = settings.save(launcher_dir).err()?;
     Some(describe_save_failure(launcher_dir, &error))

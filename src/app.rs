@@ -16,11 +16,14 @@ use crate::features::tab_status::hook::{TabState, build_sequence};
 use crate::features::tab_status::name::{find_chat_name, shorten_name};
 use crate::features::tab_status::refresh_tab_hooks;
 use crate::features::welcome::run_welcome;
+use crate::features::whats_new::{
+    WhatsNewNeed, build_whats_new_page, decide_whats_new, run_whats_new,
+};
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::skin::{Skin, SkinIssue, load_skin};
 use crate::term::session::{Session, write_to_console};
-use crate::term::{detect_caps, is_pseudo_console};
+use crate::term::{Painter, detect_caps, is_pseudo_console};
 
 struct Folders {
     claude: PathBuf,
@@ -192,6 +195,28 @@ fn show_welcome_once(
     (load_skin(&skin_name(settings), &folders.launcher), warning)
 }
 
+fn show_whats_new_once(
+    session: &mut Session,
+    settings: &mut Settings,
+    folders: &Folders,
+    skin: &Skin,
+) -> Option<String> {
+    let current = env!("CARGO_PKG_VERSION");
+    let need = decide_whats_new(&settings.last_run_version, settings.welcome_done, current);
+    if need == WhatsNewNeed::Skip {
+        return None;
+    }
+    settings.last_run_version = current.to_string();
+    let warning = settings
+        .save(&folders.launcher)
+        .err()
+        .map(|error| describe_save_failure(&folders.launcher, &error));
+    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let page = build_whats_new_page(&need, current, false);
+    run_whats_new(session, &page, &skin.colors, &painter);
+    warning
+}
+
 fn run_session(
     mut session: Session,
     settings: &mut Settings,
@@ -212,6 +237,8 @@ fn run_session(
     );
     let (first_skin, welcome_warning) =
         show_welcome_once(&mut session, settings, folders, &name, first_skin);
+    let whats_new_warning = show_whats_new_once(&mut session, settings, folders, &first_skin.0);
+    let welcome_warning = welcome_warning.or(whats_new_warning);
     let end = run_picker_until_done(
         &mut session,
         settings,
