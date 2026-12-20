@@ -19,6 +19,12 @@ pub struct Skin {
     pub dir: Option<PathBuf>,
 }
 
+impl Skin {
+    pub fn is_package(&self) -> bool {
+        self.dir.is_none() && !self.images.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Colors {

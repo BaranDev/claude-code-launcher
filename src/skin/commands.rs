@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use super::image::{fit_sprite, load_sprite, load_sprite_bytes};
 use super::{
     BUILTIN_LOGO_PNG, BUILTIN_SKIN_NAME, BUILTIN_SKIN_TOML, Layer, Scale, Skin, SkinEntry,
-    SkinIssue, Sprite, Tint, builtin_skin, resolve_skin_path, try_load_skin,
+    SkinIssue, Sprite, Tint, builtin_skin, read_skin_package_summary, resolve_skin_path,
+    try_load_skin,
 };
 use crate::color::Rgb;
 use crate::scene::{has_glyph, logo_cells};
@@ -26,7 +27,12 @@ struct CheckedImage {
 }
 
 fn build_entry(name: &str, launcher_dir: &Path) -> SkinEntry {
-    match try_load_skin(name, launcher_dir) {
+    let package = launcher_dir.join("skins").join(format!("{name}.cclskin"));
+    let loaded = match package.is_file() {
+        true => read_skin_package_summary(&package),
+        false => try_load_skin(name, launcher_dir),
+    };
+    match loaded {
         Ok((skin, issues)) => SkinEntry {
             name: name.to_string(),
             author: skin.author,
@@ -129,12 +135,19 @@ pub fn new_skin(name: &str, launcher_dir: &Path) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
+fn load_embedded_fallback(skin: &Skin, file: &str, frames: u32) -> Result<Sprite, String> {
+    match skin.is_package() || file != "logo.png" {
+        true => Err(format!("`{file}` is not in [images]")),
+        false => load_sprite_bytes("logo.png", BUILTIN_LOGO_PNG, frames),
+    }
+}
+
 fn load_image(skin: &Skin, file: &str, frames: u32) -> Result<Sprite, String> {
     if let Some(bytes) = skin.images.get(file) {
         return load_sprite_bytes(file, bytes, frames);
     }
     let Some(dir) = skin.dir.as_deref() else {
-        return load_sprite_bytes("logo.png", BUILTIN_LOGO_PNG, frames);
+        return load_embedded_fallback(skin, file, frames);
     };
     let path = resolve_skin_path(dir, file)?;
     load_sprite(&path, frames)

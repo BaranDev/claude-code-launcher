@@ -22,11 +22,25 @@ pub fn encode_base64(bytes: &[u8]) -> String {
     text
 }
 
+const NOT_A_GLYPH: u8 = 255;
+
+const DECODE_TABLE: [u8; 256] = build_decode_table();
+
+const fn build_decode_table() -> [u8; 256] {
+    let mut table = [NOT_A_GLYPH; 256];
+    let mut index = 0;
+    while index < 64 {
+        table[ALPHABET[index] as usize] = index as u8;
+        index += 1;
+    }
+    table
+}
+
 fn find_sextet(glyph: u8) -> Option<u32> {
-    ALPHABET
-        .iter()
-        .position(|candidate| *candidate == glyph)
-        .map(|index| index as u32)
+    match DECODE_TABLE[glyph as usize] {
+        NOT_A_GLYPH => None,
+        sextet => Some(sextet as u32),
+    }
 }
 
 fn decode_group(group: &[u8]) -> Result<Vec<u8>, String> {

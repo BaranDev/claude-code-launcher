@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 use toml::{Table, Value};
 
 use super::base64::{decode_base64, encode_base64};
 use super::{Layer, Skin, SkinIssue, issue, parse_skin};
-
-const MAX_PACKAGE_BYTES: u64 = 48 * 1024 * 1024;
 
 fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.contains("..")
@@ -72,14 +71,45 @@ fn explain_package_size(length: u64) -> String {
     )
 }
 
-pub fn load_skin_package(path: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
-    let unreadable =
-        |error: std::io::Error| issue("skin", format!("the skin file cannot be read: {error}"));
-    let length = fs::metadata(path).map_err(unreadable)?.len();
-    if length > MAX_PACKAGE_BYTES {
-        return Err(issue("skin", explain_package_size(length)));
+fn explain_unreadable(error: std::io::Error) -> SkinIssue {
+    issue("skin", format!("the skin file cannot be read: {error}"))
+}
+
+fn check_package_size(path: &Path) -> Result<(), SkinIssue> {
+    let length = fs::metadata(path).map_err(explain_unreadable)?.len();
+    match length > 48 * 1024 * 1024 {
+        true => Err(issue("skin", explain_package_size(length))),
+        false => Ok(()),
     }
-    let text = fs::read_to_string(path).map_err(unreadable)?;
+}
+
+fn read_text_before_images(path: &Path) -> Result<String, SkinIssue> {
+    let reader = BufReader::new(File::open(path).map_err(explain_unreadable)?);
+    let mut text = String::new();
+    for line in reader.lines() {
+        let line = line.map_err(explain_unreadable)?;
+        if line.trim() == "[images]" {
+            break;
+        }
+        text.push_str(&line);
+        text.push('\n');
+    }
+    Ok(text)
+}
+
+pub fn read_skin_package_summary(path: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
+    check_package_size(path)?;
+    let text = read_text_before_images(path)?;
+    if let Err(error) = text.parse::<Table>() {
+        let message = format!("the file is not valid TOML: {}", error.message());
+        return Err(issue("skin", message));
+    }
+    Ok(parse_skin(&text, None))
+}
+
+pub fn load_skin_package(path: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
+    check_package_size(path)?;
+    let text = fs::read_to_string(path).map_err(explain_unreadable)?;
     let table = text.parse::<Table>().map_err(|error| {
         issue(
             "skin",
@@ -97,6 +127,12 @@ pub fn write_skin_package(
     toml_text: &str,
     images: &BTreeMap<String, Vec<u8>>,
 ) -> Result<(), String> {
+    let table = toml_text
+        .parse::<Table>()
+        .map_err(|error| format!("the skin text is not valid TOML: {}", error.message()))?;
+    if table.contains_key("images") {
+        return Err("the skin text already has an [images] table".to_string());
+    }
     let mut text = toml_text.trim_end().to_string();
     text.push('\n');
     if !images.is_empty() {

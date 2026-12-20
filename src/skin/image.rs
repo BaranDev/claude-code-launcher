@@ -380,6 +380,7 @@ fn threshold_alpha(mut sprite: Sprite) -> Sprite {
 struct Importer<'a> {
     dir: Option<&'a Path>,
     images: &'a BTreeMap<String, Vec<u8>>,
+    is_package: bool,
     mode: ColorMode,
     box_w: usize,
     box_h: usize,
@@ -458,7 +459,7 @@ impl Importer<'_> {
         }
         let dir = self
             .dir
-            .ok_or_else(|| format!("`{file}` cannot load because this skin has no folder"))?;
+            .ok_or_else(|| format!("`{file}` is not in [images] and this skin has no folder"))?;
         let path = resolve_skin_path(dir, file)?;
         let bytes = read_png_bytes(&path)?;
         self.convert_bytes(&extract_file_name(&path), &bytes, frames, treatment)
@@ -491,6 +492,12 @@ impl Importer<'_> {
         };
         let embedded = BUILTIN_LOGO_PNG;
         let has_source = self.dir.is_some() || self.images.contains_key(file);
+        if !has_source && self.is_package {
+            self.report(
+                "logo.file",
+                format!("`{file}` is not in [images], so the built-in logo is used"),
+            );
+        }
         if !has_source {
             let result = self.convert_bytes("logo.png", embedded, 1, treatment);
             return self.record("logo.file", result);
@@ -561,6 +568,7 @@ impl ImageSet {
         let mut importer = Importer {
             dir: skin.dir.as_deref(),
             images: &skin.images,
+            is_package: skin.is_package(),
             mode,
             box_w: w,
             box_h: rows * 2,

@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::fs::File;
+use std::path::Path;
 
 use super::base64::{decode_base64, encode_base64};
 use super::file::{load_skin_package, write_skin_package};
 use super::test_png::encode_rgba;
-use super::{ImageSet, try_load_skin};
+use super::{ImageSet, SkinIssue, check_skin, list_skins, try_load_skin};
 use crate::term::ColorMode;
 
 const SKIN_TEXT: &str = "name = \"Round\"\n\n[colors]\naccent = \"#112233\"\n\n[logo]\nfile = \"logo.png\"\n\n[[layer]]\ntype = \"image\"\nfile = \"art.png\"\n";
@@ -78,4 +79,107 @@ fn oversize_package_is_refused() {
         .unwrap();
     let refused = load_skin_package(&path).unwrap_err();
     assert!(refused.message.contains("48 MB"), "{}", refused.message);
+}
+
+fn write_package_file(dir: &Path, name: &str, text: &str) -> std::path::PathBuf {
+    let path = dir.join(name);
+    fs::write(&path, text).unwrap();
+    path
+}
+
+fn load_package_images(text: &str, header: bool) -> (ImageSet, Vec<SkinIssue>) {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let path = write_package_file(dir.path(), "p.cclskin", text);
+    let (skin, mut issues) = load_skin_package(&path).unwrap();
+    let (set, found) = match header {
+        true => ImageSet::load_for_header(&skin, ColorMode::TrueColor, 34, 8, cache.path()),
+        false => ImageSet::load(&skin, ColorMode::TrueColor, 34, 8, cache.path()),
+    };
+    issues.extend(found);
+    (set, issues)
+}
+
+#[test]
+fn non_png_embedded_bytes_become_an_issue() {
+    let logo = encode_rgba(2, 2, &[9; 16]);
+    let text = format!(
+        "[[layer]]\ntype = \"image\"\nfile = \"a.png\"\n\n[images]\n\"a.png\" = \"{}\"\n\"logo.png\" = \"{}\"\n",
+        encode_base64(b"hello"),
+        encode_base64(&logo)
+    );
+    let (set, issues) = load_package_images(&text, false);
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert!(set.layers[0].is_none());
+}
+
+#[test]
+fn missing_header_and_title_pictures_are_reported() {
+    let png = encode_rgba(2, 2, &[9; 16]);
+    let text = format!(
+        "[header]\nimage = \"h.png\"\n\n[text]\ntitle_image = \"t.png\"\n\n[images]\n\"other.png\" = \"{}\"\n",
+        encode_base64(&png)
+    );
+    let (set, issues) = load_package_images(&text, true);
+    let paths: Vec<&str> = issues.iter().map(|found| found.path.as_str()).collect();
+    assert!(paths.contains(&"header.image"), "{paths:?}");
+    assert!(paths.contains(&"text.title_image"), "{paths:?}");
+    assert!(set.header.is_none() && set.title.is_none());
+}
+
+#[test]
+fn missing_logo_picture_is_reported_and_checked() {
+    let png = encode_rgba(2, 2, &[9; 16]);
+    let launcher = tempfile::tempdir().unwrap();
+    let skins = launcher.path().join("skins");
+    fs::create_dir_all(&skins).unwrap();
+    let images = BTreeMap::from([("other.png".to_string(), png)]);
+    write_skin_package(&skins.join("nologo.cclskin"), "name = \"N\"", &images).unwrap();
+    let (skin, _) = try_load_skin("nologo", launcher.path()).unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let (_, issues) = ImageSet::load(&skin, ColorMode::TrueColor, 34, 8, cache.path());
+    assert!(issues.iter().any(|found| found.path == "logo.file"));
+    let mut out = Vec::new();
+    check_skin("nologo", launcher.path(), &mut out);
+    let report = String::from_utf8(out).unwrap();
+    assert!(report.contains("not in [images]"), "{report}");
+}
+
+#[test]
+fn writing_a_package_refuses_text_that_has_an_images_table() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("x.cclskin");
+    let refused = write_skin_package(&path, "name = \"X\"\n[images]\n", &BTreeMap::new());
+    assert!(refused.unwrap_err().contains("[images]"));
+    assert!(!path.exists());
+}
+
+#[test]
+fn a_name_that_is_both_file_and_folder_is_listed_once() {
+    let launcher = tempfile::tempdir().unwrap();
+    let skins = launcher.path().join("skins");
+    fs::create_dir_all(skins.join("twin")).unwrap();
+    fs::write(skins.join("twin").join("skin.toml"), "name = \"Folder\"").unwrap();
+    write_skin_package(
+        &skins.join("twin.cclskin"),
+        "name = \"File\"",
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    let listed = list_skins(launcher.path());
+    let twins = listed.iter().filter(|entry| entry.name == "twin").count();
+    assert_eq!(twins, 1);
+}
+
+#[test]
+fn listing_a_package_does_not_decode_its_pictures() {
+    let launcher = tempfile::tempdir().unwrap();
+    let skins = launcher.path().join("skins");
+    fs::create_dir_all(&skins).unwrap();
+    let text = "name = \"Light\"\nauthor = \"Me\"\n\n[images]\n\"a.png\" = \"!!!\"\n";
+    fs::write(skins.join("light.cclskin"), text).unwrap();
+    let listed = list_skins(launcher.path());
+    let entry = listed.iter().find(|entry| entry.name == "light").unwrap();
+    assert_eq!(entry.author, "Me");
+    assert!(entry.issues.is_empty(), "{:?}", entry.issues);
 }
