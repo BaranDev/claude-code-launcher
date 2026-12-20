@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -60,6 +61,11 @@ fn remove_dir_if_present(path: &Path) -> io::Result<()> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
+}
+
+fn should_reset_entry(name: &OsStr, should_keep_skins: bool) -> bool {
+    let is_kept_skins = should_keep_skins && name == "skins";
+    name != "assets" && !is_kept_skins
 }
 
 fn describe_failure(path: &Path, error: io::Error) -> String {
@@ -128,21 +134,48 @@ impl Targets {
         }
     }
 
+    fn remove_settings_changes(&self, errors: &mut Vec<String>) {
+        if self.has_hooks() {
+            let removed = remove_global_hooks(&self.claude_dir, self.should_remove_title_env);
+            errors.extend(removed.err());
+        }
+        for path in self.find_settings_side_files() {
+            let removed = remove_file_if_present(&path);
+            errors.extend(removed.err().map(|error| describe_failure(&path, error)));
+        }
+    }
+
+    pub fn has_skins(&self) -> bool {
+        fs::read_dir(self.launcher_dir.join("skins"))
+            .is_ok_and(|mut entries| entries.next().is_some())
+    }
+
+    pub fn reset_launcher(&self, should_keep_skins: bool) -> Vec<String> {
+        let mut errors = Vec::new();
+        self.remove_settings_changes(&mut errors);
+        let Ok(entries) = fs::read_dir(&self.launcher_dir) else {
+            return errors;
+        };
+        let entries_to_remove = entries
+            .flatten()
+            .filter(|entry| should_reset_entry(&entry.file_name(), should_keep_skins));
+        for entry in entries_to_remove {
+            let path = entry.path();
+            let removed = match entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                true => remove_dir_if_present(&path),
+                false => remove_file_if_present(&path),
+            };
+            errors.extend(removed.err().map(|error| describe_failure(&path, error)));
+        }
+        errors
+    }
+
     pub fn remove_leftovers(&self, remove_path: &dyn Fn(&Path) -> Result<(), String>) -> Removal {
         let mut removal = Removal {
             busy: Vec::new(),
             errors: Vec::new(),
         };
-        if self.has_hooks() {
-            let removed = remove_global_hooks(&self.claude_dir, self.should_remove_title_env);
-            removal.errors.extend(removed.err());
-        }
-        for path in self.find_settings_side_files() {
-            let removed = remove_file_if_present(&path);
-            removal
-                .errors
-                .extend(removed.err().map(|error| describe_failure(&path, error)));
-        }
+        self.remove_settings_changes(&mut removal.errors);
         let removed = remove_dir_if_present(&self.launcher_dir);
         let failure = removed
             .err()
@@ -179,6 +212,7 @@ pub fn schedule_cleanup(busy: &[PathBuf], install_dir: &Path) -> Result<(), Stri
     let script = build_cleanup_script(std::process::id(), busy, install_dir);
     Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .env_remove("PSModulePath")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
