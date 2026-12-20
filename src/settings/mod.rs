@@ -4,16 +4,48 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-pub mod switches;
-
 const FILE_NAME: &str = "settings.toml";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase", try_from = "StoredTabStatus")]
+pub enum TabStatus {
+    Launcher,
+    Everywhere,
+    Off,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredTabStatus {
+    Flag(bool),
+    Name(String),
+}
+
+impl TryFrom<StoredTabStatus> for TabStatus {
+    type Error = String;
+
+    fn try_from(stored: StoredTabStatus) -> Result<TabStatus, String> {
+        match stored {
+            StoredTabStatus::Flag(true) => Ok(TabStatus::Launcher),
+            StoredTabStatus::Flag(false) => Ok(TabStatus::Off),
+            StoredTabStatus::Name(name) => match name.as_str() {
+                "launcher" => Ok(TabStatus::Launcher),
+                "everywhere" => Ok(TabStatus::Everywhere),
+                "off" => Ok(TabStatus::Off),
+                other => Err(format!("unknown tab status {other}")),
+            },
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub skin: String,
     pub animations: bool,
-    pub tab_status: bool,
+    pub tab_status: TabStatus,
+    pub added_title_env: bool,
+    pub welcome_done: bool,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -51,7 +83,9 @@ impl Default for Settings {
         Settings {
             skin: "synthwave".to_string(),
             animations: true,
-            tab_status: true,
+            tab_status: TabStatus::Launcher,
+            added_title_env: false,
+            welcome_done: false,
         }
     }
 }
@@ -109,7 +143,9 @@ mod tests {
         let changed = Settings {
             skin: "retro".to_string(),
             animations: false,
-            tab_status: false,
+            tab_status: TabStatus::Off,
+            added_title_env: false,
+            welcome_done: true,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);
@@ -240,5 +276,45 @@ mod tests {
         assert_eq!(settings, Settings::default());
         assert!(warning.is_none());
         assert!(!launcher.path().join("settings.toml.bak").exists());
+    }
+
+    fn load_text(text: &str) -> Settings {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        fs::write(launcher.path().join("settings.toml"), text).unwrap();
+        Settings::load(launcher.path(), claude.path())
+    }
+
+    #[test]
+    fn tab_status_loads_old_flags_and_new_names() {
+        assert_eq!(
+            load_text("tab_status = true\n").tab_status,
+            TabStatus::Launcher
+        );
+        assert_eq!(load_text("tab_status = false\n").tab_status, TabStatus::Off);
+        assert_eq!(
+            load_text("tab_status = \"everywhere\"\n").tab_status,
+            TabStatus::Everywhere
+        );
+        assert_eq!(
+            load_text("tab_status = \"launcher\"\n").tab_status,
+            TabStatus::Launcher
+        );
+        assert_eq!(load_text("").tab_status, TabStatus::Launcher);
+        assert!(!load_text("").added_title_env);
+    }
+
+    #[test]
+    fn tab_status_is_saved_as_a_name() {
+        let launcher = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            tab_status: TabStatus::Everywhere,
+            added_title_env: true,
+            ..Settings::default()
+        };
+        settings.save(launcher.path()).unwrap();
+        let text = fs::read_to_string(launcher.path().join("settings.toml")).unwrap();
+        assert!(text.contains("tab_status = \"everywhere\""), "{text}");
+        assert!(text.contains("added_title_env = true"), "{text}");
     }
 }

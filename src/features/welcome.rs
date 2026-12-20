@@ -1,0 +1,267 @@
+use std::path::Path;
+use std::time::Duration;
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use super::panel::{
+    Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
+    place_too_small_message,
+};
+use super::settings_panel::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
+use super::settings_panel::setup_view::{SetupSource, push_setup_rows};
+use crate::scene::{Frame, ImageSet, Scene};
+use crate::settings::{Settings, describe_save_failure};
+use crate::skin::{Colors, Skin, list_skins};
+use crate::term::Painter;
+use crate::term::input::{Input, poll_input};
+use crate::term::session::Session;
+
+pub struct WelcomeScreen {
+    pub model: SetupModel,
+    pub rows: Vec<SetupRow>,
+    pub selected: usize,
+    pub is_animated: bool,
+    pub skins: Vec<String>,
+    pub skin_index: usize,
+    pub message: Option<String>,
+}
+
+pub struct WelcomeInput<'a> {
+    pub name: &'a str,
+    pub colors: &'a Colors,
+    pub painter: &'a Painter,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WelcomeStep {
+    Stay,
+    Redraw,
+    Start,
+    Skip,
+}
+
+fn cycle_index(index: usize, count: usize, direction: Direction) -> usize {
+    match direction {
+        Direction::Forward => (index + 1) % count,
+        Direction::Backward => (index + count - 1) % count,
+    }
+}
+
+impl WelcomeScreen {
+    pub fn new(model: SetupModel, settings: &Settings, mut skins: Vec<String>) -> WelcomeScreen {
+        if !skins.contains(&settings.skin) {
+            skins.push(settings.skin.clone());
+        }
+        let skin_index = skins.iter().position(|name| *name == settings.skin);
+        WelcomeScreen {
+            rows: super::settings_panel::setup_rows::list_setup_rows(model.env.is_windows),
+            model,
+            selected: 0,
+            is_animated: settings.animations,
+            skins,
+            skin_index: skin_index.unwrap_or_default(),
+            message: None,
+        }
+    }
+
+    fn move_selection(&mut self, step: isize) -> WelcomeStep {
+        let count = self.rows.len() as isize;
+        self.selected = (self.selected as isize + step).rem_euclid(count) as usize;
+        WelcomeStep::Redraw
+    }
+
+    fn change_selected(&mut self, direction: Direction) -> WelcomeStep {
+        let row = self.rows[self.selected];
+        let is_changed = match row {
+            SetupRow::Animations => {
+                self.is_animated = !self.is_animated;
+                true
+            }
+            SetupRow::Skin => {
+                self.skin_index = cycle_index(self.skin_index, self.skins.len(), direction);
+                true
+            }
+            SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
+                self.model.change_row(row, direction)
+            }
+        };
+        match is_changed {
+            true => WelcomeStep::Redraw,
+            false => WelcomeStep::Stay,
+        }
+    }
+}
+
+fn find_footer_text(is_unicode: bool) -> &'static str {
+    match is_unicode {
+        true => "↑↓ move   space change   enter start   esc skip",
+        false => "Up/Down move   space change   enter start   esc skip",
+    }
+}
+
+pub fn place_welcome_box(
+    input: &WelcomeInput,
+    screen: &WelcomeScreen,
+    size: (usize, usize),
+) -> PlacedBox {
+    let (painter, colors) = (input.painter, input.colors);
+    if is_too_small(size) {
+        return place_too_small_message(painter, colors, size.0, "welcome screen");
+    }
+    let mut rows = Rows::new(painter, colors, size.0);
+    rows.push_heading("Welcome to claude-launcher");
+    rows.push_text(
+        colors.text,
+        &format!("Hi {}. A few choices before your first chat.", input.name),
+    );
+    rows.push_text(colors.dim, "You can change any of them later with Ctrl+O.");
+    rows.push_blank();
+    let source = SetupSource {
+        model: &screen.model,
+        is_animated: screen.is_animated,
+        skin: &screen.skins[screen.skin_index],
+    };
+    push_setup_rows(
+        &mut rows,
+        painter,
+        colors,
+        &source,
+        (&screen.rows, screen.selected),
+    );
+    let footer = match &screen.message {
+        Some(message) => Footer {
+            text: message,
+            color: colors.accent,
+        },
+        None => Footer {
+            text: find_footer_text(painter.is_unicode()),
+            color: colors.dim,
+        },
+    };
+    place_box(
+        painter,
+        colors,
+        size,
+        " Welcome ",
+        &rows,
+        Window::Follow,
+        &footer,
+    )
+}
+
+pub fn handle_welcome_key(screen: &mut WelcomeScreen, key: KeyEvent) -> WelcomeStep {
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        return match key.code {
+            KeyCode::Char('c') => WelcomeStep::Skip,
+            _ => WelcomeStep::Stay,
+        };
+    }
+    match key.code {
+        KeyCode::Esc => WelcomeStep::Skip,
+        KeyCode::Enter => WelcomeStep::Start,
+        KeyCode::Up => screen.move_selection(-1),
+        KeyCode::Down => screen.move_selection(1),
+        KeyCode::Left => screen.change_selected(Direction::Backward),
+        KeyCode::Right | KeyCode::Char(' ') => screen.change_selected(Direction::Forward),
+        _ => WelcomeStep::Stay,
+    }
+}
+
+pub fn finish_welcome(screen: &mut WelcomeScreen, settings: &mut Settings) -> bool {
+    let is_applied = screen.model.apply_changes(settings);
+    settings.animations = screen.is_animated;
+    settings.skin = screen.skins[screen.skin_index].clone();
+    settings.welcome_done = is_applied;
+    let launcher_dir = &screen.model.env.launcher_dir;
+    let saved = settings.save(launcher_dir);
+    screen.message = saved
+        .as_ref()
+        .err()
+        .map(|error| describe_save_failure(launcher_dir, error));
+    is_applied && saved.is_ok()
+}
+
+pub fn skip_welcome(screen: &WelcomeScreen, settings: &mut Settings) -> Option<String> {
+    settings.welcome_done = true;
+    let launcher_dir = &screen.model.env.launcher_dir;
+    let error = settings.save(launcher_dir).err()?;
+    Some(describe_save_failure(launcher_dir, &error))
+}
+
+fn build_backdrop(
+    session: &Session,
+    skin: &Skin,
+    painter: &Painter,
+    cache_dir: &Path,
+) -> Vec<String> {
+    let (width, rows) = session.size();
+    let (images, _issues) = ImageSet::load(skin, session.caps.colors, width, rows, cache_dir);
+    let scene = Scene::new(skin, width, rows);
+    scene
+        .render(skin, &images, &Frame::at(2.0))
+        .to_lines(painter)
+}
+
+fn draw_welcome(
+    session: &mut Session,
+    input: &WelcomeInput,
+    screen: &WelcomeScreen,
+    backdrop: &[String],
+) {
+    let placed = place_welcome_box(input, screen, session.size());
+    draw_over_backdrop(session, backdrop, &placed);
+}
+
+pub fn run_welcome(
+    session: &mut Session,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+    name: &str,
+    skin: &Skin,
+) -> Option<String> {
+    let model = SetupModel::open(SetupEnv::detect(launcher_dir), settings, true);
+    let skins = list_skins(launcher_dir)
+        .into_iter()
+        .map(|entry| entry.name)
+        .collect();
+    let mut screen = WelcomeScreen::new(model, settings, skins);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let input = WelcomeInput {
+        name,
+        colors: &skin.colors,
+        painter: &painter,
+    };
+    let cache_dir = launcher_dir.join("cache");
+    let mut backdrop = build_backdrop(session, skin, &painter, &cache_dir);
+    let mut needs_draw = true;
+    loop {
+        if needs_draw {
+            draw_welcome(session, &input, &screen, &backdrop);
+            needs_draw = false;
+        }
+        let Some(received) = poll_input(Duration::from_millis(500)) else {
+            continue;
+        };
+        let step = match received {
+            Input::Key(key) => handle_welcome_key(&mut screen, key),
+            Input::Wheel(step) => screen.move_selection(isize::from(step)),
+            Input::Resize(..) => {
+                backdrop = build_backdrop(session, skin, &painter, &cache_dir);
+                WelcomeStep::Redraw
+            }
+            Input::Click { .. } => WelcomeStep::Stay,
+        };
+        match step {
+            WelcomeStep::Stay => {}
+            WelcomeStep::Redraw => needs_draw = true,
+            WelcomeStep::Skip => return skip_welcome(&screen, settings),
+            WelcomeStep::Start if is_too_small(session.size()) => {}
+            WelcomeStep::Start => {
+                needs_draw = true;
+                if finish_welcome(&mut screen, settings) {
+                    return None;
+                }
+            }
+        }
+    }
+}

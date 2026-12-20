@@ -14,6 +14,7 @@ pub enum TabState {
     Question,
     Failed,
     Quiet,
+    Ended,
 }
 
 #[derive(Deserialize)]
@@ -35,6 +36,7 @@ pub fn find_tab_state(event: &str, tool_name: Option<&str>) -> Option<TabState> 
         "PreToolUse" if is_question => Some(TabState::Question),
         "StopFailure" => Some(TabState::Failed),
         "SessionStart" | "Interrupt" => Some(TabState::Quiet),
+        "SessionEnd" => Some(TabState::Ended),
         _ => None,
     }
 }
@@ -57,6 +59,7 @@ pub fn build_sequence(state: &TabState, name: &str) -> String {
         TabState::Question => ("2;100", format!("! question · {name}")),
         TabState::Failed => ("2;100", format!("! error · {name}")),
         TabState::Quiet => ("0;0", name),
+        TabState::Ended => ("0;0", String::new()),
     };
     format!("\u{1b}]9;4;{ring}\u{7}\u{1b}]2;{title}\u{7}")
 }
@@ -101,6 +104,7 @@ mod tests {
             ("StopFailure", None, Some(TabState::Failed)),
             ("SessionStart", None, Some(TabState::Quiet)),
             ("Interrupt", None, Some(TabState::Quiet)),
+            ("SessionEnd", None, Some(TabState::Ended)),
             ("Notification", None, None),
             ("", None, None),
         ];
@@ -138,6 +142,7 @@ mod tests {
                 "\u{1b}]9;4;2;100\u{7}\u{1b}]2;! error · chat\u{7}",
             ),
             (TabState::Quiet, "\u{1b}]9;4;0;0\u{7}\u{1b}]2;chat\u{7}"),
+            (TabState::Ended, "\u{1b}]9;4;0;0\u{7}\u{1b}]2;\u{7}"),
         ];
         for (tab_state, expected) in table {
             assert_eq!(build_sequence(&tab_state, "chat"), expected);
@@ -194,6 +199,14 @@ mod tests {
         let sequence = sequence_of(&output);
         assert!(sequence.contains("9;4;2;100"));
         assert!(sequence.contains("! hello ]52;c;AAAA world"));
+        assert_only_allowlisted(&sequence);
+    }
+
+    #[test]
+    fn session_end_output_resets_the_tab_with_allowlisted_sequences() {
+        let output = run(r#"{"hook_event_name":"SessionEnd","cwd":"/work/demo"}"#).unwrap();
+        let sequence = sequence_of(&output);
+        assert_eq!(sequence, "\u{1b}]9;4;0;0\u{7}\u{1b}]2;\u{7}");
         assert_only_allowlisted(&sequence);
     }
 

@@ -100,6 +100,18 @@ fn esc_cancels_and_creates_nothing() {
 }
 
 #[test]
+fn ctrl_q_quits_without_creating() {
+    let root = TempDir::new().unwrap();
+    let layout = layout_for(120, 40, false);
+    let mut picker = open_picker(&[]);
+    let typed = missing_path(&root, "never");
+    type_and_enter(&mut picker, &typed, &layout, root.path());
+    let action = picker.handle(ctrl('q'), &[], &layout, root.path());
+    assert_eq!(action, Action::Done(Outcome::Quit));
+    assert!(!root.path().join("never").exists());
+}
+
+#[test]
 fn ctrl_c_leaves_without_creating() {
     let root = TempDir::new().unwrap();
     let layout = layout_for(120, 40, false);

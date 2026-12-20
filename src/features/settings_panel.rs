@@ -3,25 +3,29 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
+use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
 use super::panel::{
     Footer, PlacedBox, Rows, StatusContext, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
 use crate::color::Rgb;
-use crate::settings::switches::{SWITCHES, flip_animations};
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
-use crate::text;
-use crate::ui::Line;
+
+pub mod setup_env;
+pub mod setup_rows;
+pub mod setup_view;
 
 const SUBJECT: &str = "settings panel";
 
 pub struct SettingsInput<'a> {
     pub skins: &'a [SkinEntry],
     pub settings: &'a Settings,
+    pub model: &'a SetupModel,
     pub active_skin: &'a str,
     pub colors: &'a Colors,
     pub painter: &'a Painter,
@@ -89,68 +93,35 @@ impl<'a> PanelBuilder<'a> {
         self.rows.style(color)
     }
 
-    fn start_choice_line(&mut self, index: usize) -> Line<'a> {
-        let colors = self.input.colors;
-        let mut line = self.rows.start_line();
-        let is_selected = index == self.selected;
-        if is_selected {
-            self.rows.mark_focus();
-            line = line.on_background(colors.highlight_bg);
-        }
-        let pointer = match is_selected {
-            true => "▸ ",
-            false => "  ",
+    fn push_setup(&mut self, list: &[SetupRow]) {
+        let source = SetupSource {
+            model: self.input.model,
+            is_animated: self.input.settings.animations,
+            skin: self.input.active_skin,
         };
-        line.push(&self.style(colors.pointer), &format!("  {pointer}"));
-        line
+        push_setup_rows(
+            &mut self.rows,
+            self.input.painter,
+            self.input.colors,
+            &source,
+            (list, self.selected),
+        );
     }
 
-    fn describe_switch_state(&self, is_on: bool) -> (String, Rgb) {
-        let colors = self.input.colors;
-        let is_unicode = self.input.painter.is_unicode();
-        match (is_on, is_unicode) {
-            (true, true) => ("● on".to_string(), colors.label),
-            (false, true) => ("○ off".to_string(), colors.dim),
-            (true, false) => ("[x] on".to_string(), colors.label),
-            (false, false) => ("[ ] off".to_string(), colors.dim),
-        }
-    }
-
-    fn push_switches(&mut self) {
-        let colors = self.input.colors;
-        let name_width = SWITCHES
-            .iter()
-            .map(|switch| text::width(switch.name))
-            .max()
-            .unwrap_or(0);
-        for (index, switch) in SWITCHES.iter().enumerate() {
-            let (state, color) = self.describe_switch_state((switch.read)(self.input.settings));
-            let mut line = self.start_choice_line(index);
-            line.push(
-                &self.style(colors.text),
-                &format!("{:<name_width$}  ", switch.name),
-            );
-            line.push(&self.style(color), &state);
-            self.rows.push_line(line);
-            self.rows
-                .push_text(colors.dim, &format!("      {}", switch.hint));
-        }
-    }
-
-    fn push_skins(&mut self) {
+    fn push_skins(&mut self, first_row: usize) {
         let colors = self.input.colors;
         self.rows.push_heading("Skins");
         if self.input.skins.is_empty() {
             self.rows.push_text(colors.dim, "  no skins found");
         }
         for (index, entry) in self.input.skins.iter().enumerate() {
-            self.push_skin(SWITCHES.len() + index, entry);
+            self.push_skin(first_row + index, entry);
         }
     }
 
     fn push_skin(&mut self, row: usize, entry: &SkinEntry) {
         let colors = self.input.colors;
-        let mut line = self.start_choice_line(row);
+        let mut line = start_choice_line(&mut self.rows, colors, row == self.selected);
         line.push(&self.style(colors.text), &entry.name);
         if !entry.author.is_empty() {
             line.push(&self.style(colors.dim), &format!("  by {}", entry.author));
@@ -173,9 +144,10 @@ impl<'a> PanelBuilder<'a> {
     }
 
     fn build(mut self) -> Rows<'a> {
-        self.push_switches();
+        let list = self.input.model.list_panel_rows();
+        self.push_setup(&list);
         self.rows.push_blank();
-        self.push_skins();
+        self.push_skins(list.len());
         self.rows
     }
 }
@@ -217,13 +189,12 @@ fn save_after_change(state: &mut SettingsState, settings: &Settings, launcher_di
         .map(|error| describe_save_failure(launcher_dir, &error));
 }
 
-fn flip_switch(
+fn flip_animations(
     state: &mut SettingsState,
     settings: &mut Settings,
     launcher_dir: &Path,
-    flip: fn(&mut Settings),
 ) -> SettingsStep {
-    flip(settings);
+    settings.animations = !settings.animations;
     save_after_change(state, settings, launcher_dir);
     SettingsStep::Redraw
 }
@@ -231,61 +202,83 @@ fn flip_switch(
 fn handle_control_key(
     state: &mut SettingsState,
     settings: &mut Settings,
-    launcher_dir: &Path,
+    model: &SetupModel,
     code: KeyCode,
 ) -> SettingsStep {
     match code {
         KeyCode::Char('c' | 'o') => SettingsStep::Close,
-        KeyCode::Char('a') => flip_switch(state, settings, launcher_dir, flip_animations),
+        KeyCode::Char('a') => flip_animations(state, settings, &model.env.launcher_dir),
         _ => SettingsStep::Stay,
     }
 }
 
-fn move_selection(state: &mut SettingsState, step: isize, skin_count: usize) -> SettingsStep {
-    let count = (SWITCHES.len() + skin_count) as isize;
-    state.selected = (state.selected as isize + step).rem_euclid(count) as usize;
+fn move_selection(state: &mut SettingsState, step: isize, row_count: usize) -> SettingsStep {
+    state.selected = (state.selected as isize + step).rem_euclid(row_count as isize) as usize;
+    SettingsStep::Redraw
+}
+
+fn change_setup_row(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    model: &mut SetupModel,
+    change: (SetupRow, Direction),
+) -> SettingsStep {
+    let (row, direction) = change;
+    if !model.change_row(row, direction) {
+        return SettingsStep::Stay;
+    }
+    state.message = None;
+    if !model.apply_changes(settings) {
+        model.revert_failed_rows();
+    }
     SettingsStep::Redraw
 }
 
 fn change_selected_row(
     state: &mut SettingsState,
     settings: &mut Settings,
-    launcher_dir: &Path,
+    model: &mut SetupModel,
+    direction: Direction,
 ) -> SettingsStep {
-    let Some(switch) = SWITCHES.get(state.selected) else {
+    let Some(row) = model.list_panel_rows().get(state.selected).copied() else {
         return SettingsStep::Stay;
     };
-    flip_switch(state, settings, launcher_dir, switch.flip)
+    match row {
+        SetupRow::Animations => flip_animations(state, settings, &model.env.launcher_dir),
+        _ => change_setup_row(state, settings, model, (row, direction)),
+    }
 }
 
 fn choose_row(
     state: &mut SettingsState,
     settings: &mut Settings,
-    launcher_dir: &Path,
+    model: &mut SetupModel,
 ) -> SettingsStep {
-    match state.selected.checked_sub(SWITCHES.len()) {
+    match state.selected.checked_sub(model.list_panel_rows().len()) {
         Some(skin_index) => SettingsStep::Apply(skin_index),
-        None => change_selected_row(state, settings, launcher_dir),
+        None => change_selected_row(state, settings, model, Direction::Forward),
     }
 }
 
 pub fn handle_settings_key(
     state: &mut SettingsState,
     settings: &mut Settings,
-    launcher_dir: &Path,
+    model: &mut SetupModel,
     key: KeyEvent,
     skin_count: usize,
 ) -> SettingsStep {
     if key.modifiers.contains(KeyModifiers::CONTROL) {
-        return handle_control_key(state, settings, launcher_dir, key.code);
+        return handle_control_key(state, settings, model, key.code);
     }
+    let row_count = model.list_panel_rows().len() + skin_count;
     match key.code {
         KeyCode::Esc => SettingsStep::Close,
-        KeyCode::Up => move_selection(state, -1, skin_count),
-        KeyCode::Down => move_selection(state, 1, skin_count),
-        KeyCode::Enter => choose_row(state, settings, launcher_dir),
-        KeyCode::Char(' ') | KeyCode::Left | KeyCode::Right => {
-            change_selected_row(state, settings, launcher_dir)
+        KeyCode::Up => move_selection(state, -1, row_count),
+        KeyCode::Down => move_selection(state, 1, row_count),
+        KeyCode::Enter => choose_row(state, settings, model),
+        KeyCode::Left => change_selected_row(state, settings, model, Direction::Backward),
+        KeyCode::Char(' ') | KeyCode::Right => {
+            change_selected_row(state, settings, model, Direction::Forward)
         }
         _ => SettingsStep::Stay,
     }
@@ -301,6 +294,7 @@ pub fn run_settings(
     let skins = list_menu_skins(context);
     let painter = Painter::new(session.caps.colors, session.caps.unicode);
     let opened_size = session.size();
+    let mut model = SetupModel::open(SetupEnv::detect(context.launcher_dir), settings, false);
     let mut state = SettingsState::default();
     let mut needs_draw = true;
     loop {
@@ -311,6 +305,7 @@ pub fn run_settings(
             let input = SettingsInput {
                 skins: &skins,
                 settings,
+                model: &model,
                 active_skin: context.active_skin,
                 colors: &skin.colors,
                 painter: &painter,
@@ -325,9 +320,12 @@ pub fn run_settings(
         };
         let step = match received {
             Input::Key(key) => {
-                handle_settings_key(&mut state, settings, context.launcher_dir, key, skins.len())
+                handle_settings_key(&mut state, settings, &mut model, key, skins.len())
             }
-            Input::Wheel(step) => move_selection(&mut state, isize::from(step), skins.len()),
+            Input::Wheel(step) => {
+                let row_count = model.list_panel_rows().len() + skins.len();
+                move_selection(&mut state, isize::from(step), row_count)
+            }
             Input::Resize(..) => SettingsStep::Close,
             Input::Click { .. } => SettingsStep::Stay,
         };
@@ -345,3 +343,6 @@ pub fn run_settings(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod setup_rows_tests;

@@ -1,0 +1,174 @@
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::app;
+use crate::features::picker::Outcome;
+use crate::features::tab_status::find_hooks_file;
+use crate::settings::TabStatus;
+use crate::term::session::write_to_console;
+
+pub fn find_on_path(
+    search_path: &OsStr,
+    names: &[&str],
+    is_file: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    std::env::split_paths(search_path)
+        .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
+        .find(|candidate| is_file(candidate))
+}
+
+pub fn find_claude(
+    search_path: &OsStr,
+    is_windows: bool,
+    is_file: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    let names: &[&str] = match is_windows {
+        true => &["claude.exe", "claude.cmd"],
+        false => &["claude"],
+    };
+    find_on_path(search_path, names, is_file)
+}
+
+pub fn build_claude_args(resume_id: Option<&str>, hooks_file: Option<&Path>) -> Vec<OsString> {
+    let mut args = Vec::new();
+    if let Some(hooks) = hooks_file {
+        args.push(OsString::from("--settings"));
+        args.push(hooks.as_os_str().to_owned());
+    }
+    if let Some(id) = resume_id {
+        args.push(OsString::from("--resume"));
+        args.push(OsString::from(id));
+    }
+    args
+}
+
+pub enum LaunchEnd {
+    Left,
+    Quit,
+    ClaudeExited,
+    Failed(i32),
+}
+
+fn describe_missing_folder(dir: &str) -> Option<String> {
+    (!Path::new(dir).is_dir()).then(|| format!("the chat folder {dir} no longer exists"))
+}
+
+pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
+    let (dir, resume_id) = match outcome {
+        Outcome::Resume { dir, id } => (dir, Some(id)),
+        Outcome::NewChat { dir } => (dir, None),
+        Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
+        Outcome::Quit => return LaunchEnd::Quit,
+    };
+    let launcher_dir = app::find_launcher_dir();
+    let hooks_file = launcher_dir
+        .as_deref()
+        .map(find_hooks_file)
+        .filter(|hooks| hooks.is_file());
+    let is_tab_status_global = launcher_dir
+        .as_deref()
+        .is_some_and(|dir| app::read_tab_status(dir) == TabStatus::Everywhere);
+    if let Some(message) = describe_missing_folder(&dir) {
+        eprintln!("claude-launcher: {message}");
+        return LaunchEnd::Failed(1);
+    }
+    let search_path = std::env::var_os("PATH").unwrap_or_default();
+    let Some(claude) = find_claude(&search_path, cfg!(windows), &|path| path.is_file()) else {
+        eprintln!(
+            "claude-launcher: claude was not found on PATH. Install Claude Code: https://docs.claude.com/en/docs/claude-code/setup"
+        );
+        return LaunchEnd::Failed(127);
+    };
+    let mut command = Command::new(claude);
+    command
+        .args(build_claude_args(
+            resume_id.as_deref(),
+            hooks_file.as_deref(),
+        ))
+        .current_dir(&dir);
+    if cfg!(unix) {
+        command.env("PWD", &dir);
+    }
+    if hooks_file.is_some() {
+        command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
+    }
+    let status = command.status();
+    if hooks_file.is_some() || is_tab_status_global {
+        write_to_console(b"\x1b]9;4;0;0\x07\x1b]2;\x07");
+    }
+    match status {
+        Ok(_) => LaunchEnd::ClaudeExited,
+        Err(error) => {
+            eprintln!("claude-launcher: could not start claude: {error}");
+            LaunchEnd::Failed(1)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resume_with_hooks_passes_settings_first() {
+        let hooks = Path::new("/h/my dir/tab-hooks.json");
+        assert_eq!(
+            build_claude_args(Some("abc"), Some(hooks)),
+            vec![
+                OsString::from("--settings"),
+                hooks.into(),
+                "--resume".into(),
+                "abc".into()
+            ]
+        );
+    }
+
+    #[test]
+    fn a_missing_chat_folder_is_named_and_an_existing_one_is_not() {
+        let existing = tempfile::tempdir().unwrap();
+        let gone = existing.path().join("gone");
+        let gone_text = gone.to_str().unwrap();
+        assert_eq!(
+            describe_missing_folder(gone_text),
+            Some(format!("the chat folder {gone_text} no longer exists"))
+        );
+        assert_eq!(
+            describe_missing_folder(existing.path().to_str().unwrap()),
+            None
+        );
+    }
+
+    #[test]
+    fn new_chat_without_hooks_has_no_args() {
+        assert!(build_claude_args(None, None).is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn finds_cmd_when_no_exe() {
+        let found = find_claude(OsStr::new("C:\\a;C:\\b"), true, &|p| {
+            p == Path::new("C:\\b\\claude.cmd")
+        });
+        assert_eq!(found, Some(PathBuf::from("C:\\b\\claude.cmd")));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn prefers_exe_over_cmd_in_the_same_dir() {
+        let found = find_claude(OsStr::new("C:\\a"), true, &|_| true);
+        assert_eq!(found, Some(PathBuf::from("C:\\a\\claude.exe")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_looks_for_plain_claude() {
+        let found = find_claude(OsStr::new("/x:/y"), false, &|p| p == Path::new("/y/claude"));
+        assert_eq!(found, Some(PathBuf::from("/y/claude")));
+    }
+
+    #[test]
+    fn missing_claude_is_none() {
+        assert_eq!(find_claude(OsStr::new("/x"), false, &|_| false), None);
+    }
+}

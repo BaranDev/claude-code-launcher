@@ -8,10 +8,13 @@ jiff = { version = "0.2.38", default-features = false, features = ["std", "tz-sy
 crossterm = { version = "0.29.0", features = ["use-dev-tty"] }
 png = "0.18.1"
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 toml = "1.2.3"
 unicode-width = "0.2.3"
 nucleo-matcher = "0.3.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 lto = true
