@@ -1,11 +1,11 @@
 use std::sync::{Arc, Mutex};
 
-use alacritty_terminal::event::{Event, EventListener};
+use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::{Config, Term, TermMode};
-use alacritty_terminal::vte::ansi::{Color, NamedColor, Processor};
+use alacritty_terminal::vte::ansi::{Color, NamedColor, Processor, Rgb as VteRgb};
 
 use crate::color::Rgb;
 
@@ -33,20 +33,91 @@ pub struct ScreenCell {
     pub link: Option<String>,
 }
 
+const XTERM_PALETTE: [Rgb; 16] = [
+    Rgb(0, 0, 0),
+    Rgb(205, 0, 0),
+    Rgb(0, 205, 0),
+    Rgb(205, 205, 0),
+    Rgb(0, 0, 238),
+    Rgb(205, 0, 205),
+    Rgb(0, 205, 205),
+    Rgb(229, 229, 229),
+    Rgb(127, 127, 127),
+    Rgb(255, 0, 0),
+    Rgb(0, 255, 0),
+    Rgb(255, 255, 0),
+    Rgb(92, 92, 255),
+    Rgb(255, 0, 255),
+    Rgb(0, 255, 255),
+    Rgb(255, 255, 255),
+];
+
+const CUBE_LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
+
+struct QueryState {
+    replies: Vec<u8>,
+    foreground: Rgb,
+    background: Rgb,
+    palette: [Rgb; 16],
+    cols: u16,
+    rows: u16,
+}
+
 #[derive(Clone)]
 struct ReplyListener {
-    replies: Arc<Mutex<Vec<u8>>>,
+    state: Arc<Mutex<QueryState>>,
 }
 
 impl EventListener for ReplyListener {
     fn send_event(&self, event: Event) {
-        let Event::PtyWrite(text) = event else {
+        let Ok(mut state) = self.state.lock() else {
             return;
         };
-        if let Ok(mut replies) = self.replies.lock() {
-            replies.extend_from_slice(text.as_bytes());
+        let reply = match event {
+            Event::PtyWrite(text) => text,
+            Event::TextAreaSizeRequest(format) => format(state.window_size()),
+            Event::ColorRequest(index, format) => format(state.color_at(index)),
+            _ => return,
+        };
+        state.replies.extend_from_slice(reply.as_bytes());
+    }
+}
+
+impl QueryState {
+    fn window_size(&self) -> WindowSize {
+        WindowSize {
+            num_lines: self.rows,
+            num_cols: self.cols,
+            cell_width: 8,
+            cell_height: 16,
         }
     }
+
+    fn color_at(&self, index: usize) -> VteRgb {
+        let Rgb(r, g, b) = self.query_color(index);
+        VteRgb { r, g, b }
+    }
+
+    fn query_color(&self, index: usize) -> Rgb {
+        match index {
+            0..=15 => self.palette[index],
+            16..=231 => cube_color(index - 16),
+            232..=255 => {
+                let level = 8 + 10 * (index - 232) as u8;
+                Rgb(level, level, level)
+            }
+            257 => self.background,
+            _ => self.foreground,
+        }
+    }
+}
+
+fn cube_color(offset: usize) -> Rgb {
+    Rgb(
+        CUBE_LEVELS[offset / 36],
+        CUBE_LEVELS[offset / 6 % 6],
+        CUBE_LEVELS[offset % 6],
+    )
 }
 
 struct Size {
@@ -71,14 +142,22 @@ impl Dimensions for Size {
 pub struct ChatScreen {
     term: Term<ReplyListener>,
     parser: Processor,
-    replies: Arc<Mutex<Vec<u8>>>,
+    state: Arc<Mutex<QueryState>>,
 }
 
 impl ChatScreen {
     pub fn new(cols: u16, rows: u16) -> ChatScreen {
-        let replies = Arc::new(Mutex::new(Vec::new()));
+        let (cols, rows) = (cols.max(1), rows.max(1));
+        let state = Arc::new(Mutex::new(QueryState {
+            replies: Vec::new(),
+            foreground: Rgb(229, 229, 229),
+            background: Rgb(0, 0, 0),
+            palette: XTERM_PALETTE,
+            cols,
+            rows,
+        }));
         let listener = ReplyListener {
-            replies: Arc::clone(&replies),
+            state: Arc::clone(&state),
         };
         let config = Config {
             scrolling_history: HISTORY_LINES,
@@ -88,7 +167,7 @@ impl ChatScreen {
         ChatScreen {
             term,
             parser: Processor::new(),
-            replies,
+            state,
         }
     }
 
@@ -98,6 +177,10 @@ impl ChatScreen {
 
     pub fn resize(&mut self, cols: u16, rows: u16) {
         self.term.resize(size_of(cols, rows));
+        if let Ok(mut state) = self.state.lock() {
+            state.cols = cols.max(1);
+            state.rows = rows.max(1);
+        }
         self.term.grid_mut().clear_history();
     }
 
@@ -106,10 +189,19 @@ impl ChatScreen {
     }
 
     pub fn take_replies(&mut self) -> Vec<u8> {
-        match self.replies.lock() {
-            Ok(mut replies) => std::mem::take(&mut *replies),
+        match self.state.lock() {
+            Ok(mut state) => std::mem::take(&mut state.replies),
             Err(_) => Vec::new(),
         }
+    }
+
+    pub fn set_query_colors(&mut self, foreground: Rgb, background: Rgb, palette: [Rgb; 16]) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        state.foreground = foreground;
+        state.background = background;
+        state.palette = palette;
     }
 
     pub fn take_scrolled_out(&mut self) -> Vec<Vec<ScreenCell>> {

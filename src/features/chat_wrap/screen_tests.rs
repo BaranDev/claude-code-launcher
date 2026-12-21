@@ -93,3 +93,36 @@ fn zero_size_is_clamped() {
     screen.resize(0, 0);
     assert_eq!(screen.size(), (1, 1));
 }
+
+#[test]
+fn text_area_size_query_is_answered() {
+    let mut screen = ChatScreen::new(10, 3);
+    screen.feed(b"\x1b[18t");
+    assert_eq!(screen.take_replies(), b"\x1b[8;3;10t");
+}
+
+#[test]
+fn pixel_size_query_is_answered() {
+    let mut screen = ChatScreen::new(10, 3);
+    screen.feed(b"\x1b[14t");
+    assert_eq!(screen.take_replies(), b"\x1b[4;48;80t");
+}
+
+#[test]
+fn background_color_query_uses_set_colors() {
+    let mut screen = ChatScreen::new(10, 3);
+    screen.set_query_colors(Rgb(1, 2, 3), Rgb(4, 5, 6), [Rgb(9, 9, 9); 16]);
+    screen.feed(b"\x1b]11;?\x07");
+    let reply = String::from_utf8(screen.take_replies()).unwrap();
+    assert!(reply.contains("rgb:0404/0505/0606"), "{reply}");
+}
+
+#[test]
+fn color_query_defaults_and_cube_follow_xterm() {
+    let mut screen = ChatScreen::new(10, 3);
+    screen.feed(b"\x1b]10;?\x07\x1b]4;196;?\x07\x1b]4;232;?\x07");
+    let reply = String::from_utf8(screen.take_replies()).unwrap();
+    assert!(reply.contains("rgb:e5e5/e5e5/e5e5"), "{reply}");
+    assert!(reply.contains("rgb:ffff/0000/0000"), "{reply}");
+    assert!(reply.contains("rgb:0808/0808/0808"), "{reply}");
+}
