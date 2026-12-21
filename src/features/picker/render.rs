@@ -94,7 +94,11 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
     if let Some(rect) = layout.header {
         draw_header_box(screen, view, rect, header);
     }
-    let (search_label, list_label) = pick_list_labels(view.is_folder_view(), view.has_chats());
+    let (search_label, list_label) = pick_list_labels(
+        view.is_folder_view(),
+        view.picker.is_directory_view(),
+        view.has_chats(),
+    );
     let search_label = view.picker.rename_label().unwrap_or(search_label);
     let search_box = BoxStyle {
         border: colors.border_search,

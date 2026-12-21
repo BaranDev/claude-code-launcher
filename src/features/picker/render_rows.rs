@@ -94,6 +94,13 @@ fn build_list_line<'a>(
         Some(ListRow::Group { group_id, is_open }) => {
             build_group_line(view, group_id, *is_open, is_selected, row_w)
         }
+        Some(ListRow::Branch {
+            label,
+            depth,
+            is_open,
+            count,
+            ..
+        }) => build_branch_line(view, label, *depth, *is_open, *count, is_selected, row_w),
         None => Line::new(view.painter, row_w),
     }
 }
@@ -116,7 +123,7 @@ fn build_hit_line<'a>(
         return Line::new(view.painter, width);
     };
     let letters = find_row_letters(letter_finder, via, chat, view);
-    let group = match view.query.words.is_empty() {
+    let group = match view.query.words.is_empty() || picker.is_directory_view() {
         true => None,
         false => picker
             .organization
@@ -125,7 +132,8 @@ fn build_hit_line<'a>(
     };
     let flags = RowFlags {
         depth,
-        is_favorite: picker.organization.favorite_chats.contains(&chat.id),
+        is_favorite: !picker.is_directory_view()
+            && picker.organization.favorite_chats.contains(&chat.id),
         is_marked: picker.marked.contains(&chat.id),
         group,
     };
@@ -297,6 +305,53 @@ fn build_group_line<'a>(
         &format!("  {age}"),
         line.count_free_cells(),
     );
+    line
+}
+
+fn build_branch_line<'a>(
+    view: &View<'a>,
+    label: &str,
+    depth: usize,
+    is_open: bool,
+    count: usize,
+    is_selected: bool,
+    width: usize,
+) -> Line<'a> {
+    let colors = view.colors;
+    let painter = view.painter;
+    let mut line = Line::new(painter, width);
+    if is_selected {
+        line = line.on_background(colors.highlight_bg);
+    }
+    let pointer = match is_selected {
+        true => painter.glyph(Mark::Pointer),
+        false => " ".to_string(),
+    };
+    let title_style = match is_selected {
+        true => format!("{}{BOLD}", view.fg(colors.text)),
+        false => view.fg(colors.text),
+    };
+    let arrow = match is_open {
+        true => painter.glyph(Mark::Down),
+        false => painter.glyph(Mark::Next),
+    };
+    line.push("", " ");
+    line.push("", " ");
+    line.push(&view.fg(colors.pointer), &pointer);
+    line.push("", " ");
+    line.push("", &" ".repeat(depth * 2));
+    line.push(&view.fg(colors.accent), &arrow);
+    line.push("", " ");
+    line.push(&view.fg(colors.accent), &painter.glyph(Mark::Folder));
+    line.push("", " ");
+    let tail = format!("  {count}");
+    let tail_w = text::width(&tail);
+    line.push_within(
+        &title_style,
+        label,
+        line.count_free_cells().saturating_sub(tail_w),
+    );
+    line.push_within(&view.fg(colors.dim), &tail, line.count_free_cells());
     line
 }
 

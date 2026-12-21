@@ -48,13 +48,13 @@ impl Picker {
     }
 
     pub(super) fn start_rename(&mut self, chats: &[Chat]) -> Action {
-        if self.is_folder_view {
+        if self.is_folder_view || self.is_directory_view() {
             return Action::None;
         }
         match self.selected_key(chats) {
             Some(RowKey::Chat(_)) => self.start_chat_rename(chats),
             Some(RowKey::Group(group_id)) => self.start_group_rename(&group_id),
-            None => Action::None,
+            _ => Action::None,
         }
     }
 

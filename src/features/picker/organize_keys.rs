@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use super::directory::PickerView;
 use super::rename::RenameTarget;
 use super::rows::RowKey;
 use super::{Action, Picker};
@@ -22,6 +23,12 @@ impl Picker {
         if self.is_folder_view {
             return None;
         }
+        if letter == 'd' {
+            return Some(self.toggle_directory_view(chats));
+        }
+        if self.view == PickerView::Directory {
+            return None;
+        }
         match letter {
             'f' => Some(self.toggle_favorite_selected(chats)),
             's' => Some(self.toggle_mark_selected(chats)),
@@ -38,6 +45,7 @@ impl Picker {
         match &key {
             RowKey::Chat(id) => self.organization.toggle_favorite_chat(id),
             RowKey::Group(id) => self.organization.toggle_favorite_group(id),
+            RowKey::Branch(_) => return Action::None,
         }
         self.save_organization();
         self.refresh_rows(chats, Some(key));

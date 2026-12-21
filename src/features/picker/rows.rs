@@ -7,14 +7,28 @@ use crate::search::Hit;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListRow {
-    Chat { hit: usize, depth: usize },
-    Group { group_id: String, is_open: bool },
+    Chat {
+        hit: usize,
+        depth: usize,
+    },
+    Group {
+        group_id: String,
+        is_open: bool,
+    },
+    Branch {
+        key: String,
+        label: String,
+        depth: usize,
+        is_open: bool,
+        count: usize,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RowKey {
     Chat(String),
     Group(String),
+    Branch(String),
 }
 
 struct Block {

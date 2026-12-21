@@ -1,5 +1,6 @@
 mod complete;
 mod create_folder;
+mod directory;
 mod folder_rows;
 mod folder_view;
 pub mod folders;
@@ -45,6 +46,7 @@ pub use paths::{FolderTarget, find_folder_target, resolve_folder};
 use rows::ListRow;
 
 use super::{Feature, Support};
+use directory::PickerView;
 pub use layout::{Layout, Mode, layout_for};
 use rename::RenameState;
 pub use render::render_picker;
@@ -92,6 +94,8 @@ pub struct Picker {
     pub page_size: usize,
     rows: Vec<ListRow>,
     open_groups: BTreeSet<String>,
+    open_branches: BTreeSet<String>,
+    view: PickerView,
     marked: BTreeSet<String>,
     shown_rows: usize,
     rename: Option<RenameState>,
@@ -155,6 +159,8 @@ impl Picker {
             page_size: PAGE_SIZES[0],
             rows: Vec::new(),
             open_groups: BTreeSet::new(),
+            open_branches: BTreeSet::new(),
+            view: PickerView::Chats,
             marked: BTreeSet::new(),
             shown_rows: PAGE_SIZES[0],
             rename: None,
@@ -379,6 +385,7 @@ impl Picker {
         }
         match self.rows.get(self.selected).cloned() {
             Some(ListRow::Group { group_id, .. }) => self.toggle_open_group(&group_id, chats),
+            Some(ListRow::Branch { key, .. }) => self.toggle_open_branch(&key, chats),
             Some(ListRow::Chat { .. }) => match self.find_selected_chat() {
                 Some(index) => self.resume_chat(index, chats),
                 None => Action::None,
@@ -475,6 +482,8 @@ impl Picker {
 
 #[cfg(test)]
 mod create_folder_tests;
+#[cfg(test)]
+mod directory_tests;
 #[cfg(test)]
 mod folder_tests;
 #[cfg(test)]

@@ -86,12 +86,14 @@ pub(super) fn build_folder_row<'a>(
 
 pub(super) fn pick_list_labels(
     is_folder_view: bool,
+    is_directory_view: bool,
     has_chats: bool,
 ) -> (&'static str, &'static str) {
-    match (is_folder_view, has_chats) {
-        (true, _) => (" NEW CHAT ", " FOLDERS "),
-        (false, true) => (" SEARCH ", " RECENT CHATS "),
-        (false, false) => (" NEW CHAT ", " NO CHATS YET "),
+    match (is_folder_view, is_directory_view, has_chats) {
+        (true, _, _) => (" NEW CHAT ", " FOLDERS "),
+        (false, true, true) => (" SEARCH ", " BY FOLDER "),
+        (false, false, true) => (" SEARCH ", " RECENT CHATS "),
+        (false, _, false) => (" NEW CHAT ", " NO CHATS YET "),
     }
 }
 
