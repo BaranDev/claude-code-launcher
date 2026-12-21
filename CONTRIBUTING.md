@@ -12,7 +12,7 @@ Issues and pull requests are welcome.
 
 Releases ship only from release branches, never from `main`.
 
-1. Set the version in `Cargo.toml` and add its section to `CHANGELOG.md`.
+1. Set the version in `Cargo.toml` and write its section in `CHANGELOG.md` by hand. That one section becomes the GitHub release notes, ships inside the npm package and shows in the app's What's new page and update prompt.
 2. Push a branch named `release/<version>`, for example `release/1.1.0`, with the same version as `Cargo.toml`.
 3. The release workflow runs CI, builds every target, tags `v<version>` on that commit, publishes the GitHub release and then publishes to npm after approval in the `release` environment.
 4. Merge the release branch back into `main`.

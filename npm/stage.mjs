@@ -24,6 +24,7 @@ function stageMainPackage(version, outDir) {
   writeJson(join(target, "package.json"), manifest);
   copyFileSync(join(here, "..", "LICENSE"), join(target, "LICENSE"));
   copyFileSync(join(here, "..", "README.md"), join(target, "README.md"));
+  copyFileSync(join(here, "..", "CHANGELOG.md"), join(target, "CHANGELOG.md"));
 }
 
 function stagePlatformPackage(platform, version, distDir, outDir) {

@@ -13,7 +13,7 @@
     "claude-launcher": "bin/claude-launcher.js",
     "ccl": "bin/claude-launcher.js"
   },
-  "files": ["bin"],
+  "files": ["bin", "CHANGELOG.md"],
   "engines": {
     "node": ">=18"
   }
