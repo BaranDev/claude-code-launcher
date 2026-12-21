@@ -21,7 +21,7 @@ use crate::features::tab_status::hook::{TabState, build_sequence};
 use crate::features::tab_status::name::{find_chat_name, shorten_name};
 use crate::features::tab_status::refresh_tab_hooks;
 use crate::features::welcome::run_welcome;
-use crate::features::whats_new_once::show_whats_new_once;
+use crate::features::whats_new::once::show_whats_new_once;
 use crate::log::log_event;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};

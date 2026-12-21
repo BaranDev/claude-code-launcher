@@ -1,10 +1,12 @@
 use std::fs;
 
-use crate::issue_form::{IssueChoice, bug_report_message, build_feature_url, build_issue_opening};
+use crate::features::issues::form::{
+    IssueChoice, bug_report_message, build_feature_url, build_issue_opening,
+};
 use crate::log::encode_percent;
 
-const BUG_FORM: &str = include_str!("../.github/ISSUE_TEMPLATE/bug_report.yml");
-const FEATURE_FORM: &str = include_str!("../.github/ISSUE_TEMPLATE/feature_request.yml");
+const BUG_FORM: &str = include_str!("../../../.github/ISSUE_TEMPLATE/bug_report.yml");
+const FEATURE_FORM: &str = include_str!("../../../.github/ISSUE_TEMPLATE/feature_request.yml");
 
 fn form_field_ids(form: &str) -> Vec<&str> {
     form.lines()

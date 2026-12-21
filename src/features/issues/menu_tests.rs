@@ -1,11 +1,11 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::actions::{ActionsBox, ActionsStep};
-use super::actions_box::place_actions_box;
-use super::issues_menu::{
+use crate::features::actions::actions_box::place_actions_box;
+use crate::features::actions::{ActionsBox, ActionsStep};
+use crate::features::issues::form::IssueChoice;
+use crate::features::issues::menu::{
     IssuesMenu, IssuesStep, handle_issues_key, list_issues_actions, place_issues_box,
 };
-use crate::issue_form::IssueChoice;
 use crate::skin::builtin_skin;
 use crate::term::input::Input;
 use crate::term::{ColorMode, Painter};

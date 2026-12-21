@@ -3,16 +3,16 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::actions::{
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{
     ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
 };
-use super::actions_box::draw_actions_box;
-use super::panel::{
+use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
-use super::settings_panel::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
-use super::settings_panel::setup_view::{SetupSource, push_setup_rows};
+use crate::features::settings_panel::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
+use crate::features::settings_panel::setup_view::{SetupSource, push_setup_rows};
 use crate::scene::{Frame, ImageSet, Scene};
 use crate::settings::{PAGE_SIZES, Settings, describe_save_failure};
 use crate::skin::{Colors, Skin, list_skins};
@@ -58,7 +58,9 @@ impl WelcomeScreen {
         }
         let skin_index = skins.iter().position(|name| *name == settings.skin);
         WelcomeScreen {
-            rows: super::settings_panel::setup_rows::list_setup_rows(model.env.is_windows),
+            rows: crate::features::settings_panel::setup_rows::list_setup_rows(
+                model.env.is_windows,
+            ),
             model,
             selected: 0,
             is_animated: settings.animations,
@@ -318,3 +320,6 @@ pub fn run_welcome(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

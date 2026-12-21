@@ -1,15 +1,19 @@
+pub mod flow;
+pub mod format;
+pub mod once;
+
 use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::actions::{
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{
     ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
 };
-use super::actions_box::draw_actions_box;
-use super::panel::{
+use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
 };
-use super::whats_new_format::push_release_body;
+use crate::features::whats_new::format::push_release_body;
 use crate::setup::update::parse_version;
 use crate::skin::Colors;
 use crate::term::Painter;
@@ -288,3 +292,10 @@ pub fn run_whats_new(
         }
     }
 }
+
+#[cfg(test)]
+mod every_tests;
+#[cfg(test)]
+mod format_tests;
+#[cfg(test)]
+mod tests;

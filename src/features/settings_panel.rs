@@ -15,16 +15,16 @@ use self::skin_editor_rows::{
 };
 use self::switch_rows::{cycle_page_size, flip_chat_skin, flip_update_check};
 use self::updates_rows::{begin_check, finish_check};
-use super::actions::{ActionsBox, ActionsStep, describe_bar, list_bar_items};
-use super::actions_box::draw_actions_box;
-use super::issues_menu::run_issues_menu;
 use super::panel::{
     Footer, PlacedBox, Rows, StatusContext, Window, box_width, draw_over_backdrop, is_too_small,
     place_box, place_too_small_message,
 };
 use crate::color::Rgb;
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{ActionsBox, ActionsStep, describe_bar, list_bar_items};
+use crate::features::issues::form::build_issue_opening;
+use crate::features::issues::menu::run_issues_menu;
 use crate::features::whats_new::show_current_whats_new;
-use crate::issue_form::build_issue_opening;
 use crate::log::log_event;
 use crate::open_url::{open_in_text_editor, open_url};
 use crate::settings::{Settings, describe_save_failure};

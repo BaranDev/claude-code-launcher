@@ -2,17 +2,19 @@ use std::path::PathBuf;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::actions::{ActionGroup, ActionsBox, ActionsStep, describe_bar, list_bar_items};
-use super::issues_menu::list_issues_actions;
-use super::settings_panel::SettingsState;
-use super::settings_panel::actions_list::list_settings_actions;
-use super::skin_editor::actions_list::list_editor_actions;
-use super::skin_editor::state::EditorState;
-use super::star_prompt::{list_star_actions, place_star_box};
-use super::status::{StatusState, list_status_actions};
-use super::update_prompt::{PromptState, list_update_prompt_actions};
-use super::welcome::{find_footer_text, list_welcome_actions};
-use super::whats_new::{WhatsNewPage, list_whats_new_actions, render_whats_new};
+use crate::features::actions::{
+    ActionGroup, ActionsBox, ActionsStep, describe_bar, list_bar_items,
+};
+use crate::features::issues::menu::list_issues_actions;
+use crate::features::settings_panel::SettingsState;
+use crate::features::settings_panel::actions_list::list_settings_actions;
+use crate::features::skin_editor::actions_list::list_editor_actions;
+use crate::features::skin_editor::state::EditorState;
+use crate::features::star_prompt::{list_star_actions, place_star_box};
+use crate::features::status::{StatusState, list_status_actions};
+use crate::features::update_prompt::{PromptState, list_update_prompt_actions};
+use crate::features::welcome::{find_footer_text, list_welcome_actions};
+use crate::features::whats_new::{WhatsNewPage, list_whats_new_actions, render_whats_new};
 use crate::setup::update::InstallKind;
 use crate::skin::builtin_skin;
 use crate::term::input::Input;

@@ -1,3 +1,5 @@
+pub mod actions_box;
+
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::term::input::Input;
@@ -171,3 +173,8 @@ impl ActionsBox {
         ActionsStep::Redraw
     }
 }
+
+#[cfg(test)]
+mod screens_tests;
+#[cfg(test)]
+mod tests;

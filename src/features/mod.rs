@@ -1,9 +1,8 @@
 pub mod actions;
-pub mod actions_box;
 pub mod chat_wrap;
 pub mod details;
 pub mod intro;
-pub mod issues_menu;
+pub mod issues;
 pub mod loading;
 pub mod outro;
 pub mod panel;
@@ -14,33 +13,11 @@ pub mod star_prompt;
 pub mod status;
 pub mod tab_status;
 pub mod update_prompt;
-pub mod update_prompt_run;
 pub mod welcome;
 pub mod whats_new;
-pub mod whats_new_flow;
-pub mod whats_new_format;
-pub mod whats_new_once;
 
 #[cfg(test)]
-mod actions_screens_tests;
-#[cfg(test)]
-mod actions_tests;
-#[cfg(test)]
-mod issues_menu_tests;
-#[cfg(test)]
 mod loading_tests;
-#[cfg(test)]
-mod star_prompt_tests;
-#[cfg(test)]
-mod update_prompt_tests;
-#[cfg(test)]
-mod welcome_tests;
-#[cfg(test)]
-mod whats_new_every_tests;
-#[cfg(test)]
-mod whats_new_format_tests;
-#[cfg(test)]
-mod whats_new_tests;
 
 use crate::search::scopes::SCOPES;
 use crate::term::{Caps, ColorMode};
