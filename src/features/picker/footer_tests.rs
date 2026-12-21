@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::Picker;
 use super::footer::{build_footer_line, count_slide_steps, is_footer_sliding, slide_cells};
@@ -73,4 +73,25 @@ fn only_an_overflowing_footer_slides() {
     ));
     let narrow = footer_text(&picker, &painter, 40);
     assert!(narrow.contains("barandev"), "{narrow:?}");
+}
+
+#[test]
+fn the_credit_stays_still_while_the_hints_slide() {
+    let mut picker = Picker::new();
+    let still = footer_text(&picker, &truecolor(), 60);
+    picker.opened_at = Instant::now()
+        .checked_sub(Duration::from_millis(1500 + 150 * 5 + 75))
+        .unwrap();
+    let moved = footer_text(&picker, &truecolor(), 60);
+    let credit = " \u{2897}\u{28f6}\u{287a}barandev   ";
+    let hints_of = |text: &str| text.strip_prefix(credit).unwrap().to_string();
+    assert_ne!(hints_of(&still), hints_of(&moved));
+    let shared: String = hints_of(&still).chars().skip(5).collect();
+    assert!(hints_of(&moved).starts_with(shared.trim_end()), "{moved:?}");
+}
+
+#[test]
+fn a_footer_narrower_than_the_credit_still_shows_it() {
+    let text = footer_text(&Picker::new(), &truecolor(), 12);
+    assert!(text.contains("barandev"), "{text:?}");
 }

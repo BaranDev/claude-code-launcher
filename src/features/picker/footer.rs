@@ -16,10 +16,12 @@ pub(super) fn build_footer_line<'a>(
     painter: &'a Painter,
     width: usize,
 ) -> Line<'a> {
-    let cells = list_footer_cells(picker, has_chats, colors, painter);
+    let mut cells = list_credit_cells(colors, painter);
+    let hints = list_hint_cells(picker, has_chats, colors, painter);
     let step = count_slide_steps(picker.opened_at.elapsed());
+    cells.extend(slide_cells(hints, width.saturating_sub(cells.len()), step));
     let mut line = Line::new(painter, width);
-    for (style, text) in group_cells(slide_cells(cells, width, step)) {
+    for (style, text) in group_cells(cells) {
         line.push(&style, &text);
     }
     line
@@ -32,35 +34,11 @@ pub(super) fn is_footer_sliding(
     painter: &Painter,
     width: usize,
 ) -> bool {
-    list_footer_cells(picker, has_chats, colors, painter).len() > width
+    let hints = list_hint_cells(picker, has_chats, colors, painter);
+    list_credit_cells(colors, painter).len() + hints.len() > width
 }
 
-fn list_footer_cells(
-    picker: &Picker,
-    has_chats: bool,
-    colors: &Colors,
-    painter: &Painter,
-) -> Vec<Cell> {
-    let key_style = painter.fg(colors.accent);
-    let dim_style = painter.fg(colors.dim);
-    let logo = match painter.is_unicode() {
-        true => "\u{2897}\u{28f6}\u{287a}",
-        false => "",
-    };
-    let mut pieces = vec![
-        (String::new(), " ".to_string()),
-        (key_style.clone(), format!("{logo}barandev")),
-    ];
-    for item in bar_items(picker, has_chats) {
-        let key = item
-            .key
-            .replace('↑', &painter.glyph(Mark::Up))
-            .replace('↓', &painter.glyph(Mark::Down));
-        pieces.push((String::new(), "   ".to_string()));
-        pieces.push((key_style.clone(), key));
-        pieces.push((String::new(), " ".to_string()));
-        pieces.push((dim_style.clone(), item.label));
-    }
+fn split_into_cells(pieces: Vec<(String, String)>) -> Vec<Cell> {
     pieces
         .into_iter()
         .flat_map(|(style, text)| {
@@ -69,6 +47,42 @@ fn list_footer_cells(
                 .collect::<Vec<_>>()
         })
         .collect()
+}
+
+fn list_credit_cells(colors: &Colors, painter: &Painter) -> Vec<Cell> {
+    let logo = match painter.is_unicode() {
+        true => "\u{2897}\u{28f6}\u{287a}",
+        false => "",
+    };
+    split_into_cells(vec![
+        (String::new(), " ".to_string()),
+        (painter.fg(colors.accent), format!("{logo}barandev")),
+        (String::new(), "   ".to_string()),
+    ])
+}
+
+fn list_hint_cells(
+    picker: &Picker,
+    has_chats: bool,
+    colors: &Colors,
+    painter: &Painter,
+) -> Vec<Cell> {
+    let key_style = painter.fg(colors.accent);
+    let dim_style = painter.fg(colors.dim);
+    let mut pieces = Vec::new();
+    for (index, item) in bar_items(picker, has_chats).into_iter().enumerate() {
+        let key = item
+            .key
+            .replace('↑', &painter.glyph(Mark::Up))
+            .replace('↓', &painter.glyph(Mark::Down));
+        if index > 0 {
+            pieces.push((String::new(), "   ".to_string()));
+        }
+        pieces.push((key_style.clone(), key));
+        pieces.push((String::new(), " ".to_string()));
+        pieces.push((dim_style.clone(), item.label));
+    }
+    split_into_cells(pieces)
 }
 
 pub(super) fn count_slide_steps(elapsed: Duration) -> usize {

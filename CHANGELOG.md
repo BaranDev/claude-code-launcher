@@ -4,6 +4,7 @@
 ### New
 - The chat screen draws in about half the time, so your computer works less while Claude writes
 - An open chat that is waiting for you wakes your computer up less often
+- When the bottom bar slides, barandev stays in place on the left and only the shortcuts move
 
 ## 1.1.4
 ### Fixes
