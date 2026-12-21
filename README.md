@@ -130,6 +130,7 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | F1 | Status menu with what your terminal supports, the version and the file paths |
 | Ctrl+O | Settings, skins, chats per page, and a bug report or feature request under Issues |
 | Ctrl+A | Animations on or off |
+| Ctrl+L | Play the intro again |
 | Esc or Ctrl+C | Leave to the shell |
 | Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
 | Ctrl+K | Show every action you can take on this screen. The bottom bar lists the main ones |

@@ -36,6 +36,8 @@ mod update_prompt_tests;
 #[cfg(test)]
 mod welcome_tests;
 #[cfg(test)]
+mod whats_new_every_tests;
+#[cfg(test)]
 mod whats_new_format_tests;
 #[cfg(test)]
 mod whats_new_tests;

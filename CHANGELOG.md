@@ -4,6 +4,10 @@
 ### New
 - A fresh README with pictures of every view, skin and intro
 - Report a bug or request a feature from Ctrl+O, with the form filled in for you
+- Press `Ctrl+L` to watch the intro again
+- What's new in Ctrl+O now lists every version
+### Keys
+- `Ctrl+L` play the intro again (chat list)
 
 ## 1.1.2
 ### Highlights

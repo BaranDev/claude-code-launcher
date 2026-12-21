@@ -96,6 +96,7 @@ fn start_actions(has_animations: bool) -> Vec<ActionGroup> {
             "Screen",
             vec![
                 animations_item(has_animations),
+                item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
                 bar("ctrl+k", "actions"),
@@ -167,6 +168,7 @@ fn chats_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
             vec![
                 bar("ctrl+d", "folder view"),
                 animations_item(picker.has_animations),
+                item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
                 new_chat,
@@ -196,6 +198,7 @@ fn directory_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
                 item("ctrl+n", "new chat"),
                 item("ctrl+o", "settings"),
                 animations_item(picker.has_animations),
+                item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
                 bar("ctrl+d", "all chats"),
