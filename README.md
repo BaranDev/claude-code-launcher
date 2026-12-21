@@ -24,7 +24,7 @@ Ctrl+F stars a chat or a group. Ctrl+G picks chats for a group. Press Enter on e
 
 ![Folder tree with two folders open](assets/showcase/folder-view.png)
 
-Ctrl+D shows your chats by folder. Open a folder to see the chats inside it.
+Ctrl+D switches to the Folder View tab. Open a folder to see the chats inside it.
 
 ![A search for fix with a match in a closed group](assets/showcase/search.png)
 

@@ -16,7 +16,7 @@ pub fn list_tips() -> &'static [&'static str] {
     &[
         "Ctrl+F stars a chat or a group so it stays on top",
         "Ctrl+G picks chats for a group, then groups them",
-        "Ctrl+D shows your chats by folder",
+        "Ctrl+D switches between All Chats and Folder View",
         "Type @name to search chat names only",
         "Ctrl+R renames the highlighted chat or group",
         "Ctrl+O picks a skin and how many chats a page shows",
