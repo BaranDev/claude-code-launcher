@@ -17,8 +17,23 @@ pub enum CellColor {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub enum CellText {
+    One(char),
+    Joined(String),
+}
+
+impl CellText {
+    pub fn push_onto(&self, out: &mut String) {
+        match self {
+            CellText::One(letter) => out.push(*letter),
+            CellText::Joined(text) => out.push_str(text),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct ScreenCell {
-    pub text: String,
+    pub text: CellText,
     pub fg: CellColor,
     pub bg: CellColor,
     pub is_bold: bool,
@@ -242,10 +257,12 @@ fn size_of(cols: u16, rows: u16) -> Size {
 }
 
 fn convert_cell(cell: &Cell) -> ScreenCell {
-    let mut text = cell.c.to_string();
-    if let Some(marks) = cell.zerowidth() {
-        text.extend(marks);
-    }
+    let text = match cell.zerowidth() {
+        Some(marks) if !marks.is_empty() => {
+            CellText::Joined(std::iter::once(&cell.c).chain(marks).collect())
+        }
+        _ => CellText::One(cell.c),
+    };
     ScreenCell {
         text,
         fg: convert_color(cell.fg),

@@ -44,7 +44,10 @@ impl Model {
 }
 
 fn line_text(cells: &[super::screen::ScreenCell]) -> String {
-    let text: String = cells.iter().map(|cell| cell.text.as_str()).collect();
+    let text: String = cells.iter().fold(String::new(), |mut text, cell| {
+        cell.text.push_onto(&mut text);
+        text
+    });
     text.trim_end().to_string()
 }
 

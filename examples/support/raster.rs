@@ -150,7 +150,9 @@ fn rasterize(frame: &Frame, fonts: &Fonts) -> Picture {
             (index % columns) * CELL_WIDTH,
             (index / columns) * CELL_HEIGHT,
         );
-        draw_cell(&mut picture, fonts, &cell.text, cell.fg, cell.bg, at);
+        let mut text = String::new();
+        cell.text.push_onto(&mut text);
+        draw_cell(&mut picture, fonts, &text, cell.fg, cell.bg, at);
     }
     picture
 }

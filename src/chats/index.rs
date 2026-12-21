@@ -50,6 +50,7 @@ pub fn load_indexed_chats(
     let transcripts = find_transcripts(claude_dir);
     let history = claude_dir.join("history.jsonl");
     let mut index = read_index(&cache_dir.join(INDEX_FILE));
+    let saved_offset = index.history_offset;
     if history_length(&history) < index.history_offset {
         index = empty_index();
     }
@@ -57,8 +58,10 @@ pub fn load_indexed_chats(
     fold_new_history(&history, &mut index);
     let stale = stale_session_ids(&index, &transcripts, &was_indexed);
     refresh_entries(&mut index, &transcripts, &stale, progress);
-    save_index(cache_dir, &index);
-    build_chats(&index, &transcripts)
+    if index.history_offset != saved_offset || !stale.is_empty() {
+        save_index(cache_dir, &index);
+    }
+    build_chats(index, &transcripts)
 }
 
 fn empty_index() -> IndexFile {
@@ -207,10 +210,10 @@ fn refresh_entry(index: &mut IndexFile, id: &str, transcript: &Path) {
     entry.transcript_modified_ms = modified_ms;
 }
 
-fn build_chats(index: &IndexFile, transcripts: &HashMap<String, PathBuf>) -> Vec<Chat> {
+fn build_chats(index: IndexFile, transcripts: &HashMap<String, PathBuf>) -> Vec<Chat> {
     let mut chats: Vec<Chat> = index
         .entries
-        .iter()
+        .into_iter()
         .filter_map(|(id, entry)| build_chat(id, entry, transcripts))
         .collect();
     chats.sort_by_key(|chat| std::cmp::Reverse(chat.ts_ms));
@@ -218,25 +221,26 @@ fn build_chats(index: &IndexFile, transcripts: &HashMap<String, PathBuf>) -> Vec
 }
 
 fn build_chat(
-    id: &str,
-    entry: &IndexEntry,
+    id: String,
+    entry: IndexEntry,
     transcripts: &HashMap<String, PathBuf>,
 ) -> Option<Chat> {
-    let transcript = transcripts.get(id)?.clone();
-    let prompts: Vec<String> = entry.prompts_in_file_order.iter().rev().cloned().collect();
-    let title = pick_title(entry.tail_title.clone(), &prompts);
+    let transcript = transcripts.get(&id)?.clone();
+    let mut prompts = entry.prompts_in_file_order;
+    prompts.reverse();
+    let title = pick_title(entry.tail_title, &prompts);
     let prompts_lower = prompts
         .iter()
         .map(|prompt| text::fold_case(prompt))
         .collect();
     Some(Chat {
-        id: id.to_string(),
-        dir: entry.dir.clone(),
+        id,
         leaf: find_leaf(&entry.dir),
+        dir: entry.dir,
         ts_ms: entry.ts_ms,
         title,
-        branch: entry.branch.clone(),
-        model: entry.model.clone(),
+        branch: entry.branch,
+        model: entry.model,
         size: entry.transcript_size,
         count: entry.count,
         prompts,

@@ -7,6 +7,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use claude_launcher::chats::Chat;
 use claude_launcher::chats::index::{IndexProgress, load_indexed_chats};
+use claude_launcher::features::chat_wrap::compositor::Compositor;
+use claude_launcher::features::chat_wrap::look::build_chat_look;
 use claude_launcher::features::intro::intro_frame;
 use claude_launcher::features::picker::folders::FolderList;
 use claude_launcher::scene::{ImageSet, Scene};
@@ -62,6 +64,38 @@ fn measure_average_frame() -> Duration {
     }
     assert!(line_total > 0);
     started.elapsed() / FRAME_COUNT as u32
+}
+
+fn measure_average_chat_frame() -> Duration {
+    let look = build_chat_look(&builtin_skin());
+    let mut compositor = Compositor::new(look, COLUMNS as u16, ROWS as u16);
+    for row in 1..=ROWS {
+        let text = "a line of chat text ".repeat(COLUMNS / 20);
+        compositor.on_output(format!("\x1b[{row};1H{text}").as_bytes());
+    }
+    compositor.render();
+    let started = Instant::now();
+    let mut byte_total = 0;
+    for index in 0..FRAME_COUNT {
+        let row = index % ROWS + 1;
+        compositor.on_output(format!("\x1b[{row};1Hworking {index}").as_bytes());
+        byte_total += compositor.render().len();
+    }
+    assert!(byte_total > 0);
+    started.elapsed() / FRAME_COUNT as u32
+}
+
+fn measure_warm_index(claude_dir: &Path) -> Duration {
+    let cache = tempfile::tempdir().unwrap();
+    load_indexed_chats(claude_dir, cache.path(), &IndexProgress::default());
+    (0..5)
+        .map(|_| {
+            let started = Instant::now();
+            load_indexed_chats(claude_dir, cache.path(), &IndexProgress::default());
+            started.elapsed()
+        })
+        .max()
+        .unwrap()
 }
 
 fn find_real_claude_dir() -> Option<PathBuf> {
@@ -270,7 +304,22 @@ fn start_draining(mut reader: Box<dyn Read + Send>, writer: SharedWriter) -> Dra
     }
 }
 
-fn launch_and_sample() -> LaunchResult {
+fn write_scratch_home(home: &Path) -> PathBuf {
+    let claude_dir = home.join(".claude");
+    std::fs::create_dir_all(claude_dir.join("launcher")).unwrap();
+    write_fixture_history(&claude_dir);
+    let version = env!("CARGO_PKG_VERSION");
+    std::fs::write(
+        claude_dir.join("launcher/settings.toml"),
+        format!(
+            "welcome_done = true\nupdate_check = false\nstar_prompt_done = true\nlast_run_version = \"{version}\"\n"
+        ),
+    )
+    .unwrap();
+    claude_dir
+}
+
+fn launch_and_sample(home: &Path) -> LaunchResult {
     use portable_pty::{CommandBuilder, PtySize, native_pty_system};
     let pair = native_pty_system()
         .openpty(PtySize {
@@ -281,6 +330,10 @@ fn launch_and_sample() -> LaunchResult {
         })
         .unwrap();
     let mut command = CommandBuilder::new(binary_path());
+    for name in ["USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA"] {
+        command.env(name, home);
+    }
+    command.env("CLAUDE_CONFIG_DIR", write_scratch_home(home));
     command.env("CLAUDE_LAUNCHER_NAME", "Budget");
     command.env("CLAUDE_LAUNCHER_COLORS", "truecolor");
     command.env("CLAUDE_LAUNCHER_ASCII", "0");
@@ -362,7 +415,8 @@ fn budgets_are_met() {
     let first_frame = measure_first_frame();
     let frame = measure_average_frame();
     let size = std::fs::metadata(binary_path()).unwrap().len();
-    let launch = launch_and_sample();
+    let home = tempfile::tempdir().unwrap();
+    let launch = launch_and_sample(home.path());
     let fixture = tempfile::tempdir().unwrap();
     let (search_dir, history_source) = match find_real_claude_dir() {
         Some(dir) => (dir, "real history"),
@@ -372,6 +426,8 @@ fn budgets_are_met() {
         }
     };
     let slowest = measure_slowest_search(&search_dir);
+    let warm_index = measure_warm_index(&search_dir);
+    let chat_frame = measure_average_chat_frame();
     let (cold_folders, warm_folders) = measure_folder_refreshes(&search_dir);
     let peak_mb = launch.peak_kb as f64 / 1024.0;
 
@@ -412,6 +468,8 @@ fn budgets_are_met() {
             is_met: size < 3 * 1_048_576,
             is_asserted: true,
         },
+        row_for_duration("chat frame at 200x50 (average)", chat_frame, "n/a", 3),
+        row_for_duration("slowest warm chat index", warm_index, "n/a", 60),
         row_for_duration("slowest of 20 searches", slowest, "n/a (fzf)", 5),
         row_for_duration("slowest warm folder refresh", warm_folders, "n/a", 5),
         row_for_duration("slowest cold folder read", cold_folders, "n/a", 30),

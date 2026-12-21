@@ -287,3 +287,42 @@ fn a_last_line_without_newline_counts_once_and_a_half_line_waits() {
     assert_eq!(chats[0].count, 2);
     assert_eq!(chats[0].prompts[0], "second");
 }
+
+#[test]
+fn an_unchanged_index_is_not_written_again() {
+    let claude = fixture(3);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    let index_path = cache.path().join("chat-index.json");
+    let long_ago = std::time::SystemTime::UNIX_EPOCH;
+    fs::File::options()
+        .write(true)
+        .open(&index_path)
+        .unwrap()
+        .set_modified(long_ago)
+        .unwrap();
+    let read_modified = || fs::metadata(&index_path).unwrap().modified().unwrap();
+    let kept = read_modified();
+    assert_eq!(load(claude.path(), cache.path()).len(), 3);
+    assert_eq!(read_modified(), kept);
+    append_history(
+        claude.path(),
+        &[history_line(&session_id(1), "D:\\work\\p1", 9000, "more")],
+    );
+    load(claude.path(), cache.path());
+    assert_ne!(read_modified(), kept);
+}
+
+#[test]
+fn a_cleared_history_resets_the_saved_index() {
+    let claude = fixture(3);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    fs::write(claude.path().join("history.jsonl"), "").unwrap();
+    assert!(load(claude.path(), cache.path()).is_empty());
+    let lines: Vec<String> = (1..=9)
+        .map(|number| history_line(&session_id(1), "D:\\work\\p1", number, "again"))
+        .collect();
+    write_history(claude.path(), &lines);
+    assert_eq!(load(claude.path(), cache.path())[0].count, 9);
+}

@@ -1,6 +1,6 @@
 use super::look::{ChatLook, build_backdrop, build_padding_sequence};
 use super::render::{Frame, paint_frame, write_frame_diff};
-use super::screen::ChatScreen;
+use super::screen::{CellText, ChatScreen};
 use crate::color::Rgb;
 
 pub struct SkinLayer {
@@ -78,7 +78,7 @@ fn forget_changed_rows(previous: Option<Frame>, next: &Frame) -> Option<Frame> {
         .for_each(|(old_row, _)| {
             old_row
                 .iter_mut()
-                .for_each(|cell| cell.text = "\0".to_string())
+                .for_each(|cell| cell.text = CellText::One('\0'))
         });
     Some(baseline)
 }
