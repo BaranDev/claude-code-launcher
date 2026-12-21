@@ -98,9 +98,16 @@ fn prompt_hides_while_closing() {
 
 #[test]
 fn brand_shown_only_when_wide() {
-    assert!(!frame_text(109, 1.5, 0.0).contains("Barandev"));
-    assert!(frame_text(110, 1.5, 0.0).contains("Barandev"));
-    assert!(!frame_text(110, 1.3, 0.0).contains("Barandev"));
+    let mut skin = builtin_skin();
+    skin.text.brand = "Signed".to_string();
+    assert!(!frame_text_for(&skin, 109, 1.5, 0.0).contains("Signed"));
+    assert!(frame_text_for(&skin, 110, 1.5, 0.0).contains("Signed"));
+    assert!(!frame_text_for(&skin, 110, 1.3, 0.0).contains("Signed"));
+}
+
+#[test]
+fn builtin_intro_has_no_brand() {
+    assert!(builtin_skin().text.brand.is_empty());
 }
 
 #[test]
@@ -261,6 +268,6 @@ fn fingerprint_frame(skin: &Skin, t: f32) -> u64 {
 #[test]
 fn synthwave_intro_frame_unchanged() {
     let skin = builtin_skin();
-    assert_eq!(fingerprint_frame(&skin, 3.4), 13195741846157635106);
-    assert_eq!(fingerprint_frame(&skin, 6.1), 6538052970580028291);
+    assert_eq!(fingerprint_frame(&skin, 3.4), 5727902411014132310);
+    assert_eq!(fingerprint_frame(&skin, 6.1), 7699954730290966367);
 }

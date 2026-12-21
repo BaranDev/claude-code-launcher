@@ -67,7 +67,7 @@ title = "CLAUDE\nLAUNCHER"
 # Optional: a PNG to draw instead of the pixel-font title, for example "title.png".
 # title_image = "title.png"
 # Small signature shown next to the logo.
-brand = "Barandev"
+brand = ""
 # Greetings by time of day. {name} is replaced by your name.
 # Morning is 05:00 to 11:59, afternoon 12:00 to 16:59, evening 17:00 to 21:59, night is the rest.
 greeting_morning = "good morning, {name}"
@@ -80,7 +80,7 @@ greeting_night = "late night, {name}. let's cook"
 # A PNG in this folder. Any size works, it is shrunk to fit "size". Use "" for no logo.
 file = "logo.png"
 # Longest side in pixels, from 1 to 20.
-size = 10
+size = 15
 # "neon" paints the logo with the neon gradient from [colors].
 # "none" keeps the colors of the PNG.
 tint = "neon"

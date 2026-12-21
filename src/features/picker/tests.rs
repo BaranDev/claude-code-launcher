@@ -669,7 +669,7 @@ fn header_shows_title_greeting_and_stats() {
     assert!(text[2].contains("C L A U D E"));
     assert!(text[4].contains("good afternoon, Baran"));
     assert!(text[5].contains("3 chats  ·  0 today  ·  most active: vee"));
-    assert!(text[4].contains("Barandev"));
+    assert!(text.iter().all(|line| !line.contains("Barandev")));
     for line in &text {
         assert!(text::width(line) <= 168);
     }

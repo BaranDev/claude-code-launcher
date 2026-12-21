@@ -194,7 +194,8 @@ mod tests {
 
     #[test]
     fn backdrop_shows_brand_only_on_roomy_terminals() {
-        let skin = builtin_skin();
+        let mut skin = builtin_skin();
+        skin.text.brand = "Signed".to_string();
         let images = ImageSet::default();
         let roomy = build_backdrop("a", "b", &skin, &images, &painter(), (80, 24));
         assert!(visible(&roomy[18]).contains(&skin.text.brand));

@@ -122,7 +122,7 @@ impl Default for Texts {
         Texts {
             title: "CLAUDE\nLAUNCHER".to_string(),
             title_image: None,
-            brand: "Barandev".to_string(),
+            brand: String::new(),
             greeting_morning: "good morning, {name}".to_string(),
             greeting_afternoon: "good afternoon, {name}".to_string(),
             greeting_evening: "good evening, {name}".to_string(),
@@ -154,7 +154,7 @@ impl Default for Logo {
     fn default() -> Logo {
         Logo {
             file: Some("logo.png".to_string()),
-            size: 10,
+            size: 15,
             tint: Tint::Neon,
             shadow: true,
             is_file_explicit: false,
