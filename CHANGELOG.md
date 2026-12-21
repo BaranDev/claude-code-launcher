@@ -1,19 +1,17 @@
 # Changelog
 
 ## 1.1.0
-- The launcher now recognizes its own `ccl`, including the one from `npm i -g`, and Ctrl+O can turn just that alias off and keep it off after updates
-- An update prompt with Update, Read changelog, Later and Skip
-- What's new shows after updating and from F1
-- An Updates section in Ctrl+O with Check now and an auto-check switch
-- Unicode borders and letters like ğ now show when Windows Terminal is opened from the Run box or Start
-- A skin editor in Ctrl+O, Skins with a live preview, so you can make a skin without leaving the launcher
-- Have Claude make a skin for you from a short chat in Ctrl+O, Skins
-- A skin is now one `.cclskin` file with `skin new`, `unpack`, `pack` and `use`
-- Skins can set the tab marks, glyphs, intro and goodbye text, terminal look, meteor trails and mountain shade
-- Bubblegum and voyage join synthwave as built-in skins
-- Chats run inside the launcher with the skin's picture and terminal colors behind them in any terminal, switched in Ctrl+O, Skin behind chats
-- The skin picture now shows behind the chat list in any terminal too
-- The shortcut bar keeps every shortcut and slides sideways when the window is too narrow
+- Your skin's picture and colors now sit behind your Claude chats and the chat list, in any terminal
+- Two new skins, Bubblegum and Voyage, and fresh logos for all three
+- Make your own skin in Ctrl+O with a live preview, or let Claude make one for you
+- A skin is now one small file that is easy to share
+- The launcher tells you when an update is ready and shows what's new after you update
+- Check for updates any time from Ctrl+O
+- You can turn off the `ccl` shortcut in Ctrl+O and it stays off
+- The shortcut bar shows every shortcut and scrolls when the window is narrow
+- Borders and letters like ğ now show when Windows Terminal opens from Start or Run
+- Updating no longer fails while an older copy of the launcher is still open
+- The license now asks copies and forks to keep the barandev credit visible
 
 ## 1.0.2
 - `ccl update` checks for the newest release and updates in the way you installed
