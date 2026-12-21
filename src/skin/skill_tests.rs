@@ -3,8 +3,8 @@ use std::fs;
 use std::path::Path;
 
 use super::skill::{
-    SkillState, build_skin_chat_args, find_skill_dir, install_skill, read_skill_state,
-    remove_skill, render_skill,
+    SkillInstall, SkillState, build_skin_chat_args, find_skill_dir, install_skill,
+    read_skill_state, remove_skill, render_skill,
 };
 use crate::setup::uninstall::Targets;
 
@@ -40,7 +40,8 @@ fn installs_when_missing_and_updates_when_older() {
     let claude = root.path().join(".claude");
     let exe = Path::new("/opt/tools/claude-launcher");
     assert_eq!(read_skill_state(&claude), SkillState::Missing);
-    let folder = install_skill(&claude, exe).unwrap();
+    let (folder, outcome) = install_skill(&claude, exe).unwrap();
+    assert_eq!(outcome, SkillInstall::Installed);
     assert_eq!(folder, find_skill_dir(&claude));
     assert!(folder.join("reference.md").is_file());
     let version = env!("CARGO_PKG_VERSION").to_string();
@@ -52,12 +53,51 @@ fn installs_when_missing_and_updates_when_older() {
         read_skill_state(&claude),
         SkillState::Ours("0.0.1".to_string())
     );
-    install_skill(&claude, exe).unwrap();
+    assert_eq!(
+        install_skill(&claude, exe).unwrap().1,
+        SkillInstall::Updated
+    );
     assert_eq!(read_skill_md(&claude), render_skill(exe));
     assert_ne!(
         fs::read_to_string(folder.join("reference.md")).unwrap(),
         "stale"
     );
+}
+
+#[test]
+fn an_up_to_date_skill_is_left_untouched() {
+    let root = tempfile::tempdir().unwrap();
+    let claude = root.path().join(".claude");
+    let exe = Path::new("/opt/tools/claude-launcher");
+    let (folder, _) = install_skill(&claude, exe).unwrap();
+    let skill = folder.join("SKILL.md");
+    let written = fs::metadata(&skill).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert_eq!(
+        install_skill(&claude, exe).unwrap().1,
+        SkillInstall::Current
+    );
+    assert_eq!(fs::metadata(&skill).unwrap().modified().unwrap(), written);
+}
+
+#[test]
+fn a_same_version_skill_with_other_contents_is_updated() {
+    let root = tempfile::tempdir().unwrap();
+    let claude = root.path().join(".claude");
+    install_skill(&claude, Path::new("/old/place/claude-launcher")).unwrap();
+    let exe = Path::new("/new/place/claude-launcher");
+    assert_eq!(
+        install_skill(&claude, exe).unwrap().1,
+        SkillInstall::Updated
+    );
+    assert_eq!(read_skill_md(&claude), render_skill(exe));
+    let reference = find_skill_dir(&claude).join("reference.md");
+    fs::write(&reference, "edited").unwrap();
+    assert_eq!(
+        install_skill(&claude, exe).unwrap().1,
+        SkillInstall::Updated
+    );
+    assert_ne!(fs::read_to_string(&reference).unwrap(), "edited");
 }
 
 #[test]
@@ -67,7 +107,8 @@ fn a_newer_skill_is_not_overwritten() {
     let newer =
         render_skill(Path::new("claude-launcher")).replace(env!("CARGO_PKG_VERSION"), "99.0.0");
     write_skill_md(&claude, &newer);
-    install_skill(&claude, Path::new("claude-launcher")).unwrap();
+    let (_, outcome) = install_skill(&claude, Path::new("claude-launcher")).unwrap();
+    assert_eq!(outcome, SkillInstall::Current);
     assert_eq!(read_skill_md(&claude), newer);
 }
 
@@ -92,7 +133,7 @@ fn user_owned_skill_is_left_alone() {
     let targets = make_targets(root.path());
     write_skill_md(&targets.claude_dir, OTHER_SKILL);
     assert_eq!(read_skill_state(&targets.claude_dir), SkillState::Theirs);
-    let folder = install_skill(&targets.claude_dir, Path::new("claude-launcher")).unwrap();
+    let (folder, _) = install_skill(&targets.claude_dir, Path::new("claude-launcher")).unwrap();
     assert_eq!(folder, find_skill_dir(&targets.claude_dir));
     assert_eq!(read_skill_md(&targets.claude_dir), OTHER_SKILL);
     assert!(!folder.join("reference.md").exists());
@@ -138,7 +179,7 @@ fn our_skill_is_listed_and_removed_by_reset_and_uninstall() {
 fn removing_our_skill_keeps_other_files_in_its_folder() {
     let root = tempfile::tempdir().unwrap();
     let claude = root.path().join(".claude");
-    let folder = install_skill(&claude, Path::new("claude-launcher")).unwrap();
+    let (folder, _) = install_skill(&claude, Path::new("claude-launcher")).unwrap();
     fs::write(folder.join("notes.txt"), "keep").unwrap();
     assert_eq!(remove_skill(&claude), Ok(true));
     assert!(!folder.join("SKILL.md").exists());

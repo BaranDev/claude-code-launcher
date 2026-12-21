@@ -4,7 +4,9 @@ use crossterm::event::{KeyCode, KeyEvent};
 
 use super::setup_rows::SetupModel;
 use super::{SettingsState, SettingsStep};
-use crate::skin::skill::{SkillState, find_skill_dir, install_skill, read_skill_state};
+use crate::skin::skill::{
+    SkillInstall, SkillState, find_skill_dir, install_skill, read_skill_state,
+};
 
 pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> SettingsStep {
     if read_skill_state(&model.env.claude_dir) == SkillState::Theirs {
@@ -18,10 +20,10 @@ pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> 
     let fallback = Path::new("claude-launcher");
     let exe = model.env.current_exe.as_deref().unwrap_or(fallback);
     match install_skill(&model.env.claude_dir, exe) {
-        Ok(folder) => {
+        Ok((folder, outcome)) => {
             let prompt = format!(
-                "Installed the ccl-skin skill to {}. Open a new chat named CCL Skin Creation now? enter yes, esc no",
-                folder.display()
+                "{} Open a new chat named CCL Skin Creation now? enter yes, esc no",
+                describe_skill_install(outcome, &folder)
             );
             state.message = Some(prompt.clone());
             state.skin_chat_prompt = Some(prompt);
@@ -29,6 +31,14 @@ pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> 
         Err(error) => state.message = Some(error),
     }
     SettingsStep::Redraw
+}
+
+fn describe_skill_install(outcome: SkillInstall, folder: &Path) -> String {
+    match outcome {
+        SkillInstall::Installed => format!("Installed the ccl-skin skill to {}.", folder.display()),
+        SkillInstall::Updated => format!("Updated the ccl-skin skill in {}.", folder.display()),
+        SkillInstall::Current => "The ccl-skin skill is up to date.".to_string(),
+    }
 }
 
 pub fn answer_skin_chat_prompt(state: &mut SettingsState, key: KeyEvent) -> Option<SettingsStep> {

@@ -589,6 +589,22 @@ fn enter_on_the_skin_chat_row_installs_the_skill_then_asks_twice() {
 }
 
 #[test]
+fn an_up_to_date_skill_is_kept_and_the_prompt_says_so() {
+    let mut rig = Rig::new();
+    rig.select_skin_chat_row();
+    rig.press(key(KeyCode::Enter));
+    rig.press(key(KeyCode::Esc));
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert_eq!(
+        rig.state.message.as_deref(),
+        Some(
+            "The ccl-skin skill is up to date. Open a new chat named CCL Skin Creation now? enter yes, esc no"
+        )
+    );
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
+}
+
+#[test]
 fn esc_on_the_skin_chat_prompt_clears_it_and_keeps_the_panel_open() {
     let mut rig = Rig::new();
     rig.select_skin_chat_row();

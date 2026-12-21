@@ -11,6 +11,13 @@ pub enum SkillState {
     Theirs,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkillInstall {
+    Installed,
+    Updated,
+    Current,
+}
+
 pub fn find_skill_dir(claude_dir: &Path) -> PathBuf {
     claude_dir.join("skills").join("ccl-skin")
 }
@@ -92,16 +99,30 @@ fn write_skill_files(folder: &Path, launcher_exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn install_skill(claude_dir: &Path, launcher_exe: &Path) -> Result<PathBuf, String> {
+fn is_up_to_date(folder: &Path, launcher_exe: &Path) -> bool {
+    let read = |name: &str| fs::read_to_string(folder.join(name)).ok();
+    read("SKILL.md").as_deref() == Some(render_skill(launcher_exe).as_str())
+        && read("reference.md").as_deref() == Some(render_reference().as_str())
+}
+
+pub fn install_skill(
+    claude_dir: &Path,
+    launcher_exe: &Path,
+) -> Result<(PathBuf, SkillInstall), String> {
     let folder = find_skill_dir(claude_dir);
-    match read_skill_state(claude_dir) {
-        SkillState::Theirs => Ok(folder),
-        SkillState::Ours(version) if is_newer_than_ours(&version) => Ok(folder),
-        SkillState::Missing | SkillState::Ours(_) => {
-            write_skill_files(&folder, launcher_exe)?;
-            Ok(folder)
+    let outcome = match read_skill_state(claude_dir) {
+        SkillState::Missing => SkillInstall::Installed,
+        SkillState::Theirs => return Ok((folder, SkillInstall::Current)),
+        SkillState::Ours(version) if is_newer_than_ours(&version) => {
+            return Ok((folder, SkillInstall::Current));
         }
-    }
+        SkillState::Ours(_) if is_up_to_date(&folder, launcher_exe) => {
+            return Ok((folder, SkillInstall::Current));
+        }
+        SkillState::Ours(_) => SkillInstall::Updated,
+    };
+    write_skill_files(&folder, launcher_exe)?;
+    Ok((folder, outcome))
 }
 
 fn remove_file_if_present(path: &Path) -> Result<(), String> {
