@@ -14,10 +14,38 @@ npx @barandev/claude-launcher
 
 ![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.png)
 
+## What you get
+
+Every chat you have run, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
+
+![Starred chats and two groups, one open and one closed](assets/showcase/chats-favorites-groups.png)
+
+Ctrl+F stars a chat or a group. Ctrl+S marks chats and Ctrl+G puts them in a group. Enter opens a group to show its chats.
+
+![Folder tree with two folders open](assets/showcase/folder-view.png)
+
+Ctrl+D shows your chats by folder. Open a folder to see the chats inside it.
+
+![A search for fix with a match in a closed group](assets/showcase/search.png)
+
+Search covers every chat, even the ones inside a closed group. Each match shows its group name.
+
+![The indexing screen with a tip](assets/showcase/loading-tips.png)
+
+The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
+
+![The settings panel with chats per page, skins and Report a bug](assets/showcase/settings.png)
+
+Ctrl+O sets how many chats a page shows and picks a skin. Report a bug opens a GitHub issue with your recent log lines filled in.
+
+Your skin's picture sits behind every chat too. See [Skins](#skins) below.
+
 ## Features
 
-- Recent chats from every project
-- Search by chat name or by what you typed
+- Every chat from every project, with no limit
+- Search by chat name or by what you typed, across every chat
+- Favorites with Ctrl+F and groups with Ctrl+S and Ctrl+G
+- Folder view with Ctrl+D
 - Resumes in the chat's own folder
 - New chat in any folder
 - Chat details at a glance
@@ -27,6 +55,7 @@ npx @barandev/claude-launcher
 - A skin editor with a live preview in Ctrl+O
 - Skins that Claude makes for you in a short chat
 - Custom skins in one shareable file
+- A local action log and Report a bug in Ctrl+O
 - Animated retro intro
 - Windows, Linux and macOS
 - Local only, nothing leaves your machine
@@ -100,7 +129,7 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+D | Switch between the chats and a folder view |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | Settings and skins |
+| Ctrl+O | Settings, skins, chats per page and Report a bug |
 | Ctrl+A | Animations on or off |
 | Esc or Ctrl+C | Leave to the shell |
 | Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
@@ -272,6 +301,7 @@ The picture generators are Rust examples.
 cargo run --release --example make_assets   # terminal background and profile icon
 cargo run --release --example render_demo   # target/demo.gif
 cargo run --release --example render_skins  # assets/skins/*.png
+cargo run --release --example render_showcase  # assets/showcase/*.png
 ffmpeg -i target/demo.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/demo.webp
 ```
 

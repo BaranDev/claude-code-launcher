@@ -61,7 +61,7 @@ pub fn poll_chats(receiver: &Receiver<Vec<Chat>>) -> Option<Vec<Chat>> {
     }
 }
 
-fn place_loading_box(
+pub fn place_loading_box(
     size: (usize, usize),
     colors: &Colors,
     painter: &Painter,
