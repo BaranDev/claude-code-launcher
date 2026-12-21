@@ -653,27 +653,59 @@ fn a_long_prompt_message_is_wrapped_into_the_panel() {
     assert!(text.contains("Installed the ccl-skin skill"), "{text}");
 }
 
-#[test]
-fn a_skill_that_is_not_ours_is_refused_with_a_clear_message() {
-    let mut rig = Rig::new();
+fn write_foreign_skill(rig: &Rig) -> std::path::PathBuf {
     let folder = crate::skin::skill::find_skill_dir(&rig.model.env.claude_dir);
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("SKILL.md"), "---\nname: ccl-skin\n---\nmine\n").unwrap();
+    folder
+}
+
+#[test]
+fn a_skill_that_is_not_ours_asks_before_it_is_replaced() {
+    let mut rig = Rig::new();
+    let folder = write_foreign_skill(&rig);
     rig.select_skin_chat_row();
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
     assert_eq!(
         rig.state.message,
         Some(format!(
-            "A skill named ccl-skin that is not ours is in {}. Rename or remove it first.",
-            folder.display()
+            "A ccl-skin skill that claude-launcher did not write is in {}. Replace it with version {}? enter yes, esc no",
+            folder.display(),
+            crate::skin::skill::SKILL_VERSION
         ))
     );
-    assert!(!rig.state.is_asking_skin_chat());
-    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert_eq!(rig.press(key(KeyCode::Esc)), SettingsStep::Redraw);
+    assert_eq!(rig.state.message, None);
     assert_eq!(
         std::fs::read_to_string(folder.join("SKILL.md")).unwrap(),
         "---\nname: ccl-skin\n---\nmine\n"
     );
+}
+
+#[test]
+fn replacing_a_foreign_skill_writes_ours_then_offers_the_chat() {
+    let mut rig = Rig::new();
+    let folder = write_foreign_skill(&rig);
+    rig.select_skin_chat_row();
+    rig.press(key(KeyCode::Enter));
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert!(matches!(
+        crate::skin::skill::read_skill_state(&rig.model.env.claude_dir),
+        crate::skin::skill::SkillState::Ours(_)
+    ));
+    let message = rig.state.message.clone().unwrap();
+    assert!(
+        message.starts_with(&format!(
+            "Updated the ccl-skin skill in {}",
+            folder.display()
+        )),
+        "{message}"
+    );
+    assert!(
+        message.ends_with("Open a new chat named CCL Skin Creation now? enter yes, esc no"),
+        "{message}"
+    );
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
 }
 
 #[test]

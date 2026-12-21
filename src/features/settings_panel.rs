@@ -54,6 +54,7 @@ pub struct SettingsState {
     pub message: Option<String>,
     pub found_update: Option<String>,
     pub skin_chat_prompt: Option<String>,
+    pub is_replacing_skill: bool,
     pub use_prompt: Option<String>,
     pub new_skin: Option<NewSkinFlow>,
 }
@@ -68,6 +69,7 @@ impl SettingsState {
             self.message = None;
         }
         self.skin_chat_prompt = None;
+        self.is_replacing_skill = false;
         self.drop_use_prompt();
     }
 }
@@ -361,7 +363,7 @@ pub fn handle_settings_key(
     key: KeyEvent,
     skin_count: usize,
 ) -> SettingsStep {
-    let answered = answer_skin_chat_prompt(state, key)
+    let answered = answer_skin_chat_prompt(state, model, key)
         .or_else(|| answer_use_prompt(state, key))
         .or_else(|| handle_new_skin_key(state, &model.env.launcher_dir, key));
     if let Some(step) = answered {

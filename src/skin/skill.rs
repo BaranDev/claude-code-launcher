@@ -116,6 +116,15 @@ pub fn install_skill(
     Ok((folder, outcome))
 }
 
+pub fn replace_skill(
+    claude_dir: &Path,
+    launcher_exe: &Path,
+) -> Result<(PathBuf, SkillInstall), String> {
+    let folder = find_skill_dir(claude_dir);
+    write_skill_files(&folder, launcher_exe)?;
+    Ok((folder, SkillInstall::Updated))
+}
+
 fn remove_file_if_present(path: &Path) -> Result<(), String> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
