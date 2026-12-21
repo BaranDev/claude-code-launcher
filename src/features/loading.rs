@@ -122,7 +122,10 @@ pub fn wait_for_chats(
         if let Some(chats) = poll_chats(receiver) {
             return chats;
         }
-        draw_loading_box(session, skin, progress, started.elapsed());
-        let _ = poll_input(Duration::from_millis(100));
+        let elapsed = started.elapsed();
+        if elapsed >= Duration::from_millis(150) {
+            draw_loading_box(session, skin, progress, elapsed);
+        }
+        let _ = poll_input(Duration::from_millis(50));
     }
 }
