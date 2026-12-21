@@ -14,6 +14,7 @@
 - The first start after the update reads your chats once and stays quick after that
 - Updates are checked every 3 hours
 - Press `Ctrl+K` on any screen to see every action you can take there
+- What's new groups each update into sections and highlights the new keys
 ### Fixes
 - The terminal tab is titled Claude Launcher while the launcher is open, and gets its own title back when you leave
 ### Keys
@@ -21,7 +22,7 @@
 - `Ctrl+G` pick chats for a group, then press it again to group them (chat list)
 - `Ctrl+R` rename a chat or group (chat list)
 - `Ctrl+X` remove a group (group row)
-- `Ctrl+D` switch to the folder view and back (chat list)
+- `Ctrl+D` switch between All Chats and Folder View (chat list)
 - `Enter` open or close a group or folder (group and folder rows)
 - `Ctrl+K` show every action you can take (every screen)
 
