@@ -42,6 +42,7 @@ pub struct Session {
     out: BufWriter<File>,
     pub caps: Caps,
     layer: Option<SkinLayer>,
+    pending: Vec<u8>,
 }
 
 impl Session {
@@ -54,6 +55,7 @@ impl Session {
             out,
             caps,
             layer: None,
+            pending: Vec::new(),
         };
         if session.caps.mouse {
             execute!(session.out, EnableMouseCapture)?;
@@ -80,33 +82,30 @@ impl Session {
     }
 
     pub fn draw_rows(&mut self, rows: &[String], top: usize) {
-        let bytes: String = rows
-            .iter()
-            .enumerate()
-            .map(|(offset, row)| format!("\x1b[{};1H{}", top + offset + 1, row))
-            .collect();
-        self.send(bytes.as_bytes());
+        self.send(build_rows_bytes(rows, 0, top).as_bytes());
         report_first_frame();
     }
 
+    pub fn queue_rows(&mut self, rows: &[String], top: usize) {
+        self.pending
+            .extend_from_slice(build_rows_bytes(rows, 0, top).as_bytes());
+    }
+
     pub fn draw_block(&mut self, rows: &[String], left: usize, top: usize) {
-        let bytes: String = rows
-            .iter()
-            .enumerate()
-            .map(|(offset, row)| format!("\x1b[{};{}H{}", top + offset + 1, left + 1, row))
-            .collect();
-        self.send(bytes.as_bytes());
+        self.send(build_rows_bytes(rows, left, top).as_bytes());
     }
 
     pub fn clear(&mut self) {
-        self.send(b"\x1b[2J\x1b[H");
+        self.pending.extend_from_slice(b"\x1b[2J\x1b[H");
     }
 
-    fn send(&mut self, bytes: &[u8]) {
+    fn send(&mut self, fresh: &[u8]) {
         let size = crossterm::terminal::size().unwrap_or((120, 30));
+        let mut bytes = std::mem::take(&mut self.pending);
+        bytes.extend_from_slice(fresh);
         let painted = match self.layer.as_mut() {
-            Some(layer) => layer.paint(bytes, size),
-            None => bytes.to_vec(),
+            Some(layer) => layer.paint(&bytes, size),
+            None => bytes,
         };
         let _ = self.out.write_all(&painted);
         let _ = self.out.flush();
@@ -117,6 +116,13 @@ impl Drop for Session {
     fn drop(&mut self) {
         restore_terminal(&mut self.out, self.caps.mouse);
     }
+}
+
+fn build_rows_bytes(rows: &[String], left: usize, top: usize) -> String {
+    rows.iter()
+        .enumerate()
+        .map(|(offset, row)| format!("\x1b[{};{}H{}", top + offset + 1, left + 1, row))
+        .collect()
 }
 
 pub fn open_console_device() -> io::Result<File> {

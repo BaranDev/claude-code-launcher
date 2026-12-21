@@ -145,7 +145,7 @@ fn dim_rows(rows: &[String]) -> Vec<String> {
 }
 
 pub fn draw_over_backdrop(session: &mut Session, backdrop: &[String], placed: &PlacedBox) {
-    session.draw_rows(&dim_rows(backdrop), 0);
+    session.queue_rows(&dim_rows(backdrop), 0);
     session.draw_block(&placed.rows, placed.left, placed.top);
 }
 
