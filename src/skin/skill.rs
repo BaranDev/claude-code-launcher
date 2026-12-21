@@ -57,18 +57,6 @@ pub fn read_skill_state(claude_dir: &Path) -> SkillState {
     }
 }
 
-fn parse_version(version: &str) -> Option<Vec<u64>> {
-    version
-        .split('.')
-        .map(|part| part.parse::<u64>().ok())
-        .collect()
-}
-
-fn is_newer_than_ours(installed: &str) -> bool {
-    let current = parse_version(env!("CARGO_PKG_VERSION"));
-    parse_version(installed).is_some_and(|found| Some(found) > current)
-}
-
 fn quote_for_sh(path: &str) -> String {
     format!("'{}'", path.replace('\'', "'\\''"))
 }
@@ -102,10 +90,13 @@ fn write_skill_files(folder: &Path, launcher_exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn is_up_to_date(folder: &Path, launcher_exe: &Path) -> bool {
-    let read = |name: &str| fs::read_to_string(folder.join(name)).ok();
-    read("SKILL.md").as_deref() == Some(render_skill(launcher_exe).as_str())
-        && read("reference.md").as_deref() == Some(render_reference().as_str())
+fn read_skill_version(folder: &Path) -> Option<String> {
+    let text = fs::read_to_string(folder.join("SKILL.md")).ok()?;
+    let frontmatter = text.strip_prefix("---")?.split("\n---").next()?;
+    let value = frontmatter
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("version:"))?;
+    Some(value.trim().trim_matches('"').to_string())
 }
 
 pub fn install_skill(
@@ -116,10 +107,7 @@ pub fn install_skill(
     let outcome = match read_skill_state(claude_dir) {
         SkillState::Missing => SkillInstall::Installed,
         SkillState::Theirs => return Ok((folder, SkillInstall::Current)),
-        SkillState::Ours(version) if is_newer_than_ours(&version) => {
-            return Ok((folder, SkillInstall::Current));
-        }
-        SkillState::Ours(_) if is_up_to_date(&folder, launcher_exe) => {
+        SkillState::Ours(_) if read_skill_version(&folder).as_deref() == Some(SKILL_VERSION) => {
             return Ok((folder, SkillInstall::Current));
         }
         SkillState::Ours(_) => SkillInstall::Updated,

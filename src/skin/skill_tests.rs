@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use super::skill::{
-    SkillInstall, SkillState, build_skin_chat_args, find_skill_dir, install_skill,
+    SKILL_VERSION, SkillInstall, SkillState, build_skin_chat_args, find_skill_dir, install_skill,
     read_skill_state, remove_skill, render_skill,
 };
 use crate::setup::uninstall::Targets;
@@ -46,7 +46,9 @@ fn installs_when_missing_and_updates_when_older() {
     assert!(folder.join("reference.md").is_file());
     let version = env!("CARGO_PKG_VERSION").to_string();
     assert_eq!(read_skill_state(&claude), SkillState::Ours(version));
-    let older = read_skill_md(&claude).replace(env!("CARGO_PKG_VERSION"), "0.0.1");
+    let older = read_skill_md(&claude)
+        .replace(env!("CARGO_PKG_VERSION"), "0.0.1")
+        .replace(&format!("metadata:\n  version: \"{SKILL_VERSION}\"\n"), "");
     write_skill_md(&claude, &older);
     fs::write(folder.join("reference.md"), "stale").unwrap();
     assert_eq!(
@@ -81,42 +83,49 @@ fn an_up_to_date_skill_is_left_untouched() {
 }
 
 #[test]
-fn a_same_version_skill_with_other_contents_is_updated() {
+fn a_skill_at_the_latest_version_is_never_rewritten() {
     let root = tempfile::tempdir().unwrap();
     let claude = root.path().join(".claude");
-    install_skill(&claude, Path::new("/old/place/claude-launcher")).unwrap();
+    let (folder, _) = install_skill(&claude, Path::new("/old/place/claude-launcher")).unwrap();
+    fs::write(folder.join("reference.md"), "edited").unwrap();
     let exe = Path::new("/new/place/claude-launcher");
     assert_eq!(
         install_skill(&claude, exe).unwrap().1,
-        SkillInstall::Updated
+        SkillInstall::Current
     );
-    assert_eq!(read_skill_md(&claude), render_skill(exe));
-    let reference = find_skill_dir(&claude).join("reference.md");
-    fs::write(&reference, "edited").unwrap();
     assert_eq!(
-        install_skill(&claude, exe).unwrap().1,
-        SkillInstall::Updated
+        read_skill_md(&claude),
+        render_skill(Path::new("/old/place/claude-launcher"))
     );
-    assert_ne!(fs::read_to_string(&reference).unwrap(), "edited");
+    assert_eq!(
+        fs::read_to_string(folder.join("reference.md")).unwrap(),
+        "edited"
+    );
 }
 
 #[test]
-fn a_newer_skill_is_not_overwritten() {
+fn a_skill_with_another_version_or_none_is_rewritten() {
     let root = tempfile::tempdir().unwrap();
     let claude = root.path().join(".claude");
-    let newer =
-        render_skill(Path::new("claude-launcher")).replace(env!("CARGO_PKG_VERSION"), "99.0.0");
-    write_skill_md(&claude, &newer);
-    let (_, outcome) = install_skill(&claude, Path::new("claude-launcher")).unwrap();
-    assert_eq!(outcome, SkillInstall::Current);
-    assert_eq!(read_skill_md(&claude), newer);
+    let exe = Path::new("/opt/tools/claude-launcher");
+    let latest = format!("version: \"{SKILL_VERSION}\"");
+    for other in ["version: \"1\"", "version: \"99\"", ""] {
+        let older = render_skill(exe).replace(&latest, other);
+        write_skill_md(&claude, &older);
+        assert_eq!(
+            install_skill(&claude, exe).unwrap().1,
+            SkillInstall::Updated,
+            "{other:?}"
+        );
+        assert_eq!(read_skill_md(&claude), render_skill(exe));
+    }
 }
 
 #[test]
 fn the_frontmatter_carries_the_skill_version() {
     let text = render_skill(Path::new("claude-launcher"));
     let frontmatter = text.split("\n---\n").next().unwrap();
-    let expected = format!("metadata:\n  version: \"{}\"", super::skill::SKILL_VERSION);
+    let expected = format!("metadata:\n  version: \"{SKILL_VERSION}\"");
     assert!(frontmatter.contains(&expected), "{frontmatter}");
     assert!(!text.contains("{skill_version}"));
 }
