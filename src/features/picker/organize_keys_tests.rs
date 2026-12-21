@@ -65,15 +65,16 @@ fn favorite_chat_shows_a_star_before_its_title() {
 }
 
 #[test]
-fn ctrl_s_then_ctrl_g_groups_the_marked_chats() {
+fn ctrl_g_then_enter_picks_chats_and_ctrl_g_groups_them() {
     let root = tempfile::tempdir().unwrap();
     let chats = sample_chats();
     let layout = layout_for(120, 40, true);
     let mut picker = open_picker(&chats);
     picker.launcher_dir = root.path().to_path_buf();
-    picker.handle(ctrl('s'), &chats, &layout, root.path());
+    picker.handle(ctrl('g'), &chats, &layout, root.path());
+    picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
     picker.handle(key(KeyCode::Down), &chats, &layout, root.path());
-    picker.handle(ctrl('s'), &chats, &layout, root.path());
+    picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
     picker.handle(ctrl('g'), &chats, &layout, root.path());
     type_text(&mut picker, "auth", &chats, &layout);
     picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
@@ -88,16 +89,18 @@ fn ctrl_s_then_ctrl_g_groups_the_marked_chats() {
 }
 
 #[test]
-fn escape_cancels_the_group_name_and_keeps_the_marks() {
+fn escape_cancels_the_group_name_and_keeps_the_selection() {
     let chats = sample_chats();
     let layout = layout_for(120, 40, true);
     let mut picker = open_picker(&chats);
-    picker.handle(ctrl('s'), &chats, &layout, Path::new("/"));
+    picker.handle(ctrl('g'), &chats, &layout, Path::new("/"));
+    picker.handle(key(KeyCode::Enter), &chats, &layout, Path::new("/"));
     picker.handle(ctrl('g'), &chats, &layout, Path::new("/"));
     type_text(&mut picker, "auth", &chats, &layout);
     picker.handle(key(KeyCode::Esc), &chats, &layout, Path::new("/"));
     assert!(picker.organization.groups.is_empty());
     assert!(!picker.is_renaming());
+    assert!(picker.is_selecting());
     assert_eq!(picker.marked.len(), 1);
 }
 
@@ -178,8 +181,8 @@ fn chats_view_hints_list_the_organize_keys() {
             .any(|hint| hint.key == key_name && hint.label == action)
     };
     assert!(has("ctrl+f", "favorite"));
-    assert!(has("ctrl+s", "mark"));
     assert!(has("ctrl+g", "group"));
+    assert!(!has("ctrl+s", "mark"));
 }
 
 #[test]

@@ -50,9 +50,10 @@ fn branch_row_index(picker: &Picker) -> usize {
 fn grouped_picker(chats: &[Chat]) -> Picker {
     let layout = layout_for(120, 40, true);
     let mut picker = open_picker(chats);
-    picker.handle(ctrl('s'), chats, &layout, Path::new("/"));
+    picker.handle(ctrl('g'), chats, &layout, Path::new("/"));
+    picker.handle(key(KeyCode::Enter), chats, &layout, Path::new("/"));
     picker.handle(key(KeyCode::Down), chats, &layout, Path::new("/"));
-    picker.handle(ctrl('s'), chats, &layout, Path::new("/"));
+    picker.handle(key(KeyCode::Enter), chats, &layout, Path::new("/"));
     picker.handle(ctrl('g'), chats, &layout, Path::new("/"));
     type_text(&mut picker, "auth", chats, &layout);
     picker.handle(key(KeyCode::Enter), chats, &layout, Path::new("/"));
@@ -110,24 +111,22 @@ fn open_group_row_bar_says_close_instead_of_open() {
 }
 
 #[test]
-fn marked_chats_add_ctrl_g_group_after_the_row_keys() {
+fn chat_row_bar_has_no_mark_key() {
     let chats = sample_chats();
-    let layout = layout_for(120, 40, true);
     let mut picker = open_picker(&chats);
     picker.selected = chat_row_index(&picker);
-    picker.handle(ctrl('s'), &chats, &layout, Path::new("/"));
     assert_eq!(
         bar_texts(&picker, true),
         [
             "enter resume",
             "ctrl+f favorite",
-            "ctrl+g group",
             "ctrl+n new chat",
             "ctrl+o settings",
             "ctrl+k actions",
             "esc shell",
         ]
     );
+    assert!(!listed_texts(&picker, true).contains(&"ctrl+s mark".to_string()));
 }
 
 #[test]

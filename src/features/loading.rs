@@ -15,7 +15,7 @@ use crate::term::session::Session;
 pub fn list_tips() -> &'static [&'static str] {
     &[
         "Ctrl+F stars a chat or a group so it stays on top",
-        "Ctrl+S marks chats and Ctrl+G puts them in a group",
+        "Ctrl+G picks chats for a group, then groups them",
         "Ctrl+D shows your chats by folder",
         "Type @name to search chat names only",
         "Ctrl+R renames the highlighted chat or group",

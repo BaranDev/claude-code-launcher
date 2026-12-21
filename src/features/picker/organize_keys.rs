@@ -32,8 +32,7 @@ impl Picker {
         }
         match letter {
             'f' => Some(self.toggle_favorite_selected(chats)),
-            's' => Some(self.toggle_mark_selected(chats)),
-            'g' => Some(self.start_new_group(chats)),
+            'g' => Some(self.press_group_key(chats)),
             'x' => Some(self.remove_selected_group(chats)),
             _ => None,
         }
@@ -62,37 +61,9 @@ impl Picker {
         Action::Redraw
     }
 
-    fn toggle_mark_selected(&mut self, chats: &[Chat]) -> Action {
-        let Some(RowKey::Chat(id)) = self.selected_key(chats) else {
-            return Action::None;
-        };
-        if !self.marked.remove(&id) {
-            self.marked.insert(id);
-        }
-        Action::Redraw
-    }
-
-    fn start_new_group(&mut self, chats: &[Chat]) -> Action {
-        let is_chat_selected = matches!(self.selected_key(chats), Some(RowKey::Chat(_)));
-        if self.marked.is_empty() && !is_chat_selected {
-            return Action::None;
-        }
-        self.begin_rename(RenameTarget::NewGroup, String::new())
-    }
-
-    fn collect_grouping_ids(&self, chats: &[Chat]) -> Vec<String> {
-        if !self.marked.is_empty() {
-            return self.marked.iter().cloned().collect();
-        }
-        match self.selected_key(chats) {
-            Some(RowKey::Chat(id)) => vec![id],
-            _ => Vec::new(),
-        }
-    }
-
     pub(super) fn save_new_group(&mut self, typed: &str, chats: &[Chat]) -> Action {
         let name = typed.trim();
-        let ids = self.collect_grouping_ids(chats);
+        let ids: Vec<String> = self.marked.iter().cloned().collect();
         if name.is_empty() || ids.is_empty() {
             return Action::Redraw;
         }
@@ -101,7 +72,7 @@ impl Picker {
             &self.launcher_dir,
             &format!("group_move count={}", ids.len()),
         );
-        self.marked.clear();
+        self.clear_selection();
         self.save_organization();
         self.refresh_rows(chats, Some(RowKey::Group(group_id)));
         Action::Redraw

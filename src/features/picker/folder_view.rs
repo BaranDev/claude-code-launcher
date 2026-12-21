@@ -31,6 +31,7 @@ impl Picker {
     }
 
     pub(super) fn toggle_folder_view(&mut self, chats: &[Chat]) -> Action {
+        self.clear_selection();
         self.message = None;
         if self.is_folder_view {
             self.reset_query(chats);

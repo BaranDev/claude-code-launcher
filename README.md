@@ -20,7 +20,7 @@ Every chat you have run, in one list with no limit. Star the ones you use most, 
 
 ![Starred chats and two groups, one open and one closed](assets/showcase/chats-favorites-groups.png)
 
-Ctrl+F stars a chat or a group. Ctrl+S marks chats and Ctrl+G puts them in a group. Enter opens a group to show its chats.
+Ctrl+F stars a chat or a group. Ctrl+G picks chats for a group. Press Enter on each one, then Ctrl+G again to group them. Enter opens a group to show its chats.
 
 ![Folder tree with two folders open](assets/showcase/folder-view.png)
 
@@ -44,7 +44,7 @@ Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 
 - Every chat from every project, with no limit
 - Search by chat name or by what you typed, across every chat
-- Favorites with Ctrl+F and groups with Ctrl+S and Ctrl+G
+- Favorites with Ctrl+F and groups with Ctrl+G
 - Folder view with Ctrl+D
 - Resumes in the chat's own folder
 - New chat in any folder
@@ -119,12 +119,11 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Any key or click | Skip the intro |
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search |
-| Enter or double-click | Resume the chat in its folder. On a group or folder row, open or close it |
+| Enter or double-click | Resume the chat in its folder. On a group or folder row, open or close it. While picking chats for a group, select the chat |
 | Ctrl+N | Start a new chat in a folder |
 | Ctrl+R | Rename the chat, or the group on a group row. A chat's new name shows in Claude Code and `claude --resume` too |
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
-| Ctrl+S | Mark the chat, or unmark it |
-| Ctrl+G | Put the marked chats, or the chat you picked, into a group |
+| Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
 | Ctrl+X | On a group row, remove the group and keep its chats |
 | Ctrl+D | Switch between the chats and a folder view |
 | `@` | Pick what to search |

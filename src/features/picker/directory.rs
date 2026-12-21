@@ -230,6 +230,7 @@ impl Picker {
     }
 
     pub(super) fn toggle_directory_view(&mut self, chats: &[Chat]) -> Action {
+        self.clear_selection();
         let anchor = self.selected_key(chats);
         self.view = match self.view {
             PickerView::Chats => PickerView::Directory,

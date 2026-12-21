@@ -112,38 +112,48 @@ fn open_or_close(is_open: bool) -> &'static str {
     }
 }
 
-fn row_items_of_chat(is_marked: bool) -> Vec<ActionItem> {
-    let group_item = match is_marked {
-        true => bar("ctrl+g", "group"),
-        false => item("ctrl+g", "group"),
-    };
+fn row_items_of_chat() -> Vec<ActionItem> {
     vec![
         bar("enter", "resume"),
         bar("ctrl+f", "favorite"),
-        group_item,
+        item("ctrl+g", "group"),
         item("ctrl+r", "rename"),
-        item("ctrl+s", "mark"),
     ]
 }
 
-fn row_items_of_group(is_open: bool, is_marked: bool) -> Vec<ActionItem> {
-    let mut items = vec![
+fn row_items_of_group(is_open: bool) -> Vec<ActionItem> {
+    vec![
         bar("enter", open_or_close(is_open)),
         bar("ctrl+r", "rename"),
         bar("ctrl+x", "ungroup"),
         bar("ctrl+f", "favorite"),
-    ];
-    if is_marked {
-        items.push(bar("ctrl+g", "group"));
-    }
-    items
+        item("ctrl+g", "group"),
+    ]
+}
+
+fn selection_actions(picker: &Picker) -> Vec<ActionGroup> {
+    let group_label = match picker.marked.len() {
+        0 => "group".to_string(),
+        count => format!("group {count}"),
+    };
+    vec![
+        move_group(),
+        ActionGroup::new(
+            "Select",
+            vec![
+                bar("enter", "select"),
+                bar("ctrl+g", &group_label),
+                bar("esc", "cancel"),
+            ],
+        ),
+        screen_help_group(),
+    ]
 }
 
 fn chats_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
-    let is_marked = !picker.marked.is_empty();
     let (row_items, is_chat) = match row {
-        ListRow::Group { is_open, .. } => (row_items_of_group(*is_open, is_marked), false),
-        _ => (row_items_of_chat(is_marked), true),
+        ListRow::Group { is_open, .. } => (row_items_of_group(*is_open), false),
+        _ => (row_items_of_chat(), true),
     };
     let (new_chat, settings) = match is_chat {
         true => (bar("ctrl+n", "new chat"), bar("ctrl+o", "settings")),
@@ -206,6 +216,9 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
     }
     if picker.is_folder_view {
         return folder_actions(has_chats);
+    }
+    if picker.is_selecting() {
+        return selection_actions(picker);
     }
     match (has_chats, picker.rows.get(picker.selected)) {
         (false, _) | (true, None) => start_actions(picker.has_animations),

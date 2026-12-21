@@ -342,16 +342,18 @@ fn build_organized_scene<'a>(
     scene.move_to("make the checkout");
     scene.send_ctrl('f');
     scene.move_to("fix the token refre");
-    scene.send_ctrl('s');
+    scene.send_ctrl('g');
+    scene.send_key(KeyCode::Enter, 1);
     scene.move_to("write retry tests");
-    scene.send_ctrl('s');
+    scene.send_key(KeyCode::Enter, 1);
     scene.move_to("add pagination");
-    scene.send_ctrl('s');
+    scene.send_key(KeyCode::Enter, 1);
     scene.group_marked("Atlas");
     scene.move_to("export rides");
-    scene.send_ctrl('s');
+    scene.send_ctrl('g');
+    scene.send_key(KeyCode::Enter, 1);
     scene.move_to("fix the wrong timez");
-    scene.send_ctrl('s');
+    scene.send_key(KeyCode::Enter, 1);
     scene.group_marked("Side projects");
     scene
 }

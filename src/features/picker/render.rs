@@ -98,6 +98,7 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
         view.is_folder_view(),
         view.picker.is_directory_view(),
         view.has_chats(),
+        view.picker.is_selecting(),
     );
     let search_label = view.picker.rename_label().unwrap_or(search_label);
     let search_box = BoxStyle {

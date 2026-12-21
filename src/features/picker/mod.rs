@@ -19,6 +19,7 @@ mod render_rows;
 mod row_state;
 mod rows;
 mod run;
+mod selection_mode;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -99,6 +100,7 @@ pub struct Picker {
     open_branches: BTreeSet<String>,
     view: PickerView,
     marked: BTreeSet<String>,
+    selecting: bool,
     shown_rows: usize,
     rename: Option<RenameState>,
     create_target: Option<PathBuf>,
@@ -165,6 +167,7 @@ impl Picker {
             open_branches: BTreeSet::new(),
             view: PickerView::Chats,
             marked: BTreeSet::new(),
+            selecting: false,
             shown_rows: PAGE_SIZES[0],
             rename: None,
             create_target: None,
@@ -267,6 +270,7 @@ impl Picker {
             KeyCode::Down => self.move_selection(1),
             KeyCode::Enter => self.choose_selected(chats, home),
             KeyCode::Tab => self.open_selected_folder(chats),
+            KeyCode::Esc if self.is_selecting() => self.stop_selecting(),
             KeyCode::Esc => self.go_back(chats),
             KeyCode::F(1) => Action::OpenStatus,
             _ => Action::None,
@@ -393,6 +397,7 @@ impl Picker {
         match self.rows.get(self.selected).cloned() {
             Some(ListRow::Group { group_id, .. }) => self.toggle_open_group(&group_id, chats),
             Some(ListRow::Branch { key, .. }) => self.toggle_open_branch(&key, chats),
+            Some(ListRow::Chat { .. }) if self.is_selecting() => self.toggle_chat_selection(chats),
             Some(ListRow::Chat { .. }) => match self.find_selected_chat() {
                 Some(index) => self.resume_chat(index, chats),
                 None => Action::None,
@@ -509,6 +514,8 @@ mod protocol_dir_tests;
 mod rename_tests;
 #[cfg(test)]
 mod rows_tests;
+#[cfg(test)]
+mod selection_mode_tests;
 
 #[cfg(test)]
 mod tests;

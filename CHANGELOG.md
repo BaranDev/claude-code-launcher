@@ -6,7 +6,7 @@
 - **Favorites and groups** keep the chats you care about at the top
 ### New
 - Star a chat or group with `Ctrl+F` and it stays at the top
-- Mark chats with `Ctrl+S` and put them in a group with `Ctrl+G`
+- Press `Ctrl+G` to pick chats with `Enter`, then `Ctrl+G` again to put them in a group
 - Rename a group with `Ctrl+R` or remove it with `Ctrl+X`, and its chats stay in the list
 - See your chats by folder with `Ctrl+D`
 - Choose how many chats each page shows in `Ctrl+O`
@@ -18,8 +18,7 @@
 - The terminal tab is titled Claude Launcher while the launcher is open, and gets its own title back when you leave
 ### Keys
 - `Ctrl+F` favorite a chat or group (chat list)
-- `Ctrl+S` mark a chat (chat list)
-- `Ctrl+G` group the marked chats (chat list)
+- `Ctrl+G` pick chats for a group, then press it again to group them (chat list)
 - `Ctrl+R` rename a chat or group (chat list)
 - `Ctrl+X` remove a group (group row)
 - `Ctrl+D` switch to the folder view and back (chat list)
