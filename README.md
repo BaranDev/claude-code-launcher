@@ -192,6 +192,9 @@ Make the launcher feel like your desk. A skin changes the colors, the logo, the 
 | --- | --- | --- |
 | ![Synthwave skin](assets/skins/synthwave-picker.png) | ![Bubblegum skin](assets/skins/bubblegum-picker.png) | ![Voyage skin](assets/skins/voyage-picker.png) |
 | Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
+| ![Synthwave intro](assets/skins/synthwave-intro.gif) | ![Bubblegum intro](assets/skins/bubblegum-intro.gif) | ![Voyage intro](assets/skins/voyage-intro.gif) |
+
+Each skin opens with its own animated scene.
 
 ### Your skin follows you into every chat
 
@@ -300,6 +303,7 @@ The picture generators are Rust examples.
 ```bash
 cargo run --release --example make_assets   # terminal background and profile icon
 cargo run --release --example render_demo   # target/demo.gif
+cargo run --release --example render_demo -- target/intro-voyage.gif voyage  # one skin's intro
 cargo run --release --example render_skins  # assets/skins/*.png
 cargo run --release --example render_showcase  # assets/showcase/*.png
 ffmpeg -i target/demo.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/demo.webp
