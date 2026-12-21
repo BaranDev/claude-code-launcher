@@ -4,6 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
+use crate::setup::aside::list_aside_copies;
 use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::profile::{find_fragment_path, remove_profile};
 use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
@@ -34,12 +35,7 @@ fn is_our_ccl_link(path: &Path) -> bool {
 
 fn list_install_names(is_windows: bool) -> &'static [&'static str] {
     match is_windows {
-        true => &[
-            "claude-launcher.exe",
-            "ccl.exe",
-            "claude-launcher.exe.old",
-            "ccl.exe.old",
-        ],
+        true => &["claude-launcher.exe", "ccl.exe"],
         false => &["claude-launcher", "ccl"],
     }
 }
@@ -93,6 +89,7 @@ impl Targets {
             .map(|name| self.install_dir.join(name))
             .filter(|path| is_ours(path, self.is_windows))
             .collect();
+        files.extend(self.list_aside_files());
         let shims: Vec<PathBuf> = self
             .list_npm_shims()
             .into_iter()
@@ -100,6 +97,16 @@ impl Targets {
             .collect();
         files.extend(shims);
         files
+    }
+
+    fn list_aside_files(&self) -> Vec<PathBuf> {
+        match self.is_windows {
+            true => list_install_names(true)
+                .iter()
+                .flat_map(|name| list_aside_copies(&self.install_dir.join(name)))
+                .collect(),
+            false => Vec::new(),
+        }
     }
 
     fn list_npm_shims(&self) -> Vec<PathBuf> {

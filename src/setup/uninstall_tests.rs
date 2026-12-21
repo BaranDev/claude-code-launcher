@@ -50,7 +50,13 @@ fn set_up_everything(targets: &Targets) {
     );
     write(&targets.launcher_dir.join("skins/mine/skin.toml"), "");
     write(&find_fragment_path(&targets.local_app_data), "{}");
-    for name in ["claude-launcher.exe", "ccl.exe", "ccl.exe.old"] {
+    for name in [
+        "claude-launcher.exe",
+        "ccl.exe",
+        "ccl.exe.old",
+        "ccl.exe.0a1b2c3d.old",
+        "claude-launcher.exe.89abcdef.old",
+    ] {
         write(&targets.install_dir.join(name), "binary");
     }
 }
@@ -76,6 +82,8 @@ fn everything_is_listed_before_removal() {
         "Windows Terminal profile",
         "claude-launcher.exe",
         "ccl.exe.old",
+        "ccl.exe.0a1b2c3d.old",
+        "claude-launcher.exe.89abcdef.old",
         "PATH entry",
     ] {
         assert!(
@@ -284,4 +292,16 @@ fn uninstall_removes_the_npm_shims_the_launcher_wrote_and_keeps_npms_own() {
     assert!(!bin.join("ccl.cmd").exists());
     assert!(bin.join("ccl.ps1").is_file());
     assert!(bin.join("claude-launcher.cmd").is_file());
+}
+
+#[test]
+fn aside_copies_are_listed_even_when_the_exe_is_gone() {
+    let root = TempDir::new().unwrap();
+    let targets = make_targets(root.path(), true);
+    write(&targets.install_dir.join("ccl.exe.0a1b2c3d.old"), "binary");
+    write(&targets.install_dir.join("ccl.exe.keep"), "mine");
+    assert_eq!(
+        targets.list_install_files(),
+        [targets.install_dir.join("ccl.exe.0a1b2c3d.old")]
+    );
 }

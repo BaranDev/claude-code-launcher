@@ -40,18 +40,41 @@ function Get-VerifiedDownload($settings, $work) {
     if ($problem) { throw "install failed: $problem" }
 }
 
-function Set-InstalledFile($source, $target) {
+function Test-AsideName($base, $candidate) {
+    return $candidate -cmatch ("^" + [regex]::Escape($base) + "(\.[0-9a-f]{8})?\.old$")
+}
+
+function Remove-AsideFiles($target) {
+    $folder = Split-Path -Parent $target
+    $base = Split-Path -Leaf $target
+    $files = Get-ChildItem -LiteralPath $folder -File -Force -ErrorAction SilentlyContinue
+    foreach ($file in $files) {
+        if (Test-AsideName $base $file.Name) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Get-AsideName($target) {
     $old = "$target.old"
+    Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $old)) { return $old }
+    do {
+        $unique = "$target." + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".old"
+    } while (Test-Path -LiteralPath $unique)
+    return $unique
+}
+
+function Set-InstalledFile($source, $target) {
+    $aside = $null
     $hadTarget = Test-Path -LiteralPath $target
     try {
         if ($hadTarget) {
-            Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
-            Move-Item -LiteralPath $target -Destination $old -Force
+            $aside = Get-AsideName $target
+            Move-Item -LiteralPath $target -Destination $aside -Force
         }
         Copy-Item -LiteralPath $source -Destination $target -Force
     } catch {
-        if ($hadTarget -and -not (Test-Path -LiteralPath $target)) {
-            Move-Item -LiteralPath $old -Destination $target -Force -ErrorAction SilentlyContinue
+        if ($aside -and -not (Test-Path -LiteralPath $target)) {
+            Move-Item -LiteralPath $aside -Destination $target -Force -ErrorAction SilentlyContinue
         }
         throw "install failed: could not replace $target ($($_.Exception.Message))"
     }
@@ -63,8 +86,8 @@ function Copy-IntoInstallDir($settings, $work) {
     foreach ($name in "claude-launcher.exe", "ccl.exe") {
         Set-InstalledFile $downloaded (Join-Path $settings.InstallDir $name)
     }
-    foreach ($name in "claude-launcher.exe.old", "ccl.exe.old") {
-        Remove-Item -LiteralPath (Join-Path $settings.InstallDir $name) -Force -ErrorAction SilentlyContinue
+    foreach ($name in "claude-launcher.exe", "ccl.exe") {
+        Remove-AsideFiles (Join-Path $settings.InstallDir $name)
     }
 }
 

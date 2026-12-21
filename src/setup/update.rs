@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::aside::list_aside_copies;
 use super::uninstall::schedule_cleanup;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,11 +138,8 @@ pub fn run_installer(is_windows: bool) -> Result<(), String> {
     }
 }
 
-pub fn find_moved_aside_copy(exe: &Path) -> Option<PathBuf> {
-    let mut name = exe.as_os_str().to_owned();
-    name.push(".old");
-    let old = PathBuf::from(name);
-    old.is_file().then_some(old)
+pub fn find_moved_aside_copies(exe: &Path) -> Vec<PathBuf> {
+    list_aside_copies(exe)
 }
 
 pub struct InstallRun {
@@ -151,8 +149,9 @@ pub struct InstallRun {
 
 pub fn run_installer_and_clean_up(exe: &Path, install_dir: &Path) -> InstallRun {
     let installed = run_installer(cfg!(windows));
-    let cleanup_failure = find_moved_aside_copy(exe)
-        .map(|old| schedule_cleanup(&[old], install_dir))
+    let copies = find_moved_aside_copies(exe);
+    let cleanup_failure = (!copies.is_empty())
+        .then(|| schedule_cleanup(&copies, install_dir))
         .and_then(Result::err);
     InstallRun {
         installed,

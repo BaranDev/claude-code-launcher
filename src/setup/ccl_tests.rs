@@ -242,3 +242,69 @@ fn installing_never_replaces_a_foreign_unix_ccl() {
     assert!(result.is_err());
     assert_eq!(fs::read(install.join("ccl")).unwrap(), b"clozure");
 }
+
+fn list_folder_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn install_removes_every_aside_copy_it_can() {
+    let work = tempdir().unwrap();
+    let install = work.path().join("inst");
+    let exe = fake_exe(work.path());
+    install_ccl(&install, &exe, true, &|_| Ok(())).unwrap();
+    fs::write(install.join("ccl.exe.old"), b"a").unwrap();
+    fs::write(install.join("ccl.exe.0a1b2c3d.old"), b"b").unwrap();
+    fs::write(install.join("ccl.exe.keep"), b"c").unwrap();
+    install_ccl(&install, &exe, true, &|_| Ok(())).unwrap();
+    assert_eq!(
+        list_folder_names(&install),
+        ["ccl.exe", "ccl.exe.keep", "claude-launcher.exe"]
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_busy_old_copy_sends_the_next_swap_to_a_unique_name() {
+    use std::fs::OpenOptions;
+    use std::os::windows::fs::OpenOptionsExt;
+    let work = tempdir().unwrap();
+    let install = work.path().join("inst");
+    let exe = fake_exe(work.path());
+    install_ccl(&install, &exe, true, &|_| Ok(())).unwrap();
+    let target = install.join("ccl.exe");
+    fs::write(&target, b"current").unwrap();
+    fs::write(install.join("ccl.exe.old"), b"running").unwrap();
+    let busy = OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(install.join("ccl.exe.old"))
+        .unwrap();
+    install_ccl(&install, &exe, true, &|_| Ok(())).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"binary");
+    assert_eq!(
+        list_folder_names(&install),
+        ["ccl.exe", "ccl.exe.old", "claude-launcher.exe"]
+    );
+    drop(busy);
+    install_ccl(&install, &exe, true, &|_| Ok(())).unwrap();
+    assert_eq!(
+        list_folder_names(&install),
+        ["ccl.exe", "claude-launcher.exe"]
+    );
+}
+
+#[test]
+fn removing_the_alias_also_clears_its_aside_copies() {
+    let install = tempdir().unwrap();
+    fs::write(install.path().join("ccl.exe"), b"b").unwrap();
+    fs::write(install.path().join("ccl.exe.old"), b"b").unwrap();
+    fs::write(install.path().join("ccl.exe.0a1b2c3d.old"), b"b").unwrap();
+    remove_ccl_alias(install.path(), true).unwrap();
+    assert!(list_folder_names(install.path()).is_empty());
+}

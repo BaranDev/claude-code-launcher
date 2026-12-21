@@ -1,9 +1,10 @@
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::launch::find_on_path;
+use crate::setup::aside::{move_aside, remove_aside_copies};
 use crate::setup::ccl_npm::{is_owned_shim, is_written_shim, remove_npm_ccl};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,12 +27,6 @@ fn name_launcher_file(is_windows: bool) -> &'static str {
         true => "claude-launcher.exe",
         false => "claude-launcher",
     }
-}
-
-fn name_old_copy(path: &Path) -> PathBuf {
-    let mut name: OsString = path.as_os_str().to_owned();
-    name.push(".old");
-    PathBuf::from(name)
 }
 
 fn is_present(path: &Path) -> bool {
@@ -99,17 +94,29 @@ fn replace_with_copy(source: &Path, target: &Path) -> Result<(), String> {
     if is_same_file(source, target) {
         return Ok(());
     }
-    let old = name_old_copy(target);
-    if is_present(target) {
-        let _ = fs::remove_file(&old);
-        fs::rename(target, &old).map_err(|error| format_io_error("move aside", target, error))?;
-    }
+    let aside = move_present_target_aside(target)?;
     if let Err(error) = fs::copy(source, target) {
-        let _ = fs::rename(&old, target);
+        restore_moved_aside(aside, target);
         return Err(format_io_error("copy to", target, error));
     }
-    let _ = fs::remove_file(&old);
+    remove_aside_copies(target);
     Ok(())
+}
+
+fn move_present_target_aside(target: &Path) -> Result<Option<PathBuf>, String> {
+    if !is_present(target) {
+        return Ok(None);
+    }
+    move_aside(target)
+        .map(Some)
+        .map_err(|error| format_io_error("move aside", target, error))
+}
+
+fn restore_moved_aside(aside: Option<PathBuf>, target: &Path) {
+    let Some(aside) = aside else {
+        return;
+    };
+    let _ = fs::rename(aside, target);
 }
 
 fn install_windows_copies(install_dir: &Path, exe: &Path) -> Result<(), String> {
@@ -178,12 +185,13 @@ pub fn install_ccl(
 }
 
 pub(super) fn remove_or_park(path: &Path) -> Result<(), String> {
-    let old = name_old_copy(path);
-    let _ = fs::remove_file(&old);
+    remove_aside_copies(path);
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(_) => fs::rename(path, &old).map_err(|error| format_io_error("remove", path, error)),
+        Err(_) => move_aside(path)
+            .map(|_| ())
+            .map_err(|error| format_io_error("remove", path, error)),
     }
 }
 

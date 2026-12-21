@@ -75,14 +75,24 @@ fn other_copies_are_named_by_where_they_live() {
 }
 
 #[test]
-fn moved_aside_copy_is_found_only_when_present() {
+fn every_moved_aside_copy_of_the_exe_is_found_and_nothing_else() {
     let root = TempDir::new().unwrap();
     let exe = root.path().join("ccl.exe");
-    assert_eq!(find_moved_aside_copy(&exe), None);
-    fs::write(root.path().join("ccl.exe.old"), "old").unwrap();
+    assert!(find_moved_aside_copies(&exe).is_empty());
+    for name in [
+        "ccl.exe.old",
+        "ccl.exe.0a1b2c3d.old",
+        "ccl.exe.bak",
+        "claude-launcher.exe.old",
+    ] {
+        fs::write(root.path().join(name), "old").unwrap();
+    }
     assert_eq!(
-        find_moved_aside_copy(&exe),
-        Some(root.path().join("ccl.exe.old"))
+        find_moved_aside_copies(&exe),
+        [
+            root.path().join("ccl.exe.0a1b2c3d.old"),
+            root.path().join("ccl.exe.old")
+        ]
     );
 }
 
