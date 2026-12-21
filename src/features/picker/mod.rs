@@ -3,6 +3,7 @@ mod create_folder;
 mod folder_rows;
 mod folder_view;
 pub mod folders;
+mod footer;
 mod header;
 mod hints;
 mod layout;
@@ -77,6 +78,7 @@ pub struct Picker {
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
+    pub opened_at: Instant,
     rename: Option<RenameState>,
     create_target: Option<PathBuf>,
     saved_title: Option<(usize, String)>,
@@ -132,6 +134,7 @@ impl Picker {
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
+            opened_at: Instant::now(),
             rename: None,
             create_target: None,
             saved_title: None,
@@ -443,8 +446,11 @@ mod create_folder_tests;
 #[cfg(test)]
 mod folder_tests;
 #[cfg(test)]
+mod footer_tests;
+#[cfg(test)]
 mod protocol_dir_tests;
 #[cfg(test)]
 mod rename_tests;
+
 #[cfg(test)]
 mod tests;

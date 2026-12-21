@@ -456,8 +456,8 @@ fn chat_list_labels_and_count() {
     assert!(screen.contains("3/3"));
     assert!(screen.contains("▶"));
     assert!(screen.contains("search chats, or type a folder for a new one"));
-    assert!(screen.contains("F1 status"));
-    assert!(screen.contains("ctrl+o settings"));
+    assert!(screen.contains("barandev"));
+    assert!(screen.contains("enter / double-click resume"));
 }
 
 #[test]
@@ -504,7 +504,7 @@ fn footer_is_framed_with_the_message_inside() {
     let rows = render_picker(&open_picker(&chats), &chats, &skin, &[], &layout, &painter);
     assert!(rows[37].contains(&painter.fg(skin.colors.border_footer)));
     assert!(visible_text(&rows[37]).starts_with("╭"));
-    assert!(visible_text(&rows[38]).contains("esc shell"));
+    assert!(visible_text(&rows[38]).contains("barandev"));
     assert!(visible_text(&rows[39]).starts_with("╰"));
 
     let mut picker = open_picker(&chats);
@@ -523,7 +523,7 @@ fn footer_is_framed_with_the_message_inside() {
     let texts: Vec<String> = rows.iter().map(|row| visible_text(row)).collect();
     assert!(texts[36].starts_with("╭"));
     assert!(texts[37].starts_with("│ ✖ folder is gone: D:\\x"));
-    assert!(texts[38].contains("esc shell"));
+    assert!(texts[38].contains("barandev"));
     assert!(texts[39].starts_with("╰"));
 }
 
@@ -545,7 +545,7 @@ fn small_terminals_keep_a_plain_footer_row() {
     );
     let rows = render_picker(&picker, &chats, &builtin_skin(), &[], &layout, &truecolor());
     assert!(visible_text(&rows[6]).contains("✖ oops"));
-    assert!(visible_text(&rows[7]).contains("resume"));
+    assert!(visible_text(&rows[7]).contains("barandev"));
 }
 
 #[test]
@@ -1014,24 +1014,6 @@ fn ctrl_a_change_is_saved_once_it_happens() {
     assert_eq!(picker.message, None);
     let claude = tempfile::tempdir().unwrap();
     assert!(!Settings::load(root.path(), claude.path()).animations);
-}
-
-#[test]
-fn footer_hints_fit_every_width_and_drop_status_before_settings() {
-    for width in 1..=200 {
-        let hints = hints::pick_hints(false, true, true, width);
-        let used: usize = hints
-            .iter()
-            .map(|hint| crate::text::width(hint.key) + 1 + crate::text::width(&hint.action))
-            .sum::<usize>()
-            + 3 * hints.len().saturating_sub(1);
-        assert!(hints.is_empty() || used < width, "{width}");
-        let has_key = |key: &str| hints.iter().any(|hint| hint.key == key);
-        assert!(!has_key("F1") || has_key("ctrl+o"), "{width}");
-        assert!(!has_key("ctrl+o") || has_key("esc"), "{width}");
-    }
-    let wide = hints::pick_hints(false, true, true, 200);
-    assert!(wide.iter().any(|hint| hint.key == "ctrl+o"));
 }
 
 #[test]

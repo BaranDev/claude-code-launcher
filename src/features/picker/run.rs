@@ -11,6 +11,8 @@ use crate::scene::ImageSet;
 use crate::settings::Settings;
 use crate::skin::{Skin, SkinIssue};
 use crate::term::input::{Input, poll_input};
+
+use super::footer::is_footer_sliding;
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 use crate::updates::offer::UpdateSession;
@@ -103,7 +105,21 @@ pub fn run_picker(
             }
             continue;
         }
-        let Some(input) = poll_input(Duration::from_millis(500)) else {
+        let hints_row = layout.find_hints_row();
+        let is_sliding = is_footer_sliding(&picker, has_chats, &skin.colors, &painter, hints_row.w);
+        let wait_ms = match is_sliding {
+            true => 150,
+            false => 500,
+        };
+        let input = poll_input(Duration::from_millis(wait_ms));
+        if input.is_none() && is_sliding {
+            let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
+            session.draw_rows(
+                rows.get(hints_row.y..=hints_row.y).unwrap_or_default(),
+                hints_row.y,
+            );
+        }
+        let Some(input) = input else {
             continue;
         };
         if matches!(input, Input::Key(_)) {

@@ -249,15 +249,3 @@ fn renders_every_size_with_the_rename_field_open() {
         }
     }
 }
-
-#[test]
-fn rename_hint_drops_before_settings() {
-    for width in 1..200 {
-        let hints = super::hints::pick_hints(false, true, true, width);
-        let has_key = |key: &str| hints.iter().any(|hint| hint.key == key);
-        assert!(!has_key("ctrl+o") || has_key("esc"), "{width}");
-        assert!(!has_key("ctrl+r") || has_key("ctrl+o"), "{width}");
-    }
-    let wide = super::hints::pick_hints(false, true, true, 200);
-    assert!(wide.iter().any(|hint| hint.key == "ctrl+r"));
-}

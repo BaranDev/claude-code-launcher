@@ -12,7 +12,7 @@ use super::complete::find_popup_area;
 use super::folder_rows::{
     build_folder_line, draw_folder_details, pick_ghost_text, pick_list_labels,
 };
-use super::hints::{pick_create_hints, pick_hints, pick_rename_hints};
+use super::footer::build_footer_line;
 use super::layout::{Layout, Mode, find_first_visible_row};
 use super::query_window::find_query_window;
 
@@ -147,7 +147,17 @@ fn make_unlabeled_box(border: Rgb) -> BoxStyle<'static> {
 
 fn draw_hints(screen: &mut Screen, view: &View, layout: &Layout) {
     let row = layout.find_hints_row();
-    screen.put_line(row.x, row.y, build_footer_line(view, row.w));
+    screen.put_line(
+        row.x,
+        row.y,
+        build_footer_line(
+            view.picker,
+            view.has_chats(),
+            view.colors,
+            view.painter,
+            row.w,
+        ),
+    );
 }
 
 fn draw_header_box(screen: &mut Screen, view: &View, rect: Rect, header: &[String]) {
@@ -470,38 +480,4 @@ fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     line.push(&style, &mark);
     line.push(&style, message);
     screen.put_line(rect.x, rect.y, line);
-}
-
-fn build_footer_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
-    let hints = match (
-        view.picker.is_confirming_create(),
-        view.picker.is_renaming(),
-    ) {
-        (true, _) => pick_create_hints(width),
-        (false, true) => pick_rename_hints(width),
-        (false, false) => pick_hints(
-            view.is_folder_view(),
-            view.has_chats(),
-            view.picker.has_animations,
-            width,
-        ),
-    };
-    let mut line = Line::new(view.painter, width);
-    let key_style = view.fg(view.colors.accent);
-    let action_style = view.fg(view.colors.dim);
-    for (index, hint) in hints.iter().enumerate() {
-        let gap = match index {
-            0 => " ",
-            _ => "   ",
-        };
-        line.push("", gap);
-        let key = hint
-            .key
-            .replace('↑', &view.painter.glyph(Mark::Up))
-            .replace('↓', &view.painter.glyph(Mark::Down));
-        line.push(&key_style, &key);
-        line.push("", " ");
-        line.push(&action_style, &hint.action);
-    }
-    line
 }
