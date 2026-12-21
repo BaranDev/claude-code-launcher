@@ -187,7 +187,7 @@ impl Fixture {
         let pair = native_pty_system()
             .openpty(PtySize {
                 rows: 40,
-                cols: 150,
+                cols: 200,
                 pixel_width: 0,
                 pixel_height: 0,
             })

@@ -7,22 +7,29 @@ mod footer;
 mod header;
 mod hints;
 mod layout;
+mod organize_keys;
 mod panels;
 mod paths;
 mod protocol_dir;
 mod query_window;
 mod rename;
 mod render;
+mod render_rows;
+mod row_state;
+mod rows;
 mod run;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
+use crate::organize::Organization;
 use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
+use crate::settings::PAGE_SIZES;
 use crate::term::Caps;
 use crate::term::input::Input;
 use crate::text::has_tab_or_line_break;
@@ -35,6 +42,7 @@ use folders::FolderList;
 pub use header::header_lines;
 use layout::find_first_visible_row;
 pub use paths::{FolderTarget, find_folder_target, resolve_folder};
+use rows::ListRow;
 
 use super::{Feature, Support};
 pub use layout::{Layout, Mode, layout_for};
@@ -79,6 +87,13 @@ pub struct Picker {
     pub folders: FolderList,
     pub is_folder_view: bool,
     pub opened_at: Instant,
+    pub launcher_dir: PathBuf,
+    pub organization: Organization,
+    pub page_size: usize,
+    rows: Vec<ListRow>,
+    open_groups: BTreeSet<String>,
+    marked: BTreeSet<String>,
+    shown_rows: usize,
     rename: Option<RenameState>,
     create_target: Option<PathBuf>,
     saved_title: Option<(usize, String)>,
@@ -135,6 +150,13 @@ impl Picker {
             folders: FolderList::new(),
             is_folder_view: false,
             opened_at: Instant::now(),
+            launcher_dir: PathBuf::new(),
+            organization: Organization::default(),
+            page_size: PAGE_SIZES[0],
+            rows: Vec::new(),
+            open_groups: BTreeSet::new(),
+            marked: BTreeSet::new(),
+            shown_rows: PAGE_SIZES[0],
             rename: None,
             create_target: None,
             saved_title: None,
@@ -151,6 +173,8 @@ impl Picker {
             true => self.search_folders(chats),
             false => self.searcher.search(chats, &query),
         };
+        self.shown_rows = self.page_size;
+        self.rebuild_rows(chats);
         self.selected = 0;
         self.scroll = 0;
         self.refresh_suggestions();
@@ -194,7 +218,7 @@ impl Picker {
             self.scroll,
             self.selected,
             layout.list_area().h,
-            self.hits.len(),
+            self.shown_count(),
         );
         action
     }
@@ -288,7 +312,9 @@ impl Picker {
                 self.has_animations = !self.has_animations;
                 Action::Redraw
             }
-            _ => Action::None,
+            other => self
+                .handle_organize_shortcut(other, chats)
+                .unwrap_or(Action::None),
         }
     }
 
@@ -337,12 +363,13 @@ impl Picker {
     }
 
     fn move_selection(&mut self, step: isize) -> Action {
-        let count = self.hits.len();
+        let count = self.shown_count();
         if count == 0 {
             return Action::None;
         }
         let moved = (self.selected as isize + step).rem_euclid(count as isize);
         self.selected = moved as usize;
+        self.reveal_pages();
         Action::Redraw
     }
 
@@ -350,8 +377,12 @@ impl Picker {
         if self.is_folder_view {
             return self.choose_folder(home);
         }
-        match self.hits.get(self.selected) {
-            Some(hit) => self.resume_chat(hit.index, chats),
+        match self.rows.get(self.selected).cloned() {
+            Some(ListRow::Group { group_id, .. }) => self.toggle_open_group(&group_id, chats),
+            Some(ListRow::Chat { .. }) => match self.find_selected_chat() {
+                Some(index) => self.resume_chat(index, chats),
+                None => Action::None,
+            },
             None => self.start_new_chat(home),
         }
     }
@@ -421,9 +452,9 @@ impl Picker {
         if !area.contains(col, row) {
             return Action::None;
         }
-        let first = find_first_visible_row(self.scroll, self.selected, area.h, self.hits.len());
+        let first = find_first_visible_row(self.scroll, self.selected, area.h, self.shown_count());
         let index = first + (row - area.y);
-        if index >= self.hits.len() {
+        if index >= self.shown_count() {
             return Action::None;
         }
         let now = Instant::now();
@@ -432,6 +463,7 @@ impl Picker {
         });
         self.scroll = first;
         self.selected = index;
+        self.reveal_pages();
         if is_double_click {
             self.last_click = None;
             return self.choose_selected(chats, home);
@@ -448,9 +480,13 @@ mod folder_tests;
 #[cfg(test)]
 mod footer_tests;
 #[cfg(test)]
+mod organize_keys_tests;
+#[cfg(test)]
 mod protocol_dir_tests;
 #[cfg(test)]
 mod rename_tests;
+#[cfg(test)]
+mod rows_tests;
 
 #[cfg(test)]
 mod tests;

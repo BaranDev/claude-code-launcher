@@ -37,8 +37,7 @@ impl Picker {
             return Action::Redraw;
         }
         let highlighted = self
-            .hits
-            .get(self.selected)
+            .find_selected_hit()
             .and_then(|hit| chats.get(hit.index))
             .map(|chat| find_dir_key(&chat.dir));
         self.open_folder_view(chats);

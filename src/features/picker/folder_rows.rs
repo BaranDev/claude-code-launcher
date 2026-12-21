@@ -14,7 +14,7 @@ fn split_leaf(dir: &str) -> (&str, &str) {
     (&trimmed[..leaf_start], &trimmed[leaf_start..])
 }
 
-fn format_chat_count(count: usize) -> String {
+pub(super) fn format_chat_count(count: usize) -> String {
     match count {
         0 => String::new(),
         1 => "1 chat".to_string(),

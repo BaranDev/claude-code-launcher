@@ -300,16 +300,16 @@ fn ctrl_o_opens_settings_and_f1_opens_status() {
 #[test]
 fn ctrl_a_toggles_animations() {
     let chats = sample_chats();
-    let layout = layout_for(160, 40, true);
+    let layout = layout_for(200, 40, true);
     let mut picker = open_picker(&chats);
     picker.has_animations = true;
-    assert!(screen_text(&picker, &chats, 160, 40).contains("animations on"));
+    assert!(screen_text(&picker, &chats, 200, 40).contains("animations on"));
     assert_eq!(
         picker.handle(ctrl('a'), &chats, &layout, Path::new("/")),
         Action::Redraw
     );
     assert!(!picker.has_animations);
-    assert!(screen_text(&picker, &chats, 160, 40).contains("animations off"));
+    assert!(screen_text(&picker, &chats, 200, 40).contains("animations off"));
 }
 
 #[test]
@@ -453,7 +453,7 @@ fn chat_list_labels_and_count() {
     assert!(screen.contains("SEARCH"));
     assert!(screen.contains("RECENT CHATS"));
     assert!(screen.contains("DETAILS"));
-    assert!(screen.contains("3/3"));
+    assert!(screen.contains("3 / 3"));
     assert!(screen.contains("▶"));
     assert!(screen.contains("search chats, or type a folder for a new one"));
     assert!(screen.contains("barandev"));

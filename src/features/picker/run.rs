@@ -2,6 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::layout::compute_layout;
+use super::organize_keys::load_organization;
 use super::{Action, Outcome, Picker, header_lines, panels, render_picker};
 use crate::chats::Chat;
 use crate::features::panel::StatusContext;
@@ -42,6 +43,9 @@ pub fn run_picker(
     let has_chats = !chats.is_empty();
     let mut picker = Picker::new();
     picker.has_animations = settings.animations;
+    picker.page_size = settings.page_size;
+    status.launcher_dir.clone_into(&mut picker.launcher_dir);
+    picker.organization = load_organization(status.launcher_dir, chats);
     home.clone_into(&mut picker.home);
     picker.open(chats);
     if let Some(failure) = updates.failure.clone() {
