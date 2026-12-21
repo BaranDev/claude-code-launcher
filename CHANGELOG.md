@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+### New
+- A fresh README with pictures of every view, skin and intro
+
 ## 1.1.2
 ### Highlights
 - **Every chat shows in the list now**, not only the newest 50

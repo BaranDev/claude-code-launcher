@@ -10,31 +10,31 @@ You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen
 npx @barandev/claude-launcher
 ```
 
-![Launcher intro](assets/intro/voyage.webp)
+![Launcher intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/voyage.webp)
 
-![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.webp)
+![Every Claude Code chat from every project in one list](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp)
 
 ## What you get
 
 Every chat you have run, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
 
-![Starred chats and two groups, one open and one closed](assets/showcase/chats-favorites-groups.webp)
+![Starred chats and two groups, one open and one closed](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/chats-favorites-groups.webp)
 
 Ctrl+F stars a chat or a group. Ctrl+G picks chats for a group. Press Enter on each one, then Ctrl+G again to group them. Enter opens a group to show its chats.
 
-![Folder tree with two folders open](assets/showcase/folder-view.webp)
+![Folder tree with two folders open](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/folder-view.webp)
 
 Ctrl+D switches to the Folder View tab. Open a folder to see the chats inside it.
 
-![A search for fix with a match in a closed group](assets/showcase/search.webp)
+![A search for fix with a match in a closed group](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/search.webp)
 
 Search covers every chat, even the ones inside a closed group. Each match shows its group name.
 
-![The indexing screen with a tip](assets/showcase/loading-tips.webp)
+![The indexing screen with a tip](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/loading-tips.webp)
 
 The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
 
-![The settings panel with chats per page, skins and Report a bug](assets/showcase/settings.webp)
+![The settings panel with chats per page, skins and Report a bug](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/settings.webp)
 
 Ctrl+O sets how many chats a page shows and picks a skin. Report a bug opens a GitHub issue with your recent log lines filled in.
 
@@ -190,9 +190,9 @@ Make the launcher feel like your desk. A skin changes the colors, the logo, the 
 
 | Synthwave | Bubblegum | Voyage |
 | --- | --- | --- |
-| ![Synthwave skin](assets/skins/synthwave-picker.webp) | ![Bubblegum skin](assets/skins/bubblegum-picker.webp) | ![Voyage skin](assets/skins/voyage-picker.webp) |
+| ![Synthwave skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-picker.webp) | ![Bubblegum skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) | ![Voyage skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp) |
 | Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
-| ![Synthwave intro](assets/intro/synthwave.webp) | ![Bubblegum intro](assets/intro/bubblegum.webp) | ![Voyage intro](assets/intro/voyage.webp) |
+| ![Synthwave intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/synthwave.webp) | ![Bubblegum intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/bubblegum.webp) | ![Voyage intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/voyage.webp) |
 
 Each skin opens with its own animated scene.
 
@@ -202,7 +202,7 @@ Claude Code runs inside the launcher, so the skin's picture and colors stay behi
 
 | Synthwave | Bubblegum | Voyage |
 | --- | --- | --- |
-| ![A Claude chat on synthwave](assets/skins/synthwave-chat.webp) | ![A Claude chat on bubblegum](assets/skins/bubblegum-chat.webp) | ![A Claude chat on voyage](assets/skins/voyage-chat.webp) |
+| ![A Claude chat on synthwave](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-chat.webp) | ![A Claude chat on bubblegum](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-chat.webp) | ![A Claude chat on voyage](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-chat.webp) |
 
 ### Make your own
 
