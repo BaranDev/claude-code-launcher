@@ -1,0 +1,140 @@
+use std::collections::{BTreeSet, HashSet};
+use std::fs;
+use std::io;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+
+const FILE_NAME: &str = "groups.toml";
+
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Group {
+    pub id: String,
+    pub name: String,
+    pub members: Vec<String>,
+    pub is_favorite: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Organization {
+    pub favorite_chats: BTreeSet<String>,
+    pub groups: Vec<Group>,
+}
+
+impl Organization {
+    pub fn load(launcher_dir: &Path) -> Organization {
+        fs::read_to_string(launcher_dir.join(FILE_NAME))
+            .ok()
+            .and_then(|text| toml::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
+        fs::create_dir_all(launcher_dir)?;
+        let text = toml::to_string(self).map_err(io::Error::other)?;
+        let temporary = launcher_dir.join(format!("{FILE_NAME}.tmp"));
+        fs::write(&temporary, text)?;
+        let renamed = fs::rename(&temporary, launcher_dir.join(FILE_NAME));
+        if renamed.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        renamed
+    }
+
+    pub fn forget_missing(&mut self, known_ids: &HashSet<&str>) {
+        self.favorite_chats
+            .retain(|id| known_ids.contains(id.as_str()));
+        for group in &mut self.groups {
+            group.members.retain(|id| known_ids.contains(id.as_str()));
+        }
+        self.drop_empty_groups();
+    }
+
+    pub fn toggle_favorite_chat(&mut self, id: &str) {
+        if !self.favorite_chats.remove(id) {
+            self.favorite_chats.insert(id.to_string());
+        }
+    }
+
+    pub fn toggle_favorite_group(&mut self, group_id: &str) {
+        if let Some(group) = self.groups.iter_mut().find(|group| group.id == group_id) {
+            group.is_favorite = !group.is_favorite;
+        }
+    }
+
+    pub fn group_of(&self, chat_id: &str) -> Option<&Group> {
+        self.groups
+            .iter()
+            .find(|group| group.members.iter().any(|member| member == chat_id))
+    }
+
+    pub fn move_to_group(&mut self, chat_ids: &[String], name: &str) -> String {
+        let group_id = self.find_or_create_group_id(name.trim());
+        for group in self.groups.iter_mut().filter(|group| group.id != group_id) {
+            group.members.retain(|member| !chat_ids.contains(member));
+        }
+        if let Some(target) = self.groups.iter_mut().find(|group| group.id == group_id) {
+            add_members(target, chat_ids);
+        }
+        self.drop_empty_groups();
+        group_id
+    }
+
+    pub fn rename_group(&mut self, group_id: &str, name: &str) {
+        if let Some(group) = self.groups.iter_mut().find(|group| group.id == group_id) {
+            group.name = name.trim().to_string();
+        }
+    }
+
+    pub fn remove_group(&mut self, group_id: &str) {
+        self.groups.retain(|group| group.id != group_id);
+    }
+
+    fn find_or_create_group_id(&mut self, name: &str) -> String {
+        if let Some(group) = self.groups.iter().find(|group| group.name == name) {
+            return group.id.clone();
+        }
+        let id = self.unique_group_id(&now_millis().to_string());
+        self.groups.push(Group {
+            id: id.clone(),
+            name: name.to_string(),
+            members: Vec::new(),
+            is_favorite: false,
+        });
+        id
+    }
+
+    fn unique_group_id(&self, base: &str) -> String {
+        let mut candidate = base.to_string();
+        let mut suffix = 2;
+        while self.groups.iter().any(|group| group.id == candidate) {
+            candidate = format!("{base}-{suffix}");
+            suffix += 1;
+        }
+        candidate
+    }
+
+    fn drop_empty_groups(&mut self) {
+        self.groups.retain(|group| !group.members.is_empty());
+    }
+}
+
+fn add_members(group: &mut Group, chat_ids: &[String]) {
+    for chat_id in chat_ids {
+        if !group.members.contains(chat_id) {
+            group.members.push(chat_id.clone());
+        }
+    }
+}
+
+fn now_millis() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_millis())
+}

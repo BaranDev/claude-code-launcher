@@ -6,6 +6,7 @@ pub mod color;
 pub mod features;
 pub mod launch;
 pub mod maintenance;
+pub mod organize;
 pub mod scene;
 pub mod search;
 pub mod settings;
