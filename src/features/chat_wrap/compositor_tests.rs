@@ -214,3 +214,12 @@ fn kitty_flags_are_tracked_per_screen() {
     let end = comp.finish();
     assert!(contains(&end, b"\x1b[<u"));
 }
+
+#[test]
+fn chat_paints_the_terminal_padding_and_resets_it_after() {
+    let mut comp = compositor(20, 10);
+    let start = comp.start();
+    assert!(contains(&start, b"\x1b]11;rgb:"));
+    let end = comp.finish();
+    assert!(contains(&end, b"\x1b]111\x1b\\"));
+}

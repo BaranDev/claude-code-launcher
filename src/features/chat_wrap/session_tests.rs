@@ -89,6 +89,7 @@ fn emergency_restore_resets_all_modes() {
         "\x1b[?1049l",
         "\x1b[0m",
         "\x1b[?25h",
+        "\x1b]111\x1b\\",
     ] {
         assert!(text.contains(sequence), "missing {sequence:?}");
     }

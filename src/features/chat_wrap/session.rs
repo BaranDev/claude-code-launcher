@@ -67,7 +67,7 @@ pub fn build_emergency_restore() -> Vec<u8> {
     for mode in modes {
         out.push_str(&format!("\x1b[?{mode}l"));
     }
-    out.push_str("\x1b[<u\x1b[?1049l\x1b[0m\x1b[?25h");
+    out.push_str("\x1b[<u\x1b[?1049l\x1b[0m\x1b[?25h\x1b]111\x1b\\");
     out.into_bytes()
 }
 

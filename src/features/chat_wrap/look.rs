@@ -72,6 +72,34 @@ pub fn build_backdrop(look: &ChatLook, cols: u16, rows: u16) -> Vec<Rgb> {
         .collect()
 }
 
+pub fn find_edge_color(backdrop: &[Rgb], cols: u16, rows: u16) -> Rgb {
+    let cols = usize::from(cols);
+    let rows = usize::from(rows);
+    let edge: Vec<Rgb> = backdrop
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| is_border_cell(index % cols.max(1), index / cols.max(1), cols, rows))
+        .map(|(_, color)| *color)
+        .collect();
+    let count = edge.len().max(1) as u64;
+    let average_channel = |channel: fn(&Rgb) -> u8| -> u8 {
+        (edge
+            .iter()
+            .map(|color| u64::from(channel(color)))
+            .sum::<u64>()
+            / count) as u8
+    };
+    Rgb(
+        average_channel(|color| color.0),
+        average_channel(|color| color.1),
+        average_channel(|color| color.2),
+    )
+}
+
+fn is_border_cell(col: usize, row: usize, cols: usize, rows: usize) -> bool {
+    col == 0 || row == 0 || col + 1 == cols || row + 1 == rows
+}
+
 fn has_pixels(sprite: &Sprite) -> bool {
     sprite.w > 0 && sprite.h > 0 && !sprite.frames.is_empty()
 }

@@ -1,4 +1,4 @@
-use super::look::{ChatLook, build_backdrop, build_chat_look};
+use super::look::{ChatLook, build_backdrop, build_chat_look, find_edge_color};
 use crate::color::{Rgb, mix};
 use crate::setup::profile::derive_scheme;
 use crate::skin::test_png::{encode_rgba, encode_solid};
@@ -79,4 +79,16 @@ fn palette_follows_skin_scheme() {
     assert_eq!(look.palette[9], scheme.bright_red);
     assert_eq!(look.foreground, scheme.foreground);
     assert_eq!(look.base, scheme.background);
+}
+
+#[test]
+fn edge_color_averages_only_the_border_cells() {
+    let mut grid = vec![Rgb(40, 80, 120); 9];
+    grid[4] = Rgb(255, 255, 255);
+    assert_eq!(find_edge_color(&grid, 3, 3), Rgb(40, 80, 120));
+}
+
+#[test]
+fn edge_color_of_an_empty_grid_is_black() {
+    assert_eq!(find_edge_color(&[], 0, 0), Rgb(0, 0, 0));
 }
