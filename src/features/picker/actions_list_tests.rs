@@ -65,7 +65,7 @@ fn to_group_row(picker: &mut Picker) {
 }
 
 #[test]
-fn chat_row_bar_is_resume_favorite_new_chat_settings_actions_shell() {
+fn chat_row_bar_is_resume_favorite_group_new_chat_settings_actions_shell() {
     let chats = sample_chats();
     let mut picker = open_picker(&chats);
     picker.selected = chat_row_index(&picker);
@@ -74,6 +74,7 @@ fn chat_row_bar_is_resume_favorite_new_chat_settings_actions_shell() {
         [
             "enter resume",
             "ctrl+f favorite",
+            "ctrl+g group",
             "ctrl+n new chat",
             "ctrl+o settings",
             "ctrl+k actions",
@@ -120,6 +121,7 @@ fn chat_row_bar_has_no_mark_key() {
         [
             "enter resume",
             "ctrl+f favorite",
+            "ctrl+g group",
             "ctrl+n new chat",
             "ctrl+o settings",
             "ctrl+k actions",
@@ -318,6 +320,6 @@ fn footer_text_matches_the_bar_for_the_chat_row() {
     let bar = describe_bar(&bar_items(&picker, true));
     assert_eq!(
         bar,
-        "enter resume   ctrl+f favorite   ctrl+n new chat   ctrl+o settings   ctrl+k actions   esc shell"
+        "enter resume   ctrl+f favorite   ctrl+g group   ctrl+n new chat   ctrl+o settings   ctrl+k actions   esc shell"
     );
 }

@@ -116,7 +116,7 @@ fn row_items_of_chat() -> Vec<ActionItem> {
     vec![
         bar("enter", "resume"),
         bar("ctrl+f", "favorite"),
-        item("ctrl+g", "group"),
+        bar("ctrl+g", "group"),
         item("ctrl+r", "rename"),
     ]
 }
