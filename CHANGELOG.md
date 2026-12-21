@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4
+### Fixes
+- Pictures cached by older versions are now cleared, so the cache folder no longer grows with every update
+- Running your own build with `cargo run` no longer takes the tab status over from your installed launcher
+### Safety
+- Each platform package on npm now has a README that says what is inside and how to check its signature
+
 ## 1.1.3
 ### New
 - A fresh README with pictures of every view, skin and intro

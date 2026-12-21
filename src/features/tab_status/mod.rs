@@ -7,10 +7,13 @@ use super::{Feature, Support};
 use crate::settings::{self, Settings};
 use crate::term::Caps;
 
+pub mod dev_build;
 pub mod global;
 pub mod hook;
 pub mod name;
 
+#[cfg(test)]
+mod dev_build_tests;
 #[cfg(test)]
 mod global_tests;
 

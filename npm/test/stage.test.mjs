@@ -64,6 +64,15 @@ test("platform packages carry os, cpu and the binary", () => {
   assert.ok(existsSync(join(out, "claude-launcher-win32-x64", "bin", "claude-launcher.exe")));
 });
 
+test("every platform package has a readme that points to the main package", () => {
+  const out = stageFakeRelease("1.2.3");
+  for (const suffix of ["win32-x64", "linux-x64", "darwin-arm64", "darwin-x64"]) {
+    const readme = readFileSync(join(out, `claude-launcher-${suffix}`, "README.md"), "utf8");
+    assert.ok(readme.startsWith(`# @barandev/claude-launcher-${suffix}\n`));
+    assert.match(readme, /^npm i -g @barandev\/claude-launcher$/m);
+  }
+});
+
 test("unix binaries are executable", { skip: process.platform === "win32" }, () => {
   const out = stageFakeRelease("1.2.3");
   const mode = statSync(join(out, "claude-launcher-linux-x64", "bin", "claude-launcher")).mode;

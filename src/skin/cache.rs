@@ -29,6 +29,12 @@ pub fn prune_cache(dir: &Path, max_bytes: u64, max_tmp_age: Duration) {
     let _ = try_prune_cache(dir, max_bytes, max_tmp_age);
 }
 
+fn is_from_this_version(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with(concat!(env!("CARGO_PKG_VERSION"), "-")))
+}
+
 fn try_prune_cache(dir: &Path, max_bytes: u64, max_tmp_age: Duration) -> io::Result<()> {
     let now = SystemTime::now();
     let mut entries: Vec<(SystemTime, u64, PathBuf)> = Vec::new();
@@ -40,6 +46,9 @@ fn try_prune_cache(dir: &Path, max_bytes: u64, max_tmp_age: Duration) -> io::Res
         let path = entry.path();
         match path.extension().and_then(|extension| extension.to_str()) {
             Some("tmp") if now.duration_since(modified).unwrap_or_default() > max_tmp_age => {
+                let _ = fs::remove_file(&path);
+            }
+            Some("bin") if !is_from_this_version(&path) => {
                 let _ = fs::remove_file(&path);
             }
             Some("bin") => entries.push((modified, metadata.len(), path)),
@@ -225,29 +234,48 @@ mod tests {
             .unwrap();
     }
 
+    fn name_entry(name: &str) -> String {
+        format!("{}-{name}.bin", env!("CARGO_PKG_VERSION"))
+    }
+
+    #[test]
+    fn prune_deletes_pictures_from_other_versions() {
+        let dir = tempfile::tempdir().unwrap();
+        let longer_version = format!("{}0-a.bin", env!("CARGO_PKG_VERSION"));
+        for name in ["0.0.1-a.bin", &longer_version, &name_entry("a")] {
+            write_file_aged(dir.path(), name, 10, 100);
+        }
+        write_file_aged(dir.path(), "chats.json", 10, 100);
+        prune_cache(dir.path(), 1000, std::time::Duration::from_secs(3600));
+        assert!(!dir.path().join("0.0.1-a.bin").exists());
+        assert!(!dir.path().join(longer_version).exists());
+        assert!(dir.path().join(name_entry("a")).exists());
+        assert!(dir.path().join("chats.json").exists());
+    }
+
     #[test]
     fn prune_deletes_the_least_recently_modified_entries_first() {
         let dir = tempfile::tempdir().unwrap();
-        write_file_aged(dir.path(), "old.bin", 10, 300);
-        write_file_aged(dir.path(), "middle.bin", 10, 200);
-        write_file_aged(dir.path(), "new.bin", 10, 100);
+        write_file_aged(dir.path(), &name_entry("old"), 10, 300);
+        write_file_aged(dir.path(), &name_entry("middle"), 10, 200);
+        write_file_aged(dir.path(), &name_entry("new"), 10, 100);
         prune_cache(dir.path(), 25, std::time::Duration::from_secs(3600));
-        assert!(!dir.path().join("old.bin").exists());
-        assert!(dir.path().join("middle.bin").exists());
-        assert!(dir.path().join("new.bin").exists());
+        assert!(!dir.path().join(name_entry("old")).exists());
+        assert!(dir.path().join(name_entry("middle")).exists());
+        assert!(dir.path().join(name_entry("new")).exists());
         prune_cache(dir.path(), 5, std::time::Duration::from_secs(3600));
-        assert!(!dir.path().join("middle.bin").exists());
-        assert!(!dir.path().join("new.bin").exists());
+        assert!(!dir.path().join(name_entry("middle")).exists());
+        assert!(!dir.path().join(name_entry("new")).exists());
     }
 
     #[test]
     fn prune_leaves_a_cache_under_the_limit_alone() {
         let dir = tempfile::tempdir().unwrap();
-        write_file_aged(dir.path(), "a.bin", 10, 300);
-        write_file_aged(dir.path(), "b.bin", 10, 100);
+        write_file_aged(dir.path(), &name_entry("a"), 10, 300);
+        write_file_aged(dir.path(), &name_entry("b"), 10, 100);
         prune_cache(dir.path(), 20, std::time::Duration::from_secs(3600));
-        assert!(dir.path().join("a.bin").exists());
-        assert!(dir.path().join("b.bin").exists());
+        assert!(dir.path().join(name_entry("a")).exists());
+        assert!(dir.path().join(name_entry("b")).exists());
     }
 
     #[test]
