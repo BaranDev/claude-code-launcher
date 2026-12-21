@@ -2,3 +2,8 @@ pub mod look;
 
 #[cfg(test)]
 mod look_tests;
+
+pub mod sniff;
+
+#[cfg(test)]
+mod sniff_tests;
