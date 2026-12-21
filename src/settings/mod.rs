@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 const FILE_NAME: &str = "settings.toml";
 
+pub const PAGE_SIZES: [usize; 7] = [50, 75, 100, 125, 150, 175, 200];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase", try_from = "StoredTabStatus")]
 pub enum TabStatus {
@@ -51,6 +53,7 @@ pub struct Settings {
     pub update_check: bool,
     pub skip_version: String,
     pub last_run_version: String,
+    pub page_size: usize,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -96,6 +99,7 @@ impl Default for Settings {
             update_check: true,
             skip_version: String::new(),
             last_run_version: String::new(),
+            page_size: PAGE_SIZES[0],
         }
     }
 }
@@ -107,10 +111,17 @@ impl Settings {
 
     pub fn load_with_warning(launcher_dir: &Path, claude_dir: &Path) -> (Settings, Option<String>) {
         let (mut settings, broken_warning) = read_settings_file(launcher_dir);
+        settings.normalize_page_size();
         let warning = settings.migrate_legacy_flag(launcher_dir, claude_dir);
         let warnings: Vec<String> = [broken_warning, warning].into_iter().flatten().collect();
         let combined = (!warnings.is_empty()).then(|| warnings.join("; "));
         (settings, combined)
+    }
+
+    fn normalize_page_size(&mut self) {
+        if !PAGE_SIZES.contains(&self.page_size) {
+            self.page_size = PAGE_SIZES[0];
+        }
     }
 
     fn migrate_legacy_flag(&mut self, launcher_dir: &Path, claude_dir: &Path) -> Option<String> {
@@ -162,6 +173,7 @@ mod tests {
             update_check: false,
             skip_version: "1.0.9".to_string(),
             last_run_version: "1.0.5".to_string(),
+            page_size: 125,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);
@@ -356,6 +368,33 @@ mod tests {
         );
         assert_eq!(load_text("").tab_status, TabStatus::Launcher);
         assert!(!load_text("").added_title_env);
+    }
+
+    #[test]
+    fn page_size_defaults_to_fifty() {
+        assert_eq!(Settings::default().page_size, 50);
+        assert_eq!(load_text("").page_size, 50);
+    }
+
+    #[test]
+    fn page_size_outside_the_list_loads_as_fifty() {
+        assert_eq!(load_text("page_size = 60\n").page_size, 50);
+        assert_eq!(load_text("page_size = 75\n").page_size, 75);
+    }
+
+    #[test]
+    fn saved_page_size_survives_a_reload() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            page_size: 125,
+            ..Settings::default()
+        };
+        settings.save(launcher.path()).unwrap();
+        assert_eq!(
+            Settings::load(launcher.path(), claude.path()).page_size,
+            125
+        );
     }
 
     #[test]

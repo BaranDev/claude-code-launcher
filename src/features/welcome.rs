@@ -10,7 +10,7 @@ use super::panel::{
 use super::settings_panel::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use super::settings_panel::setup_view::{SetupSource, push_setup_rows};
 use crate::scene::{Frame, ImageSet, Scene};
-use crate::settings::{Settings, describe_save_failure};
+use crate::settings::{PAGE_SIZES, Settings, describe_save_failure};
 use crate::skin::{Colors, Skin, list_skins};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
@@ -85,6 +85,7 @@ impl WelcomeScreen {
             | SetupRow::Profile
             | SetupRow::TabStatus
             | SetupRow::ChatSkin
+            | SetupRow::ChatsPerPage
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
             | SetupRow::WhatsNew => self.model.change_row(row, direction),
@@ -129,6 +130,7 @@ pub fn place_welcome_box(
         is_animated: screen.is_animated,
         is_chat_skin: false,
         is_update_check: false,
+        page_size: PAGE_SIZES[0],
         skin: &screen.skins[screen.skin_index],
     };
     push_setup_rows(

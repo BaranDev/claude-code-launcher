@@ -1,6 +1,7 @@
 pub mod chat_wrap;
 pub mod details;
 pub mod intro;
+pub mod loading;
 pub mod outro;
 pub mod panel;
 pub mod picker;
@@ -14,6 +15,8 @@ pub mod welcome;
 pub mod whats_new;
 pub mod whats_new_once;
 
+#[cfg(test)]
+mod loading_tests;
 #[cfg(test)]
 mod update_prompt_tests;
 #[cfg(test)]

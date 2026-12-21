@@ -1,13 +1,16 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
 use crossterm::event;
 
+use crate::chats::Chat;
 use crate::chats::find_leaf;
-use crate::chats::{Chat, load_chats};
+use crate::chats::index::{IndexProgress, load_indexed_chats};
 use crate::features::intro::{ChatLoad, play_intro};
+use crate::features::loading::wait_for_chats;
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
@@ -68,19 +71,27 @@ fn find_display_name() -> String {
         .unwrap_or_else(|| "there".to_string())
 }
 
-fn start_chat_loading(claude_dir: &Path) -> Receiver<Vec<Chat>> {
+fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiver<Vec<Chat>> {
     let (sender, receiver) = mpsc::channel();
-    let claude_dir = claude_dir.to_path_buf();
+    let claude_dir = folders.claude.clone();
+    let cache_dir = folders.cache.clone();
     thread::spawn(move || {
-        let _ = sender.send(load_chats(&claude_dir, 50));
+        let chats = load_indexed_chats(&claude_dir, &cache_dir, &progress);
+        let _ = sender.send(chats);
     });
     receiver
 }
 
-fn collect_chats(load: ChatLoad, receiver: &Receiver<Vec<Chat>>) -> Vec<Chat> {
+fn collect_chats(
+    load: ChatLoad,
+    session: &mut Session,
+    skin: &Skin,
+    receiver: &Receiver<Vec<Chat>>,
+    progress: &IndexProgress,
+) -> Vec<Chat> {
     match load {
         ChatLoad::Loaded(chats) => chats,
-        ChatLoad::Pending => receiver.recv().unwrap_or_default(),
+        ChatLoad::Pending => wait_for_chats(session, skin, receiver, progress),
         ChatLoad::Lost => Vec::new(),
     }
 }
@@ -140,12 +151,13 @@ fn play_intro_when_enabled(
     name: &str,
     folders: &Folders,
     should_play_intro: bool,
+    progress: &IndexProgress,
 ) -> Vec<Chat> {
     let load = match should_play_intro {
-        true => play_intro(session, skin, receiver, name, &folders.cache),
+        true => play_intro(session, skin, receiver, name, &folders.cache, progress),
         false => ChatLoad::Pending,
     };
-    collect_chats(load, receiver)
+    collect_chats(load, session, skin, receiver, progress)
 }
 
 struct PickerEnd {
@@ -225,7 +237,8 @@ fn run_session(
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     session.show_skin(&first_skin.0);
     let name = find_display_name();
-    let receiver = start_chat_loading(&folders.claude);
+    let progress = Arc::new(IndexProgress::default());
+    let receiver = start_chat_loading(folders, Arc::clone(&progress));
     let should_play_intro =
         should_play_intro_for(should_play_intro, &first_skin.0, settings.animations);
     let mut chats = play_intro_when_enabled(
@@ -235,6 +248,7 @@ fn run_session(
         &name,
         folders,
         should_play_intro,
+        &progress,
     );
     let (first_skin, welcome_warning) =
         show_welcome_once(&mut session, settings, folders, &name, first_skin);

@@ -175,7 +175,7 @@ fn enter_on_skin_behind_chats_flips_and_saves() {
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 7);
+    assert_eq!(row_count, 8);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -188,6 +188,8 @@ fn up_down_skip_headings() {
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));
     }
+    assert!(pointer_row(&rig).contains("Chats per page"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Skin behind chats"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Animations"));
@@ -284,7 +286,7 @@ fn save_failure_shows_message() {
     );
     let message = state.message.clone().unwrap();
     assert!(message.starts_with("claude-launcher: could not save settings to "));
-    let text = panel_text(&settings, true, Some(&message), (160, 30), 0);
+    let text = panel_text(&settings, true, Some(&message), (160, 40), 0);
     assert!(text.contains("could not save settings"), "{text}");
 }
 
@@ -648,7 +650,7 @@ fn a_failed_install_shows_the_error_and_never_starts_the_chat() {
 fn a_long_prompt_message_is_wrapped_into_the_panel() {
     let settings = Settings::default();
     let message = "Installed the ccl-skin skill to /home/someone/.claude/skills/ccl-skin. Open a new chat named CCL Skin Creation now? enter yes, esc no";
-    let text = panel_text(&settings, true, Some(message), (100, 32), 0);
+    let text = panel_text(&settings, true, Some(message), (100, 40), 0);
     assert!(text.contains("esc no"), "{text}");
     assert!(text.contains("Installed the ccl-skin skill"), "{text}");
 }

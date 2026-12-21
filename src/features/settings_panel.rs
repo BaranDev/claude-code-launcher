@@ -11,7 +11,7 @@ use self::skin_editor_rows::{
     NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, push_create_row,
     push_new_skin_rows, push_skin_chat_row, run_new_skin_editor, start_new_skin,
 };
-use self::switch_rows::{flip_chat_skin, flip_update_check};
+use self::switch_rows::{cycle_page_size, flip_chat_skin, flip_update_check};
 use self::updates_rows::{begin_check, finish_check};
 use super::panel::{
     Footer, PlacedBox, Rows, StatusContext, Window, box_width, draw_over_backdrop, is_too_small,
@@ -143,6 +143,7 @@ impl<'a> PanelBuilder<'a> {
             is_animated: self.input.settings.animations,
             is_chat_skin: self.input.settings.chat_skin,
             is_update_check: self.input.settings.update_check,
+            page_size: self.input.settings.page_size,
             skin: self.input.active_skin,
         };
         push_setup_rows(
@@ -320,6 +321,9 @@ fn change_selected_row(
     match row {
         SetupRow::Animations => flip_animations(state, settings, &model.env.launcher_dir),
         SetupRow::ChatSkin => flip_chat_skin(state, settings, &model.env.launcher_dir),
+        SetupRow::ChatsPerPage => {
+            cycle_page_size(state, settings, &model.env.launcher_dir, direction)
+        }
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
         SetupRow::CheckNow | SetupRow::WhatsNew => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
@@ -494,3 +498,6 @@ mod updates_rows_tests;
 
 #[cfg(test)]
 mod setup_rows_ccl_tests;
+
+#[cfg(test)]
+mod switch_rows_tests;
