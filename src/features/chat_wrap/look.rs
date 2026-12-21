@@ -96,6 +96,11 @@ pub fn find_edge_color(backdrop: &[Rgb], cols: u16, rows: u16) -> Rgb {
     )
 }
 
+pub fn build_padding_sequence(backdrop: &[Rgb], cols: u16, rows: u16) -> String {
+    let Rgb(r, g, b) = find_edge_color(backdrop, cols, rows);
+    format!("\x1b]11;rgb:{r:02x}/{g:02x}/{b:02x}\x1b\\")
+}
+
 fn is_border_cell(col: usize, row: usize, cols: usize, rows: usize) -> bool {
     col == 0 || row == 0 || col + 1 == cols || row + 1 == rows
 }

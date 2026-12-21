@@ -23,6 +23,11 @@ pub mod compositor;
 #[cfg(test)]
 mod compositor_tests;
 
+pub mod layer;
+
+#[cfg(test)]
+mod layer_tests;
+
 pub mod raw_input;
 
 pub mod session;

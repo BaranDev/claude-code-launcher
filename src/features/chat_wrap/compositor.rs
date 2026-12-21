@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::look::{ChatLook, build_backdrop, find_edge_color};
+use super::look::{ChatLook, build_backdrop, build_padding_sequence};
 use super::render::{Frame, paint_frame, write_frame_diff, write_plain_line};
 use super::screen::{ChatScreen, ScreenCell};
 use super::sniff::OutputSniffer;
@@ -51,9 +51,8 @@ impl Compositor {
 
     pub fn start(&mut self) -> Vec<u8> {
         let (cols, rows) = self.screen.size();
-        let Rgb(r, g, b) = find_edge_color(&self.backdrop, cols, rows);
-        let mut out =
-            format!("\x1b]11;rgb:{r:02x}/{g:02x}/{b:02x}\x1b\\\x1b[{rows};1H").into_bytes();
+        let padding = build_padding_sequence(&self.backdrop, cols, rows);
+        let mut out = format!("{padding}\x1b[{rows};1H").into_bytes();
         out.extend(std::iter::repeat_n(b'\n', usize::from(rows)));
         out.extend_from_slice(b"\x1b[1;1H");
         self.previous = None;

@@ -171,6 +171,7 @@ fn run_picker_until_done(
     let mut active_skin = skin_name(settings);
     let mut warning = first_warning;
     loop {
+        session.show_skin(&skin);
         let (images, _image_issues) =
             load_header_images(&skin, session.caps.colors, &folders.cache);
         let status = StatusContext {
@@ -222,6 +223,7 @@ fn run_session(
     updates: &mut UpdateSession,
 ) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
+    session.show_skin(&first_skin.0);
     let name = find_display_name();
     let receiver = start_chat_loading(&folders.claude);
     let should_play_intro =

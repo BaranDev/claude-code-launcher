@@ -1,0 +1,66 @@
+use super::look::{ChatLook, build_backdrop, build_padding_sequence};
+use super::render::{Frame, paint_frame, write_frame_diff};
+use super::screen::ChatScreen;
+use crate::color::Rgb;
+
+pub struct SkinLayer {
+    look: ChatLook,
+    screen: ChatScreen,
+    backdrop: Vec<Rgb>,
+    previous: Option<Frame>,
+}
+
+impl SkinLayer {
+    pub fn new(look: ChatLook, cols: u16, rows: u16) -> SkinLayer {
+        let mut screen = ChatScreen::new(cols, rows);
+        screen.feed(b"\x1b[?25l");
+        let (cols, rows) = screen.size();
+        let backdrop = build_backdrop(&look, cols, rows);
+        SkinLayer {
+            look,
+            screen,
+            backdrop,
+            previous: None,
+        }
+    }
+
+    pub fn set_look(&mut self, look: ChatLook) {
+        self.look = look;
+        self.rebuild_backdrop();
+    }
+
+    pub fn paint(&mut self, bytes: &[u8], size: (u16, u16)) -> Vec<u8> {
+        self.follow_size(size);
+        self.screen.feed(bytes);
+        let _ = self.screen.take_scrolled_out();
+        let _ = self.screen.take_replies();
+        let (cols, rows) = self.screen.size();
+        let mut out = match self.previous {
+            Some(_) => Vec::new(),
+            None => build_padding_sequence(&self.backdrop, cols, rows).into_bytes(),
+        };
+        let frame = paint_frame(&self.screen, &self.look, &self.backdrop);
+        let cursor = self
+            .screen
+            .is_cursor_visible()
+            .then(|| self.screen.cursor());
+        out.extend(write_frame_diff(self.previous.as_ref(), &frame, cursor));
+        self.previous = Some(frame);
+        out
+    }
+
+    fn follow_size(&mut self, (cols, rows): (u16, u16)) {
+        let wanted = (cols.max(1), rows.max(1));
+        if wanted == self.screen.size() {
+            return;
+        }
+        self.screen.resize(cols, rows);
+        self.rebuild_backdrop();
+    }
+
+    fn rebuild_backdrop(&mut self) {
+        let (cols, rows) = self.screen.size();
+        self.backdrop = build_backdrop(&self.look, cols, rows);
+        self.previous = None;
+    }
+}

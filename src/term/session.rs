@@ -9,7 +9,10 @@ use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 use crossterm::{execute, queue};
 
-use super::Caps;
+use super::{Caps, ColorMode};
+use crate::features::chat_wrap::layer::SkinLayer;
+use crate::features::chat_wrap::look::build_chat_look;
+use crate::skin::Skin;
 
 static MOUSE_ENABLED: AtomicBool = AtomicBool::new(false);
 static HOOK_INSTALLED: Once = Once::new();
@@ -38,6 +41,7 @@ fn report_first_frame() {
 pub struct Session {
     out: BufWriter<File>,
     pub caps: Caps,
+    layer: Option<SkinLayer>,
 }
 
 impl Session {
@@ -46,7 +50,11 @@ impl Session {
         MOUSE_ENABLED.store(caps.mouse, Ordering::SeqCst);
         HOOK_INSTALLED.call_once(|| install_panic_hook(restore_device));
         enable_raw_mode()?;
-        let mut session = Session { out, caps };
+        let mut session = Session {
+            out,
+            caps,
+            layer: None,
+        };
         if session.caps.mouse {
             execute!(session.out, EnableMouseCapture)?;
         }
@@ -59,23 +67,48 @@ impl Session {
         (cols as usize, rows as usize)
     }
 
-    pub fn draw_rows(&mut self, rows: &[String], top: usize) {
-        for (offset, row) in rows.iter().enumerate() {
-            let _ = write!(self.out, "\x1b[{};1H{}", top + offset + 1, row);
+    pub fn show_skin(&mut self, skin: &Skin) {
+        if self.caps.colors != ColorMode::TrueColor {
+            return;
         }
-        let _ = self.out.flush();
+        let look = build_chat_look(skin);
+        let (cols, rows) = crossterm::terminal::size().unwrap_or((120, 30));
+        match self.layer.as_mut() {
+            Some(layer) => layer.set_look(look),
+            None => self.layer = Some(SkinLayer::new(look, cols, rows)),
+        }
+    }
+
+    pub fn draw_rows(&mut self, rows: &[String], top: usize) {
+        let bytes: String = rows
+            .iter()
+            .enumerate()
+            .map(|(offset, row)| format!("\x1b[{};1H{}", top + offset + 1, row))
+            .collect();
+        self.send(bytes.as_bytes());
         report_first_frame();
     }
 
     pub fn draw_block(&mut self, rows: &[String], left: usize, top: usize) {
-        for (offset, row) in rows.iter().enumerate() {
-            let _ = write!(self.out, "\x1b[{};{}H{}", top + offset + 1, left + 1, row);
-        }
-        let _ = self.out.flush();
+        let bytes: String = rows
+            .iter()
+            .enumerate()
+            .map(|(offset, row)| format!("\x1b[{};{}H{}", top + offset + 1, left + 1, row))
+            .collect();
+        self.send(bytes.as_bytes());
     }
 
     pub fn clear(&mut self) {
-        let _ = write!(self.out, "\x1b[2J\x1b[H");
+        self.send(b"\x1b[2J\x1b[H");
+    }
+
+    fn send(&mut self, bytes: &[u8]) {
+        let size = crossterm::terminal::size().unwrap_or((120, 30));
+        let painted = match self.layer.as_mut() {
+            Some(layer) => layer.paint(bytes, size),
+            None => bytes.to_vec(),
+        };
+        let _ = self.out.write_all(&painted);
         let _ = self.out.flush();
     }
 }
@@ -110,7 +143,7 @@ pub fn restore_terminal(out: &mut impl Write, mouse_enabled: bool) {
     if mouse_enabled {
         let _ = queue!(out, DisableMouseCapture);
     }
-    let _ = out.write_all(b"\x1b[?25h\x1b[0m\x1b[2J\x1b[H");
+    let _ = out.write_all(b"\x1b]111\x1b\\\x1b[?25h\x1b[0m\x1b[2J\x1b[H");
     let _ = out.flush();
     let _ = disable_raw_mode();
 }
@@ -150,6 +183,7 @@ mod tests {
         assert!(text.contains("\x1b[?25h"));
         assert!(text.contains("\x1b[0m"));
         assert!(text.contains("\x1b[2J"));
+        assert!(text.contains("\x1b]111\x1b\\"));
         let mut second = Vec::new();
         restore_terminal(&mut second, false);
         assert_eq!(first, second);
