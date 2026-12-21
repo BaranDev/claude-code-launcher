@@ -26,7 +26,7 @@ use crate::color::Rgb;
 use crate::features::whats_new::show_current_whats_new;
 use crate::issue_form::build_issue_opening;
 use crate::log::log_event;
-use crate::open_url::open_url;
+use crate::open_url::{open_in_text_editor, open_url};
 use crate::settings::{Settings, describe_save_failure};
 use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
@@ -522,6 +522,9 @@ pub fn run_settings(
                         context.active_skin,
                     );
                     open_url(&opening.url);
+                    if let Some(log_file) = &opening.log_file {
+                        open_in_text_editor(log_file);
+                    }
                     state.message = Some(opening.message);
                 }
                 needs_draw = true;

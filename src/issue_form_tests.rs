@@ -167,3 +167,24 @@ fn the_messages_are_plain_prose() {
         assert!(!message.contains('\u{2014}'), "{message}");
     }
 }
+
+#[test]
+fn a_bug_report_opens_the_log_file_when_it_exists() {
+    let root = tempfile::tempdir().unwrap();
+    let launcher = root.path().join("launcher");
+    let log_path = crate::log::find_log_path(&launcher);
+    fs::create_dir_all(log_path.parent().unwrap()).unwrap();
+    fs::write(&log_path, "2026-12-21T10:00:00Z start\n").unwrap();
+    let opening = build_issue_opening(IssueChoice::ReportBug, &launcher, "wt", "voyage");
+    assert_eq!(opening.log_file, Some(log_path));
+}
+
+#[test]
+fn no_log_file_opens_without_a_log_or_for_a_feature_request() {
+    let root = tempfile::tempdir().unwrap();
+    let launcher = root.path().join("launcher");
+    let bug = build_issue_opening(IssueChoice::ReportBug, &launcher, "wt", "voyage");
+    let feature = build_issue_opening(IssueChoice::RequestFeature, &launcher, "wt", "voyage");
+    assert_eq!(bug.log_file, None);
+    assert_eq!(feature.log_file, None);
+}
