@@ -1,3 +1,4 @@
+use super::fit::compute_scaled_size;
 use super::*;
 use crate::color::{ANSI16, Rgb};
 use crate::skin::test_png::{encode_blank, encode_png, encode_rgba, encode_solid};
