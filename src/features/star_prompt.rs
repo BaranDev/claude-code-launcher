@@ -150,6 +150,9 @@ pub fn show_star_prompt_once(
     launcher_dir: &Path,
     skin: &Skin,
 ) -> Option<String> {
+    if settings.star_prompt_done {
+        return None;
+    }
     if !count_boot(settings) {
         return save_star_state(settings, launcher_dir);
     }
