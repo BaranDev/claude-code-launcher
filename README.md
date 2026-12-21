@@ -1,6 +1,6 @@
 # claude-code-launcher
 
-[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher)
+[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher) [![license](https://img.shields.io/badge/license-MIT%20%2B%20Attribution-blue)](LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BaranDev/claude-code-launcher/badge)](https://scorecard.dev/viewer/?uri=github.com/BaranDev/claude-code-launcher)
 
 **Get back into any Claude Code chat, in the right folder, in seconds.**
 
@@ -60,6 +60,39 @@ Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 - Windows, Linux and macOS
 - Local only, nothing leaves your machine
 - One small Rust binary, starts in milliseconds
+
+## Safe by design
+
+The launcher is a small program that runs on your computer. Here is what it reads, writes and sends, so you can check it yourself.
+
+**Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks.
+
+**Writes** its own files under `~/.claude/launcher/`: settings, skins, the picture cache, the chat index, the last update check and the log. Renaming a chat adds a title line to that chat's transcript. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+
+**Sends** nothing about you. The only network calls the launcher makes on its own are these.
+
+- The update check, on by default. It asks GitHub for the newest release, or the npm registry for npm installs, at most every 3 hours. It sends no personal data.
+- Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
+
+Things you start yourself also use the network, such as Check now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Update checks**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
+
+**No telemetry.** The launcher has no analytics, crash reporting or tracking. Claude Code still talks to Anthropic when you chat, and the launcher does not change that.
+
+**The log stays on your computer.** `~/.claude/launcher/logs/launcher.log` notes events such as starts, settings changes and update checks. It never holds your prompts, chat titles or group names. The newest lines go into a bug report form only when you open one, and the form reaches GitHub only when you submit it.
+
+**Open source, built in public.** The code and the MIT license with attribution are public. CI runs the tests on Linux, Windows and macOS for every pull request into a release branch and before each release. Release binaries are built by GitHub Actions from a tagged commit.
+
+**Verify a download.** Every release has a `SHA256SUMS` file, and the one-liner installers check it. Releases from 1.1.3 on also carry a build attestation, so you can check where a file came from.
+
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify <file> --repo BaranDev/claude-code-launcher
+npm audit signatures
+```
+
+Npm releases carry a provenance record, and `npm audit signatures` checks it for the packages in your project.
+
+To report a security problem, follow [SECURITY.md](SECURITY.md).
 
 ## Install
 
@@ -318,6 +351,8 @@ ffmpeg -i target/intro-voyage.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/i
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
+
+MIT, plus one rule. Keep the barandev credit visible in the app.
 
 [MIT with attribution](LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
 
