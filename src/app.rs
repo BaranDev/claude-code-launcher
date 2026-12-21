@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossterm::event;
 
@@ -21,6 +22,7 @@ use crate::features::tab_status::name::{find_chat_name, shorten_name};
 use crate::features::tab_status::refresh_tab_hooks;
 use crate::features::welcome::run_welcome;
 use crate::features::whats_new_once::show_whats_new_once;
+use crate::log::log_event;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
@@ -76,8 +78,19 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
     let (sender, receiver) = mpsc::channel();
     let claude_dir = folders.claude.clone();
     let cache_dir = folders.cache.clone();
+    let launcher_dir = folders.launcher.clone();
     thread::spawn(move || {
+        let started = Instant::now();
         let chats = load_indexed_chats(&claude_dir, &cache_dir, &progress);
+        log_event(
+            &launcher_dir,
+            &format!(
+                "index chats={} read={} ms={}",
+                chats.len(),
+                progress.total.load(Ordering::Relaxed),
+                started.elapsed().as_millis()
+            ),
+        );
         let _ = sender.send(chats);
     });
     receiver
@@ -205,6 +218,7 @@ fn run_picker_until_done(
                 warning,
             };
         };
+        log_event(&folders.launcher, &format!("skin_switch {chosen}"));
         let saved = save_chosen_skin(settings, &chosen, &folders.launcher);
         warning = warning
             .or(saved)
@@ -331,6 +345,16 @@ pub fn run(should_play_intro: bool, updates: &mut UpdateSession) -> Outcome {
     };
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
+    log_event(
+        &folders.launcher,
+        &format!(
+            "start version={} os={} terminal={} skin={}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            caps.terminal,
+            skin_name(&settings)
+        ),
+    );
     drop_unwanted_ccl_quietly(&settings, &folders.launcher);
     let apply_warning = needs_apply(&folders.launcher)
         .then(|| apply_skin_quietly(&folders.launcher))

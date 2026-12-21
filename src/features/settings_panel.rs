@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use self::change_log::{log_row_change, switch_word};
+use self::report_bug::start_bug_report;
 use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
 use self::skin_chat::{answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt};
@@ -19,6 +21,7 @@ use super::panel::{
 };
 use crate::color::Rgb;
 use crate::features::whats_new::show_current_whats_new;
+use crate::log::log_event;
 use crate::settings::{Settings, describe_save_failure};
 use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
@@ -27,6 +30,8 @@ use crate::term::session::Session;
 use crate::term::{Mark, Painter};
 use crate::updates::offer::UpdateSession;
 
+pub mod change_log;
+pub mod report_bug;
 pub mod setup_env;
 pub mod setup_rows;
 pub mod setup_view;
@@ -86,6 +91,7 @@ pub enum SettingsStep {
     StartSkinChat,
     OpenEditor,
     UseNewSkin,
+    ReportBug,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -271,6 +277,10 @@ fn flip_animations(
 ) -> SettingsStep {
     settings.animations = !settings.animations;
     save_after_change(state, settings, launcher_dir);
+    log_event(
+        launcher_dir,
+        &format!("settings animations={}", switch_word(settings.animations)),
+    );
     SettingsStep::Redraw
 }
 
@@ -318,16 +328,20 @@ fn change_selected_row(
     let Some(row) = model.list_panel_rows().get(state.selected).copied() else {
         return SettingsStep::Stay;
     };
-    match row {
+    let step = match row {
         SetupRow::Animations => flip_animations(state, settings, &model.env.launcher_dir),
         SetupRow::ChatSkin => flip_chat_skin(state, settings, &model.env.launcher_dir),
         SetupRow::ChatsPerPage => {
             cycle_page_size(state, settings, &model.env.launcher_dir, direction)
         }
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
-        SetupRow::CheckNow | SetupRow::WhatsNew => SettingsStep::Stay,
+        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportBug => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
+    };
+    if step == SettingsStep::Redraw {
+        log_row_change(row, settings, model);
     }
+    step
 }
 
 fn press_enter_on_row(
@@ -340,6 +354,7 @@ fn press_enter_on_row(
         (Some(SetupRow::CheckNow), Some(_)) => SettingsStep::OfferUpdate,
         (Some(SetupRow::CheckNow), None) => SettingsStep::CheckUpdates,
         (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
+        (Some(SetupRow::ReportBug), _) => SettingsStep::ReportBug,
         _ => change_selected_row(state, settings, model, Direction::Forward),
     }
 }
@@ -477,6 +492,14 @@ pub fn run_settings(
                 needs_draw = true;
             }
             SettingsStep::UseNewSkin => return finish_use_skin(&mut state),
+            SettingsStep::ReportBug => {
+                state.message = Some(start_bug_report(
+                    context.launcher_dir,
+                    &session.caps.terminal,
+                    context.active_skin,
+                ));
+                needs_draw = true;
+            }
             SettingsStep::Apply(index) => {
                 return match pick_new_skin(&skins, index, context.active_skin) {
                     Some(name) => SettingsResult::SwitchSkin(name),
@@ -501,3 +524,6 @@ mod setup_rows_ccl_tests;
 
 #[cfg(test)]
 mod switch_rows_tests;
+
+#[cfg(test)]
+mod report_bug_tests;

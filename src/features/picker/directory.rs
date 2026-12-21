@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::rows::{ListRow, RowKey};
 use super::{Action, Picker};
 use crate::chats::Chat;
+use crate::log::log_event;
 use crate::search::Hit;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -237,6 +238,11 @@ impl Picker {
         if self.is_directory_view() {
             self.open_anchor_branches(anchor.as_ref(), chats);
         }
+        let shown_view = match self.is_directory_view() {
+            true => "directory",
+            false => "chats",
+        };
+        log_event(&self.launcher_dir, &format!("view {shown_view}"));
         self.refresh_rows(chats, anchor);
         Action::Redraw
     }

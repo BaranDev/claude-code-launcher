@@ -175,7 +175,7 @@ fn enter_on_skin_behind_chats_flips_and_saves() {
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 8);
+    assert_eq!(row_count, 9);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -184,6 +184,8 @@ fn up_down_skip_headings() {
     assert!(skin_row.contains("synthwave"), "{skin_row}");
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, row_count - 1);
+    assert!(pointer_row(&rig).contains("Report a bug"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("What's new"));
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));

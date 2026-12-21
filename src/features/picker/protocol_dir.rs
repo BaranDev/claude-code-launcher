@@ -1,4 +1,5 @@
 use super::{Action, Outcome, Picker};
+use crate::log::log_event;
 use crate::text::{has_tab_or_line_break, remove_control_chars};
 
 impl Picker {
@@ -14,6 +15,7 @@ impl Picker {
         if has_tab_or_line_break(&dir) {
             return self.reject_unsafe_dir(&dir);
         }
+        log_event(&self.launcher_dir, "new_chat");
         Action::Done(Outcome::NewChat { dir })
     }
 }

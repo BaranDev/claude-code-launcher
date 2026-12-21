@@ -9,6 +9,7 @@ use crate::features::chat_wrap::launch_wrap::try_run_wrapped_chat;
 use crate::features::chat_wrap::session::WrapEnd;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::find_hooks_file;
+use crate::log::log_event;
 use crate::settings::TabStatus;
 use crate::skin::skill::build_skin_chat_args;
 use crate::term::session::write_to_console;
@@ -82,6 +83,12 @@ fn run_plain_chat(claude: &Path, args: &[OsString], dir: &str, has_hooks: bool) 
     command.status().map(|_| ())
 }
 
+fn log_optional_event(launcher_dir: Option<&Path>, event: &str) {
+    if let Some(dir) = launcher_dir {
+        log_event(dir, event);
+    }
+}
+
 pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let launcher_dir = app::find_launcher_dir();
     let (dir, resume_id, is_skin_chat) = match outcome {
@@ -94,7 +101,10 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
                 return LaunchEnd::Failed(1);
             }
         },
-        Outcome::Update { latest } => return LaunchEnd::Update(latest),
+        Outcome::Update { latest } => {
+            log_optional_event(launcher_dir.as_deref(), &format!("update_start {latest}"));
+            return LaunchEnd::Update(latest);
+        }
         Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
         Outcome::Quit => return LaunchEnd::Quit,
     };
@@ -106,11 +116,13 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
         .as_deref()
         .is_some_and(|dir| app::read_tab_status(dir) == TabStatus::Everywhere);
     if let Some(message) = describe_missing_folder(&dir) {
+        log_optional_event(launcher_dir.as_deref(), "error folder missing");
         eprintln!("claude-launcher: {message}");
         return LaunchEnd::Failed(1);
     }
     let search_path = std::env::var_os("PATH").unwrap_or_default();
     let Some(claude) = find_claude(&search_path, cfg!(windows), &|path| path.is_file()) else {
+        log_optional_event(launcher_dir.as_deref(), "error claude not found");
         eprintln!(
             "claude-launcher: claude was not found on PATH. Install Claude Code: https://docs.claude.com/en/docs/claude-code/setup"
         );
@@ -131,6 +143,10 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let status = match wrapped {
         Some(WrapEnd::ChildExited) => Ok(()),
         Some(WrapEnd::StartFailed(reason)) => {
+            log_optional_event(
+                launcher_dir.as_deref(),
+                &format!("chat_wrap_failed {reason}"),
+            );
             eprintln!("claude-launcher: chat skin unavailable ({reason}), starting plain");
             run_plain_chat(&claude, &args, &dir, has_hooks)
         }
@@ -142,6 +158,7 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     match status {
         Ok(_) => LaunchEnd::ClaudeExited,
         Err(error) => {
+            log_optional_event(launcher_dir.as_deref(), "error could not start claude");
             eprintln!("claude-launcher: could not start claude: {error}");
             LaunchEnd::Failed(1)
         }

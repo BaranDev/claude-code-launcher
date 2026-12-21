@@ -5,6 +5,7 @@ use super::rename::RenameTarget;
 use super::rows::RowKey;
 use super::{Action, Picker};
 use crate::chats::Chat;
+use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 
 pub(super) fn load_organization(launcher_dir: &Path, chats: &[Chat]) -> Organization {
@@ -43,8 +44,17 @@ impl Picker {
             return Action::None;
         };
         match &key {
-            RowKey::Chat(id) => self.organization.toggle_favorite_chat(id),
-            RowKey::Group(id) => self.organization.toggle_favorite_group(id),
+            RowKey::Chat(id) => {
+                self.organization.toggle_favorite_chat(id);
+                log_event(
+                    &self.launcher_dir,
+                    &format!("favorite id={}", shorten_id(id)),
+                );
+            }
+            RowKey::Group(id) => {
+                self.organization.toggle_favorite_group(id);
+                log_event(&self.launcher_dir, "favorite group");
+            }
             RowKey::Branch(_) => return Action::None,
         }
         self.save_organization();
@@ -87,6 +97,10 @@ impl Picker {
             return Action::Redraw;
         }
         let group_id = self.organization.move_to_group(&ids, name);
+        log_event(
+            &self.launcher_dir,
+            &format!("group_move count={}", ids.len()),
+        );
         self.marked.clear();
         self.save_organization();
         self.refresh_rows(chats, Some(RowKey::Group(group_id)));
@@ -117,6 +131,7 @@ impl Picker {
             return Action::Redraw;
         }
         self.organization.rename_group(group_id, name);
+        log_event(&self.launcher_dir, "group_rename");
         self.save_organization();
         self.refresh_rows(chats, Some(RowKey::Group(group_id.to_string())));
         Action::Redraw
@@ -127,6 +142,7 @@ impl Picker {
             return Action::None;
         };
         self.organization.remove_group(&group_id);
+        log_event(&self.launcher_dir, "group_remove");
         self.open_groups.remove(&group_id);
         self.save_organization();
         self.refresh_rows(chats, None);

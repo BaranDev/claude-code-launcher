@@ -100,7 +100,9 @@ fn read_summary_for(
             list_default_hints(row),
             None,
         ),
-        SetupRow::CheckNow | SetupRow::WhatsNew => (RowValue::Button, Vec::new(), None),
+        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportBug => {
+            (RowValue::Button, Vec::new(), None)
+        }
         SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
             let summary = source.model.describe_row(row);
             (summary.value, summary.hints, summary.failure)
@@ -153,7 +155,8 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
         | SetupRow::ChatsPerPage
         | SetupRow::Skin
         | SetupRow::CheckNow
-        | SetupRow::WhatsNew => return,
+        | SetupRow::WhatsNew
+        | SetupRow::ReportBug => return,
     };
     rows.push_blank();
     rows.push_heading(title);

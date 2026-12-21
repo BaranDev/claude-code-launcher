@@ -6,6 +6,7 @@ use crate::features::panel::StatusContext;
 use crate::features::settings_panel::{SettingsResult, run_settings};
 use crate::features::status::{StatusExit, run_status};
 use crate::features::whats_new::show_current_whats_new;
+use crate::log::log_event;
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::Skin;
 use crate::term::Painter;
@@ -78,6 +79,11 @@ pub(super) fn save_animations_change(
         return;
     }
     settings.animations = picker.has_animations;
+    let shown = match settings.animations {
+        true => "on",
+        false => "off",
+    };
+    log_event(launcher_dir, &format!("settings animations={shown}"));
     picker.message = None;
     if let Err(error) = settings.save(launcher_dir) {
         picker.show_error(describe_save_failure(launcher_dir, &error));

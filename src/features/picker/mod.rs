@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
+use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
@@ -402,6 +403,10 @@ impl Picker {
             return self.reject_unsafe_dir(&chat.dir);
         }
         if Path::new(&chat.dir).is_dir() {
+            log_event(
+                &self.launcher_dir,
+                &format!("resume id={}", shorten_id(&chat.id)),
+            );
             return Action::Done(Outcome::Resume {
                 dir: chat.dir.clone(),
                 id: chat.id.clone(),

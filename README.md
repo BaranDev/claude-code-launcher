@@ -249,6 +249,12 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 }
 ```
 
+## Logs and bug reports
+
+The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, group names, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
+
+To report a bug, press Ctrl+O, choose Report a bug and press Enter. Your browser opens a new GitHub issue with your version, OS, terminal, skin and the newest log lines already filled in. Read them before you submit.
+
 ## How it works
 
 One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing leaves your machine.
