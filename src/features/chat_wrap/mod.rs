@@ -7,3 +7,8 @@ pub mod sniff;
 
 #[cfg(test)]
 mod sniff_tests;
+
+pub mod screen;
+
+#[cfg(test)]
+mod screen_tests;
