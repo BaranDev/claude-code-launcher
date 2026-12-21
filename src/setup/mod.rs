@@ -3,7 +3,6 @@ mod aside;
 pub mod ccl;
 pub mod ccl_npm;
 pub mod ccl_startup;
-pub mod claude_tab;
 pub mod path_env;
 pub mod profile;
 #[cfg(windows)]
@@ -19,8 +18,6 @@ mod aside_tests;
 mod ccl_npm_tests;
 #[cfg(test)]
 mod ccl_tests;
-#[cfg(test)]
-mod claude_tab_tests;
 #[cfg(test)]
 mod path_env_tests;
 #[cfg(test)]

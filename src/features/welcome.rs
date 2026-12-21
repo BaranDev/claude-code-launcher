@@ -84,6 +84,7 @@ impl WelcomeScreen {
             SetupRow::Ccl
             | SetupRow::Profile
             | SetupRow::TabStatus
+            | SetupRow::ChatSkin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
             | SetupRow::WhatsNew => self.model.change_row(row, direction),
@@ -126,6 +127,7 @@ pub fn place_welcome_box(
     let source = SetupSource {
         model: &screen.model,
         is_animated: screen.is_animated,
+        is_chat_skin: false,
         is_update_check: false,
         skin: &screen.skins[screen.skin_index],
     };

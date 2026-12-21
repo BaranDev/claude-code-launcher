@@ -10,6 +10,7 @@ use crate::ui::Line;
 pub struct SetupSource<'a> {
     pub model: &'a SetupModel,
     pub is_animated: bool,
+    pub is_chat_skin: bool,
     pub is_update_check: bool,
     pub skin: &'a str,
 }
@@ -82,6 +83,11 @@ fn read_summary_for(
             list_default_hints(row),
             None,
         ),
+        SetupRow::ChatSkin => (
+            RowValue::Switch(source.is_chat_skin),
+            list_default_hints(row),
+            None,
+        ),
         SetupRow::Skin => (RowValue::Choice(source.skin.to_string()), Vec::new(), None),
         SetupRow::AutoUpdate => (
             RowValue::Switch(source.is_update_check),
@@ -137,6 +143,7 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
         SetupRow::Ccl
         | SetupRow::Profile
         | SetupRow::TabStatus
+        | SetupRow::ChatSkin
         | SetupRow::Skin
         | SetupRow::CheckNow
         | SetupRow::WhatsNew => return,

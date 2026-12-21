@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 pub use super::setup_env::SetupEnv;
 
-const ROW_COUNT: usize = 8;
+const ROW_COUNT: usize = 9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -20,6 +20,7 @@ pub enum SetupRow {
     Profile,
     TabStatus,
     Animations,
+    ChatSkin,
     Skin,
     AutoUpdate,
     CheckNow,
@@ -74,6 +75,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::Profile => "Terminal profile",
         SetupRow::TabStatus => "Tab status",
         SetupRow::Animations => "Animations",
+        SetupRow::ChatSkin => "Skin behind chats",
         SetupRow::Skin => "Skin",
         SetupRow::AutoUpdate => "Update checks",
         SetupRow::CheckNow => "Check now",
@@ -90,6 +92,7 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
             "launcher chats · every Claude chat · off",
         ],
         SetupRow::Animations => &["intro, outro and the sun"],
+        SetupRow::ChatSkin => &["the skin shows behind the chat"],
         SetupRow::Skin | SetupRow::CheckNow | SetupRow::WhatsNew => &[],
         SetupRow::AutoUpdate => &["look for a new version when the launcher opens"],
     };
@@ -166,6 +169,10 @@ impl SetupModel {
         list_setup_rows(self.env.is_windows)
             .into_iter()
             .filter(|row| *row != SetupRow::Skin)
+            .flat_map(|row| match row {
+                SetupRow::Animations => vec![row, SetupRow::ChatSkin],
+                _ => vec![row],
+            })
             .chain([SetupRow::AutoUpdate, SetupRow::CheckNow, SetupRow::WhatsNew])
             .collect()
     }
@@ -179,6 +186,7 @@ impl SetupModel {
                 true
             }
             SetupRow::Animations
+            | SetupRow::ChatSkin
             | SetupRow::Skin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
@@ -217,7 +225,9 @@ impl SetupModel {
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
             SetupRow::CheckNow | SetupRow::WhatsNew => RowValue::Button,
-            SetupRow::Animations | SetupRow::Skin | SetupRow::AutoUpdate => RowValue::Switch(false),
+            SetupRow::Animations | SetupRow::ChatSkin | SetupRow::Skin | SetupRow::AutoUpdate => {
+                RowValue::Switch(false)
+            }
         }
     }
 

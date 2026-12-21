@@ -11,7 +11,6 @@
 - A skin is now one `.cclskin` file with `skin new`, `unpack`, `pack` and `use`
 - Skins can set the tab marks, glyphs, intro and goodbye text, terminal look, meteor trails and mountain shade
 - Bubblegum and voyage join synthwave as built-in skins
-- Typing `ccl` in another Windows Terminal tab opens the launcher in a Claude tab, so chats keep the skin background
 
 ## 1.0.2
 - `ccl update` checks for the newest release and updates in the way you installed

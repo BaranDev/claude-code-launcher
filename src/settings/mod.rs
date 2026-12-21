@@ -43,6 +43,7 @@ impl TryFrom<StoredTabStatus> for TabStatus {
 pub struct Settings {
     pub skin: String,
     pub animations: bool,
+    pub chat_skin: bool,
     pub tab_status: TabStatus,
     pub ccl_wanted: bool,
     pub added_title_env: bool,
@@ -87,6 +88,7 @@ impl Default for Settings {
         Settings {
             skin: "synthwave".to_string(),
             animations: true,
+            chat_skin: true,
             tab_status: TabStatus::Launcher,
             ccl_wanted: true,
             added_title_env: false,
@@ -148,9 +150,11 @@ mod tests {
         let loaded = Settings::load(launcher.path(), claude.path());
         assert_eq!(loaded.skin, "synthwave");
         assert!(loaded.animations);
+        assert!(loaded.chat_skin);
         let changed = Settings {
             skin: "retro".to_string(),
             animations: false,
+            chat_skin: false,
             tab_status: TabStatus::Off,
             ccl_wanted: false,
             added_title_env: false,
@@ -161,6 +165,21 @@ mod tests {
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);
+    }
+
+    #[test]
+    fn chat_skin_defaults_on_and_survives_a_save() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        assert!(Settings::default().chat_skin);
+        let off = Settings {
+            chat_skin: false,
+            ..Settings::default()
+        };
+        off.save(launcher.path()).unwrap();
+        assert!(!Settings::load(launcher.path(), claude.path()).chat_skin);
+        fs::write(launcher.path().join("settings.toml"), "skin = \"retro\"\n").unwrap();
+        assert!(Settings::load(launcher.path(), claude.path()).chat_skin);
     }
 
     #[test]
@@ -175,6 +194,7 @@ mod tests {
         let loaded = Settings::load(launcher.path(), claude.path());
         assert_eq!(loaded.skin, "retro");
         assert!(loaded.update_check);
+        assert!(loaded.chat_skin);
         assert!(loaded.skip_version.is_empty());
         assert!(loaded.last_run_version.is_empty());
     }

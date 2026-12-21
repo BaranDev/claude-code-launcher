@@ -160,10 +160,22 @@ fn enter_space_left_right_flip_a_switch_and_save() {
 }
 
 #[test]
+fn enter_on_skin_behind_chats_flips_and_saves() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::ChatSkin);
+    assert!(pointer_row(&rig).contains("Skin behind chats"));
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert!(!rig.settings.chat_skin);
+    let claude = tempfile::tempdir().unwrap();
+    let saved = Settings::load(&rig.launcher_dir(), claude.path());
+    assert_eq!(saved.chat_skin, rig.settings.chat_skin);
+}
+
+#[test]
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 6);
+    assert_eq!(row_count, 7);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -176,6 +188,8 @@ fn up_down_skip_headings() {
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));
     }
+    assert!(pointer_row(&rig).contains("Skin behind chats"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Animations"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Tab status"));
@@ -234,6 +248,7 @@ fn switch_rows_show_state_and_hint() {
     assert!(on.contains("Skins"), "{on}");
     assert!(on.contains("○ off"), "{on}");
     settings.animations = false;
+    settings.chat_skin = false;
     settings.update_check = false;
     let off = panel_text(&settings, true, None, (100, 30), 0);
     assert!(!off.contains("● on"), "{off}");
@@ -612,7 +627,7 @@ fn a_failed_install_shows_the_error_and_never_starts_the_chat() {
 fn a_long_prompt_message_is_wrapped_into_the_panel() {
     let settings = Settings::default();
     let message = "Installed the ccl-skin skill to /home/someone/.claude/skills/ccl-skin. Open a new chat named CCL Skin Creation now? enter yes, esc no";
-    let text = panel_text(&settings, true, Some(message), (100, 30), 0);
+    let text = panel_text(&settings, true, Some(message), (100, 32), 0);
     assert!(text.contains("esc no"), "{text}");
     assert!(text.contains("Installed the ccl-skin skill"), "{text}");
 }

@@ -11,6 +11,7 @@ use self::skin_editor_rows::{
     NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, push_create_row,
     push_new_skin_rows, push_skin_chat_row, run_new_skin_editor, start_new_skin,
 };
+use self::switch_rows::{flip_chat_skin, flip_update_check};
 use self::updates_rows::{begin_check, finish_check};
 use super::panel::{
     Footer, PlacedBox, Rows, StatusContext, Window, box_width, draw_over_backdrop, is_too_small,
@@ -31,6 +32,7 @@ pub mod setup_rows;
 pub mod setup_view;
 pub mod skin_chat;
 pub mod skin_editor_rows;
+pub mod switch_rows;
 pub mod updates_rows;
 
 const SUBJECT: &str = "settings panel";
@@ -137,6 +139,7 @@ impl<'a> PanelBuilder<'a> {
         let source = SetupSource {
             model: self.input.model,
             is_animated: self.input.settings.animations,
+            is_chat_skin: self.input.settings.chat_skin,
             is_update_check: self.input.settings.update_check,
             skin: self.input.active_skin,
         };
@@ -258,16 +261,6 @@ fn save_after_change(state: &mut SettingsState, settings: &Settings, launcher_di
         .map(|error| describe_save_failure(launcher_dir, &error));
 }
 
-fn flip_update_check(
-    state: &mut SettingsState,
-    settings: &mut Settings,
-    launcher_dir: &Path,
-) -> SettingsStep {
-    settings.update_check = !settings.update_check;
-    save_after_change(state, settings, launcher_dir);
-    SettingsStep::Redraw
-}
-
 fn flip_animations(
     state: &mut SettingsState,
     settings: &mut Settings,
@@ -324,6 +317,7 @@ fn change_selected_row(
     };
     match row {
         SetupRow::Animations => flip_animations(state, settings, &model.env.launcher_dir),
+        SetupRow::ChatSkin => flip_chat_skin(state, settings, &model.env.launcher_dir),
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
         SetupRow::CheckNow | SetupRow::WhatsNew => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
