@@ -1,6 +1,6 @@
 # claude-code-launcher
 
-[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher) [![license](https://img.shields.io/badge/license-MIT%20%2B%20Attribution-blue)](LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BaranDev/claude-code-launcher/badge)](https://scorecard.dev/viewer/?uri=github.com/BaranDev/claude-code-launcher)
+[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher) [![license](https://img.shields.io/badge/license-MIT%20%2B%20Attribution-blue)](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BaranDev/claude-code-launcher/badge)](https://scorecard.dev/viewer/?uri=github.com/BaranDev/claude-code-launcher)
 
 **Get back into any Claude Code chat, in the right folder, in seconds.**
 
@@ -58,7 +58,7 @@ Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 - A local action log, and bug reports and feature requests from Ctrl+O
 - Animated retro intro
 - Windows, Linux and macOS
-- Local only, nothing leaves your machine
+- No telemetry, the only network call is the update check
 - One small Rust binary, starts in milliseconds
 
 ## Safe by design
@@ -67,7 +67,7 @@ The launcher is a small program that runs on your computer. Here is what it read
 
 **Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks.
 
-**Writes** its own files under `~/.claude/launcher/`: settings, skins, the picture cache, the chat index, the last update check and the log. Renaming a chat adds a title line to that chat's transcript. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check and the log. Renaming a chat adds a title line to that chat's transcript. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
@@ -92,7 +92,7 @@ npm audit signatures
 
 Npm releases carry a provenance record, and `npm audit signatures` checks it for the packages in your project.
 
-To report a security problem, follow [SECURITY.md](SECURITY.md).
+To report a security problem, follow [SECURITY.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SECURITY.md).
 
 ## Install
 
@@ -247,7 +247,7 @@ ccl skin new my-skin
 ccl skin check my-skin
 ```
 
-[SKINS.md](SKINS.md) walks you through it and lists the limits.
+[SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md) walks you through it and lists the limits.
 
 ## Commands
 
@@ -323,7 +323,7 @@ To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or requ
 
 ## How it works
 
-One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing leaves your machine.
+One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing about you leaves your machine.
 
 ## Building from source
 
@@ -348,13 +348,13 @@ ffmpeg -i target/intro-voyage.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/i
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](https://github.com/BaranDev/claude-code-launcher/blob/main/CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SECURITY.md).
 
 ## License
 
 MIT, plus one rule. Keep the barandev credit visible in the app.
 
-[MIT with attribution](LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
+[MIT with attribution](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
 
 An unofficial community tool, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
 
