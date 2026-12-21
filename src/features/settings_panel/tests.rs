@@ -184,7 +184,7 @@ fn up_down_skip_headings() {
     assert!(skin_row.contains("synthwave"), "{skin_row}");
     rig.press(key(KeyCode::Up));
     assert_eq!(rig.state.selected, row_count - 1);
-    assert!(pointer_row(&rig).contains("Report a bug"));
+    assert!(pointer_row(&rig).contains("Report a bug or request a feature"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("What's new"));
     for _ in 0..3 {
@@ -568,7 +568,7 @@ impl Rig {
 #[test]
 fn the_last_skins_row_offers_the_claude_skin_chat() {
     let settings = Settings::default();
-    let text = panel_text(&settings, true, None, (100, 30), 0);
+    let text = panel_text(&settings, true, None, (100, 40), 0);
     let lines: Vec<&str> = text.lines().collect();
     let label_line = lines.iter().position(|line| line.contains(SKIN_CHAT_LABEL));
     let mine_line = lines.iter().position(|line| line.contains("mine"));

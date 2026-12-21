@@ -14,6 +14,7 @@ use crate::skin::{Skin, SkinIssue};
 use crate::term::input::{Input, poll_input};
 
 use super::footer::is_footer_sliding;
+use super::intro_replay::replay_intro;
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 use crate::updates::offer::UpdateSession;
@@ -155,6 +156,11 @@ pub fn run_picker(
         match action {
             Action::Done(outcome) => return outcome,
             Action::Redraw => needs_draw = true,
+            Action::ReplayIntro => {
+                replay_intro(session, skin, name, status.launcher_dir, chats);
+                session.clear();
+                needs_draw = true;
+            }
             Action::OpenStatus | Action::OpenSettings => {
                 let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
                 let Some(first) = panels::Panel::from_action(&action) else {

@@ -5,6 +5,7 @@ Issues and pull requests are welcome.
 - The launcher is written in Rust. Keep dependencies few: the binary should stay small and need nothing at run time.
 - Before a pull request run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. On Linux and macOS the test suite includes a smoke test that drives the whole flow in a pseudo terminal with a fake chat history and a stub `claude`.
 - If you change the intro, regenerate the README animation with `cargo run --release --example render_demo`.
+- `cargo run` ends with `exit code: 10` when you leave with Ctrl+Q. That is expected, see Building from source in the README.
 - If you change something that affects speed or memory, run `cargo test --release --test budgets -- --ignored --nocapture`.
 - Pull requests target `main`. Run the checks above locally before opening one, since CI runs only on pull requests into release branches and inside every release.
 

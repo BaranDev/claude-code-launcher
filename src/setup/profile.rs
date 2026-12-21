@@ -78,7 +78,7 @@ pub fn build_fragment(
     json!({
         "profiles": [{
             "guid": "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}",
-            "name": "Claude",
+            "name": "Claude Launcher",
             "commandline": format!(
                 "\"{}\" -NoLogo -NoExit -Command \"{launch}; if ($LASTEXITCODE -eq 10) {{ exit 0 }}\"",
                 shell.display()
@@ -86,7 +86,7 @@ pub fn build_fragment(
             "startingDirectory": "%USERPROFILE%",
             "icon": assets_dir.join("icon.png").display().to_string(),
             "tabColor": format_hex(colors.accent),
-            "tabTitle": "CLAUDE",
+            "tabTitle": "Claude Launcher",
             "colorScheme": "Claude",
             "font": { "face": look.font, "size": look.font_size },
             "cursorShape": "filledBox",

@@ -1,10 +1,28 @@
 name: Feature request
 description: An idea for the launcher
-labels: [enhancement]
+title: "[idea] "
+labels: ["enhancement"]
 body:
   - type: textarea
+    id: idea
     attributes:
-      label: Idea
-      description: What you would like and why.
+      label: Your idea
+      description: What you would like to see in the launcher.
     validations:
       required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What it would make easier
+      description: What you do today and what would be better.
+  - type: textarea
+    id: example
+    attributes:
+      label: How it could look or work
+      description: A sketch, a screenshot or a few steps help.
+  - type: input
+    id: version
+    attributes:
+      label: Launcher version
+      description: Output of `claude-launcher --version`
+      placeholder: claude-launcher 1.1.3

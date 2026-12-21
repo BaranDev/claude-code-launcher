@@ -3,11 +3,12 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::report_bug::bug_report_message;
 use super::setup_rows::{SetupEnv, SetupModel, SetupRow};
-use super::{SettingsState, SettingsStep, handle_settings_key};
-use crate::log::{display_home_path, find_log_path};
+use super::{SettingsInput, SettingsState, SettingsStep, handle_settings_key, place_settings_box};
+use crate::log::find_log_path;
 use crate::settings::Settings;
+use crate::skin::builtin_skin;
+use crate::term::{ColorMode, Painter};
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -48,34 +49,48 @@ fn select_and_press(
     (step, settings, state)
 }
 
+fn rendered_panel(model: &SetupModel) -> Vec<String> {
+    let settings = Settings::default();
+    let colors = builtin_skin().colors;
+    let painter = Painter::new(ColorMode::TrueColor, true);
+    let input = SettingsInput {
+        skins: &[],
+        settings: &settings,
+        model,
+        active_skin: "synthwave",
+        colors: &colors,
+        painter: &painter,
+        message: None,
+        new_skin: None,
+    };
+    place_settings_box(&input, (100, 120), 0).rows
+}
+
 #[test]
-fn report_a_bug_is_the_last_action_row_before_close() {
+fn the_issues_row_is_last_under_its_own_issues_heading() {
     let root = tempfile::tempdir().unwrap();
     let model = SetupModel::open(env_in(root.path()), &Settings::default(), false);
-    let rows = model.list_panel_rows();
-    assert_eq!(rows.last(), Some(&SetupRow::ReportBug));
-    assert_eq!(model.find_row_label(SetupRow::ReportBug), "Report a bug");
-}
-
-#[test]
-fn enter_on_report_a_bug_asks_for_the_bug_report() {
-    let root = tempfile::tempdir().unwrap();
-    let (step, _, _) = select_and_press(root.path(), SetupRow::ReportBug, KeyCode::Enter);
-    assert_eq!(step, SettingsStep::ReportBug);
-}
-
-#[test]
-fn the_bug_report_message_names_the_log_with_a_tilde_home() {
-    let home = Path::new("/home/someone");
-    let log = find_log_path(&home.join(".claude").join("launcher"));
-    let shown = display_home_path(&log, Some(home));
-    assert!(shown.starts_with('~'), "{shown}");
+    assert_eq!(model.list_panel_rows().last(), Some(&SetupRow::ReportIssue));
     assert_eq!(
-        bug_report_message(&shown),
-        format!(
-            "Opened a bug report in your browser. Review the log before you submit. The full log is in {shown}"
-        )
+        model.find_row_label(SetupRow::ReportIssue),
+        "Report a bug or request a feature"
     );
+    let rows = rendered_panel(&model);
+    let heading = rows.iter().position(|row| row.contains("Issues")).unwrap();
+    let label = rows
+        .iter()
+        .position(|row| row.contains("Report a bug or request a feature"))
+        .unwrap();
+    let updates = rows.iter().position(|row| row.contains("Updates")).unwrap();
+    assert!(updates < heading, "{rows:?}");
+    assert_eq!(label, heading + 1, "{rows:?}");
+}
+
+#[test]
+fn enter_on_the_issues_row_opens_the_issues_menu() {
+    let root = tempfile::tempdir().unwrap();
+    let (step, _, _) = select_and_press(root.path(), SetupRow::ReportIssue, KeyCode::Enter);
+    assert_eq!(step, SettingsStep::OpenIssues);
 }
 
 #[test]

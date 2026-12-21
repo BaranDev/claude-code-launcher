@@ -4,6 +4,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub const NEW_ISSUE_URL: &str = "https://github.com/BaranDev/claude-code-launcher/issues/new";
+
 pub fn find_log_path(launcher_dir: &Path) -> PathBuf {
     launcher_dir.join("logs").join("launcher.log")
 }
@@ -147,9 +149,12 @@ pub fn build_issue_url(
 ) -> String {
     let environment = format!("{os}, {terminal}, skin {skin}");
     let head = format!(
-        "https://github.com/BaranDev/claude-code-launcher/issues/new?template=bug_report.yml&version={}&environment={}&logs=",
+        "{NEW_ISSUE_URL}?template=bug_report.yml&version={}&environment={}&what={}&steps={}&expected={}&logs=",
         encode_percent(version),
-        encode_percent(&environment)
+        encode_percent(&environment),
+        encode_percent("Replace this with what happened. What did you press and what did you see?"),
+        encode_percent("1. Open the launcher\n2. ...\n3. ..."),
+        encode_percent("Replace this with what you expected instead.")
     );
     let budget = 7000_usize.saturating_sub(head.len());
     format!("{head}{}", select_log_tail(log_lines, budget))

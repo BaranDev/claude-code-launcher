@@ -24,7 +24,7 @@ impl Panel {
         match action {
             Action::OpenStatus => Some(Panel::Status),
             Action::OpenSettings => Some(Panel::Settings),
-            Action::None | Action::Redraw | Action::Done(_) => None,
+            Action::None | Action::Redraw | Action::Done(_) | Action::ReplayIntro => None,
         }
     }
 }

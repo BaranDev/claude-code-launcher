@@ -16,7 +16,9 @@ use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 use crate::text;
-use crate::updates::changelog::{EMBEDDED_CHANGELOG, Release, parse_changelog, pick_releases};
+use crate::updates::changelog::{
+    EMBEDDED_CHANGELOG, Release, parse_changelog, pick_every_release, pick_releases,
+};
 
 const UPDATE_BUTTON: &str = "[ Update ]";
 
@@ -25,6 +27,7 @@ pub enum WhatsNewNeed {
     Skip,
     OnlyCurrent,
     Since(String),
+    Everything,
 }
 
 pub struct WhatsNewPage {
@@ -65,21 +68,26 @@ pub fn decide_whats_new(
     WhatsNewNeed::Since(last_run_version.to_string())
 }
 
+fn pick_for_need(need: &WhatsNewNeed, changelog: &[Release], current: &str) -> Vec<Release> {
+    match need {
+        WhatsNewNeed::Since(version) => pick_releases(changelog, Some(version), current),
+        WhatsNewNeed::Everything => pick_every_release(changelog, current),
+        WhatsNewNeed::Skip | WhatsNewNeed::OnlyCurrent => pick_releases(changelog, None, current),
+    }
+}
+
 pub fn build_whats_new_page(need: &WhatsNewNeed, current: &str, can_update: bool) -> WhatsNewPage {
-    let after = match need {
-        WhatsNewNeed::Since(version) => Some(version.as_str()),
-        WhatsNewNeed::Skip | WhatsNewNeed::OnlyCurrent => None,
-    };
+    let changelog = parse_changelog(EMBEDDED_CHANGELOG);
     WhatsNewPage {
         title: format!("What's new in claude-launcher {current}"),
-        releases: pick_releases(&parse_changelog(EMBEDDED_CHANGELOG), after, current),
+        releases: pick_for_need(need, &changelog, current),
         can_update,
         error: None,
     }
 }
 
 pub fn show_current_whats_new(session: &mut Session, colors: &Colors, painter: &Painter) {
-    let page = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, env!("CARGO_PKG_VERSION"), false);
+    let page = build_whats_new_page(&WhatsNewNeed::Everything, env!("CARGO_PKG_VERSION"), false);
     run_whats_new(session, &page, colors, painter);
 }
 

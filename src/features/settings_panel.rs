@@ -6,7 +6,6 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use self::actions_list::list_settings_actions;
 use self::change_log::{log_row_change, switch_word};
-use self::report_bug::start_bug_report;
 use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
 use self::skin_chat::{answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt};
@@ -18,13 +17,16 @@ use self::switch_rows::{cycle_page_size, flip_chat_skin, flip_update_check};
 use self::updates_rows::{begin_check, finish_check};
 use super::actions::{ActionsBox, ActionsStep, describe_bar, list_bar_items};
 use super::actions_box::draw_actions_box;
+use super::issues_menu::run_issues_menu;
 use super::panel::{
     Footer, PlacedBox, Rows, StatusContext, Window, box_width, draw_over_backdrop, is_too_small,
     place_box, place_too_small_message,
 };
 use crate::color::Rgb;
 use crate::features::whats_new::show_current_whats_new;
+use crate::issue_form::build_issue_opening;
 use crate::log::log_event;
+use crate::open_url::{open_in_text_editor, open_url};
 use crate::settings::{Settings, describe_save_failure};
 use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
@@ -35,7 +37,6 @@ use crate::updates::offer::UpdateSession;
 
 pub mod actions_list;
 pub mod change_log;
-pub mod report_bug;
 pub mod setup_env;
 pub mod setup_rows;
 pub mod setup_view;
@@ -95,7 +96,7 @@ pub enum SettingsStep {
     StartSkinChat,
     OpenEditor,
     UseNewSkin,
-    ReportBug,
+    OpenIssues,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -340,7 +341,7 @@ fn change_selected_row(
             cycle_page_size(state, settings, &model.env.launcher_dir, direction)
         }
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
-        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportBug => SettingsStep::Stay,
+        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
     };
     if step == SettingsStep::Redraw {
@@ -359,7 +360,7 @@ fn press_enter_on_row(
         (Some(SetupRow::CheckNow), Some(_)) => SettingsStep::OfferUpdate,
         (Some(SetupRow::CheckNow), None) => SettingsStep::CheckUpdates,
         (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
-        (Some(SetupRow::ReportBug), _) => SettingsStep::ReportBug,
+        (Some(SetupRow::ReportIssue), _) => SettingsStep::OpenIssues,
         _ => change_selected_row(state, settings, model, Direction::Forward),
     }
 }
@@ -512,12 +513,20 @@ pub fn run_settings(
                 needs_draw = true;
             }
             SettingsStep::UseNewSkin => return finish_use_skin(&mut state),
-            SettingsStep::ReportBug => {
-                state.message = Some(start_bug_report(
-                    context.launcher_dir,
-                    &session.caps.terminal,
-                    context.active_skin,
-                ));
+            SettingsStep::OpenIssues => {
+                if let Some(choice) = run_issues_menu(session, backdrop, &skin.colors, &painter) {
+                    let opening = build_issue_opening(
+                        choice,
+                        context.launcher_dir,
+                        &session.caps.terminal,
+                        context.active_skin,
+                    );
+                    open_url(&opening.url);
+                    if let Some(log_file) = &opening.log_file {
+                        open_in_text_editor(log_file);
+                    }
+                    state.message = Some(opening.message);
+                }
                 needs_draw = true;
             }
             SettingsStep::Apply(index) => {
@@ -546,4 +555,4 @@ mod setup_rows_ccl_tests;
 mod switch_rows_tests;
 
 #[cfg(test)]
-mod report_bug_tests;
+mod issues_row_tests;

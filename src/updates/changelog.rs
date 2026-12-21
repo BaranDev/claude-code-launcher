@@ -78,6 +78,16 @@ fn is_wanted_version(version: [u64; 3], after: Option<[u64; 3]>, up_to: [u64; 3]
     }
 }
 
+fn pick_matching(releases: &[Release], keeps: impl Fn([u64; 3]) -> bool) -> Vec<Release> {
+    let mut picked: Vec<(Release, [u64; 3])> = releases
+        .iter()
+        .filter_map(|release| Some((release.clone(), parse_version(&release.version)?)))
+        .filter(|(_, version)| keeps(*version))
+        .collect();
+    picked.sort_by_key(|entry| std::cmp::Reverse(entry.1));
+    picked.into_iter().map(|(release, _)| release).collect()
+}
+
 pub fn pick_releases(releases: &[Release], after: Option<&str>, up_to: &str) -> Vec<Release> {
     let Some(up_to) = parse_version(up_to) else {
         return Vec::new();
@@ -86,13 +96,16 @@ pub fn pick_releases(releases: &[Release], after: Option<&str>, up_to: &str) -> 
     if after == Some(None) {
         return Vec::new();
     }
-    let mut picked: Vec<(Release, [u64; 3])> = releases
-        .iter()
-        .filter_map(|release| Some((release.clone(), parse_version(&release.version)?)))
-        .filter(|(_, version)| is_wanted_version(*version, after.flatten(), up_to))
-        .collect();
-    picked.sort_by_key(|entry| std::cmp::Reverse(entry.1));
-    picked.into_iter().map(|(release, _)| release).collect()
+    pick_matching(releases, |version| {
+        is_wanted_version(version, after.flatten(), up_to)
+    })
+}
+
+pub fn pick_every_release(releases: &[Release], up_to: &str) -> Vec<Release> {
+    let Some(up_to) = parse_version(up_to) else {
+        return Vec::new();
+    };
+    pick_matching(releases, |version| version <= up_to)
 }
 
 pub fn fetch_changelog(version: &str) -> Result<String, String> {

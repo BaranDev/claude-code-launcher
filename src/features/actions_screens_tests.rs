@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::actions::{ActionGroup, ActionsBox, ActionsStep, describe_bar, list_bar_items};
+use super::issues_menu::list_issues_actions;
 use super::settings_panel::SettingsState;
 use super::settings_panel::actions_list::list_settings_actions;
 use super::skin_editor::actions_list::list_editor_actions;
@@ -47,6 +48,7 @@ fn every_listed_screen_footer_offers_ctrl_k_actions() {
     let editor = EditorState::new(PathBuf::from("cache"));
     let footers = [
         bar_of(&list_settings_actions()),
+        bar_of(&list_issues_actions()),
         bar_of(&list_whats_new_actions(&empty_page())),
         bar_of(&list_status_actions()),
         find_footer_text(&painter),

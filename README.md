@@ -1,6 +1,6 @@
 # claude-code-launcher
 
-[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher)
+[![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher) [![license](https://img.shields.io/badge/license-MIT%20%2B%20Attribution-blue)](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BaranDev/claude-code-launcher/badge)](https://scorecard.dev/viewer/?uri=github.com/BaranDev/claude-code-launcher)
 
 **Get back into any Claude Code chat, in the right folder, in seconds.**
 
@@ -10,33 +10,33 @@ You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen
 npx @barandev/claude-launcher
 ```
 
-![Launcher intro](assets/intro/voyage.webp)
+![Launcher intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/voyage.webp)
 
-![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.webp)
+![Every Claude Code chat from every project in one list](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp)
 
 ## What you get
 
 Every chat you have run, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
 
-![Starred chats and two groups, one open and one closed](assets/showcase/chats-favorites-groups.webp)
+![Starred chats and two groups, one open and one closed](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/chats-favorites-groups.webp)
 
 Ctrl+F stars a chat or a group. Ctrl+G picks chats for a group. Press Enter on each one, then Ctrl+G again to group them. Enter opens a group to show its chats.
 
-![Folder tree with two folders open](assets/showcase/folder-view.webp)
+![Folder tree with two folders open](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/folder-view.webp)
 
 Ctrl+D switches to the Folder View tab. Open a folder to see the chats inside it.
 
-![A search for fix with a match in a closed group](assets/showcase/search.webp)
+![A search for fix with a match in a closed group](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/search.webp)
 
 Search covers every chat, even the ones inside a closed group. Each match shows its group name.
 
-![The indexing screen with a tip](assets/showcase/loading-tips.webp)
+![The indexing screen with a tip](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/loading-tips.webp)
 
 The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
 
-![The settings panel with chats per page, skins and Report a bug](assets/showcase/settings.webp)
+![The settings panel with chats per page, skins and the Issues row](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/settings.webp)
 
-Ctrl+O sets how many chats a page shows and picks a skin. Report a bug opens a GitHub issue with your recent log lines filled in.
+Ctrl+O sets how many chats a page shows and picks a skin. The Issues row opens a GitHub form for a bug or a feature request, with the form filled in for you.
 
 Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 
@@ -55,11 +55,44 @@ Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 - A skin editor with a live preview in Ctrl+O
 - Skins that Claude makes for you in a short chat
 - Custom skins in one shareable file
-- A local action log and Report a bug in Ctrl+O
+- A local action log, and bug reports and feature requests from Ctrl+O
 - Animated retro intro
 - Windows, Linux and macOS
-- Local only, nothing leaves your machine
+- No telemetry, the only network call is the update check
 - One small Rust binary, starts in milliseconds
+
+## Safe by design
+
+The launcher is a small program that runs on your computer. Here is what it reads, writes and sends, so you can check it yourself.
+
+**Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks.
+
+**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check and the log. Renaming a chat adds a title line to that chat's transcript. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+
+**Sends** nothing about you. The only network calls the launcher makes on its own are these.
+
+- The update check, on by default. It asks GitHub for the newest release, or the npm registry for npm installs, at most every 3 hours. It sends no personal data.
+- Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
+
+Things you start yourself also use the network, such as Check now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Update checks**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
+
+**No telemetry.** The launcher has no analytics, crash reporting or tracking. Claude Code still talks to Anthropic when you chat, and the launcher does not change that.
+
+**The log stays on your computer.** `~/.claude/launcher/logs/launcher.log` notes events such as starts, settings changes and update checks. It never holds your prompts, chat titles or group names. The newest lines go into a bug report form only when you open one, and the form reaches GitHub only when you submit it.
+
+**Open source, built in public.** The code and the MIT license with attribution are public. CI runs the tests on Linux, Windows and macOS for every pull request into a release branch and before each release. Release binaries are built by GitHub Actions from a tagged commit.
+
+**Verify a download.** Every release has a `SHA256SUMS` file, and the one-liner installers check it. Releases from 1.1.3 on also carry a build attestation, so you can check where a file came from.
+
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify <file> --repo BaranDev/claude-code-launcher
+npm audit signatures
+```
+
+Npm releases carry a provenance record, and `npm audit signatures` checks it for the packages in your project.
+
+To report a security problem, follow [SECURITY.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SECURITY.md).
 
 ## Install
 
@@ -128,8 +161,9 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | Settings, skins, chats per page and Report a bug |
+| Ctrl+O | Settings, skins, chats per page, and a bug report or feature request under Issues |
 | Ctrl+A | Animations on or off |
+| Ctrl+L | Play the intro again |
 | Esc or Ctrl+C | Leave to the shell |
 | Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
 | Ctrl+K | Show every action you can take on this screen. The bottom bar lists the main ones |
@@ -190,9 +224,9 @@ Make the launcher feel like your desk. A skin changes the colors, the logo, the 
 
 | Synthwave | Bubblegum | Voyage |
 | --- | --- | --- |
-| ![Synthwave skin](assets/skins/synthwave-picker.webp) | ![Bubblegum skin](assets/skins/bubblegum-picker.webp) | ![Voyage skin](assets/skins/voyage-picker.webp) |
+| ![Synthwave skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-picker.webp) | ![Bubblegum skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) | ![Voyage skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp) |
 | Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
-| ![Synthwave intro](assets/intro/synthwave.webp) | ![Bubblegum intro](assets/intro/bubblegum.webp) | ![Voyage intro](assets/intro/voyage.webp) |
+| ![Synthwave intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/synthwave.webp) | ![Bubblegum intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/bubblegum.webp) | ![Voyage intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/voyage.webp) |
 
 Each skin opens with its own animated scene.
 
@@ -202,7 +236,7 @@ Claude Code runs inside the launcher, so the skin's picture and colors stay behi
 
 | Synthwave | Bubblegum | Voyage |
 | --- | --- | --- |
-| ![A Claude chat on synthwave](assets/skins/synthwave-chat.webp) | ![A Claude chat on bubblegum](assets/skins/bubblegum-chat.webp) | ![A Claude chat on voyage](assets/skins/voyage-chat.webp) |
+| ![A Claude chat on synthwave](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-chat.webp) | ![A Claude chat on bubblegum](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-chat.webp) | ![A Claude chat on voyage](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-chat.webp) |
 
 ### Make your own
 
@@ -213,7 +247,7 @@ ccl skin new my-skin
 ccl skin check my-skin
 ```
 
-[SKINS.md](SKINS.md) walks you through it and lists the limits.
+[SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md) walks you through it and lists the limits.
 
 ## Commands
 
@@ -285,18 +319,21 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 
 The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, group names, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
 
-To report a bug, press Ctrl+O, choose Report a bug and press Enter. Your browser opens a new GitHub issue with your version, OS, terminal, skin and the newest log lines already filled in. Read them before you submit.
+To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or request a feature under Issues and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. To attach the whole log, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
 
 ## How it works
 
-One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing leaves your machine.
+One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing about you leaves your machine.
 
 ## Building from source
 
 ```bash
 cargo build --release
 cargo test
+cargo run --release
 ```
+
+After `cargo run`, leaving with Ctrl+Q prints `error: process didn't exit successfully ... (exit code: 10)`. That is expected and not a bug. Ctrl+Q leaves with exit code 10 on purpose so a terminal tab that runs the launcher can close itself, and cargo reports any code other than 0 this way. Esc leaves with code 0 and prints nothing.
 
 The picture generators are Rust examples.
 
@@ -314,11 +351,13 @@ ffmpeg -i target/intro-voyage.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/i
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](https://github.com/BaranDev/claude-code-launcher/blob/main/CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SECURITY.md).
 
 ## License
 
-[MIT with attribution](LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
+MIT, plus one rule. Keep the barandev credit visible in the app.
+
+[MIT with attribution](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
 
 An unofficial community tool, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
 

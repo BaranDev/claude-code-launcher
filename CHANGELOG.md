@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.3
+### New
+- A fresh README with pictures of every view, skin and intro
+- Report a bug or request a feature from Ctrl+O, with the form filled in for you
+- Reporting a bug also opens your log in your text editor, so you can read it before sending
+- Press `Ctrl+L` to watch the intro again
+- What's new in Ctrl+O now lists every version
+- The Windows Terminal profile is now called Claude Launcher
+### Fixes
+- On Windows, Report a bug now opens the whole form instead of a cut off link
+### Safety
+- Release binaries now carry a signed record of how they were built, check one with `gh attestation verify`
+- Dependencies are checked for known security problems on every change to a release branch
+- The code is scanned for security bugs with CodeQL
+- A clear security policy says how to report a problem and what happens next
+- The README explains what the launcher reads, writes and sends
+### Keys
+- `Ctrl+L` play the intro again (chat list)
+
 ## 1.1.2
 ### Highlights
 - **Every chat shows in the list now**, not only the newest 50

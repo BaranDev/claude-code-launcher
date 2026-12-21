@@ -7,6 +7,7 @@ mod folder_view;
 pub mod folders;
 mod footer;
 mod header;
+mod intro_replay;
 mod layout;
 mod organize_keys;
 mod panels;
@@ -77,6 +78,7 @@ pub enum Action {
     Done(Outcome),
     OpenStatus,
     OpenSettings,
+    ReplayIntro,
 }
 
 pub struct Picker {
@@ -323,6 +325,7 @@ impl Picker {
             'c' => Action::Done(Outcome::Leave),
             'q' => Action::Done(Outcome::Quit),
             'o' => Action::OpenSettings,
+            'l' => self.request_intro_replay(),
             'n' => self.toggle_folder_view(chats),
             'r' if is_popup_open => Action::None,
             'r' => self.start_rename(chats),
@@ -510,6 +513,8 @@ mod directory_tests;
 mod folder_tests;
 #[cfg(test)]
 mod footer_tests;
+#[cfg(test)]
+mod intro_replay_tests;
 #[cfg(test)]
 mod organize_keys_tests;
 #[cfg(test)]
