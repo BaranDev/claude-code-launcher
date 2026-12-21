@@ -1,6 +1,7 @@
 use claude_launcher::app;
 use claude_launcher::cli::{Command, parse_args, run_command};
 use claude_launcher::launch::{LaunchEnd, start_picked_chat};
+use claude_launcher::setup::claude_tab::try_reopen_in_claude_tab;
 use claude_launcher::term::codepage::Utf8Console;
 use claude_launcher::updates::apply::{UpdateEnd, apply_update, describe_update_failure};
 use claude_launcher::updates::offer::start_for_this_run;
@@ -32,7 +33,13 @@ fn main() {
     claude_launcher::term::session::start_clock();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match parse_args(&args) {
-        Command::Launch => std::process::exit(run_launcher()),
+        Command::Launch => {
+            if try_reopen_in_claude_tab() {
+                println!("The launcher opened in a new Claude tab.");
+                return;
+            }
+            std::process::exit(run_launcher())
+        }
         command => std::process::exit(run_command(command)),
     }
 }

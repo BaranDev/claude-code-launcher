@@ -71,7 +71,7 @@ The first start shows a welcome screen after the intro. Turn on what you want an
 | Row | What it does |
 | --- | --- |
 | ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
-| Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
+| Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it. Typing `ccl` in another tab then opens the launcher in a Claude tab, so chats keep the skin background |
 | Tab status | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
 | Skin | Left and Right pick a skin |

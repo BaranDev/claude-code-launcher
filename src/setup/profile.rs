@@ -8,6 +8,8 @@ use crate::color::Rgb;
 use crate::skin::terminal_pictures::find_picture_problem;
 use crate::skin::{Colors, Skin, TerminalLook, TerminalScheme};
 
+pub const CLAUDE_PROFILE_GUID: &str = "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}";
+
 pub fn build_launch_expression(exe: &Path) -> String {
     format!("& '{}'", exe.display().to_string().replace('\'', "''"))
 }
@@ -77,7 +79,7 @@ pub fn build_fragment(
     let scheme = look.scheme.clone().unwrap_or_else(|| derive_scheme(colors));
     json!({
         "profiles": [{
-            "guid": "{5b2f6c1e-8a4d-4f3b-9c7e-2d1a0e6f4b83}",
+            "guid": CLAUDE_PROFILE_GUID,
             "name": "Claude",
             "commandline": format!(
                 "\"{}\" -NoLogo -NoExit -Command \"{launch}; if ($LASTEXITCODE -eq 10) {{ exit 0 }}\"",
