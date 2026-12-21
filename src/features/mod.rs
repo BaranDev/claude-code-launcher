@@ -7,6 +7,7 @@ pub mod panel;
 pub mod picker;
 pub mod settings_panel;
 pub mod skin_editor;
+pub mod star_prompt;
 pub mod status;
 pub mod tab_status;
 pub mod update_prompt;
@@ -17,6 +18,8 @@ pub mod whats_new_once;
 
 #[cfg(test)]
 mod loading_tests;
+#[cfg(test)]
+mod star_prompt_tests;
 #[cfg(test)]
 mod update_prompt_tests;
 #[cfg(test)]

@@ -15,6 +15,7 @@ use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
 use crate::features::settings_panel::setup_rows::SetupEnv;
+use crate::features::star_prompt::show_star_prompt_once;
 use crate::features::tab_status::hook::{TabState, build_sequence};
 use crate::features::tab_status::name::{find_chat_name, shorten_name};
 use crate::features::tab_status::refresh_tab_hooks;
@@ -254,7 +255,9 @@ fn run_session(
         show_welcome_once(&mut session, settings, folders, &name, first_skin);
     let whats_new_warning =
         show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let welcome_warning = welcome_warning.or(whats_new_warning);
+    let star_warning =
+        show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0);
+    let welcome_warning = welcome_warning.or(whats_new_warning).or(star_warning);
     let end = run_picker_until_done(
         &mut session,
         settings,
