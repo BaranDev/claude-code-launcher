@@ -5,6 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::panel::{
     Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
 };
+use super::whats_new_format::push_release_body;
 use crate::setup::update::parse_version;
 use crate::skin::Colors;
 use crate::term::Painter;
@@ -78,14 +79,9 @@ pub fn show_current_whats_new(session: &mut Session, colors: &Colors, painter: &
     run_whats_new(session, &page, colors, painter);
 }
 
-fn push_release(rows: &mut Rows, colors: &Colors, release: &Release) {
+fn push_release(rows: &mut Rows, painter: &Painter, colors: &Colors, release: &Release) {
     rows.push_heading(&release.version);
-    for line in &release.lines {
-        match line.strip_prefix("- ") {
-            Some(item) => rows.push_hanging(colors.text, "- ", item),
-            None => rows.push_hanging(colors.dim, "", line),
-        }
-    }
+    push_release_body(rows, painter, colors, release);
 }
 
 fn build_rows<'a>(
@@ -114,7 +110,7 @@ fn build_rows<'a>(
         if index > 0 {
             rows.push_blank();
         }
-        push_release(&mut rows, colors, release);
+        push_release(&mut rows, painter, colors, release);
     }
     rows
 }

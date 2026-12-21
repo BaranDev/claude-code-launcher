@@ -14,6 +14,8 @@ pub mod update_prompt;
 pub mod update_prompt_run;
 pub mod welcome;
 pub mod whats_new;
+pub mod whats_new_flow;
+pub mod whats_new_format;
 pub mod whats_new_once;
 
 #[cfg(test)]
@@ -24,6 +26,8 @@ mod star_prompt_tests;
 mod update_prompt_tests;
 #[cfg(test)]
 mod welcome_tests;
+#[cfg(test)]
+mod whats_new_format_tests;
 #[cfg(test)]
 mod whats_new_tests;
 
