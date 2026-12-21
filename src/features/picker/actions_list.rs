@@ -59,8 +59,8 @@ fn search_group() -> ActionGroup {
 
 fn animations_item(has_animations: bool) -> ActionItem {
     match has_animations {
-        true => item("ctrl-a", "animations on"),
-        false => item("ctrl-a", "animations off"),
+        true => item("ctrl+a", "animations on"),
+        false => item("ctrl+a", "animations off"),
     }
 }
 
