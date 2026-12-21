@@ -11,10 +11,10 @@ use fontdue::{Font, FontSettings};
 
 const COLUMNS: usize = 112;
 const ROWS: usize = 32;
-const CELL_WIDTH: usize = 8;
-const CELL_HEIGHT: usize = 16;
+const CELL_WIDTH: usize = 10;
+const CELL_HEIGHT: usize = 20;
 const FPS: usize = 12;
-const FONT_SIZE: f32 = 13.0;
+const FONT_SIZE: f32 = 16.0;
 const INTRO_SECONDS: f32 = 4.6;
 const CLOSE_SECONDS: f32 = 0.9;
 
