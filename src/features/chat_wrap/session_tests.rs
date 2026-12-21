@@ -1,8 +1,10 @@
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
+use std::time::Duration;
 
 use super::session::{
-    build_emergency_restore, build_wrapped_command, is_wrappable_program, should_wrap_chat,
+    build_emergency_restore, build_wrapped_command, is_batch_full, is_wrappable_program,
+    should_wrap_chat,
 };
 use crate::term::ColorMode;
 
@@ -116,4 +118,11 @@ mod windows_input {
             "\u{1f600}".as_bytes()
         );
     }
+}
+
+#[test]
+fn a_pump_pass_stops_on_size_or_time() {
+    assert!(!is_batch_full(1024, Duration::from_millis(1)));
+    assert!(is_batch_full(256 * 1024, Duration::ZERO));
+    assert!(is_batch_full(10, Duration::from_millis(8)));
 }

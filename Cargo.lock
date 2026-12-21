@@ -108,6 +108,7 @@ dependencies = [
  "fontdue",
  "gif",
  "jiff",
+ "libc",
  "nucleo-matcher",
  "png",
  "portable-pty",

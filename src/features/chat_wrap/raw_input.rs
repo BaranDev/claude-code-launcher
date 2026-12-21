@@ -27,6 +27,7 @@ mod console {
     use std::fs::{File, OpenOptions};
     use std::io;
     use std::os::windows::io::AsRawHandle;
+    use std::sync::atomic::AtomicBool;
 
     use windows_sys::Win32::System::Console::{
         ENABLE_VIRTUAL_TERMINAL_INPUT, FlushConsoleInputBuffer, GetConsoleMode, INPUT_RECORD,
@@ -67,7 +68,7 @@ mod console {
         String::from_utf16_lossy(&joined).into_bytes()
     }
 
-    pub fn read_input(buf: &mut [u8]) -> io::Result<usize> {
+    pub fn read_input(buf: &mut [u8], _is_stopping: &AtomicBool) -> io::Result<usize> {
         let input = open_console_input()?;
         let mut units = vec![0u16; (buf.len() / 3).clamp(1, 1024)];
         loop {
@@ -138,12 +139,32 @@ fn allow_terminal_input_sequences() -> io::Result<()> {
 }
 
 #[cfg(unix)]
-pub fn read_input(buf: &mut [u8]) -> io::Result<usize> {
-    io::Read::read(&mut io::stdin().lock(), buf)
+pub fn read_input(buf: &mut [u8], is_stopping: &AtomicBool) -> io::Result<usize> {
+    loop {
+        if is_stopping.load(Ordering::SeqCst) {
+            return Ok(0);
+        }
+        let mut poll = libc::pollfd {
+            fd: 0,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let ready = unsafe { libc::poll(&mut poll, 1, 50) };
+        if ready < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return Err(io::Error::last_os_error());
+        }
+        if ready <= 0 || is_stopping.load(Ordering::SeqCst) {
+            continue;
+        }
+        let count = unsafe { libc::read(0, buf.as_mut_ptr().cast(), buf.len()) };
+        if count >= 0 {
+            return Ok(count as usize);
+        }
+        if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return Err(io::Error::last_os_error());
+        }
+    }
 }
-
-#[cfg(unix)]
-pub fn wake_blocked_reader() {}
 
 #[cfg(unix)]
 pub fn discard_console_input() {}
@@ -166,7 +187,7 @@ fn forward_bytes(writer: &SharedWriter, bytes: &[u8]) -> io::Result<()> {
 fn forward_until_stopped(writer: SharedWriter, is_stopping: Arc<AtomicBool>) {
     let mut buf = [0u8; 4096];
     while !is_stopping.load(Ordering::SeqCst) {
-        let Ok(count) = read_input(&mut buf) else {
+        let Ok(count) = read_input(&mut buf, &is_stopping) else {
             return;
         };
         if count == 0 || is_stopping.load(Ordering::SeqCst) {
@@ -191,6 +212,7 @@ impl InputForwarder {
 
     pub fn stop(self) {
         self.is_stopping.store(true, Ordering::SeqCst);
+        #[cfg(windows)]
         if !self.thread.is_finished() {
             wake_blocked_reader();
         }

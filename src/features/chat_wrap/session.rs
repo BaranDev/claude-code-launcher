@@ -19,7 +19,6 @@ const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const PUMP_WAIT: Duration = Duration::from_millis(8);
 const RESIZE_POLL: Duration = Duration::from_millis(100);
 const EXIT_POLL: Duration = Duration::from_millis(50);
-const EXIT_DRAIN: Duration = Duration::from_millis(150);
 
 pub enum WrapEnd {
     ChildExited,
@@ -130,7 +129,15 @@ struct Host {
     out: BufWriter<Stdout>,
     size: (u16, u16),
     is_dirty: bool,
-    last_frame: Instant,
+    last_frame: Option<Instant>,
+}
+
+pub fn is_batch_full(taken: usize, elapsed: Duration) -> bool {
+    taken >= 256 * 1024 || elapsed >= Duration::from_millis(8)
+}
+
+fn is_frame_due(last_frame: Option<Instant>) -> bool {
+    last_frame.is_none_or(|last| last.elapsed() >= FRAME_INTERVAL)
 }
 
 fn is_due(deadline: &mut Instant, interval: Duration) -> bool {
@@ -157,7 +164,7 @@ impl Host {
     fn absorb(&mut self, bytes: &[u8]) -> io::Result<()> {
         let output = self.compositor.on_output(bytes);
         self.out.write_all(&output.to_terminal)?;
-        self.answer_child(&output.to_child)?;
+        let _ = self.answer_child(&output.to_child);
         self.is_dirty = true;
         Ok(())
     }
@@ -171,8 +178,14 @@ impl Host {
                 return Ok(());
             }
         };
+        let started = Instant::now();
+        let mut taken = first.len();
         self.absorb(&first)?;
-        while let Ok(bytes) = self.output.try_recv() {
+        while !is_batch_full(taken, started.elapsed()) {
+            let Ok(bytes) = self.output.try_recv() else {
+                break;
+            };
+            taken += bytes.len();
             self.absorb(&bytes)?;
         }
         self.out.flush()
@@ -181,13 +194,13 @@ impl Host {
     fn render(&mut self) -> io::Result<()> {
         self.out.write_all(&self.compositor.render())?;
         self.out.flush()?;
-        self.last_frame = Instant::now();
+        self.last_frame = Some(Instant::now());
         self.is_dirty = false;
         Ok(())
     }
 
     fn render_if_due(&mut self) -> io::Result<()> {
-        if !self.is_dirty || self.last_frame.elapsed() < FRAME_INTERVAL {
+        if !self.is_dirty || !is_frame_due(self.last_frame) {
             return Ok(());
         }
         self.render()
@@ -216,14 +229,14 @@ impl Host {
     }
 
     fn drain_after_exit(&mut self) -> io::Result<()> {
-        let deadline = Instant::now() + EXIT_DRAIN;
+        let deadline = Instant::now() + Duration::from_millis(150);
         while Instant::now() < deadline {
             self.pump(PUMP_WAIT)?;
         }
-        match self.is_dirty {
-            true => self.render(),
-            false => Ok(()),
+        if self.is_dirty {
+            return self.render();
         }
+        Ok(())
     }
 
     fn run(&mut self, child: &mut (dyn Child + Send + Sync)) -> io::Result<()> {
@@ -255,6 +268,7 @@ pub fn run_wrapped_chat(command: CommandBuilder, look: ChatLook) -> WrapEnd {
         Ok(guard) => guard,
         Err(error) => {
             let _ = spawned.child.kill();
+            let _ = spawned.child.wait();
             return WrapEnd::StartFailed(error.to_string());
         }
     };
@@ -271,10 +285,11 @@ pub fn run_wrapped_chat(command: CommandBuilder, look: ChatLook) -> WrapEnd {
         out,
         size: (cols, rows),
         is_dirty: true,
-        last_frame: Instant::now() - FRAME_INTERVAL,
+        last_frame: None,
     };
     if host.run(spawned.child.as_mut()).is_err() {
         let _ = spawned.child.kill();
+        let _ = spawned.child.wait();
     }
     forwarder.stop();
     let _ = host.out.write_all(&host.compositor.finish());
