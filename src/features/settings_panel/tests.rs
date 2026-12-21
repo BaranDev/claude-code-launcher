@@ -581,7 +581,8 @@ fn enter_on_the_skin_chat_row_installs_the_skill_then_asks_twice() {
     assert_eq!(
         rig.state.message,
         Some(format!(
-            "Installed the ccl-skin skill to {}. Open a new chat named CCL Skin Creation now? enter yes, esc no",
+            "Installed version {} of the ccl-skin skill to {}. Open a new chat named CCL Skin Creation now? enter yes, esc no",
+            crate::skin::skill::SKILL_VERSION,
             skill.display()
         ))
     );
@@ -598,7 +599,11 @@ fn an_up_to_date_skill_is_kept_and_the_prompt_says_so() {
     assert_eq!(
         rig.state.message.as_deref(),
         Some(
-            "The ccl-skin skill is up to date. Open a new chat named CCL Skin Creation now? enter yes, esc no"
+            format!(
+                "The ccl-skin skill is up to date at version {}. Open a new chat named CCL Skin Creation now? enter yes, esc no",
+                crate::skin::skill::SKILL_VERSION
+            )
+            .as_str()
         )
     );
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);

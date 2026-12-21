@@ -5,7 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 use super::setup_rows::SetupModel;
 use super::{SettingsState, SettingsStep};
 use crate::skin::skill::{
-    SkillInstall, SkillState, find_skill_dir, install_skill, read_skill_state,
+    SKILL_VERSION, SkillInstall, SkillState, find_skill_dir, install_skill, read_skill_state,
 };
 
 pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> SettingsStep {
@@ -35,9 +35,17 @@ pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> 
 
 fn describe_skill_install(outcome: SkillInstall, folder: &Path) -> String {
     match outcome {
-        SkillInstall::Installed => format!("Installed the ccl-skin skill to {}.", folder.display()),
-        SkillInstall::Updated => format!("Updated the ccl-skin skill in {}.", folder.display()),
-        SkillInstall::Current => "The ccl-skin skill is up to date.".to_string(),
+        SkillInstall::Installed => format!(
+            "Installed version {SKILL_VERSION} of the ccl-skin skill to {}.",
+            folder.display()
+        ),
+        SkillInstall::Updated => format!(
+            "Updated the ccl-skin skill in {} to version {SKILL_VERSION}.",
+            folder.display()
+        ),
+        SkillInstall::Current => {
+            format!("The ccl-skin skill is up to date at version {SKILL_VERSION}.")
+        }
     }
 }
 

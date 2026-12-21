@@ -1,6 +1,8 @@
 ---
 name: ccl-skin
 description: Create a custom Claude Launcher skin with the user. Use when the user wants to design, make or change a claude-launcher skin, theme, colors, logo, backdrop or terminal look, or when the chat is named CCL Skin Creation.
+metadata:
+  version: "{skill_version}"
 ---
 <!-- ccl-skin skill written by claude-launcher {version} -->
 

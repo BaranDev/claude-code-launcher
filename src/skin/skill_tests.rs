@@ -113,6 +113,15 @@ fn a_newer_skill_is_not_overwritten() {
 }
 
 #[test]
+fn the_frontmatter_carries_the_skill_version() {
+    let text = render_skill(Path::new("claude-launcher"));
+    let frontmatter = text.split("\n---\n").next().unwrap();
+    let expected = format!("metadata:\n  version: \"{}\"", super::skill::SKILL_VERSION);
+    assert!(frontmatter.contains(&expected), "{frontmatter}");
+    assert!(!text.contains("{skill_version}"));
+}
+
+#[test]
 fn the_marker_sits_right_after_the_frontmatter() {
     let text = render_skill(Path::new("claude-launcher"));
     let mut lines = text.lines();
@@ -223,11 +232,11 @@ fn skill_names_the_launcher_path_and_all_questions() {
 fn skill_prose_follows_the_house_rules() {
     let text = render_skill(Path::new("claude-launcher"));
     assert!(!text.contains('\u{2014}'));
+    let body = text.splitn(3, "---\n").nth(2).unwrap();
     let mut is_code = false;
-    for line in text.lines() {
+    for line in body.lines() {
         is_code ^= line.starts_with("```");
-        let is_front = line.starts_with("name:") || line.starts_with("description:");
-        if is_code || is_front {
+        if is_code {
             continue;
         }
         let prose = line.split('`').step_by(2).collect::<String>();

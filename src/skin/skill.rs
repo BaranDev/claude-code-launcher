@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use super::render_reference;
 
+pub const SKILL_VERSION: &str = "2";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SkillState {
     Missing,
@@ -78,6 +80,7 @@ fn quote_for_powershell(path: &str) -> String {
 pub fn render_skill(launcher_exe: &Path) -> String {
     let path = launcher_exe.display().to_string();
     include_str!("skill/SKILL.md.txt")
+        .replace("{skill_version}", SKILL_VERSION)
         .replace("{version}", env!("CARGO_PKG_VERSION"))
         .replace("{launcher_sh}", &quote_for_sh(&path))
         .replace("{launcher_ps}", &quote_for_powershell(&path))
