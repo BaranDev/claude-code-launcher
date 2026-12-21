@@ -35,7 +35,7 @@ pub fn write_cache(launcher_dir: &Path, cache: &UpdateCache) -> io::Result<()> {
 }
 
 pub fn is_cache_fresh(cache: &UpdateCache, now: u64) -> bool {
-    cache.checked_at <= now && now - cache.checked_at < 43_200
+    cache.checked_at <= now && now - cache.checked_at < 10_800
 }
 
 pub fn is_check_allowed(is_setting_on: bool, env: &dyn Fn(&str) -> Option<String>) -> bool {
