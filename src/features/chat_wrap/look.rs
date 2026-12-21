@@ -4,8 +4,6 @@ use crate::skin::image::load_sprite_bytes;
 use crate::skin::terminal_pictures::find_picture_problem;
 use crate::skin::{Rgba, Skin, Sprite, TerminalScheme};
 
-const CELL_HEIGHT_IN_WIDTHS: usize = 2;
-
 #[derive(Clone, Debug)]
 pub struct ChatLook {
     pub base: Rgb,
@@ -109,7 +107,7 @@ fn locate_cell_block(
     cell: (usize, usize),
 ) -> (std::ops::Range<usize>, std::ops::Range<usize>) {
     let (cols, rows) = grid;
-    let virtual_rows = rows * CELL_HEIGHT_IN_WIDTHS;
+    let virtual_rows = rows * 2;
     let scale = (cols as f64 / picture.w as f64).max(virtual_rows as f64 / picture.h as f64);
     let visible_w = cols as f64 / scale;
     let visible_h = virtual_rows as f64 / scale;
