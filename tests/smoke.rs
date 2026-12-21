@@ -117,6 +117,8 @@ impl Fixture {
     fn write_settings(&self, text: &str) {
         let launcher = self.home().join(".claude/launcher");
         fs::create_dir_all(&launcher).unwrap();
+        let version = env!("CARGO_PKG_VERSION");
+        let text = format!("{text}last_run_version = \"{version}\"\n");
         fs::write(launcher.join("settings.toml"), text).unwrap();
     }
 
@@ -833,7 +835,7 @@ fn welcome_shows_on_first_run() {
     let (text, _) = fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
     let plain = strip_escapes(&text);
     assert!(plain.contains("Welcome to claude-launcher"), "{plain}");
-    assert!(plain.contains("ccl command"));
+    assert!(plain.contains("ccl and claude-launcher commands"));
     assert!(plain.contains("Tab status"));
     assert!(!plain.contains("Terminal profile"));
 }
@@ -886,6 +888,6 @@ fn ctrl_o_lists_the_setup_rows() {
     );
     let plain = strip_escapes(&text);
     assert!(plain.contains("ON THIS COMPUTER"), "{plain}");
-    assert!(plain.contains("ccl command"));
+    assert!(plain.contains("ccl and claude-launcher commands"));
     assert!(plain.contains("Tab status"));
 }
