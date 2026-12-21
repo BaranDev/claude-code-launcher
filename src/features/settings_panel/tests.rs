@@ -1,8 +1,9 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::setup_rows::{SetupEnv, SetupModel, SetupRow};
+use super::setup_rows::{SetupModel, SetupRow};
 use super::*;
 use crate::features::panel::StatusContext;
+use crate::setup::env::SetupEnv;
 use crate::skin::{SkinEntry, SkinIssue, builtin_skin};
 use crate::term::{ColorMode, Painter};
 

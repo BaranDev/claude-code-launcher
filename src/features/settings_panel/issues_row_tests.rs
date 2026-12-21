@@ -3,10 +3,11 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::setup_rows::{SetupEnv, SetupModel, SetupRow};
+use super::setup_rows::{SetupModel, SetupRow};
 use super::{SettingsInput, SettingsState, SettingsStep, handle_settings_key, place_settings_box};
 use crate::log::find_log_path;
 use crate::settings::Settings;
+use crate::setup::env::SetupEnv;
 use crate::skin::builtin_skin;
 use crate::term::{ColorMode, Painter};
 

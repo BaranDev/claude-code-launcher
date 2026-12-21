@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::app::read_active_skin_name;
-use crate::features::settings_panel::setup_env::SetupEnv;
+use crate::setup::env::SetupEnv;
 use crate::setup::profile::{build_launch_expression, is_profile_on, write_profile};
 use crate::skin::cache::fnv1a;
 use crate::skin::{BUILTIN_SKIN_TOML, find_builtin_skin_bytes, load_skin, write_tab_marks};

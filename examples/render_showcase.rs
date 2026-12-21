@@ -8,10 +8,10 @@ use claude_launcher::features::loading::{describe_progress, pick_tip, place_load
 use claude_launcher::features::picker::{
     Layout, Picker, header_lines, layout_for, load_header_images, render_picker,
 };
-use claude_launcher::features::settings_panel::setup_env::SetupEnv;
 use claude_launcher::features::settings_panel::setup_rows::SetupModel;
 use claude_launcher::features::settings_panel::{SettingsInput, place_settings_box};
 use claude_launcher::settings::Settings;
+use claude_launcher::setup::env::SetupEnv;
 use claude_launcher::skin::load_builtin_skin;
 use claude_launcher::skin::{Skin, SkinEntry};
 use claude_launcher::term::input::Input;

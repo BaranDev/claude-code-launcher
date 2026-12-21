@@ -5,11 +5,10 @@ use std::rc::Rc;
 
 use tempfile::TempDir;
 
-use super::setup_rows::{
-    Direction, RowValue, SetupChoices, SetupEnv, SetupModel, SetupRow, list_setup_rows,
-};
+use super::setup_rows::{Direction, RowValue, SetupChoices, SetupModel, SetupRow, list_setup_rows};
 use crate::settings::{Settings, TabStatus};
 use crate::setup::ccl::find_install_dir;
+use crate::setup::env::SetupEnv;
 use crate::setup::profile::{find_fragment_path, is_profile_on};
 
 struct Rig {

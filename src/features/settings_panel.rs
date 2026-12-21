@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use self::actions_list::list_settings_actions;
 use self::change_log::{log_row_change, switch_word};
-use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
+use self::setup_rows::{Direction, SetupModel, SetupRow};
 use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
 use self::skin_chat::{answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt};
 use self::skin_editor_rows::{
@@ -28,6 +28,7 @@ use crate::features::whats_new::show_current_whats_new;
 use crate::log::log_event;
 use crate::open_url::{open_in_text_editor, open_url};
 use crate::settings::{Settings, describe_save_failure};
+use crate::setup::env::SetupEnv;
 use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
 use crate::term::input::{Input, poll_input};
@@ -37,7 +38,6 @@ use crate::updates::offer::UpdateSession;
 
 pub mod actions_list;
 pub mod change_log;
-pub mod setup_env;
 pub mod setup_rows;
 pub mod setup_view;
 pub mod skin_chat;

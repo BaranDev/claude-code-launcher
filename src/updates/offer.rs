@@ -3,8 +3,8 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use super::check::{is_check_allowed, should_offer, start_update_check};
 use crate::app::find_launcher_dir;
-use crate::features::settings_panel::setup_rows::SetupEnv;
 use crate::settings::Settings;
+use crate::setup::env::SetupEnv;
 use crate::setup::update::{InstallKind, classify_install, fetch_latest_for, is_newer};
 
 pub struct UpdateSession {

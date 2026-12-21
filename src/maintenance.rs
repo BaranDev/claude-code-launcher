@@ -2,7 +2,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 
 use crate::app::find_launcher_dir;
-use crate::features::settings_panel::setup_env::SetupEnv;
+use crate::setup::env::SetupEnv;
 use crate::setup::uninstall::{Targets, remove_from_user_path, schedule_cleanup};
 use crate::setup::update::{
     InstallKind, classify_install, describe_manual_update, fetch_latest_version, is_newer,

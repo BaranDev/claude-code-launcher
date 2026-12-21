@@ -11,10 +11,11 @@ use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
-use crate::features::settings_panel::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
+use crate::features::settings_panel::setup_rows::{Direction, SetupModel, SetupRow};
 use crate::features::settings_panel::setup_view::{SetupSource, push_setup_rows};
 use crate::scene::{Frame, ImageSet, Scene};
 use crate::settings::{PAGE_SIZES, Settings, describe_save_failure};
+use crate::setup::env::SetupEnv;
 use crate::skin::{Colors, Skin, list_skins};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;

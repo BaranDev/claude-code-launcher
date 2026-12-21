@@ -1,7 +1,7 @@
 use std::process::Command;
 
 use crate::app::find_launcher_dir;
-use crate::features::settings_panel::setup_env::SetupEnv;
+use crate::setup::env::SetupEnv;
 use crate::setup::update::{InstallKind, run_installer_and_clean_up};
 
 #[derive(Debug, PartialEq)]
