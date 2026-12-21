@@ -44,7 +44,8 @@ impl SkinLayer {
             .screen
             .is_cursor_visible()
             .then(|| self.screen.cursor());
-        out.extend(write_frame_diff(self.previous.as_ref(), &frame, cursor));
+        let baseline = forget_changed_rows(self.previous.take(), &frame);
+        out.extend(write_frame_diff(baseline.as_ref(), &frame, cursor));
         self.previous = Some(frame);
         out
     }
@@ -63,4 +64,21 @@ impl SkinLayer {
         self.backdrop = build_backdrop(&self.look, cols, rows);
         self.previous = None;
     }
+}
+
+fn forget_changed_rows(previous: Option<Frame>, next: &Frame) -> Option<Frame> {
+    let mut baseline =
+        previous.filter(|frame| frame.cols == next.cols && frame.rows == next.rows)?;
+    let cols = usize::from(next.cols).max(1);
+    baseline
+        .cells
+        .chunks_mut(cols)
+        .zip(next.cells.chunks(cols))
+        .filter(|(old_row, new_row)| old_row != new_row)
+        .for_each(|(old_row, _)| {
+            old_row
+                .iter_mut()
+                .for_each(|cell| cell.text = "\0".to_string())
+        });
+    Some(baseline)
 }

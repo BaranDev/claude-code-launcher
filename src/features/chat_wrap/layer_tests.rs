@@ -59,3 +59,12 @@ fn new_look_repaints_everything_with_new_colors() {
     assert!(out.contains("48;2;9;9;9"));
     assert!(out.contains("\x1b]11;rgb:09/09/09"));
 }
+
+#[test]
+fn a_changed_row_is_rewritten_whole() {
+    let mut layer = SkinLayer::new(flat_look(Rgb(0, 0, 0)), 12, 2);
+    let _ = layer.paint(b"\x1b[1;1Hhello world\x1b[2;1Hsecond", (12, 2));
+    let out = text_of(layer.paint(b"\x1b[1;1Hj", (12, 2)));
+    assert!(out.contains("jello world"), "{out:?}");
+    assert!(!out.contains("second"), "{out:?}");
+}
