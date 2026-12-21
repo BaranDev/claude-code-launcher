@@ -124,3 +124,10 @@ fn kitty_set_on_empty_stack_applies_mode() {
     sniffer.scan(b"\x1b[=5;1u");
     assert_eq!(sniffer.modes().kitty_flags, vec![5]);
 }
+
+#[test]
+fn scrollback_clear_passes_through_verbatim() {
+    let mut sniffer = OutputSniffer::new();
+    assert_eq!(sniffer.scan(b"a\x1b[3Jb"), vec![b"\x1b[3J".to_vec()]);
+    assert!(sniffer.scan(b"\x1b[2J\x1b[J\x1b[1J").is_empty());
+}

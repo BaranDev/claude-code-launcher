@@ -62,7 +62,7 @@ impl OutputSniffer {
         match self.state {
             State::Ground => self.step_ground(byte, found),
             State::Escape => self.step_escape(byte),
-            State::Csi => self.step_csi(byte),
+            State::Csi => self.step_csi(byte, found),
             State::Osc => self.step_osc(byte, found),
             State::OscEscape => self.step_osc_escape(byte, found),
         }
@@ -98,14 +98,14 @@ impl OutputSniffer {
         self.osc_overflowed = false;
     }
 
-    fn step_csi(&mut self, byte: u8) {
+    fn step_csi(&mut self, byte: u8, found: &mut Vec<Vec<u8>>) {
         if byte == ESC {
             self.state = State::Escape;
             return;
         }
         if is_csi_final(byte) {
             self.state = State::Ground;
-            self.apply_csi(byte);
+            self.apply_csi(byte, found);
             return;
         }
         if self.csi.len() >= 256 {
@@ -155,7 +155,7 @@ impl OutputSniffer {
         found.push(sequence);
     }
 
-    fn apply_csi(&mut self, final_byte: u8) {
+    fn apply_csi(&mut self, final_byte: u8, found: &mut Vec<Vec<u8>>) {
         let body = std::mem::take(&mut self.csi);
         let Some((&prefix, params)) = body.split_first() else {
             return;
@@ -166,6 +166,7 @@ impl OutputSniffer {
             (b'>', b'u') => self.push_kitty(params),
             (b'<', b'u') => self.pop_kitty(params),
             (b'=', b'u') => self.set_kitty(params),
+            (b'3', b'J') if params.is_empty() => found.push(b"\x1b[3J".to_vec()),
             _ => {}
         }
     }

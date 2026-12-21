@@ -1,5 +1,6 @@
 use std::ffi::OsString;
-use std::io::{self, BufWriter, Read, Stdout, Write};
+use std::fs::File;
+use std::io::{self, BufWriter, Read, Write};
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -11,9 +12,9 @@ use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system}
 
 use super::compositor::Compositor;
 use super::look::ChatLook;
-use super::raw_input::{InputForwarder, SharedWriter, enter_raw_input};
+use super::raw_input::{InputForwarder, SharedWriter, enter_raw_input, restore_saved_input_mode};
 use crate::term::ColorMode;
-use crate::term::session::write_to_console;
+use crate::term::session::{open_console_device, write_to_console};
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const PUMP_WAIT: Duration = Duration::from_millis(8);
@@ -73,6 +74,7 @@ pub fn build_emergency_restore() -> Vec<u8> {
 pub fn write_emergency_restore() {
     write_to_console(&build_emergency_restore());
     let _ = disable_raw_mode();
+    restore_saved_input_mode();
 }
 
 struct Spawned {
@@ -121,12 +123,25 @@ fn spawn_chat(command: CommandBuilder, cols: u16, rows: u16) -> Result<Spawned, 
     })
 }
 
+pub struct DroppingTerminal(pub File);
+
+impl Write for DroppingTerminal {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let _ = self.0.write_all(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 struct Host {
     compositor: Compositor,
     master: Box<dyn MasterPty + Send>,
     writer: SharedWriter,
     output: Receiver<Vec<u8>>,
-    out: BufWriter<Stdout>,
+    out: BufWriter<DroppingTerminal>,
     size: (u16, u16),
     is_dirty: bool,
     last_frame: Option<Instant>,
@@ -260,6 +275,10 @@ pub fn run_wrapped_chat(command: CommandBuilder, look: ChatLook) -> WrapEnd {
         Ok(current) => current,
         Err(error) => return WrapEnd::StartFailed(error.to_string()),
     };
+    let terminal = match open_console_device() {
+        Ok(device) => device,
+        Err(error) => return WrapEnd::StartFailed(error.to_string()),
+    };
     let mut spawned = match spawn_chat(command, cols, rows) {
         Ok(spawned) => spawned,
         Err(message) => return WrapEnd::StartFailed(message),
@@ -274,7 +293,7 @@ pub fn run_wrapped_chat(command: CommandBuilder, look: ChatLook) -> WrapEnd {
     };
     let forwarder = InputForwarder::start(spawned.writer.clone());
     let mut compositor = Compositor::new(look, cols, rows);
-    let mut out = BufWriter::new(io::stdout());
+    let mut out = BufWriter::new(DroppingTerminal(terminal));
     let _ = out.write_all(&compositor.start());
     let _ = out.flush();
     let mut host = Host {

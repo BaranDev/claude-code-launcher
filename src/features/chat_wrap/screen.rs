@@ -9,8 +9,6 @@ use alacritty_terminal::vte::ansi::{Color, NamedColor, Processor, Rgb as VteRgb}
 
 use crate::color::Rgb;
 
-const HISTORY_LINES: usize = 10_000;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CellColor {
     Default,
@@ -30,6 +28,7 @@ pub struct ScreenCell {
     pub is_inverse: bool,
     pub is_wide: bool,
     pub is_wide_spacer: bool,
+    pub is_hidden: bool,
     pub link: Option<String>,
 }
 
@@ -167,7 +166,7 @@ impl ChatScreen {
             state: Arc::clone(&state),
         };
         let config = Config {
-            scrolling_history: HISTORY_LINES,
+            scrolling_history: 10_000,
             ..Config::default()
         };
         let term = Term::new(config, &size_of(cols, rows), listener);
@@ -277,6 +276,7 @@ fn convert_cell(cell: &Cell) -> ScreenCell {
         is_inverse: cell.flags.contains(Flags::INVERSE),
         is_wide: cell.flags.contains(Flags::WIDE_CHAR),
         is_wide_spacer: cell.flags.contains(Flags::WIDE_CHAR_SPACER),
+        is_hidden: cell.flags.contains(Flags::HIDDEN),
         link: cell.hyperlink().map(|link| link.uri().to_string()),
     }
 }

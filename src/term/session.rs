@@ -86,7 +86,7 @@ impl Drop for Session {
     }
 }
 
-fn open_console_device() -> io::Result<File> {
+pub fn open_console_device() -> io::Result<File> {
     let path = if cfg!(windows) { "CONOUT$" } else { "/dev/tty" };
     OpenOptions::new().write(true).open(path)
 }

@@ -126,3 +126,15 @@ fn a_pump_pass_stops_on_size_or_time() {
     assert!(is_batch_full(256 * 1024, Duration::ZERO));
     assert!(is_batch_full(10, Duration::from_millis(8)));
 }
+
+#[test]
+fn a_failing_terminal_write_is_dropped_not_reported() {
+    use std::io::Write;
+
+    use super::session::DroppingTerminal;
+
+    let read_only = std::fs::File::open("Cargo.toml").unwrap();
+    let mut terminal = DroppingTerminal(read_only);
+    assert_eq!(terminal.write(b"\xff\xfe raw").unwrap(), 6);
+    terminal.flush().unwrap();
+}

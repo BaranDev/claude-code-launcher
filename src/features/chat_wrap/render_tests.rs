@@ -181,3 +181,17 @@ fn multi_codepoint_cell_is_followed_by_cup() {
     let out = text_of(write_frame_diff(None, &paint(&screen, &look), None));
     assert!(out.contains("e\u{301}\x1b[1;2H"));
 }
+
+#[test]
+fn hidden_cells_render_as_blanks() {
+    let look = test_look();
+    let mut screen = ChatScreen::new(10, 2);
+    screen.feed(b"\x1b[8msecret\x1b[28m ok");
+    let frame = paint(&screen, &look);
+    assert_eq!(frame.cells[0].text, " ");
+    assert_eq!(frame.cells[5].text, " ");
+    assert_eq!(frame.cells[7].text, "o");
+    let cells: Vec<_> = (0..10).map(|col| screen.cell(col, 0)).collect();
+    let plain = text_of(write_plain_line(&cells, &look));
+    assert!(!plain.contains("secret"));
+}

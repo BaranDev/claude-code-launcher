@@ -6,19 +6,82 @@ use std::time::{Duration, Instant};
 
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 
+static SAVED_INPUT_MODE: Mutex<Option<saved::InputMode>> = Mutex::new(None);
+
 pub struct RawInputGuard;
 
 impl Drop for RawInputGuard {
     fn drop(&mut self) {
         let _ = disable_raw_mode();
+        restore_saved_input_mode();
     }
 }
 
+pub fn restore_saved_input_mode() {
+    let Ok(mut slot) = SAVED_INPUT_MODE.try_lock() else {
+        return;
+    };
+    if let Some(mode) = slot.take() {
+        saved::restore(mode);
+    }
+}
+
+fn remember_input_mode() {
+    let Ok(mut slot) = SAVED_INPUT_MODE.lock() else {
+        return;
+    };
+    *slot = saved::capture();
+}
+
 pub fn enter_raw_input() -> io::Result<RawInputGuard> {
-    enable_raw_mode()?;
+    remember_input_mode();
+    if let Err(error) = enable_raw_mode() {
+        restore_saved_input_mode();
+        return Err(error);
+    }
     let guard = RawInputGuard;
     allow_terminal_input_sequences()?;
     Ok(guard)
+}
+
+#[cfg(windows)]
+mod saved {
+    use std::os::windows::io::AsRawHandle;
+
+    use windows_sys::Win32::System::Console::{GetConsoleMode, SetConsoleMode};
+
+    use super::console::open_console_input;
+
+    pub type InputMode = u32;
+
+    pub fn capture() -> Option<InputMode> {
+        let input = open_console_input().ok()?;
+        let mut mode = 0u32;
+        let is_read = unsafe { GetConsoleMode(input.as_raw_handle(), &mut mode) } != 0;
+        is_read.then_some(mode)
+    }
+
+    pub fn restore(mode: InputMode) {
+        let Ok(input) = open_console_input() else {
+            return;
+        };
+        unsafe { SetConsoleMode(input.as_raw_handle(), mode) };
+    }
+}
+
+#[cfg(unix)]
+mod saved {
+    pub type InputMode = libc::termios;
+
+    pub fn capture() -> Option<InputMode> {
+        let mut mode: libc::termios = unsafe { std::mem::zeroed() };
+        let is_read = unsafe { libc::tcgetattr(0, &mut mode) } == 0;
+        is_read.then_some(mode)
+    }
+
+    pub fn restore(mode: InputMode) {
+        unsafe { libc::tcsetattr(0, libc::TCSANOW, &mode) };
+    }
 }
 
 #[cfg(windows)]
@@ -39,7 +102,7 @@ mod console {
         static PENDING_HIGH_SURROGATE: Cell<Option<u16>> = const { Cell::new(None) };
     }
 
-    fn open_console_input() -> io::Result<File> {
+    pub fn open_console_input() -> io::Result<File> {
         OpenOptions::new().read(true).write(true).open("CONIN$")
     }
 

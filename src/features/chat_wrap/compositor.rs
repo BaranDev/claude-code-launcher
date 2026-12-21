@@ -6,6 +6,8 @@ use super::screen::{ChatScreen, ScreenCell};
 use super::sniff::OutputSniffer;
 use crate::color::Rgb;
 
+const CLEAR_SCROLLBACK: &[u8] = b"\x1b[3J";
+
 pub struct Output {
     pub to_terminal: Vec<u8>,
     pub to_child: Vec<u8>,
@@ -18,6 +20,7 @@ struct MirroredModes {
     bracketed_paste: bool,
     mouse_modes: BTreeSet<u16>,
     kitty_flags: Vec<u32>,
+    inactive_kitty_flags: Vec<u32>,
     is_alt_screen: bool,
 }
 
@@ -56,20 +59,26 @@ impl Compositor {
     }
 
     pub fn on_output(&mut self, bytes: &[u8]) -> Output {
-        let mut to_terminal: Vec<u8> = self.sniffer.scan(bytes).concat();
+        let (cleared, passed): (Vec<_>, Vec<_>) = self
+            .sniffer
+            .scan(bytes)
+            .into_iter()
+            .partition(|sequence| sequence == CLEAR_SCROLLBACK);
+        let mut to_terminal: Vec<u8> = passed.concat();
         self.screen.feed(bytes);
         let to_child = self.screen.take_replies();
         let is_alt = self.screen.is_alt_screen();
         if self.mirrored.is_alt_screen && !is_alt {
-            self.sync_modes(false, &mut to_terminal);
-            to_terminal.extend_from_slice(b"\x1b[?1049l");
-            self.mirrored.is_alt_screen = false;
-            self.previous = None;
+            self.sync_input_modes(false, &mut to_terminal);
+            self.leave_alt_mirror(&mut to_terminal);
         }
         self.emit_history(&mut to_terminal);
+        to_terminal.extend(cleared.concat());
         if is_alt && !self.mirrored.is_alt_screen {
             to_terminal.extend_from_slice(b"\x1b[?1049h");
             self.mirrored.is_alt_screen = true;
+            let main_flags = std::mem::take(&mut self.mirrored.kitty_flags);
+            self.mirrored.inactive_kitty_flags = main_flags;
             self.previous = None;
         }
         self.sync_modes(is_alt, &mut to_terminal);
@@ -101,8 +110,8 @@ impl Compositor {
         let mut out = Vec::new();
         self.sync_modes_off(&mut out);
         if self.mirrored.is_alt_screen {
-            out.extend_from_slice(b"\x1b[?1049l");
-            self.mirrored.is_alt_screen = false;
+            self.leave_alt_mirror(&mut out);
+            sync_kitty(&mut self.mirrored.kitty_flags, &[], &mut out);
         }
         let (_, rows) = self.screen.size();
         out.extend_from_slice(format!("\x1b[0m\x1b[?25h\x1b[{rows};1H").as_bytes());
@@ -115,9 +124,20 @@ impl Compositor {
             return;
         }
         let (_, rows) = self.screen.size();
+        out.extend_from_slice(b"\x1b[?2026h");
         for chunk in lines.chunks(usize::from(rows)) {
             self.push_history_chunk(chunk, rows, out);
         }
+        self.previous = None;
+        let frame = self.render();
+        out.extend(frame);
+    }
+
+    fn leave_alt_mirror(&mut self, out: &mut Vec<u8>) {
+        sync_kitty(&mut self.mirrored.kitty_flags, &[], out);
+        out.extend_from_slice(b"\x1b[?1049l");
+        self.mirrored.is_alt_screen = false;
+        self.mirrored.kitty_flags = std::mem::take(&mut self.mirrored.inactive_kitty_flags);
         self.previous = None;
     }
 
@@ -131,6 +151,12 @@ impl Compositor {
     }
 
     fn sync_modes(&mut self, is_alt: bool, out: &mut Vec<u8>) {
+        self.sync_input_modes(is_alt, out);
+        let wanted = self.sniffer.modes().kitty_flags.clone();
+        sync_kitty(&mut self.mirrored.kitty_flags, &wanted, out);
+    }
+
+    fn sync_input_modes(&mut self, is_alt: bool, out: &mut Vec<u8>) {
         let wanted = self.sniffer.modes().clone();
         let mouse = match is_alt {
             true => wanted.mouse_modes,
@@ -146,7 +172,6 @@ impl Compositor {
             out,
         );
         sync_mouse(&mut mirrored.mouse_modes, &mouse, out);
-        sync_kitty(&mut mirrored.kitty_flags, &wanted.kitty_flags, out);
     }
 
     fn sync_modes_off(&mut self, out: &mut Vec<u8>) {

@@ -72,7 +72,7 @@ fn resolve_cell_colors(cell: &ScreenCell, look: &ChatLook, default_bg: Rgb) -> (
 }
 
 fn visible_text(cell: &ScreenCell) -> String {
-    match cell.text.is_empty() {
+    match cell.text.is_empty() || cell.is_hidden {
         true => " ".to_string(),
         false => cell.text.clone(),
     }

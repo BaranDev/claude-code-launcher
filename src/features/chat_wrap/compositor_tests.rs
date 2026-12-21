@@ -146,3 +146,71 @@ fn progress_and_title_pass_through() {
     assert!(contains(&output.to_terminal, b"\x1b]9;4;3;0\x07"));
     assert!(contains(&output.to_terminal, b"\x1b]0;chat\x07"));
 }
+
+fn position_of(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+fn last_position_of(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .rposition(|window| window == needle)
+}
+
+#[test]
+fn scrollback_clear_lands_after_every_history_line() {
+    let mut comp = compositor(20, 10);
+    let lines: Vec<String> = (0..30).map(|i| format!("line {i}")).collect();
+    let mut all = comp.on_output(lines.join("\r\n").as_bytes()).to_terminal;
+    all.extend(comp.on_output(b"\x1b[2J\x1b[3J").to_terminal);
+    let clear = last_position_of(&all, b"\x1b[3J").unwrap();
+    let text = last_position_of(&all, b"line 1").unwrap();
+    assert!(clear > text);
+}
+
+#[test]
+fn scrollback_clear_in_the_same_chunk_follows_its_history() {
+    let mut comp = compositor(20, 10);
+    let lines: Vec<String> = (0..30).map(|i| format!("line {i}")).collect();
+    let mut chunk = lines.join("\r\n").into_bytes();
+    chunk.extend_from_slice(
+        b"\x1b[3J\r\nmore\r\nmore\r\nmore\r\nmore\r\nmore\r\nmore\r\nmore\r\nmore\r\nmore\r\nmore",
+    );
+    let bytes = comp.on_output(&chunk).to_terminal;
+    let clear = last_position_of(&bytes, b"\x1b[3J").unwrap();
+    let text = last_position_of(&bytes, b"more").unwrap();
+    assert!(clear > text);
+}
+
+#[test]
+fn history_and_repaint_share_one_synchronized_update() {
+    let mut comp = compositor(20, 10);
+    let lines: Vec<String> = (0..30).map(|i| format!("line {i}")).collect();
+    let output = comp.on_output(lines.join("\r\n").as_bytes());
+    let bytes = output.to_terminal;
+    let open = position_of(&bytes, b"\x1b[?2026h").unwrap();
+    let history = position_of(&bytes, b"line 0").unwrap();
+    let close = last_position_of(&bytes, b"\x1b[?2026l").unwrap();
+    assert!(open < history);
+    assert!(history < close);
+}
+
+#[test]
+fn kitty_flags_are_tracked_per_screen() {
+    let mut comp = compositor(20, 10);
+    let main = comp.on_output(b"\x1b[>1u");
+    assert!(contains(&main.to_terminal, b"\x1b[>1u"));
+    let enter = comp.on_output(b"\x1b[?1049h");
+    assert!(!contains(&enter.to_terminal, b"\x1b[<u"));
+    assert!(contains(&enter.to_terminal, b"\x1b[>1u"));
+    let leave = comp.on_output(b"\x1b[?1049l");
+    let pop = position_of(&leave.to_terminal, b"\x1b[<u").unwrap();
+    let alt_off = position_of(&leave.to_terminal, b"\x1b[?1049l").unwrap();
+    assert!(pop < alt_off);
+    assert!(!contains(&leave.to_terminal[alt_off..], b"\x1b[>1u"));
+    assert!(!contains(&leave.to_terminal[alt_off..], b"\x1b[<u"));
+    let end = comp.finish();
+    assert!(contains(&end, b"\x1b[<u"));
+}
