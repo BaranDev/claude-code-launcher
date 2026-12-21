@@ -1,3 +1,4 @@
+mod actions_list;
 mod complete;
 mod create_folder;
 mod directory;
@@ -6,7 +7,6 @@ mod folder_view;
 pub mod folders;
 mod footer;
 mod header;
-mod hints;
 mod layout;
 mod organize_keys;
 mod panels;
@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
+use crate::features::actions::ActionsBox;
 use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 use crate::search::scopes::find_scope;
@@ -105,6 +106,7 @@ pub struct Picker {
     home: PathBuf,
     dismissed: Option<(usize, usize)>,
     searcher: Searcher,
+    actions: ActionsBox,
 }
 
 impl Default for Picker {
@@ -170,6 +172,7 @@ impl Picker {
             home: PathBuf::new(),
             dismissed: None,
             searcher: Searcher::new(),
+            actions: ActionsBox::default(),
         }
     }
 
@@ -207,6 +210,9 @@ impl Picker {
 
     pub fn handle(&mut self, input: Input, chats: &[Chat], layout: &Layout, home: &Path) -> Action {
         home.clone_into(&mut self.home);
+        if let Some(action) = self.handle_actions_input(&input, !chats.is_empty(), layout.h) {
+            return action;
+        }
         let action = match input {
             Input::Key(key) => {
                 let is_popup_open = self.is_popup_visible(layout);
@@ -485,6 +491,8 @@ impl Picker {
     }
 }
 
+#[cfg(test)]
+mod actions_list_tests;
 #[cfg(test)]
 mod create_folder_tests;
 #[cfg(test)]

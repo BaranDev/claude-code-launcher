@@ -3,6 +3,10 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::actions::{
+    ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
+};
+use super::actions_box::draw_actions_box;
 use super::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
@@ -98,15 +102,28 @@ impl WelcomeScreen {
     }
 }
 
-pub fn find_footer_text(painter: &Painter) -> String {
-    match painter.is_unicode() {
-        true => format!(
-            "{}{} move   space change   enter start   esc skip",
-            painter.glyph(Mark::Up),
-            painter.glyph(Mark::Down)
+pub fn list_welcome_actions(painter: &Painter) -> Vec<ActionGroup> {
+    let moves = match painter.is_unicode() {
+        true => format!("{}{}", painter.glyph(Mark::Up), painter.glyph(Mark::Down)),
+        false => "Up/Down".to_string(),
+    };
+    vec![
+        ActionGroup::new(
+            "Setup",
+            vec![
+                ActionItem::on_bar(&moves, "move"),
+                ActionItem::on_bar("space", "change"),
+                ActionItem::on_bar("enter", "start"),
+                ActionItem::on_bar("esc", "skip"),
+                ActionItem::new("left/right", "change"),
+            ],
         ),
-        false => "Up/Down move   space change   enter start   esc skip".to_string(),
-    }
+        ActionGroup::new("Screen", vec![ActionItem::on_bar("ctrl+k", "actions")]),
+    ]
+}
+
+pub fn find_footer_text(painter: &Painter) -> String {
+    describe_bar(&list_bar_items(&list_welcome_actions(painter)))
 }
 
 pub fn place_welcome_box(
@@ -251,15 +268,33 @@ pub fn run_welcome(
     };
     let cache_dir = launcher_dir.join("cache");
     let mut backdrop = build_backdrop(session, skin, &painter, &cache_dir);
+    let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     loop {
         if needs_draw {
             draw_welcome(session, &input, &screen, &backdrop);
+            let groups = list_welcome_actions(&painter);
+            draw_actions_box(
+                session,
+                &actions,
+                &groups,
+                session.size(),
+                &skin.colors,
+                &painter,
+            );
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
+        if matches!(received, Input::Resize(..)) {
+            actions.close();
+        }
+        let groups = list_welcome_actions(&painter);
+        if let Some(actions_step) = actions.take_input(&received, &groups, session.size().1) {
+            needs_draw |= actions_step == ActionsStep::Redraw;
+            continue;
+        }
         let step = match received {
             Input::Key(key) => handle_welcome_key(&mut screen, key),
             Input::Wheel(step) => screen.move_selection(isize::from(step)),

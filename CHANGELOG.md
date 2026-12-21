@@ -13,6 +13,7 @@
 - Report a bug from `Ctrl+O` with your recent log filled in for you
 - The first start after the update reads your chats once and stays quick after that
 - Updates are checked every 3 hours
+- Press `Ctrl+K` on any screen to see every action you can take there
 ### Fixes
 - The terminal tab is titled Claude Launcher while the launcher is open, and gets its own title back when you leave
 ### Keys
@@ -23,6 +24,7 @@
 - `Ctrl+X` remove a group (group row)
 - `Ctrl+D` switch to the folder view and back (chat list)
 - `Enter` open or close a group or folder (group and folder rows)
+- `Ctrl+K` show every action you can take (every screen)
 
 ## 1.1.1
 - When Claude helps you make a skin, it asks which language you want for the greetings instead of guessing

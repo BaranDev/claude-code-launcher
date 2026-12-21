@@ -2,6 +2,10 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::actions::{
+    ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
+};
+use super::actions_box::draw_actions_box;
 use super::panel::{
     Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
 };
@@ -115,10 +119,28 @@ fn build_rows<'a>(
     rows
 }
 
+pub fn list_whats_new_actions(page: &WhatsNewPage) -> Vec<ActionGroup> {
+    let mut read = vec![
+        ActionItem::on_bar("Up/Down", "scroll"),
+        ActionItem::new("PageUp/PageDown", "scroll faster"),
+        ActionItem::new("wheel", "scroll"),
+        ActionItem::on_bar("Esc", "close"),
+        ActionItem::new("Enter", "close"),
+    ];
+    if page.can_update {
+        read.insert(0, ActionItem::new("u", "update"));
+    }
+    vec![
+        ActionGroup::new("Read", read),
+        ActionGroup::new("Screen", vec![ActionItem::on_bar("ctrl+k", "actions")]),
+    ]
+}
+
 fn describe_footer(page: &WhatsNewPage) -> String {
+    let bar = describe_bar(&list_bar_items(&list_whats_new_actions(page)));
     match page.can_update {
-        true => format!("{UPDATE_BUTTON}   Up/Down scroll   Esc close"),
-        false => "Up/Down scroll   Esc close".to_string(),
+        true => format!("{UPDATE_BUTTON}   {bar}"),
+        false => bar,
     }
 }
 
@@ -220,6 +242,7 @@ pub fn run_whats_new(
     let opened_size = session.size();
     let mut scroll = 0;
     let mut needs_draw = true;
+    let mut actions = ActionsBox::default();
     loop {
         if session.size() != opened_size {
             return WhatsNewExit::Closed;
@@ -229,11 +252,18 @@ pub fn run_whats_new(
             scroll = placed.start;
             session.clear();
             session.draw_block(&placed.rows, placed.left, placed.top);
+            let groups = list_whats_new_actions(page);
+            draw_actions_box(session, &actions, &groups, opened_size, colors, painter);
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
+        let groups = list_whats_new_actions(page);
+        if let Some(actions_step) = actions.take_input(&received, &groups, opened_size.1) {
+            needs_draw |= actions_step == ActionsStep::Redraw;
+            continue;
+        }
         let step = match received {
             Input::Key(key) => handle_whats_new_key(page, &mut scroll, key),
             Input::Wheel(step) => scroll_by(&mut scroll, isize::from(step)),

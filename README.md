@@ -133,6 +133,7 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+A | Animations on or off |
 | Esc or Ctrl+C | Leave to the shell |
 | Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
+| Ctrl+K | Show every action you can take on this screen. The bottom bar lists the main ones |
 
 ### Search
 

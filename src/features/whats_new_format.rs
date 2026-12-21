@@ -92,7 +92,7 @@ fn is_highlight_title(title: &str) -> bool {
     title.eq_ignore_ascii_case("highlights")
 }
 
-fn key_style(painter: &Painter, colors: &Colors) -> String {
+pub(super) fn key_style(painter: &Painter, colors: &Colors) -> String {
     match painter.is_unicode() {
         true => format!(
             "{}{}{BOLD}",

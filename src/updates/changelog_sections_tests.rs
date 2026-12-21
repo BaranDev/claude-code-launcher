@@ -21,7 +21,7 @@ fn parses_the_embedded_1_1_2_sections() {
         [Some("Highlights"), Some("New"), Some("Fixes"), Some("Keys")]
     );
     let keys = &release.sections[3].items;
-    assert_eq!(keys.len(), 7);
+    assert_eq!(keys.len(), 8);
     let first = parse_key_item(strip_bullet(&keys[0]));
     assert_eq!(first.key, "Ctrl+F");
     assert_eq!(first.action, "favorite a chat or group");
@@ -29,6 +29,9 @@ fn parses_the_embedded_1_1_2_sections() {
     let last = parse_key_item(strip_bullet(&keys[6]));
     assert_eq!(last.key, "Enter");
     assert_eq!(last.location.as_deref(), Some("group and folder rows"));
+    let actions = parse_key_item(strip_bullet(&keys[7]));
+    assert_eq!(actions.key, "Ctrl+K");
+    assert_eq!(actions.location.as_deref(), Some("every screen"));
 }
 
 #[test]

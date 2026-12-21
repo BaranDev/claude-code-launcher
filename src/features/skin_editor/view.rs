@@ -1,3 +1,4 @@
+use super::actions_list::list_editor_actions;
 use super::doc::{EditorDoc, read_value};
 use super::leave_prompt::describe_leave_prompt;
 use super::preview::{PreviewSize, build_preview_lines};
@@ -5,6 +6,7 @@ use super::rows::{Row, find_selected_row, list_rows};
 use super::sections::{SCENE_SECTION, list_sections};
 use super::state::{EditorState, Pane};
 use super::view_fields::{can_show_swatches, format_shown_value, list_swatch_colors};
+use crate::features::actions::{describe_bar, list_bar_items};
 use crate::features::panel::{is_too_small, place_too_small_message};
 use crate::skin::Colors;
 use crate::term::{BOLD, Mark, Painter};
@@ -293,33 +295,13 @@ impl<'a> Drawing<'a> {
         self.screen.put_line(0, top, line);
     }
 
-    fn describe_hints(&self) -> &'static str {
-        if self.state.leave_prompt.is_some() {
-            return "s save   d discard   Esc keep editing";
-        }
-        if self.state.import_path.is_some() {
-            return "Type the PNG path   Tab complete   Enter import   Esc cancel";
-        }
-        if self.state.input.is_some() {
-            return "Type the value   Enter set   Esc cancel";
-        }
-        if self.state.new_layer_type.is_some() {
-            return "Left/Right type   Enter add   Esc cancel";
-        }
-        let is_layer_list = self.state.section == SCENE_SECTION && self.state.open_layer.is_none();
-        match is_layer_list {
-            true => {
-                "Ctrl+S save   Esc close   Enter open   n add   c copy   Del remove   Alt+Up/Down order   Tab pane"
-            }
-            false => {
-                "Ctrl+S save   Esc close   Enter edit   Space toggle   Left/Right step   Tab pane   p preview"
-            }
-        }
+    fn describe_hints(&self) -> String {
+        describe_bar(&list_bar_items(&list_editor_actions(self.state)))
     }
 
     fn draw_hints(&mut self, top: usize, width: usize) {
         let mut line = Line::new(self.painter, width);
-        line.push(&self.painter.fg(self.colors.dim), self.describe_hints());
+        line.push(&self.painter.fg(self.colors.dim), &self.describe_hints());
         self.screen.put_line(0, top, line);
     }
 }

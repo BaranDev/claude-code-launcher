@@ -18,6 +18,20 @@ use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 use crate::updates::offer::UpdateSession;
 
+fn draw_picker_actions(
+    session: &mut Session,
+    picker: &Picker,
+    has_chats: bool,
+    size: (usize, usize),
+    skin: &Skin,
+    painter: &Painter,
+) {
+    let Some(placed) = picker.place_actions(has_chats, size, &skin.colors, painter) else {
+        return;
+    };
+    session.draw_block(&placed.rows, placed.left, placed.top);
+}
+
 pub fn load_header_images(
     skin: &Skin,
     mode: ColorMode,
@@ -76,6 +90,7 @@ pub fn run_picker(
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.draw_rows(&rows, 0);
+            draw_picker_actions(session, &picker, has_chats, size, skin, &painter);
             needs_draw = false;
         }
         updates.poll();
@@ -116,7 +131,7 @@ pub fn run_picker(
             false => 500,
         };
         let input = poll_input(Duration::from_millis(wait_ms));
-        if input.is_none() && is_sliding {
+        if input.is_none() && is_sliding && !picker.is_actions_open() {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.draw_rows(
                 rows.get(hints_row.y..=hints_row.y).unwrap_or_default(),

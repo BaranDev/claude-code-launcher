@@ -3,11 +3,14 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::actions_list::list_editor_actions;
 use super::doc::{EditorDoc, save_doc};
 use super::keys::handle_editor_key;
 use super::leave_prompt::LeaveTarget;
 use super::state::{EditorExit, EditorState, EditorStep};
 use super::view::{is_editor_too_small, render_editor};
+use crate::features::actions::{ActionsBox, ActionsStep};
+use crate::features::actions_box::draw_actions_box;
 use crate::skin::{Skin, find_size_warning};
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
@@ -67,6 +70,7 @@ pub fn run_skin_editor(
 ) -> EditorExit {
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let mut state = EditorState::new(launcher_dir.join("cache"));
+    let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     loop {
         if needs_draw {
@@ -74,11 +78,25 @@ pub fn run_skin_editor(
             let size = (columns as u16, rows as u16);
             let frame = render_editor(&state, &doc, size, &skin.colors, &painter);
             session.draw_rows(&frame, 0);
+            let groups = list_editor_actions(&state);
+            draw_actions_box(
+                session,
+                &actions,
+                &groups,
+                (columns, rows),
+                &skin.colors,
+                &painter,
+            );
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
+        let groups = list_editor_actions(&state);
+        if let Some(actions_step) = actions.take_input(&received, &groups, session.size().1) {
+            needs_draw |= actions_step == ActionsStep::Redraw;
+            continue;
+        }
         let step = match received {
             Input::Key(key) => {
                 let (columns, rows) = session.size();

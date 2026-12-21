@@ -297,19 +297,28 @@ fn ctrl_o_opens_settings_and_f1_opens_status() {
     );
 }
 
+fn listed_text(picker: &Picker, chats: &[Chat]) -> String {
+    super::actions_list::list_picker_actions(picker, !chats.is_empty())
+        .iter()
+        .flat_map(|group| group.items.iter())
+        .map(|item| format!("{} {}", item.key, item.label))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[test]
 fn ctrl_a_toggles_animations() {
     let chats = sample_chats();
     let layout = layout_for(200, 40, true);
     let mut picker = open_picker(&chats);
     picker.has_animations = true;
-    assert!(screen_text(&picker, &chats, 200, 40).contains("animations on"));
+    assert!(listed_text(&picker, &chats).contains("animations on"));
     assert_eq!(
         picker.handle(ctrl('a'), &chats, &layout, Path::new("/")),
         Action::Redraw
     );
     assert!(!picker.has_animations);
-    assert!(screen_text(&picker, &chats, 200, 40).contains("animations off"));
+    assert!(listed_text(&picker, &chats).contains("animations off"));
 }
 
 #[test]
@@ -457,7 +466,7 @@ fn chat_list_labels_and_count() {
     assert!(screen.contains("▶"));
     assert!(screen.contains("search chats, or type a folder for a new one"));
     assert!(screen.contains("barandev"));
-    assert!(screen.contains("enter / double-click resume"));
+    assert!(screen.contains("enter resume"));
 }
 
 #[test]

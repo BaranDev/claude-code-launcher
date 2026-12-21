@@ -1,7 +1,10 @@
 use std::path::Path;
 use std::time::Duration;
 
+use super::actions::{ActionsBox, ActionsStep};
+use super::actions_box::draw_actions_box;
 use super::panel::{PlacedBox, draw_over_backdrop};
+use super::update_prompt::list_update_prompt_actions;
 use super::update_prompt::{
     PromptChoice, PromptState, PromptStep, build_changelog_page, find_prompt_rect,
     handle_prompt_click, handle_prompt_key, is_prompt_too_small, render_fetching_prompt,
@@ -67,6 +70,7 @@ pub fn run_update_prompt(
     }
     let area = find_prompt_rect(height, size);
     let mut needs_draw = true;
+    let mut actions = ActionsBox::default();
     loop {
         if session.size() != size {
             return PromptExit::Closed(None);
@@ -79,11 +83,25 @@ pub fn run_update_prompt(
                 start: 0,
             };
             draw_over_backdrop(session, scene.backdrop, &placed);
+            let groups = list_update_prompt_actions(&state);
+            draw_actions_box(
+                session,
+                &actions,
+                &groups,
+                size,
+                scene.colors,
+                scene.painter,
+            );
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
+        let groups = list_update_prompt_actions(&state);
+        if let Some(actions_step) = actions.take_input(&received, &groups, size.1) {
+            needs_draw |= actions_step == ActionsStep::Redraw;
+            continue;
+        }
         let step = match received {
             Input::Key(key) => handle_prompt_key(&mut state, key.code),
             Input::Click { col, row } => handle_prompt_click(&state, col, row, area),

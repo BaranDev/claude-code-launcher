@@ -306,6 +306,7 @@ const KEY_X: &[u8] = b"x";
 const ENTER: &[u8] = b"\r";
 const ESC: &[u8] = b"\x1b";
 const CTRL_A: &[u8] = b"\x01";
+const CTRL_K: &[u8] = b"\x0b";
 const CTRL_O: &[u8] = b"\x0f";
 const CTRL_R: &[u8] = b"\x12";
 const DOWN_DOWN_ENTER: &[u8] = b"\x1b[B\x1b[B\r";
@@ -433,6 +434,8 @@ fn ctrl_a_turns_animations_off() {
         &[
             INTRO_KEY,
             (PICKER_DRAWN, CTRL_A),
+            (Wait::Secs(1.5), CTRL_K),
+            (Wait::Secs(1.5), ESC),
             (Wait::Secs(1.5), ENTER),
             BACK_AND_LEAVE,
         ],

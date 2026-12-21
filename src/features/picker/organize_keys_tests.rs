@@ -2,10 +2,11 @@ use std::path::Path;
 
 use crossterm::event::KeyCode;
 
-use super::hints::pick_hints;
+use super::actions_list::list_picker_actions;
 use super::rows::ListRow;
 use super::{Action, Picker, layout_for};
 use crate::chats::Chat;
+use crate::features::actions::ActionItem;
 use crate::features::picker::tests::{
     ctrl, key, open_picker, sample_chats, screen_text, type_text,
 };
@@ -22,6 +23,13 @@ fn many_chats(count: usize) -> Vec<Chat> {
             item.ts_ms = 1_765_000_000_000 - index as i64 * 60_000;
             item
         })
+        .collect()
+}
+
+fn listed_items(picker: &Picker) -> Vec<ActionItem> {
+    list_picker_actions(picker, true)
+        .into_iter()
+        .flat_map(|group| group.items)
         .collect()
 }
 
@@ -163,11 +171,11 @@ fn a_hundred_and_twenty_chats_page_fifty_then_a_hundred() {
 fn chats_view_hints_list_the_organize_keys() {
     let chats = sample_chats();
     let picker = open_picker(&chats);
-    let hints = pick_hints(&picker, true);
+    let hints = listed_items(&picker);
     let has = |key_name: &str, action: &str| {
         hints
             .iter()
-            .any(|hint| hint.key == key_name && hint.action == action)
+            .any(|hint| hint.key == key_name && hint.label == action)
     };
     assert!(has("ctrl+f", "favorite"));
     assert!(has("ctrl+s", "mark"));
@@ -178,11 +186,11 @@ fn chats_view_hints_list_the_organize_keys() {
 fn chats_view_hints_offer_the_folder_view_on_ctrl_d() {
     let chats = sample_chats();
     let picker = open_picker(&chats);
-    let hints = pick_hints(&picker, true);
+    let hints = listed_items(&picker);
     assert!(
         hints
             .iter()
-            .any(|hint| hint.key == "ctrl+d" && hint.action == "by folder")
+            .any(|hint| hint.key == "ctrl+d" && hint.label == "by folder")
     );
 }
 
@@ -192,7 +200,7 @@ fn directory_view_hints_drop_the_organize_keys_and_offer_chats_on_ctrl_d() {
     let layout = layout_for(120, 40, true);
     let mut picker = open_picker(&chats);
     picker.handle(ctrl('d'), &chats, &layout, Path::new("/"));
-    let hints = pick_hints(&picker, true);
+    let hints = listed_items(&picker);
     let has = |key_name: &str| hints.iter().any(|hint| hint.key == key_name);
     assert!(!has("ctrl+f"));
     assert!(!has("ctrl+s"));
@@ -201,6 +209,6 @@ fn directory_view_hints_drop_the_organize_keys_and_offer_chats_on_ctrl_d() {
     assert!(
         hints
             .iter()
-            .any(|hint| hint.key == "ctrl+d" && hint.action == "chats")
+            .any(|hint| hint.key == "ctrl+d" && hint.label == "chats")
     );
 }
