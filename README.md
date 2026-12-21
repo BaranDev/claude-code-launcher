@@ -12,29 +12,29 @@ npx @barandev/claude-launcher
 
 ![Launcher intro](assets/intro/voyage.webp)
 
-![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.png)
+![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.webp)
 
 ## What you get
 
 Every chat you have run, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
 
-![Starred chats and two groups, one open and one closed](assets/showcase/chats-favorites-groups.png)
+![Starred chats and two groups, one open and one closed](assets/showcase/chats-favorites-groups.webp)
 
 Ctrl+F stars a chat or a group. Ctrl+G picks chats for a group. Press Enter on each one, then Ctrl+G again to group them. Enter opens a group to show its chats.
 
-![Folder tree with two folders open](assets/showcase/folder-view.png)
+![Folder tree with two folders open](assets/showcase/folder-view.webp)
 
 Ctrl+D switches to the Folder View tab. Open a folder to see the chats inside it.
 
-![A search for fix with a match in a closed group](assets/showcase/search.png)
+![A search for fix with a match in a closed group](assets/showcase/search.webp)
 
 Search covers every chat, even the ones inside a closed group. Each match shows its group name.
 
-![The indexing screen with a tip](assets/showcase/loading-tips.png)
+![The indexing screen with a tip](assets/showcase/loading-tips.webp)
 
 The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
 
-![The settings panel with chats per page, skins and Report a bug](assets/showcase/settings.png)
+![The settings panel with chats per page, skins and Report a bug](assets/showcase/settings.webp)
 
 Ctrl+O sets how many chats a page shows and picks a skin. Report a bug opens a GitHub issue with your recent log lines filled in.
 
@@ -190,7 +190,7 @@ Make the launcher feel like your desk. A skin changes the colors, the logo, the 
 
 | Synthwave | Bubblegum | Voyage |
 | --- | --- | --- |
-| ![Synthwave skin](assets/skins/synthwave-picker.png) | ![Bubblegum skin](assets/skins/bubblegum-picker.png) | ![Voyage skin](assets/skins/voyage-picker.png) |
+| ![Synthwave skin](assets/skins/synthwave-picker.webp) | ![Bubblegum skin](assets/skins/bubblegum-picker.webp) | ![Voyage skin](assets/skins/voyage-picker.webp) |
 | Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
 | ![Synthwave intro](assets/intro/synthwave.webp) | ![Bubblegum intro](assets/intro/bubblegum.webp) | ![Voyage intro](assets/intro/voyage.webp) |
 
@@ -202,7 +202,7 @@ Claude Code runs inside the launcher, so the skin's picture and colors stay behi
 
 | Synthwave | Bubblegum | Voyage |
 | --- | --- | --- |
-| ![A Claude chat on synthwave](assets/skins/synthwave-chat.png) | ![A Claude chat on bubblegum](assets/skins/bubblegum-chat.png) | ![A Claude chat on voyage](assets/skins/voyage-chat.png) |
+| ![A Claude chat on synthwave](assets/skins/synthwave-chat.webp) | ![A Claude chat on bubblegum](assets/skins/bubblegum-chat.webp) | ![A Claude chat on voyage](assets/skins/voyage-chat.webp) |
 
 ### Make your own
 
@@ -306,6 +306,7 @@ cargo run --release --example render_demo   # target/demo.gif
 cargo run --release --example render_demo -- target/intro-voyage.gif voyage  # one skin's intro
 cargo run --release --example render_skins  # assets/skins/*.png
 cargo run --release --example render_showcase  # assets/showcase/*.png
+for f in assets/showcase/*.png assets/skins/*.png; do magick "$f" -define webp:lossless=true "${f%.png}.webp" && rm "$f"; done
 ffmpeg -i target/intro-voyage.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/intro/voyage.webp
 ```
 
