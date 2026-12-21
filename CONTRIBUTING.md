@@ -6,16 +6,16 @@ Issues and pull requests are welcome.
 - Before a pull request run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. On Linux and macOS the test suite includes a smoke test that drives the whole flow in a pseudo terminal with a fake chat history and a stub `claude`.
 - If you change the intro, regenerate the README animation with `cargo run --release --example render_demo`.
 - If you change something that affects speed or memory, run `cargo test --release --test budgets -- --ignored --nocapture`.
-- Pull requests target `main` and need the CI checks to pass.
+- Pull requests target `main`. Run the checks above locally before opening one, since CI runs only on pull requests into release branches and inside every release.
 
 ## Releasing
 
 Releases ship only from release branches, never from `main`.
 
 1. Set the version in `Cargo.toml` and write its section in `CHANGELOG.md` by hand. That one section becomes the GitHub release notes, ships inside the npm package and shows in the app's What's new page and update prompt.
-2. Push a branch named `release/<version>`, for example `release/1.1.0`, with the same version as `Cargo.toml`. CI runs on it.
-3. When CI is green, a repository admin tags the head of that branch with `git tag v<version> origin/release/<version>` and `git push origin v<version>`. Only admins can create `v*` tags.
+2. Push a branch named `release/<version>`, for example `release/1.1.0`, with the same version as `Cargo.toml`, cut from `main`.
+3. A repository admin tags the head of that branch with `git tag v<version> origin/release/<version>` and `git push origin v<version>`. Only admins can create `v*` tags.
 4. The tag starts the release workflow. It checks that the tag sits on the head of `release/<version>` and matches `Cargo.toml` and `CHANGELOG.md`, runs CI, builds every target, publishes the GitHub release and then publishes to npm after approval in the `release` environment.
-5. Squash-merge the release branch into `main`. Release branches stay.
+5. Release branches stay after the release. All work reaches `main` first, through squash-merged feature branches.
 
 A version ships once, since `v*` tags can't be moved or deleted. A fix after a release goes out as a new version on a new release branch.
