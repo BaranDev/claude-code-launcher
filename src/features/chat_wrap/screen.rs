@@ -101,14 +101,20 @@ impl QueryState {
     fn query_color(&self, index: usize) -> Rgb {
         match index {
             0..=15 => self.palette[index],
-            16..=231 => cube_color(index - 16),
-            232..=255 => {
-                let level = 8 + 10 * (index - 232) as u8;
-                Rgb(level, level, level)
-            }
+            16..=255 => extended_color(index),
             257 => self.background,
             _ => self.foreground,
         }
+    }
+}
+
+pub(super) fn extended_color(index: usize) -> Rgb {
+    match index {
+        232..=255 => {
+            let level = 8 + 10 * (index - 232) as u8;
+            Rgb(level, level, level)
+        }
+        _ => cube_color(index - 16),
     }
 }
 

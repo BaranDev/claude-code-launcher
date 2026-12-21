@@ -12,3 +12,8 @@ pub mod screen;
 
 #[cfg(test)]
 mod screen_tests;
+
+pub mod render;
+
+#[cfg(test)]
+mod render_tests;
