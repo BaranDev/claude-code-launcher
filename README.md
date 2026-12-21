@@ -90,9 +90,14 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Any key or click | Skip the intro |
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search |
-| Enter or double-click | Resume the chat in its folder |
+| Enter or double-click | Resume the chat in its folder. On a group or folder row, open or close it |
 | Ctrl+N | Start a new chat in a folder |
-| Ctrl+R | Rename the chat. Claude Code and `claude --resume` show the new name too |
+| Ctrl+R | Rename the chat, or the group on a group row. A chat's new name shows in Claude Code and `claude --resume` too |
+| Ctrl+F | Add the chat or group to your favorites, or take it out |
+| Ctrl+S | Mark the chat, or unmark it |
+| Ctrl+G | Put the marked chats, or the chat you picked, into a group |
+| Ctrl+X | On a group row, remove the group and keep its chats |
+| Ctrl+D | Switch between the chats and a folder view |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
 | Ctrl+O | Settings and skins |

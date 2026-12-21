@@ -173,3 +173,34 @@ fn chats_view_hints_list_the_organize_keys() {
     assert!(has("ctrl+s", "mark"));
     assert!(has("ctrl+g", "group"));
 }
+
+#[test]
+fn chats_view_hints_offer_the_folder_view_on_ctrl_d() {
+    let chats = sample_chats();
+    let picker = open_picker(&chats);
+    let hints = pick_hints(&picker, true);
+    assert!(
+        hints
+            .iter()
+            .any(|hint| hint.key == "ctrl+d" && hint.action == "by folder")
+    );
+}
+
+#[test]
+fn directory_view_hints_drop_the_organize_keys_and_offer_chats_on_ctrl_d() {
+    let chats = sample_chats();
+    let layout = layout_for(120, 40, true);
+    let mut picker = open_picker(&chats);
+    picker.handle(ctrl('d'), &chats, &layout, Path::new("/"));
+    let hints = pick_hints(&picker, true);
+    let has = |key_name: &str| hints.iter().any(|hint| hint.key == key_name);
+    assert!(!has("ctrl+f"));
+    assert!(!has("ctrl+s"));
+    assert!(!has("ctrl+g"));
+    assert!(!has("ctrl+r"));
+    assert!(
+        hints
+            .iter()
+            .any(|hint| hint.key == "ctrl+d" && hint.action == "chats")
+    );
+}

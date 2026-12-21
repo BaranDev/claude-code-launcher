@@ -2,6 +2,13 @@
 
 ## 1.1.2
 - The terminal tab is titled Claude Launcher while the launcher is open, and gets its own title back when you leave
+- Every chat shows in the list now, not only the newest 50
+- The first start after the update reads your chats once and keeps the list up to date after that
+- Ctrl+F adds a chat or group to your favorites
+- Mark chats with Ctrl+S and put them in a group with Ctrl+G
+- Rename a group with Ctrl+R and remove it with Ctrl+X, and its chats stay in the list
+- Ctrl+D switches between your chats and a folder view
+- Choose how many chats each page shows in Ctrl+O
 
 ## 1.1.1
 - When Claude helps you make a skin, it asks which language you want for the greetings instead of guessing
