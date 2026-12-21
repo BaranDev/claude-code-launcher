@@ -331,6 +331,7 @@ fn greeting_uses_the_configured_name() {
 fn chat_list_is_shown() {
     let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     assert!(text.contains("RECENT CHATS"));
+    assert!(text.contains("\x1b]2;Claude Launcher\x07"));
 }
 
 #[test]

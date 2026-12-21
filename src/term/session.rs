@@ -61,6 +61,7 @@ impl Session {
             execute!(session.out, EnableMouseCapture)?;
         }
         execute!(session.out, Hide)?;
+        write!(session.out, "\x1b]2;Claude Launcher\x07")?;
         Ok(session)
     }
 
@@ -149,7 +150,7 @@ pub fn restore_terminal(out: &mut impl Write, mouse_enabled: bool) {
     if mouse_enabled {
         let _ = queue!(out, DisableMouseCapture);
     }
-    let _ = out.write_all(b"\x1b]111\x1b\\\x1b[?25h\x1b[0m\x1b[2J\x1b[H");
+    let _ = out.write_all(b"\x1b]111\x1b\\\x1b]2;\x07\x1b[?25h\x1b[0m\x1b[2J\x1b[H");
     let _ = out.flush();
     let _ = disable_raw_mode();
 }
@@ -190,6 +191,7 @@ mod tests {
         assert!(text.contains("\x1b[0m"));
         assert!(text.contains("\x1b[2J"));
         assert!(text.contains("\x1b]111\x1b\\"));
+        assert!(text.contains("\x1b]2;\x07"));
         let mut second = Vec::new();
         restore_terminal(&mut second, false);
         assert_eq!(first, second);
