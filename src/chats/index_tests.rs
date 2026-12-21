@@ -218,3 +218,24 @@ fn indexed_chats_match_the_plain_loader() {
     let plain = load_chats(claude.path(), usize::MAX);
     assert_same_chats(&load(claude.path(), cache.path()), &plain);
 }
+
+#[test]
+fn history_before_the_transcript_exists_is_kept() {
+    let claude = TempDir::new().unwrap();
+    let cache = TempDir::new().unwrap();
+    let id = session_id(7);
+    write_history(
+        claude.path(),
+        &[history_line(&id, "D:\\work\\early", 1000, "first prompt")],
+    );
+    assert!(load(claude.path(), cache.path()).is_empty());
+    write_transcript(claude.path(), &id, "{}\n");
+    append_history(
+        claude.path(),
+        &[history_line(&id, "D:\\work\\early", 2000, "second prompt")],
+    );
+    let chats = load(claude.path(), cache.path());
+    assert_eq!(chats.len(), 1);
+    assert_eq!(chats[0].count, 2);
+    assert_eq!(chats[0].prompts, vec!["second prompt", "first prompt"]);
+}

@@ -54,8 +54,7 @@ pub fn load_indexed_chats(
         index = empty_index();
     }
     let was_indexed: HashSet<String> = index.entries.keys().cloned().collect();
-    fold_new_history(&history, &mut index, &transcripts);
-    index.entries.retain(|id, _| transcripts.contains_key(id));
+    fold_new_history(&history, &mut index);
     let stale = stale_session_ids(&index, &transcripts, &was_indexed);
     refresh_entries(&mut index, &transcripts, &stale, progress);
     save_index(cache_dir, &index);
@@ -96,7 +95,7 @@ fn history_length(history: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-fn fold_new_history(history: &Path, index: &mut IndexFile, transcripts: &HashMap<String, PathBuf>) {
+fn fold_new_history(history: &Path, index: &mut IndexFile) {
     let Ok(mut file) = fs::File::open(history) else {
         return;
     };
@@ -112,20 +111,17 @@ fn fold_new_history(history: &Path, index: &mut IndexFile, transcripts: &HashMap
         }
         index.history_offset += line.len() as u64;
         let text = String::from_utf8_lossy(&line);
-        fold_history_line(index, transcripts, text.trim_end());
+        fold_history_line(index, text.trim_end());
     }
 }
 
-fn fold_history_line(index: &mut IndexFile, transcripts: &HashMap<String, PathBuf>, line: &str) {
+fn fold_history_line(index: &mut IndexFile, line: &str) {
     let Some(id) = extract_session_id(line) else {
         return;
     };
     let Ok(history) = serde_json::from_str::<HistoryLine>(line) else {
         return;
     };
-    if !index.entries.contains_key(id) && !transcripts.contains_key(id) {
-        return;
-    }
     let entry = index.entries.entry(id.to_string()).or_default();
     entry.dir = history.project.unwrap_or_default();
     entry.ts_ms = history.timestamp.unwrap_or(0);
@@ -144,8 +140,15 @@ fn stale_session_ids(
     index
         .entries
         .iter()
-        .filter(|(id, entry)| is_entry_stale(entry, was_indexed.contains(*id), &transcripts[*id]))
-        .map(|(id, _)| id.clone())
+        .filter_map(|(id, entry)| {
+            transcripts
+                .get(id)
+                .map(|transcript| (id, entry, transcript))
+        })
+        .filter(|(id, entry, transcript)| {
+            is_entry_stale(entry, was_indexed.contains(*id), transcript)
+        })
+        .map(|(id, _, _)| id.clone())
         .collect()
 }
 
