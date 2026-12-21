@@ -21,6 +21,7 @@ npx @barandev/claude-launcher
 - Chat details at a glance
 - Back to the list when Claude exits
 - Red tab when Claude waits for you
+- Your skin's picture and colors behind every chat, in any terminal
 - A skin editor with a live preview in Ctrl+O
 - Skins that Claude makes for you in a short chat
 - Custom skins in one shareable file
@@ -71,9 +72,10 @@ The first start shows a welcome screen after the intro. Turn on what you want an
 | Row | What it does |
 | --- | --- |
 | ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
-| Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it. |
+| Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
 | Tab status | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
+| Skin behind chats | Shows the skin's picture and terminal colors behind Claude's text in any terminal and tab. On by default. Plain `claude` runs instead when this is off, the terminal lacks truecolor, or `claude` is an npm `claude.cmd` shim on Windows |
 | Skin | Left and Right pick a skin |
 
 Up and Down move between rows. Space, Left or Right change a row.

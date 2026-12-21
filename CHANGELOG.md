@@ -11,6 +11,7 @@
 - A skin is now one `.cclskin` file with `skin new`, `unpack`, `pack` and `use`
 - Skins can set the tab marks, glyphs, intro and goodbye text, terminal look, meteor trails and mountain shade
 - Bubblegum and voyage join synthwave as built-in skins
+- Chats run inside the launcher with the skin's picture and terminal colors behind them in any terminal, switched in Ctrl+O, Skin behind chats
 
 ## 1.0.2
 - `ccl update` checks for the newest release and updates in the way you installed
