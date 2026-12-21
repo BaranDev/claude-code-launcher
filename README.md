@@ -10,7 +10,7 @@ You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen
 npx @barandev/claude-launcher
 ```
 
-![Launcher intro](assets/demo.webp)
+![Launcher intro](assets/skins/voyage-intro.gif)
 
 ![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.png)
 
@@ -306,7 +306,7 @@ cargo run --release --example render_demo   # target/demo.gif
 cargo run --release --example render_demo -- target/intro-voyage.gif voyage  # one skin's intro
 cargo run --release --example render_skins  # assets/skins/*.png
 cargo run --release --example render_showcase  # assets/showcase/*.png
-ffmpeg -i target/demo.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/demo.webp
+ffmpeg -i target/intro-voyage.gif -vf "fps=10,scale=672:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none" assets/skins/voyage-intro.gif
 ```
 
 `cargo test --release --test budgets -- --ignored --nocapture` checks start time, memory, frame time, binary size and search time against the budgets.
