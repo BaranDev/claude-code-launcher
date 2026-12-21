@@ -1,5 +1,4 @@
 use super::*;
-use crate::chats::load_chats;
 use crate::chats::rename::rename_chat;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -186,7 +185,7 @@ fn corrupt_or_old_index_rebuilds_quietly() {
 }
 
 #[test]
-fn indexed_chats_match_the_plain_loader() {
+fn prompts_titles_and_details_come_from_history_and_transcripts() {
     let claude = TempDir::new().unwrap();
     write_history(
         claude.path(),
@@ -209,14 +208,40 @@ fn indexed_chats_match_the_plain_loader() {
     write_transcript(claude.path(), &session_id(2), "{}\n");
     write_transcript(claude.path(), &session_id(3), "{\"gitBranch\":\"dev\"}\n");
     let cache = TempDir::new().unwrap();
-    let plain = load_chats(claude.path(), usize::MAX);
-    assert_same_chats(&load(claude.path(), cache.path()), &plain);
+    let chats = load(claude.path(), cache.path());
+    let as_owned = |prompts: &[&str]| prompts.iter().map(|text| text.to_string()).collect();
+    let mut expected: Vec<(String, String, usize, i64, Vec<String>)> = vec![
+        (
+            session_id(2),
+            "real typed".to_string(),
+            3,
+            60,
+            as_owned(&["real typed", "/clear", "[Pasted text]"]),
+        ),
+        (session_id(3), "(untitled)".to_string(), 1, 50, Vec::new()),
+        (
+            session_id(1),
+            "Named".to_string(),
+            2,
+            30,
+            as_owned(&["spaced prompt", "first prompt"]),
+        ),
+    ];
+    assert_eq!(summarize(&chats), expected);
+    assert_eq!(chats[2].dir, "D:\\c");
+    assert_eq!(chats[2].model.as_deref(), Some("Opus 5.5"));
+    assert_eq!(chats[1].branch.as_deref(), Some("dev"));
     append_history(
         claude.path(),
         &[history_line(&session_id(3), "D:\\d", 80, "later")],
     );
-    let plain = load_chats(claude.path(), usize::MAX);
-    assert_same_chats(&load(claude.path(), cache.path()), &plain);
+    let mut later = expected.remove(1);
+    later.1 = "later".to_string();
+    later.2 = 2;
+    later.3 = 80;
+    later.4 = as_owned(&["later"]);
+    expected.insert(0, later);
+    assert_eq!(summarize(&load(claude.path(), cache.path())), expected);
 }
 
 #[test]

@@ -186,7 +186,9 @@ fn search_is_fast_on_real_history() {
     if !claude_dir.join("history.jsonl").exists() {
         return;
     }
-    let chats = crate::chats::load_chats(&claude_dir, 50);
+    let cache = tempfile::tempdir().unwrap();
+    let progress = crate::chats::index::IndexProgress::default();
+    let chats = crate::chats::index::load_indexed_chats(&claude_dir, cache.path(), &progress);
     let words = [
         "login", "visual", "fix", "test", "vee", "rust", "build", "error", "launcher", "skin",
         "chat", "color", "terminal", "search", "api", "driver", "mobile", "push", "payment", "the",

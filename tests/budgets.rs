@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use claude_launcher::chats::load_chats;
+use claude_launcher::chats::Chat;
+use claude_launcher::chats::index::{IndexProgress, load_indexed_chats};
 use claude_launcher::features::intro::intro_frame;
 use claude_launcher::features::picker::folders::FolderList;
 use claude_launcher::scene::{ImageSet, Scene};
@@ -108,8 +109,13 @@ fn write_fixture_history(claude_dir: &Path) {
     std::fs::write(claude_dir.join("history.jsonl"), history).unwrap();
 }
 
+fn load_every_chat(claude_dir: &Path) -> Vec<Chat> {
+    let cache = tempfile::tempdir().unwrap();
+    load_indexed_chats(claude_dir, cache.path(), &IndexProgress::default())
+}
+
 fn measure_slowest_search(claude_dir: &Path) -> Duration {
-    let chats = load_chats(claude_dir, 50);
+    let chats = load_every_chat(claude_dir);
     assert!(!chats.is_empty());
     let queries = [
         "a",
@@ -136,7 +142,7 @@ fn measure_slowest_search(claude_dir: &Path) -> Duration {
 }
 
 fn measure_folder_refreshes(claude_dir: &Path) -> (Duration, Duration) {
-    let chats = load_chats(claude_dir, 50);
+    let chats = load_every_chat(claude_dir);
     let home = claude_dir.parent().unwrap_or(claude_dir);
     let mut slowest_cold = Duration::ZERO;
     for typed in ["", "~/", "~/.claude/", "/work/"] {
