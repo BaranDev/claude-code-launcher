@@ -1,3 +1,4 @@
+pub mod chat_wrap;
 pub mod details;
 pub mod intro;
 pub mod outro;
