@@ -1,7 +1,9 @@
 use claude_launcher::app;
 use claude_launcher::cli::{Command, parse_args, run_command};
+use claude_launcher::features::chat_wrap::session::write_emergency_restore;
 use claude_launcher::launch::{LaunchEnd, start_picked_chat};
 use claude_launcher::term::codepage::Utf8Console;
+use claude_launcher::term::session::install_panic_hook;
 use claude_launcher::updates::apply::{UpdateEnd, apply_update, describe_update_failure};
 use claude_launcher::updates::offer::start_for_this_run;
 
@@ -29,6 +31,7 @@ fn run_launcher() -> i32 {
 }
 
 fn main() {
+    install_panic_hook(write_emergency_restore);
     claude_launcher::term::session::start_clock();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match parse_args(&args) {

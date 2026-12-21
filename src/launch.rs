@@ -1,9 +1,12 @@
 use std::ffi::{OsStr, OsString};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::app;
+use crate::features::chat_wrap::launch_wrap::try_run_wrapped_chat;
+use crate::features::chat_wrap::session::WrapEnd;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::find_hooks_file;
 use crate::settings::TabStatus;
@@ -67,6 +70,18 @@ fn prepare_skins_dir(launcher_dir: Option<&Path>) -> Result<String, String> {
     Ok(skins.to_string_lossy().into_owned())
 }
 
+fn run_plain_chat(claude: &Path, args: &[OsString], dir: &str, has_hooks: bool) -> io::Result<()> {
+    let mut command = Command::new(claude);
+    command.args(args).current_dir(dir);
+    if cfg!(unix) {
+        command.env("PWD", dir);
+    }
+    if has_hooks {
+        command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
+    }
+    command.status().map(|_| ())
+}
+
 pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     let launcher_dir = app::find_launcher_dir();
     let (dir, resume_id, is_skin_chat) = match outcome {
@@ -105,15 +120,22 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
     if is_skin_chat {
         args.extend(build_skin_chat_args());
     }
-    let mut command = Command::new(claude);
-    command.args(args).current_dir(&dir);
-    if cfg!(unix) {
-        command.env("PWD", &dir);
-    }
-    if hooks_file.is_some() {
-        command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
-    }
-    let status = command.status();
+    let has_hooks = hooks_file.is_some();
+    let wrapped = try_run_wrapped_chat(
+        &claude,
+        &args,
+        Path::new(&dir),
+        has_hooks,
+        launcher_dir.as_deref(),
+    );
+    let status = match wrapped {
+        Some(WrapEnd::ChildExited) => Ok(()),
+        Some(WrapEnd::StartFailed(reason)) => {
+            eprintln!("claude-launcher: chat skin unavailable ({reason}), starting plain");
+            run_plain_chat(&claude, &args, &dir, has_hooks)
+        }
+        None => run_plain_chat(&claude, &args, &dir, has_hooks),
+    };
     if hooks_file.is_some() || is_tab_status_global {
         write_to_console(b"\x1b]9;4;0;0\x07\x1b]2;\x07");
     }

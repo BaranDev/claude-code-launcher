@@ -22,3 +22,12 @@ pub mod compositor;
 
 #[cfg(test)]
 mod compositor_tests;
+
+pub mod raw_input;
+
+pub mod session;
+
+pub mod launch_wrap;
+
+#[cfg(test)]
+mod session_tests;
