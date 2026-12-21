@@ -5,7 +5,7 @@ use claude_launcher::canvas::Canvas;
 use claude_launcher::color::{Rgb, mix};
 use claude_launcher::features::intro::intro_frame;
 use claude_launcher::scene::{ImageSet, Scene};
-use claude_launcher::skin::builtin_skin;
+use claude_launcher::skin::{builtin_skin, load_builtin_skin};
 use claude_launcher::term::ColorMode;
 use fontdue::{Font, FontSettings};
 
@@ -153,7 +153,15 @@ fn render_picture(canvas: &Canvas, font: &Font) -> Picture {
 }
 
 fn main() {
-    let skin = builtin_skin();
+    let skin = match std::env::args().nth(2) {
+        Some(name) => {
+            load_builtin_skin(&name)
+                .expect("no built-in skin with that name")
+                .expect("the built-in skin did not load")
+                .0
+        }
+        None => builtin_skin(),
+    };
     let cache = tempfile::tempdir().expect("cannot make a cache folder");
     let (images, _) = ImageSet::load(&skin, ColorMode::TrueColor, COLUMNS, ROWS, cache.path());
     let scene = Scene::new(&skin, COLUMNS, ROWS);
@@ -188,7 +196,7 @@ fn main() {
             &images,
             seconds,
             closing,
-            "good evening, Baran",
+            "good evening, Ada",
             "◆ 42 chats ready",
             COLUMNS,
         );
