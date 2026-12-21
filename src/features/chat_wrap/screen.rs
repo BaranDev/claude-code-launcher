@@ -98,6 +98,7 @@ impl ChatScreen {
 
     pub fn resize(&mut self, cols: u16, rows: u16) {
         self.term.resize(size_of(cols, rows));
+        self.term.grid_mut().clear_history();
     }
 
     pub fn size(&self) -> (u16, u16) {
@@ -151,8 +152,8 @@ impl ChatScreen {
 
 fn size_of(cols: u16, rows: u16) -> Size {
     Size {
-        cols: cols as usize,
-        rows: rows as usize,
+        cols: cols.max(1) as usize,
+        rows: rows.max(1) as usize,
     }
 }
 
@@ -189,10 +190,8 @@ fn convert_named(name: NamedColor) -> CellColor {
     if value < 16 {
         return CellColor::Indexed(value as u8);
     }
-    let first_dim = NamedColor::DimBlack as usize;
-    let last_dim = NamedColor::DimWhite as usize;
-    if (first_dim..=last_dim).contains(&value) {
-        return CellColor::Indexed((value - first_dim) as u8);
+    if (NamedColor::DimBlack as usize..=NamedColor::DimWhite as usize).contains(&value) {
+        return CellColor::Indexed((value - NamedColor::DimBlack as usize) as u8);
     }
     CellColor::Default
 }

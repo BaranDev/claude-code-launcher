@@ -70,3 +70,26 @@ fn wide_char_marks_spacer() {
     assert!(screen.cell(0, 0).is_wide);
     assert!(screen.cell(1, 0).is_wide_spacer);
 }
+
+#[test]
+fn resize_does_not_report_lines_as_scrolled_out() {
+    let mut screen = ChatScreen::new(10, 5);
+    screen.feed(b"a\r\nb\r\nc\r\nd\r\ne");
+    screen.take_scrolled_out();
+    screen.resize(10, 2);
+    assert!(screen.take_scrolled_out().is_empty());
+
+    let mut wide = ChatScreen::new(10, 5);
+    wide.feed(b"aaaaaaaaaa\r\nbbbbbbbbbb\r\ncccccccccc");
+    wide.take_scrolled_out();
+    wide.resize(6, 5);
+    assert!(wide.take_scrolled_out().is_empty());
+}
+
+#[test]
+fn zero_size_is_clamped() {
+    let mut screen = ChatScreen::new(0, 0);
+    assert_eq!(screen.size(), (1, 1));
+    screen.resize(0, 0);
+    assert_eq!(screen.size(), (1, 1));
+}
