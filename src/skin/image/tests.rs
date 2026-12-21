@@ -8,17 +8,21 @@ use std::path::Path;
 const RED: Rgba = Rgba(255, 0, 0, 255);
 const BLUE: Rgba = Rgba(0, 0, 255, 255);
 
-const GITHUB: [&str; 10] = [
-    "0009999000",
-    "0999999990",
-    "0900990090",
-    "9900000099",
-    "9900000099",
-    "9900000099",
-    "9990000999",
-    "0999009990",
-    "0990009990",
-    "0099009000",
+const SUN: [&str; 14] = [
+    "000009999900000",
+    "000999999999000",
+    "009999999999900",
+    "099999999999990",
+    "099999999999990",
+    "999999999999999",
+    "999999999999999",
+    "000000000000000",
+    "999999999999999",
+    "999999999999999",
+    "000000000000000",
+    "099999999999990",
+    "000000000000000",
+    "000999999999000",
 ];
 
 fn solid_sprite(w: usize, h: usize, pixel: Rgba) -> Sprite {
@@ -411,16 +415,16 @@ fn a_missing_cache_folder_is_created() {
 }
 
 #[test]
-fn default_logo_matches_python_mark() {
+fn default_logo_is_the_striped_sun() {
     let cache = tempfile::tempdir().unwrap();
     let skin = builtin_skin();
     let (images, issues) = load_in(&skin, cache.path());
     assert!(issues.is_empty(), "{issues:?}");
     let logo = images.logo.unwrap();
-    assert_eq!((logo.w, logo.h), (10, 10));
-    for (y, row) in GITHUB.iter().enumerate() {
+    assert_eq!((logo.w, logo.h), (15, 14));
+    for (y, row) in SUN.iter().enumerate() {
         for (x, mark) in row.chars().enumerate() {
-            let filled = logo.frames[0][y * 10 + x].3 > 0;
+            let filled = logo.frames[0][y * 15 + x].3 > 0;
             assert_eq!(filled, mark == '9', "pixel {x},{y}");
         }
     }
@@ -439,7 +443,7 @@ fn big_logo_shrinks_to_size() {
     let (images, issues) = load_in(&skin, cache.path());
     assert!(issues.is_empty(), "{issues:?}");
     let logo = images.logo.unwrap();
-    assert_eq!((logo.w, logo.h), (10, 10));
+    assert_eq!((logo.w, logo.h), (15, 15));
 }
 
 #[test]
@@ -459,7 +463,7 @@ fn a_missing_logo_falls_back_to_the_embedded_one_with_an_issue() {
     let cache = tempfile::tempdir().unwrap();
     let (images, issues) = load_in(&skin_with_logo(dir.path()), cache.path());
     let logo = images.logo.unwrap();
-    assert_eq!((logo.w, logo.h), (10, 10));
+    assert_eq!((logo.w, logo.h), (15, 14));
     assert!(logo.frames[0].iter().any(|pixel| pixel.3 > 0));
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert_eq!(issues[0].path, "logo.file");

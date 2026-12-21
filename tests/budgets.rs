@@ -34,7 +34,7 @@ fn binary_path() -> PathBuf {
 
 fn measure_first_frame() -> Duration {
     let started = Instant::now();
-    let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows));
+    let caps = detect_caps(&|name| std::env::var(name).ok(), cfg!(windows), false);
     let skin = builtin_skin();
     let cache = tempfile::tempdir().unwrap();
     let (images, _) = ImageSet::load(&skin, caps.colors, COLUMNS, ROWS - 1, cache.path());

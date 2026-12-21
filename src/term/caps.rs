@@ -71,9 +71,10 @@ fn mentions_utf8(locale: &str) -> bool {
     lowered.contains("utf8") || lowered.contains("utf-8")
 }
 
-fn sniff_unicode(env: Env, windows: bool) -> bool {
+fn sniff_unicode(env: Env, windows: bool, is_pseudo_console: bool) -> bool {
     if windows {
-        return !read_text(env, "WT_SESSION").is_empty()
+        return is_pseudo_console
+            || !read_text(env, "WT_SESSION").is_empty()
             || !read_text(env, "TERM_PROGRAM").is_empty();
     }
     read_text(env, "TERM") != "linux" && mentions_utf8(&first_locale(env))
@@ -105,7 +106,7 @@ fn name_os(windows: bool) -> &'static str {
     }
 }
 
-pub fn detect_caps(env: Env, windows: bool) -> Caps {
+pub fn detect_caps(env: Env, windows: bool, is_pseudo_console: bool) -> Caps {
     let forced_mode = forced_colors(env);
     let forced_ascii = read_text(env, "CLAUDE_LAUNCHER_ASCII");
     let forced_ascii_given = !forced_ascii.is_empty();
@@ -118,7 +119,7 @@ pub fn detect_caps(env: Env, windows: bool) -> Caps {
         unicode: if forced_ascii_given {
             forced_ascii == "0"
         } else {
-            sniff_unicode(env, windows)
+            sniff_unicode(env, windows, is_pseudo_console)
         },
         unicode_from: match forced_ascii_given {
             true => Source::Env("CLAUDE_LAUNCHER_ASCII"),
@@ -128,6 +129,24 @@ pub fn detect_caps(env: Env, windows: bool) -> Caps {
         terminal: name_terminal(env),
         os: name_os(windows),
     }
+}
+
+#[cfg(windows)]
+pub fn is_pseudo_console() -> bool {
+    use windows_sys::Win32::System::Console::GetConsoleWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW;
+    let window = unsafe { GetConsoleWindow() };
+    if window.is_null() {
+        return false;
+    }
+    let mut class = [0u16; 64];
+    let length = unsafe { GetClassNameW(window, class.as_mut_ptr(), class.len() as i32) };
+    String::from_utf16_lossy(&class[..length.max(0) as usize]) == "PseudoConsoleWindow"
+}
+
+#[cfg(not(windows))]
+pub fn is_pseudo_console() -> bool {
+    false
 }
 
 #[cfg(test)]
@@ -145,7 +164,7 @@ mod tests {
 
     #[test]
     fn env_override_wins() {
-        let caps = detect_caps(&fake_env(&[("CLAUDE_LAUNCHER_COLORS", "16")]), true);
+        let caps = detect_caps(&fake_env(&[("CLAUDE_LAUNCHER_COLORS", "16")]), true, false);
         assert_eq!(caps.colors, ColorMode::Palette16);
         assert_eq!(caps.colors_from, Source::Env("CLAUDE_LAUNCHER_COLORS"));
     }
@@ -165,7 +184,7 @@ mod tests {
             (&[("TERM", "xterm-direct")], false),
         ];
         for (pairs, windows) in cases {
-            let caps = detect_caps(&fake_env(pairs), windows);
+            let caps = detect_caps(&fake_env(pairs), windows, false);
             assert_eq!(caps.colors, ColorMode::TrueColor, "{pairs:?}");
             assert_eq!(caps.colors_from, Source::Detected);
         }
@@ -173,18 +192,25 @@ mod tests {
 
     #[test]
     fn falls_back_to_256_then_16() {
-        let caps256 = detect_caps(&fake_env(&[("TERM", "xterm-256color")]), false);
+        let caps256 = detect_caps(&fake_env(&[("TERM", "xterm-256color")]), false, false);
         assert_eq!(caps256.colors, ColorMode::Palette256);
-        let caps16 = detect_caps(&fake_env(&[("TERM", "linux")]), false);
+        let caps16 = detect_caps(&fake_env(&[("TERM", "linux")]), false, false);
         assert_eq!(caps16.colors, ColorMode::Palette16);
     }
 
     #[test]
     fn detects_unicode() {
-        let unicode =
-            |pairs: &[(&str, &str)], windows: bool| detect_caps(&fake_env(pairs), windows).unicode;
+        let unicode = |pairs: &[(&str, &str)], windows: bool| {
+            detect_caps(&fake_env(pairs), windows, false).unicode
+        };
+        let unicode_in_pty = |pairs: &[(&str, &str)], windows: bool| {
+            detect_caps(&fake_env(pairs), windows, true).unicode
+        };
         assert!(unicode(&[("WT_SESSION", "x")], true));
         assert!(!unicode(&[], true));
+        assert!(unicode_in_pty(&[], true));
+        assert!(!unicode_in_pty(&[("LANG", "C")], false));
+        assert!(!unicode_in_pty(&[("CLAUDE_LAUNCHER_ASCII", "1")], true));
         assert!(unicode(&[("LANG", "C.UTF-8"), ("TERM", "xterm")], false));
         assert!(!unicode(&[("LANG", "C")], false));
         assert!(!unicode(
@@ -197,27 +223,34 @@ mod tests {
 
     #[test]
     fn reports_os_display_name() {
-        assert_eq!(detect_caps(&fake_env(&[]), true).os, "Windows");
+        assert_eq!(detect_caps(&fake_env(&[]), true, false).os, "Windows");
         #[cfg(target_os = "linux")]
-        assert_eq!(detect_caps(&fake_env(&[]), false).os, "Linux");
+        assert_eq!(detect_caps(&fake_env(&[]), false, false).os, "Linux");
         #[cfg(target_os = "macos")]
-        assert_eq!(detect_caps(&fake_env(&[]), false).os, "macOS");
+        assert_eq!(detect_caps(&fake_env(&[]), false, false).os, "macOS");
     }
 
     #[test]
     fn reports_mouse_and_terminal_name() {
-        let linux = detect_caps(&fake_env(&[("TERM", "linux")]), false);
+        let linux = detect_caps(&fake_env(&[("TERM", "linux")]), false, false);
         assert!(!linux.mouse);
         assert_eq!(linux.terminal, "linux");
-        let windows_terminal =
-            detect_caps(&fake_env(&[("WT_SESSION", "x"), ("TERM", "xterm")]), true);
+        let windows_terminal = detect_caps(
+            &fake_env(&[("WT_SESSION", "x"), ("TERM", "xterm")]),
+            true,
+            false,
+        );
         assert!(windows_terminal.mouse);
         assert_eq!(windows_terminal.terminal, "Windows Terminal");
         let program = detect_caps(
             &fake_env(&[("TERM_PROGRAM", "WezTerm"), ("WT_SESSION", "x")]),
             false,
+            false,
         );
         assert_eq!(program.terminal, "WezTerm");
-        assert_eq!(detect_caps(&fake_env(&[]), false).terminal, "console");
+        assert_eq!(
+            detect_caps(&fake_env(&[]), false, false).terminal,
+            "console"
+        );
     }
 }

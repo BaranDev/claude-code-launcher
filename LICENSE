@@ -1,4 +1,4 @@
-MIT License
+MIT License with Attribution
 
 Copyright (c) 2026 Barandev
 
@@ -11,6 +11,12 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
+Any copy, fork or derivative work of the Software that shows a user interface
+must keep the visible credit "barandev" in that interface, in the place where
+the Software shows it or in another place that is just as easy to see. The
+credit must not be removed, hidden, shrunk, renamed or covered. Copies that
+run without a user interface must keep the credit in their documentation.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

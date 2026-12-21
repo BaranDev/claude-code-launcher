@@ -75,14 +75,26 @@ fn other_copies_are_named_by_where_they_live() {
 }
 
 #[test]
-fn moved_aside_copy_is_found_only_when_present() {
+fn every_aside_copy_of_both_exes_is_found_and_nothing_else() {
     let root = TempDir::new().unwrap();
     let exe = root.path().join("ccl.exe");
-    assert_eq!(find_moved_aside_copy(&exe), None);
-    fs::write(root.path().join("ccl.exe.old"), "old").unwrap();
+    assert!(find_aside_copies_to_clean(&exe).is_empty());
+    for name in [
+        "ccl.exe.old",
+        "ccl.exe.0a1b2c3d.old",
+        "ccl.exe.bak",
+        "claude-launcher.exe.89abcdef.old",
+        "other.exe.old",
+    ] {
+        fs::write(root.path().join(name), "old").unwrap();
+    }
     assert_eq!(
-        find_moved_aside_copy(&exe),
-        Some(root.path().join("ccl.exe.old"))
+        find_aside_copies_to_clean(&exe),
+        [
+            root.path().join("ccl.exe.0a1b2c3d.old"),
+            root.path().join("ccl.exe.old"),
+            root.path().join("claude-launcher.exe.89abcdef.old")
+        ]
     );
 }
 
@@ -97,4 +109,14 @@ fn every_copy_that_cannot_update_itself_says_how() {
     );
     assert!(describe_manual_update(InstallKind::Cargo).contains("cargo install --git"));
     assert!(describe_manual_update(InstallKind::Other).contains("#update"));
+}
+
+#[test]
+fn npm_reply_gives_the_version() {
+    assert_eq!(
+        read_npm_version(r#"{"version":"1.0.4"}"#),
+        Some("1.0.4".to_string())
+    );
+    assert_eq!(read_npm_version(r#"{"version":"1.0.4 && x"}"#), None);
+    assert_eq!(read_npm_version("{}"), None);
 }

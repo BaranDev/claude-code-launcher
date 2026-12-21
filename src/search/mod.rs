@@ -72,12 +72,16 @@ impl Query {
 }
 
 pub fn scope_line(q: &Query) -> String {
+    scope_line_with(q, "·")
+}
+
+pub fn scope_line_with(q: &Query, separator: &str) -> String {
     let labels: Vec<String> = SCOPES
         .iter()
         .filter(|scope| q.enables(scope.kind))
         .map(|scope| format!("{} enabled", scope.label))
         .collect();
-    labels.join(" · ")
+    labels.join(&format!(" {separator} "))
 }
 
 fn find_matching_prompt(chat: &Chat, words: &[String]) -> Option<usize> {

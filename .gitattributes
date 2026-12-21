@@ -1,1 +1,4 @@
 *.sh text eol=lf
+*.cclskin -text
+skins/synthwave/skin.toml text eol=lf
+src/skin/skill/SKILL.md.txt text eol=lf

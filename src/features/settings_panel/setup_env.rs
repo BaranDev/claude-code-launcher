@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::choose_hook_exe;
 use crate::launch::find_on_path;
-use crate::setup::ccl::{find_install_dir, find_installed_exe};
+use crate::setup::ccl::{CclState, find_install_dir, find_installed_exe, read_ccl_state};
+use crate::setup::ccl_npm::{CclHome, find_ccl_home};
 
 type AddToPath = Box<dyn Fn(&Path) -> Result<(), String>>;
 
@@ -47,6 +48,11 @@ impl SetupEnv {
         }
     }
 
+    pub fn find_ccl_home(&self, state: &CclState) -> CclHome {
+        let install_dir = self.find_install_dir();
+        find_ccl_home(state, &install_dir, &self.search_path, self.is_windows)
+    }
+
     pub fn find_install_dir(&self) -> PathBuf {
         find_install_dir(self.is_windows, &self.home, self.local_app_data.as_deref())
     }
@@ -54,6 +60,10 @@ impl SetupEnv {
     pub fn find_hook_exe(&self) -> Option<PathBuf> {
         let installed = find_installed_exe(&self.find_install_dir(), self.is_windows);
         choose_hook_exe(installed, self.current_exe.as_ref()?)
+    }
+
+    pub fn read_ccl_state(&self) -> CclState {
+        read_ccl_state(&self.find_install_dir(), &self.search_path, self.is_windows)
     }
 
     pub fn find_local_app_data(&self) -> PathBuf {

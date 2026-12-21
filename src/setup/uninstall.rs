@@ -4,7 +4,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
+use crate::setup::aside::{is_present, list_aside_copies};
+use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::profile::{find_fragment_path, remove_profile};
+use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
 
 pub struct Targets {
     pub is_windows: bool,
@@ -14,15 +17,12 @@ pub struct Targets {
     pub local_app_data: PathBuf,
     pub should_remove_title_env: bool,
     pub has_path_entry: bool,
+    pub npm_bin_dir: Option<PathBuf>,
 }
 
 pub struct Removal {
     pub busy: Vec<PathBuf>,
     pub errors: Vec<String>,
-}
-
-fn is_present(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
 }
 
 fn is_our_ccl_link(path: &Path) -> bool {
@@ -31,12 +31,7 @@ fn is_our_ccl_link(path: &Path) -> bool {
 
 fn list_install_names(is_windows: bool) -> &'static [&'static str] {
     match is_windows {
-        true => &[
-            "claude-launcher.exe",
-            "ccl.exe",
-            "claude-launcher.exe.old",
-            "ccl.exe.old",
-        ],
+        true => &["claude-launcher.exe", "ccl.exe"],
         false => &["claude-launcher", "ccl"],
     }
 }
@@ -85,10 +80,39 @@ impl Targets {
     }
 
     pub fn list_install_files(&self) -> Vec<PathBuf> {
-        list_install_names(self.is_windows)
+        let mut files: Vec<PathBuf> = list_install_names(self.is_windows)
             .iter()
             .map(|name| self.install_dir.join(name))
             .filter(|path| is_ours(path, self.is_windows))
+            .collect();
+        files.extend(self.list_aside_files());
+        let shims: Vec<PathBuf> = self
+            .list_npm_shims()
+            .into_iter()
+            .filter(|path| !files.contains(path))
+            .collect();
+        files.extend(shims);
+        files
+    }
+
+    fn list_aside_files(&self) -> Vec<PathBuf> {
+        match self.is_windows {
+            true => list_install_names(true)
+                .iter()
+                .flat_map(|name| list_aside_copies(&self.install_dir.join(name)))
+                .collect(),
+            false => Vec::new(),
+        }
+    }
+
+    fn list_npm_shims(&self) -> Vec<PathBuf> {
+        let Some(bin_dir) = &self.npm_bin_dir else {
+            return Vec::new();
+        };
+        list_shim_names()
+            .iter()
+            .map(|name| bin_dir.join(name))
+            .filter(|path| is_written_shim(path))
             .collect()
     }
 
@@ -108,6 +132,10 @@ impl Targets {
         if is_present(&self.launcher_dir) {
             let folder = self.launcher_dir.display();
             lines.push(format!("{folder} (settings, skins, cache)"));
+        }
+        if matches!(read_skill_state(&self.claude_dir), SkillState::Ours(_)) {
+            let folder = find_skill_dir(&self.claude_dir);
+            lines.push(format!("ccl-skin skill {}", folder.display()));
         }
         if is_present(&self.find_fragment()) {
             let fragment = self.find_fragment();
@@ -145,6 +173,12 @@ impl Targets {
         }
     }
 
+    pub fn describe_user_skill(&self) -> Option<String> {
+        let is_theirs = read_skill_state(&self.claude_dir) == SkillState::Theirs;
+        let folder = find_skill_dir(&self.claude_dir);
+        is_theirs.then(|| format!("{} is not ours, so it stays.", folder.display()))
+    }
+
     pub fn has_skins(&self) -> bool {
         fs::read_dir(self.launcher_dir.join("skins"))
             .is_ok_and(|mut entries| entries.next().is_some())
@@ -153,6 +187,7 @@ impl Targets {
     pub fn reset_launcher(&self, should_keep_skins: bool) -> Vec<String> {
         let mut errors = Vec::new();
         self.remove_settings_changes(&mut errors);
+        errors.extend(remove_skill(&self.claude_dir).err());
         let Ok(entries) = fs::read_dir(&self.launcher_dir) else {
             return errors;
         };
@@ -176,6 +211,7 @@ impl Targets {
             errors: Vec::new(),
         };
         self.remove_settings_changes(&mut removal.errors);
+        removal.errors.extend(remove_skill(&self.claude_dir).err());
         let removed = remove_dir_if_present(&self.launcher_dir);
         let failure = removed
             .err()
@@ -252,7 +288,9 @@ impl Targets {
         let env = crate::features::settings_panel::setup_env::SetupEnv::detect(launcher_dir);
         let settings = crate::settings::Settings::load(&env.launcher_dir, &env.claude_dir);
         let install_dir = env.find_install_dir();
+        let npm_bin_dir = find_npm_bin_dir(&env.read_ccl_state(), &env.search_path, env.is_windows);
         Targets {
+            npm_bin_dir,
             is_windows: env.is_windows,
             has_path_entry: env.is_windows && is_in_user_path(&install_dir),
             local_app_data: env.find_local_app_data(),

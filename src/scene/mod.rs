@@ -206,10 +206,12 @@ fn draw_layer(
         ) => pen.draw_stars(stars, *twinkle, *parallax),
         (
             Layer::Meteors {
-                every_s, parallax, ..
+                every_s,
+                parallax,
+                trail,
             },
             _,
-        ) => pen.draw_meteors(*every_s, *parallax),
+        ) => pen.draw_meteors(*every_s, *parallax, *trail),
         (
             Layer::Sun {
                 size,
@@ -219,9 +221,12 @@ fn draw_layer(
             },
             _,
         ) => pen.draw_sun(frame, *size, *stripes, colors, *glow),
-        (Layer::Mountains { color, rim, .. }, Prepared::Ridge(ridge)) => {
-            pen.draw_mountains(ridge, *color, *rim)
-        }
+        (
+            Layer::Mountains {
+                color, rim, shade, ..
+            },
+            Prepared::Ridge(ridge),
+        ) => pen.draw_mountains(ridge, *color, *rim, *shade),
         (Layer::Horizon { color, pulse }, _) => pen.draw_horizon(*color, *pulse),
         (Layer::Grid { color, speed, .. }, Prepared::FloorRows(floor)) => {
             pen.draw_grid(floor, *color, skin.colors.accent, *speed)
@@ -229,7 +234,7 @@ fn draw_layer(
         (Layer::Title { chrome }, _) => match art.title {
             Some(sprite) => pen.draw_title_image(sprite, &frame.title_alpha),
             None => pen.draw_title(
-                &skin.text.title,
+                &skin.text.title_lines(),
                 chrome,
                 skin.colors.shadow,
                 &frame.title_alpha,

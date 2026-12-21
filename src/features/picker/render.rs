@@ -1,9 +1,9 @@
 use crate::chats::{Chat, format_age, project_color};
 use crate::color::Rgb;
 use crate::features::details::details_lines;
-use crate::search::{Query, Searcher, Via, parse_query, scope_line};
+use crate::search::{Query, Searcher, Via, parse_query, scope_line_with};
 use crate::skin::{Colors, Skin};
-use crate::term::{BOLD, Painter};
+use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
 
@@ -12,7 +12,7 @@ use super::complete::find_popup_area;
 use super::folder_rows::{
     build_folder_line, draw_folder_details, pick_ghost_text, pick_list_labels,
 };
-use super::hints::{pick_create_hints, pick_hints, pick_rename_hints};
+use super::footer::build_footer_line;
 use super::layout::{Layout, Mode, find_first_visible_row};
 use super::query_window::find_query_window;
 
@@ -147,7 +147,17 @@ fn make_unlabeled_box(border: Rgb) -> BoxStyle<'static> {
 
 fn draw_hints(screen: &mut Screen, view: &View, layout: &Layout) {
     let row = layout.find_hints_row();
-    screen.put_line(row.x, row.y, build_footer_line(view, row.w));
+    screen.put_line(
+        row.x,
+        row.y,
+        build_footer_line(
+            view.picker,
+            view.has_chats(),
+            view.colors,
+            view.painter,
+            row.w,
+        ),
+    );
 }
 
 fn draw_header_box(screen: &mut Screen, view: &View, rect: Rect, header: &[String]) {
@@ -178,7 +188,7 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
         false => width,
     };
     line.push("", " ");
-    line.push(&view.fg(colors.accent), "›");
+    line.push(&view.fg(colors.accent), &view.painter.glyph(Mark::Prompt));
     line.push("", " ");
     let (edited, cursor) = view.picker.edited_text();
     let window = find_query_window(edited, cursor, area.saturating_sub(line.count_used_cells()));
@@ -252,7 +262,10 @@ fn draw_scope_line(screen: &mut Screen, view: &View, rect: Rect, indent: usize) 
     }
     let mut line = Line::new(view.painter, rect.w);
     line.pad_to(indent);
-    line.push(&view.fg(view.colors.dim), &scope_line(&view.query));
+    line.push(
+        &view.fg(view.colors.dim),
+        &scope_line_with(&view.query, &view.painter.glyph(Mark::Separator)),
+    );
     screen.put_line(rect.x, rect.y, line);
 }
 
@@ -286,14 +299,14 @@ fn build_chat_row<'a>(
         line = line.on_background(colors.highlight_bg);
     }
     let pointer = match is_selected {
-        true => "▶",
-        false => " ",
+        true => view.painter.glyph(Mark::Pointer),
+        false => " ".to_string(),
     };
     let bar = view.fg(pick_bar_color(colors, &chat.leaf));
     line.push("", " ");
-    line.push(&view.fg(colors.pointer), pointer);
+    line.push(&view.fg(colors.pointer), &pointer);
     line.push("", " ");
-    line.push(&bar, "▌");
+    line.push(&bar, &view.painter.glyph(Mark::Bar));
     line.push("", " ");
     let age = format_age(view.now_ms, chat.ts_ms);
     line.push(
@@ -361,7 +374,10 @@ fn build_scrollbar_cell<'a>(view: &View<'a>, row: usize, first: usize, rows: usi
     let bar_len = (rows * rows / total).max(1);
     let bar_top = first * (rows - bar_len) / (total - rows);
     if (bar_top..bar_top + bar_len).contains(&row) {
-        cell.push(&view.fg(view.colors.scrollbar), "┃");
+        cell.push(
+            &view.fg(view.colors.scrollbar),
+            &view.painter.glyph(Mark::Scrollbar),
+        );
     }
     cell
 }
@@ -457,41 +473,11 @@ fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     let mut line = Line::new(view.painter, rect.w);
     line.push("", " ");
     let mark = match (view.picker.is_confirming_create(), view.picker.is_notice) {
-        (true, _) => "? ",
-        (false, true) => "✔ ",
-        (false, false) => "✖ ",
+        (true, _) => "? ".to_string(),
+        (false, true) => format!("{} ", view.painter.glyph(Mark::Success)),
+        (false, false) => format!("{} ", view.painter.glyph(Mark::Error)),
     };
-    line.push(&style, mark);
+    line.push(&style, &mark);
     line.push(&style, message);
     screen.put_line(rect.x, rect.y, line);
-}
-
-fn build_footer_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
-    let hints = match (
-        view.picker.is_confirming_create(),
-        view.picker.is_renaming(),
-    ) {
-        (true, _) => pick_create_hints(width),
-        (false, true) => pick_rename_hints(width),
-        (false, false) => pick_hints(
-            view.is_folder_view(),
-            view.has_chats(),
-            view.picker.has_animations,
-            width,
-        ),
-    };
-    let mut line = Line::new(view.painter, width);
-    let key_style = view.fg(view.colors.accent);
-    let action_style = view.fg(view.colors.dim);
-    for (index, hint) in hints.iter().enumerate() {
-        let gap = match index {
-            0 => " ",
-            _ => "   ",
-        };
-        line.push("", gap);
-        line.push(&key_style, hint.key);
-        line.push("", " ");
-        line.push(&action_style, &hint.action);
-    }
-    line
 }

@@ -1,15 +1,25 @@
+pub mod chat_wrap;
 pub mod details;
 pub mod intro;
 pub mod outro;
 pub mod panel;
 pub mod picker;
 pub mod settings_panel;
+pub mod skin_editor;
 pub mod status;
 pub mod tab_status;
+pub mod update_prompt;
+pub mod update_prompt_run;
 pub mod welcome;
+pub mod whats_new;
+pub mod whats_new_once;
 
 #[cfg(test)]
+mod update_prompt_tests;
+#[cfg(test)]
 mod welcome_tests;
+#[cfg(test)]
+mod whats_new_tests;
 
 use crate::search::scopes::SCOPES;
 use crate::term::{Caps, ColorMode};
@@ -139,6 +149,7 @@ mod tests {
                     .map(|(_, value)| value.to_string())
             },
             windows,
+            false,
         )
     }
 

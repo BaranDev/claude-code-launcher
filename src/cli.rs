@@ -1,9 +1,10 @@
 use std::io::{self, Write};
+use std::path::Path;
 
 use crate::app::{find_launcher_dir, read_active_skin_name};
 use crate::features::tab_status::hook::run_hook;
 use crate::maintenance::{run_reset, run_uninstall, run_update};
-use crate::skin::{check_skin, new_skin};
+use crate::skin::{check_skin, find_size_warning, new_skin, pack_skin, unpack_skin, use_skin};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -11,6 +12,9 @@ pub enum Command {
     Version,
     CheckSkin(Option<String>),
     NewSkin(String),
+    PackSkin(String, bool),
+    UnpackSkin(String, bool),
+    UseSkin(String),
     Hook,
     Uninstall,
     Update,
@@ -26,6 +30,11 @@ pub fn parse_args(args: &[String]) -> Command {
         ["skin", "check"] => Command::CheckSkin(None),
         ["skin", "check", name] => Command::CheckSkin(Some(name.to_string())),
         ["skin", "new", name] => Command::NewSkin(name.to_string()),
+        ["skin", "pack", folder] => Command::PackSkin(folder.to_string(), false),
+        ["skin", "pack", folder, "--force"] => Command::PackSkin(folder.to_string(), true),
+        ["skin", "unpack", name] => Command::UnpackSkin(name.to_string(), false),
+        ["skin", "unpack", name, "--force"] => Command::UnpackSkin(name.to_string(), true),
+        ["skin", "use", name] => Command::UseSkin(name.to_string()),
         ["hook"] => Command::Hook,
         ["uninstall"] => Command::Uninstall,
         ["update"] => Command::Update,
@@ -50,15 +59,10 @@ fn run_skin_check(name: Option<String>) -> i32 {
     exit_code
 }
 
-fn run_skin_new(name: &str) -> i32 {
-    let Some(launcher_dir) = find_launcher_dir() else {
-        eprintln!("claude-launcher: could not find your home folder");
-        return 1;
-    };
-    match new_skin(name, &launcher_dir) {
-        Ok(folder) => {
-            println!("Created {}", folder.display());
-            println!("Edit skin.toml there, then run: claude-launcher skin check {name}");
+fn print_result(result: Result<String, String>) -> i32 {
+    match result {
+        Ok(line) => {
+            println!("{line}");
             0
         }
         Err(message) => {
@@ -66,6 +70,58 @@ fn run_skin_new(name: &str) -> i32 {
             1
         }
     }
+}
+
+fn run_with_launcher_dir(action: impl FnOnce(&Path) -> Result<String, String>) -> i32 {
+    match find_launcher_dir() {
+        Some(launcher_dir) => print_result(action(&launcher_dir)),
+        None => print_result(Err("could not find your home folder".to_string())),
+    }
+}
+
+fn run_skin_new(name: &str) -> i32 {
+    run_with_launcher_dir(|launcher_dir| {
+        new_skin(name, launcher_dir).map(|package| {
+            format!(
+                "Created {}. Edit it in Ctrl+O or run claude-launcher skin unpack {name} to edit by hand.",
+                package.display()
+            )
+        })
+    })
+}
+
+fn run_skin_pack(folder: &str, should_overwrite: bool) -> i32 {
+    run_with_launcher_dir(|launcher_dir| {
+        pack_skin(Path::new(folder), launcher_dir, should_overwrite).map(|package| {
+            let length = std::fs::metadata(&package).map_or(0, |meta| meta.len());
+            if let Some(warning) = find_size_warning(length) {
+                eprintln!("{warning}");
+            }
+            format!("Packed {}", package.display())
+        })
+    })
+}
+
+fn run_skin_unpack(name: &str, should_overwrite: bool) -> i32 {
+    run_with_launcher_dir(|launcher_dir| {
+        unpack_skin(name, launcher_dir, should_overwrite).map(|folder| {
+            format!(
+                "Unpacked to {}. Edit skin.toml there, then run claude-launcher skin pack {}",
+                folder.display(),
+                folder.display()
+            )
+        })
+    })
+}
+
+fn run_skin_use(name: &str) -> i32 {
+    run_with_launcher_dir(|launcher_dir| {
+        let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+        use_skin(name, launcher_dir, claude_dir).map(|warning| {
+            let note = warning.map(|text| format!("\n{text}")).unwrap_or_default();
+            format!("Now using the skin {name}.{note}")
+        })
+    })
 }
 
 fn run_hook_command() -> i32 {
@@ -86,6 +142,9 @@ pub fn run_command(command: Command) -> i32 {
         }
         Command::CheckSkin(name) => run_skin_check(name),
         Command::NewSkin(name) => run_skin_new(&name),
+        Command::PackSkin(folder, force) => run_skin_pack(&folder, force),
+        Command::UnpackSkin(name, force) => run_skin_unpack(&name, force),
+        Command::UseSkin(name) => run_skin_use(&name),
         Command::Hook => run_hook_command(),
         Command::Uninstall => run_uninstall(),
         Command::Update => run_update(),
@@ -95,8 +154,11 @@ pub fn run_command(command: Command) -> i32 {
                 "usage:
   claude-launcher                    open the launcher
   claude-launcher --version          print the version
-  claude-launcher skin check [name]  check a skin (default: the active skin)
+  claude-launcher skin check [name|folder|file]  check a skin (default: the active skin)
   claude-launcher skin new <name>    create a skin to edit
+  claude-launcher skin pack <folder> [--force]  pack a skin folder into one file
+  claude-launcher skin unpack <name> [--force]  unpack a skin file into a folder
+  claude-launcher skin use <name>    switch to a skin
   claude-launcher update             update to the newest version
   claude-launcher reset              go back to the default settings
   claude-launcher uninstall          remove everything the launcher set up"
@@ -142,6 +204,37 @@ mod tests {
         );
         assert_eq!(parse(&["skin", "new"]), Command::Usage);
         assert_eq!(parse(&["skin", "new", "a", "b"]), Command::Usage);
+    }
+
+    #[test]
+    fn skin_pack_takes_a_folder_and_an_optional_force() {
+        assert_eq!(
+            parse(&["skin", "pack", "x"]),
+            Command::PackSkin("x".to_string(), false)
+        );
+        assert_eq!(
+            parse(&["skin", "pack", "x", "--force"]),
+            Command::PackSkin("x".to_string(), true)
+        );
+        assert_eq!(parse(&["skin", "pack"]), Command::Usage);
+        assert_eq!(parse(&["skin", "pack", "x", "y"]), Command::Usage);
+    }
+
+    #[test]
+    fn skin_unpack_and_use_take_a_name() {
+        assert_eq!(
+            parse(&["skin", "unpack", "x"]),
+            Command::UnpackSkin("x".to_string(), false)
+        );
+        assert_eq!(
+            parse(&["skin", "unpack", "x", "--force"]),
+            Command::UnpackSkin("x".to_string(), true)
+        );
+        assert_eq!(
+            parse(&["skin", "use", "x"]),
+            Command::UseSkin("x".to_string())
+        );
+        assert_eq!(parse(&["skin", "use"]), Command::Usage);
     }
 
     #[test]

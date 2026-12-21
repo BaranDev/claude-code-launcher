@@ -1,4 +1,4 @@
-use super::{BUILTIN_SKIN_NAME, SkinIssue};
+use super::{SkinIssue, is_builtin_skin_name};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SkinEntry {
@@ -10,6 +10,6 @@ pub struct SkinEntry {
 
 impl SkinEntry {
     pub fn overrides_builtin(&self) -> bool {
-        !self.builtin && self.name == BUILTIN_SKIN_NAME
+        !self.builtin && is_builtin_skin_name(&self.name)
     }
 }

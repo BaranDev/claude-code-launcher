@@ -1,0 +1,92 @@
+---
+name: ccl-skin
+description: Create a custom Claude Launcher skin with the user. Use when the user wants to design, make or change a claude-launcher skin, theme, colors, logo, backdrop or terminal look, or when the chat is named CCL Skin Creation.
+metadata:
+  version: "{skill_version}"
+---
+<!-- ccl-skin skill written by claude-launcher {version} -->
+
+# Create a Claude Launcher skin
+
+## What claude-launcher is
+
+claude-launcher is a terminal program that opens before Claude Code. It lists the user's past chats and starts or resumes one. A skin changes how it looks. That covers the colors, the title and logo, the greeting, the animated backdrop, the marks shown on the terminal tab while Claude works, and optionally the Claude profile of Windows Terminal.
+
+The launcher binary is at `{launcher}`. Always call it by this exact path in the commands below. Do not rely on a `ccl` command existing.
+
+Your Bash tool runs sh, so the commands below are written for sh with the path in single quotes. In PowerShell, write `& ` first and use the PowerShell form of the path, for example `& {launcher_ps} skin check <folder>`.
+
+## Where skins live
+
+Skins live in the `skins` folder of the launcher. This chat already runs inside it, so the current folder is the skins folder. A finished skin is one file named `<name>.cclskin` in that folder. A skin under construction is a folder `<name>/` holding a `skin.toml` and its pictures.
+
+Read `reference.md` before writing any `skin.toml`. It is in the same folder as this SKILL.md and lists every key, its kind, its default and its limits, generated from the launcher itself.
+
+## Talk to the user first
+
+Ask these 8 questions one at a time and wait for each answer. Keep every question short. Skip any question the user already answered in their first message or an earlier answer.
+
+1. Vibe in a few words, or a reference such as a game, a film or the path of a picture.
+2. Dark or light, and the colors they love or hate.
+3. "What do you want to use as a background? If you already have a picture, give me its path." If they have none, offer the built-in scene (landscape, space, city, abstract or none) and the motion (calm, lively or still), made from the launcher's own layer types that need no picture files.
+4. Title text, brand line, and whether they want a picture logo. If they do, ask for the path of the picture they want to use.
+5. Greeting tone, and the language for the greetings. Ask it as an open question, such as "Which language should the greetings be in?", and never suggest a particular language.
+6. Marks to show while Claude works, waits, needs approval or hits an error.
+7. Whether the Claude terminal profile should use the skin too. If it should, ask whether they have a picture for its background (the path) or want the skin colors only.
+8. Skin name and author.
+
+If the user answers with "you decide" or similar, pick something on theme yourself and say in one line what you picked. When all answers are in, say in two or three lines what you will build, then build it.
+
+## Build the skin
+
+1. Make the draft folder `<name>/` in the current folder. Use lowercase letters, digits and dashes for the name.
+2. Write `skin.toml` in it from the answers. Every key is optional, so set only the keys the skin needs. This small example shows the shape.
+
+```toml
+name = "Night Harbor"
+author = "Sam"
+
+[colors]
+background = "#10182B"
+text = "#E6EDF7"
+accent = "#FF8A3D"
+label = "#5FD3E8"
+
+[text]
+title = "NIGHT\nHARBOR"
+brand = "by Sam"
+greeting_morning = "good morning, {name}"
+
+[[layer]]
+type = "image"
+file = "boat.png"
+anchor = "bottom-left"
+offset = [2, 0]
+scale = "pixel"
+frames = 4
+fps = 8
+```
+
+3. Copy the pictures the user gave by path into the draft folder under plain file names, and use only those. Never create, draw or generate pictures, and never suggest image generators or AI tools. Without a picture, build the backdrop from layers that need no files (see the layer types in `reference.md`). If a given path is missing, or `skin check` reports a picture over the limits, show the message and ask for another picture.
+
+4. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
+5. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder. If that file already exists and the user wants it replaced, run the same command with `--force` added.
+6. Run `{launcher_sh} skin use <name>` to switch to it.
+7. Delete the draft folder `<name>/` so only the packed file stays.
+8. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O.
+
+## Limits
+
+- Every picture is at most 2048 by 2048 pixels and 8 MB.
+- An animation has at most 64 frames.
+- A skin has at most 32 layers.
+- The packed file should stay under 48 MB. That is a soft limit. A bigger file still works but gives a warning and loads slower.
+- Every glyph is exactly one terminal cell wide. Use single characters, not emoji sequences.
+- No control characters in any text.
+- The title is at most two lines. Write the lines with a newline between them, in the same style as `CLAUDE` then `LAUNCHER`.
+- Keep colors written as `#RRGGBB`.
+- Pictures in the skin file are referenced by plain file names with no folders.
+
+## Rules for your answers
+
+Keep the chat friendly and short. Do not touch files outside the `skins` folder. Never edit the user's other skins. If a check keeps failing, show the user the message and ask what they prefer.

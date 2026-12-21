@@ -1,0 +1,256 @@
+use std::time::Duration;
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use super::panel::{
+    Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
+};
+use crate::setup::update::parse_version;
+use crate::skin::Colors;
+use crate::term::Painter;
+use crate::term::input::{Input, poll_input};
+use crate::term::session::Session;
+use crate::text;
+use crate::updates::changelog::{EMBEDDED_CHANGELOG, Release, parse_changelog, pick_releases};
+
+const UPDATE_BUTTON: &str = "[ Update ]";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WhatsNewNeed {
+    Skip,
+    OnlyCurrent,
+    Since(String),
+}
+
+pub struct WhatsNewPage {
+    pub title: String,
+    pub releases: Vec<Release>,
+    pub can_update: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhatsNewExit {
+    Closed,
+    Update,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhatsNewStep {
+    Stay,
+    Redraw,
+    Close,
+    Update,
+}
+
+pub fn decide_whats_new(
+    last_run_version: &str,
+    is_welcome_done: bool,
+    current: &str,
+) -> WhatsNewNeed {
+    if !is_welcome_done || last_run_version == current {
+        return WhatsNewNeed::Skip;
+    }
+    let (Some(last), Some(now)) = (parse_version(last_run_version), parse_version(current)) else {
+        return WhatsNewNeed::OnlyCurrent;
+    };
+    if last >= now {
+        return WhatsNewNeed::Skip;
+    }
+    WhatsNewNeed::Since(last_run_version.to_string())
+}
+
+pub fn build_whats_new_page(need: &WhatsNewNeed, current: &str, can_update: bool) -> WhatsNewPage {
+    let after = match need {
+        WhatsNewNeed::Since(version) => Some(version.as_str()),
+        WhatsNewNeed::Skip | WhatsNewNeed::OnlyCurrent => None,
+    };
+    WhatsNewPage {
+        title: format!("What's new in claude-launcher {current}"),
+        releases: pick_releases(&parse_changelog(EMBEDDED_CHANGELOG), after, current),
+        can_update,
+        error: None,
+    }
+}
+
+pub fn show_current_whats_new(session: &mut Session, colors: &Colors, painter: &Painter) {
+    let page = build_whats_new_page(&WhatsNewNeed::OnlyCurrent, env!("CARGO_PKG_VERSION"), false);
+    run_whats_new(session, &page, colors, painter);
+}
+
+fn push_release(rows: &mut Rows, colors: &Colors, release: &Release) {
+    rows.push_heading(&release.version);
+    for line in &release.lines {
+        match line.strip_prefix("- ") {
+            Some(item) => rows.push_hanging(colors.text, "- ", item),
+            None => rows.push_hanging(colors.dim, "", line),
+        }
+    }
+}
+
+fn build_rows<'a>(
+    page: &WhatsNewPage,
+    painter: &'a Painter,
+    colors: &'a Colors,
+    columns: usize,
+) -> Rows<'a> {
+    let mut rows = Rows::new(painter, colors, columns);
+    if page.releases.is_empty() {
+        rows.push_wrapped(
+            colors.text,
+            "",
+            "See every release at https://github.com/BaranDev/claude-code-launcher/releases",
+        );
+        if let Some(error) = &page.error {
+            rows.push_wrapped(
+                colors.dim,
+                "",
+                &format!("Could not load the changelog ({error})."),
+            );
+        }
+        return rows;
+    }
+    for (index, release) in page.releases.iter().enumerate() {
+        if index > 0 {
+            rows.push_blank();
+        }
+        push_release(&mut rows, colors, release);
+    }
+    rows
+}
+
+fn describe_footer(page: &WhatsNewPage) -> String {
+    match page.can_update {
+        true => format!("{UPDATE_BUTTON}   Up/Down scroll   Esc close"),
+        false => "Up/Down scroll   Esc close".to_string(),
+    }
+}
+
+pub fn place_whats_new_box(
+    page: &WhatsNewPage,
+    scroll: usize,
+    size: (usize, usize),
+    colors: &Colors,
+    painter: &Painter,
+) -> PlacedBox {
+    if is_too_small(size) {
+        return place_too_small_message(painter, colors, size.0, "what's new page");
+    }
+    let rows = build_rows(page, painter, colors, size.0);
+    let footer_text = describe_footer(page);
+    let footer = Footer {
+        text: &footer_text,
+        color: colors.dim,
+    };
+    let label = format!(" {} ", page.title);
+    place_box(
+        painter,
+        colors,
+        size,
+        &label,
+        &rows,
+        Window::Offset(scroll),
+        &footer,
+    )
+}
+
+pub fn render_whats_new(
+    page: &WhatsNewPage,
+    scroll: usize,
+    size: (u16, u16),
+    colors: &Colors,
+    painter: &Painter,
+) -> Vec<String> {
+    let size = (usize::from(size.0), usize::from(size.1));
+    place_whats_new_box(page, scroll, size, colors, painter).rows
+}
+
+fn scroll_by(scroll: &mut usize, step: isize) -> WhatsNewStep {
+    *scroll = scroll.saturating_add_signed(step);
+    WhatsNewStep::Redraw
+}
+
+pub fn handle_whats_new_key(
+    page: &WhatsNewPage,
+    scroll: &mut usize,
+    key: KeyEvent,
+) -> WhatsNewStep {
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        return match key.code {
+            KeyCode::Char('c') => WhatsNewStep::Close,
+            _ => WhatsNewStep::Stay,
+        };
+    }
+    match key.code {
+        KeyCode::Esc | KeyCode::Enter => WhatsNewStep::Close,
+        KeyCode::Up => scroll_by(scroll, -1),
+        KeyCode::Down => scroll_by(scroll, 1),
+        KeyCode::PageUp => scroll_by(scroll, -10),
+        KeyCode::PageDown => scroll_by(scroll, 10),
+        KeyCode::Char('u') if page.can_update => WhatsNewStep::Update,
+        _ => WhatsNewStep::Stay,
+    }
+}
+
+pub fn handle_whats_new_click(
+    page: &WhatsNewPage,
+    size: (usize, usize),
+    scroll: usize,
+    col: u16,
+    row: u16,
+    colors: &Colors,
+    painter: &Painter,
+) -> WhatsNewStep {
+    if !page.can_update || is_too_small(size) {
+        return WhatsNewStep::Stay;
+    }
+    let placed = place_whats_new_box(page, scroll, size, colors, painter);
+    let button_row = placed.top + placed.rows.len() - 2;
+    let button_left = placed.left + 2;
+    let is_on_button = usize::from(row) == button_row
+        && (button_left..button_left + text::width(UPDATE_BUTTON)).contains(&usize::from(col));
+    match is_on_button {
+        true => WhatsNewStep::Update,
+        false => WhatsNewStep::Stay,
+    }
+}
+
+pub fn run_whats_new(
+    session: &mut Session,
+    page: &WhatsNewPage,
+    colors: &Colors,
+    painter: &Painter,
+) -> WhatsNewExit {
+    let opened_size = session.size();
+    let mut scroll = 0;
+    let mut needs_draw = true;
+    loop {
+        if session.size() != opened_size {
+            return WhatsNewExit::Closed;
+        }
+        if needs_draw {
+            let placed = place_whats_new_box(page, scroll, opened_size, colors, painter);
+            scroll = placed.start;
+            session.clear();
+            session.draw_block(&placed.rows, placed.left, placed.top);
+            needs_draw = false;
+        }
+        let Some(received) = poll_input(Duration::from_millis(500)) else {
+            continue;
+        };
+        let step = match received {
+            Input::Key(key) => handle_whats_new_key(page, &mut scroll, key),
+            Input::Wheel(step) => scroll_by(&mut scroll, isize::from(step)),
+            Input::Resize(..) => WhatsNewStep::Close,
+            Input::Click { col, row } => {
+                handle_whats_new_click(page, opened_size, scroll, col, row, colors, painter)
+            }
+        };
+        match step {
+            WhatsNewStep::Stay => {}
+            WhatsNewStep::Redraw => needs_draw = true,
+            WhatsNewStep::Close => return WhatsNewExit::Closed,
+            WhatsNewStep::Update => return WhatsNewExit::Update,
+        }
+    }
+}

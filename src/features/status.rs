@@ -12,7 +12,7 @@ use crate::color::Rgb;
 use crate::skin::{Colors, Skin};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
-use crate::term::{Caps, ColorMode, Painter, Source};
+use crate::term::{Caps, ColorMode, Mark, Painter, Source};
 use crate::text;
 
 const SUBJECT: &str = "status menu";
@@ -36,12 +36,14 @@ pub enum StatusStep {
     Redraw,
     Close,
     OpenSettings,
+    OpenWhatsNew,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatusExit {
     Closed,
     OpenSettings,
+    OpenWhatsNew,
 }
 
 fn describe_source(source: Source) -> &'static str {
@@ -162,12 +164,21 @@ impl<'a> MenuBuilder<'a> {
         self.rows.push_wrapped(color, "      ", &label);
     }
 
-    fn describe_support(&self, support: &Support) -> (&'static str, Rgb, String) {
+    fn describe_support(&self, support: &Support) -> (String, Rgb, String) {
         let colors = self.input.colors;
+        let painter = self.input.painter;
         match support {
-            Support::Full => ("✓", colors.label, "Full".to_string()),
-            Support::Fallback(reason) => ("~", colors.age[1], format!("Fallback: {reason}")),
-            Support::Unavailable(reason) => ("✗", colors.accent, format!("Unavailable: {reason}")),
+            Support::Full => (painter.glyph(Mark::Ok), colors.label, "Full".to_string()),
+            Support::Fallback(reason) => (
+                "~".to_string(),
+                colors.age[1],
+                format!("Fallback: {reason}"),
+            ),
+            Support::Unavailable(reason) => (
+                painter.glyph(Mark::Fail),
+                colors.accent,
+                format!("Unavailable: {reason}"),
+            ),
         }
     }
 
@@ -196,6 +207,8 @@ impl<'a> MenuBuilder<'a> {
         self.rows.push_blank();
         self.rows
             .push_text(self.input.colors.dim, "Ctrl+O opens settings");
+        self.rows
+            .push_text(self.input.colors.dim, "Ctrl+N shows what's new");
         self.rows
     }
 }
@@ -231,6 +244,7 @@ fn handle_control_key(code: KeyCode) -> StatusStep {
     match code {
         KeyCode::Char('c') => StatusStep::Close,
         KeyCode::Char('o') => StatusStep::OpenSettings,
+        KeyCode::Char('n') => StatusStep::OpenWhatsNew,
         _ => StatusStep::Stay,
     }
 }
@@ -259,7 +273,7 @@ pub fn run_status(
     launcher_dir: &Path,
 ) -> StatusExit {
     let features = all_features();
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let caps = session.caps.clone();
     let opened_size = session.size();
     let input = StatusInput {
@@ -295,6 +309,7 @@ pub fn run_status(
             StatusStep::Redraw => needs_draw = true,
             StatusStep::Close => return StatusExit::Closed,
             StatusStep::OpenSettings => return StatusExit::OpenSettings,
+            StatusStep::OpenWhatsNew => return StatusExit::OpenWhatsNew,
         }
     }
 }

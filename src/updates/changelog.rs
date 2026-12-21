@@ -1,0 +1,73 @@
+use std::process::Command;
+
+use crate::setup::update::{parse_version, run_and_capture};
+
+pub const EMBEDDED_CHANGELOG: &str = include_str!("../../CHANGELOG.md");
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Release {
+    pub version: String,
+    pub lines: Vec<String>,
+}
+
+fn read_heading_version(line: &str) -> Option<Option<String>> {
+    let rest = line.strip_prefix("## ")?.trim();
+    let version = rest.strip_prefix('v').unwrap_or(rest);
+    Some(parse_version(version).map(|_| version.to_string()))
+}
+
+pub fn parse_changelog(text: &str) -> Vec<Release> {
+    let mut releases: Vec<Release> = Vec::new();
+    let mut is_inside_release = false;
+    for line in text.lines() {
+        let heading = read_heading_version(line);
+        is_inside_release = heading.as_ref().map_or(is_inside_release, Option::is_some);
+        let trimmed = line.trim_end();
+        match (heading, releases.last_mut()) {
+            (Some(Some(version)), _) => releases.push(Release {
+                version,
+                lines: Vec::new(),
+            }),
+            (None, Some(release)) if is_inside_release && !trimmed.is_empty() => {
+                release.lines.push(trimmed.to_string())
+            }
+            _ => {}
+        }
+    }
+    releases
+}
+
+fn is_wanted_version(version: [u64; 3], after: Option<[u64; 3]>, up_to: [u64; 3]) -> bool {
+    match after {
+        Some(after) => after < version && version <= up_to,
+        None => version == up_to,
+    }
+}
+
+pub fn pick_releases(releases: &[Release], after: Option<&str>, up_to: &str) -> Vec<Release> {
+    let Some(up_to) = parse_version(up_to) else {
+        return Vec::new();
+    };
+    let after = after.map(parse_version);
+    if after == Some(None) {
+        return Vec::new();
+    }
+    let mut picked: Vec<(Release, [u64; 3])> = releases
+        .iter()
+        .filter_map(|release| Some((release.clone(), parse_version(&release.version)?)))
+        .filter(|(_, version)| is_wanted_version(*version, after.flatten(), up_to))
+        .collect();
+    picked.sort_by_key(|entry| std::cmp::Reverse(entry.1));
+    picked.into_iter().map(|(release, _)| release).collect()
+}
+
+pub fn fetch_changelog(version: &str) -> Result<String, String> {
+    run_and_capture(Command::new("curl").args([
+        "-fsSL",
+        "--max-time",
+        "10",
+        &format!(
+            "https://raw.githubusercontent.com/BaranDev/claude-code-launcher/v{version}/CHANGELOG.md"
+        ),
+    ]))
+}

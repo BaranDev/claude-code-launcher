@@ -3,7 +3,21 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { isNewer, updateFromNpm } = require("../claude-launcher/bin/update.js");
+const {
+  isNewer,
+  buildInstallArgs,
+  updateFromNpm,
+  restartUpdated,
+} = require("../claude-launcher/bin/update.js");
+
+test("npm installs the exact version and skips its cached package list", () => {
+  assert.deepEqual(buildInstallArgs("1.2.3"), [
+    "i",
+    "-g",
+    "--prefer-online",
+    "@barandev/claude-launcher@1.2.3",
+  ]);
+});
 
 function makeRun(overrides) {
   const printed = [];
@@ -82,3 +96,91 @@ test("offline and npm failures exit with 1", async () => {
   assert.equal(await broken.run(), 1);
   assert.match(broken.errors[0], /npm could not update it/);
 });
+
+function makeRestart(overrides) {
+  const calls = [];
+  const errors = [];
+  const options = {
+    current: "1.0.1",
+    isNpx: false,
+    fetchLatest: async () => "1.0.9",
+    installVersion: (version) => {
+      calls.push(["install", version]);
+      return 0;
+    },
+    runNpxVersion: (version) => {
+      calls.push(["npx", version]);
+      return 21;
+    },
+    startUpdated: () => {
+      calls.push(["updated"]);
+      return 22;
+    },
+    startOld: () => {
+      calls.push(["old"]);
+      return 23;
+    },
+    printError: (line) => errors.push(line),
+    ...overrides,
+  };
+  return { run: () => restartUpdated(options), calls, errors };
+}
+
+test("restart installs the newest version and starts the updated wrapper", async () => {
+  const restart = makeRestart({});
+  assert.equal(await restart.run(), 22);
+  assert.deepEqual(restart.calls, [["install", "1.0.9"], ["updated"]]);
+});
+
+test("restart under npx runs the newest version through npx and never installs", async () => {
+  const restart = makeRestart({ isNpx: true });
+  assert.equal(await restart.run(), 21);
+  assert.deepEqual(restart.calls, [["npx", "1.0.9"]]);
+});
+
+test("restart falls back to the old version when npx cannot start", async () => {
+  const restart = makeRestart({
+    isNpx: true,
+    runNpxVersion: () => {
+      throw new Error("spawn failed");
+    },
+  });
+  assert.equal(await restart.run(), 23);
+  assert.deepEqual(restart.calls, [["old"]]);
+});
+
+test("restart starts the old version when the registry check fails", async () => {
+  const restart = makeRestart({
+    fetchLatest: async () => {
+      throw new Error("offline");
+    },
+  });
+  assert.equal(await restart.run(), 23);
+  assert.deepEqual(restart.calls, [["old"]]);
+});
+
+test("restart prints the install error and starts the old version when npm fails", async () => {
+  const restart = makeRestart({
+    installVersion: (version) => {
+      restart.calls.push(["install", version]);
+      return 1;
+    },
+  });
+  assert.equal(await restart.run(), 23);
+  assert.deepEqual(restart.calls, [["install", "1.0.9"], ["old"]]);
+  assert.deepEqual(restart.errors, ["claude-launcher: npm could not install 1.0.9"]);
+});
+
+test("restart starts the old version when nothing newer exists", async () => {
+  const restart = makeRestart({ fetchLatest: async () => "1.0.1" });
+  assert.equal(await restart.run(), 23);
+  assert.deepEqual(restart.calls, [["old"]]);
+});
+
+for (const isNpx of [false, true]) {
+  test(`restart ignores a malicious registry version (isNpx ${isNpx})`, async () => {
+    const restart = makeRestart({ isNpx, fetchLatest: async () => "1.0.9 & calc" });
+    assert.equal(await restart.run(), 23);
+    assert.deepEqual(restart.calls, [["old"]]);
+  });
+}

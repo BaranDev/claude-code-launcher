@@ -1,6 +1,6 @@
 use super::*;
 use crate::color::Rgb;
-use crate::skin::builtin_skin;
+use crate::skin::{builtin_skin, parse_skin};
 use crate::term::{ColorMode, Painter, detect_caps};
 
 fn visible_text(line: &str) -> String {
@@ -18,11 +18,14 @@ fn visible_text(line: &str) -> String {
 }
 
 fn frame_text(w: usize, t: f32, u: f32) -> String {
-    let skin = builtin_skin();
-    let scene = Scene::new(&skin, w, 29);
+    frame_text_for(&builtin_skin(), w, t, u)
+}
+
+fn frame_text_for(skin: &Skin, w: usize, t: f32, u: f32) -> String {
+    let scene = Scene::new(skin, w, 29);
     let canvas = intro_frame(
         &scene,
-        &skin,
+        skin,
         &ImageSet::default(),
         t,
         u,
@@ -60,7 +63,7 @@ fn caps_with(pairs: &'static [(&'static str, &'static str)]) -> crate::term::Cap
             .find(|(key, _)| *key == name)
             .map(|(_, value)| value.to_string())
     };
-    detect_caps(&env, true)
+    detect_caps(&env, true, false)
 }
 
 #[test]
@@ -95,9 +98,16 @@ fn prompt_hides_while_closing() {
 
 #[test]
 fn brand_shown_only_when_wide() {
-    assert!(!frame_text(109, 1.5, 0.0).contains("Barandev"));
-    assert!(frame_text(110, 1.5, 0.0).contains("Barandev"));
-    assert!(!frame_text(110, 1.3, 0.0).contains("Barandev"));
+    let mut skin = builtin_skin();
+    skin.text.brand = "Signed".to_string();
+    assert!(!frame_text_for(&skin, 109, 1.5, 0.0).contains("Signed"));
+    assert!(frame_text_for(&skin, 110, 1.5, 0.0).contains("Signed"));
+    assert!(!frame_text_for(&skin, 110, 1.3, 0.0).contains("Signed"));
+}
+
+#[test]
+fn builtin_intro_has_no_brand() {
+    assert!(builtin_skin().text.brand.is_empty());
 }
 
 #[test]
@@ -116,6 +126,55 @@ fn closing_fades_to_dark() {
 #[test]
 fn status_line_is_centered_text() {
     assert!(frame_text(120, 2.0, 0.0).contains("syncing chats"));
+}
+
+fn skin_from(text: &str) -> Skin {
+    parse_skin(text, None).0
+}
+
+#[test]
+fn speed_scales_frame_time() {
+    assert_eq!(frame_budget(1.0, 1.0), Duration::from_secs_f32(1.0 / 30.0));
+    assert_eq!(frame_budget(1.0, 2.0), Duration::from_secs_f32(1.0 / 60.0));
+    assert_eq!(frame_budget(1.0, 9.0), frame_budget(1.0, 2.0));
+    assert_eq!(frame_budget(1.0, 0.1), Duration::from_secs_f32(1.0 / 15.0));
+    assert_eq!(
+        frame_budget(100.0, 2.0),
+        Duration::from_secs_f32(1.0 / 24.0)
+    );
+}
+
+#[test]
+fn skin_texts_and_glyphs_reach_the_prompt_line() {
+    let skin = skin_from("[glyphs]\nnext = \"»\"\n[intro.texts]\nprompt = \"go on\"\n");
+    assert!(frame_text_for(&skin, 120, 2.0, 0.0).contains("go on  »"));
+}
+
+#[test]
+fn status_line_uses_skin_texts_and_marker() {
+    let skin = builtin_skin();
+    assert_eq!(
+        describe_status(&skin, false, 3, 0.0, true),
+        "◆ 3 chats ready"
+    );
+    assert_eq!(
+        describe_status(&skin, false, 0, 0.0, true),
+        "◆ no chats yet, type a folder next to start one"
+    );
+    assert_eq!(
+        describe_status(&skin, true, 0, 0.0, true),
+        "⠋ syncing chats"
+    );
+    assert_eq!(
+        describe_status(&skin, true, 0, 0.0, false),
+        "| syncing chats"
+    );
+    let custom = skin_from(
+        "[glyphs]\nmarker = \"*\"\nspinner = [\"a\", \"b\"]\n[intro.texts]\n\
+         ready = \"{count} here\"\nloading = \"wait\"\n",
+    );
+    assert_eq!(describe_status(&custom, false, 7, 0.0, true), "* 7 here");
+    assert_eq!(describe_status(&custom, true, 0, 0.0, true), "a wait");
 }
 
 #[test]
@@ -182,4 +241,33 @@ fn loading_reports_a_lost_loader() {
     let mut loading = Loading::new();
     loading.poll(&receiver);
     assert!(matches!(loading.into_chat_load(), ChatLoad::Lost));
+}
+
+fn fingerprint_frame(skin: &Skin, t: f32) -> u64 {
+    let scene = Scene::new(skin, 120, 29);
+    let canvas = intro_frame(
+        &scene,
+        skin,
+        &ImageSet::default(),
+        t,
+        0.0,
+        "good morning, Baran",
+        "3 chats ready",
+        120,
+    );
+    let painter = Painter::new(ColorMode::TrueColor, true);
+    canvas
+        .to_lines(&painter)
+        .join("\n")
+        .bytes()
+        .fold(0xcbf29ce484222325, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+        })
+}
+
+#[test]
+fn synthwave_intro_frame_unchanged() {
+    let skin = builtin_skin();
+    assert_eq!(fingerprint_frame(&skin, 3.4), 5727902411014132310);
+    assert_eq!(fingerprint_frame(&skin, 6.1), 7699954730290966367);
 }

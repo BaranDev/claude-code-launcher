@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::color::Rgb;
 use crate::skin::{Colors, SkinIssue};
 use crate::term::session::Session;
-use crate::term::{BOLD, Painter, RESET};
+use crate::term::{BOLD, Mark, Painter, RESET};
 use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
 
@@ -37,6 +37,12 @@ pub struct Rows<'a> {
     pub width: usize,
     lines: Vec<String>,
     focus_line: usize,
+}
+
+impl Rows<'_> {
+    pub fn glyph(&self, mark: Mark) -> String {
+        self.painter.glyph(mark)
+    }
 }
 
 pub fn box_width(columns: usize) -> usize {
@@ -139,7 +145,7 @@ fn dim_rows(rows: &[String]) -> Vec<String> {
 }
 
 pub fn draw_over_backdrop(session: &mut Session, backdrop: &[String], placed: &PlacedBox) {
-    session.draw_rows(&dim_rows(backdrop), 0);
+    session.queue_rows(&dim_rows(backdrop), 0);
     session.draw_block(&placed.rows, placed.left, placed.top);
 }
 
@@ -196,6 +202,18 @@ impl<'a> Rows<'a> {
         let room = self.width.saturating_sub(text::width(indent));
         for part in text::wrap(reason, room, 2) {
             self.push_text(color, &format!("{indent}{part}"));
+        }
+    }
+
+    pub fn push_hanging(&mut self, color: Rgb, marker: &str, item: &str) {
+        let indent = " ".repeat(text::width(marker));
+        let room = self.width.saturating_sub(text::width(marker));
+        for (index, part) in text::wrap(item, room, usize::MAX).iter().enumerate() {
+            let lead = match index == 0 {
+                true => marker,
+                false => &indent,
+            };
+            self.push_text(color, &format!("{lead}{part}"));
         }
     }
 }

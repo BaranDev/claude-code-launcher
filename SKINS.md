@@ -1,31 +1,69 @@
 # Making a skin
 
-A skin is a folder with one file, `skin.toml`, and the PNG pictures it points to. Skins are plain data: nothing in a skin is ever run. This guide takes you from a copy of the default skin to your own scene in six steps.
+Edit your skin in the launcher, let Claude make it, or edit one file by hand. A skin is one `.cclskin` file that holds its settings and its pictures, and nothing in it is ever run.
 
-Your skins live in `~/.claude/launcher/skins/<name>/` (on Windows, `%USERPROFILE%\.claude\launcher\skins\<name>\`).
+Your skins live in `~/.claude/launcher/skins/` (on Windows, `%USERPROFILE%\.claude\launcher\skins\`).
 
-## 1. Create a skin
+## Edit in the launcher
+
+Press Ctrl+O, go to **Skins** and pick **Create new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | Move |
+| Tab, Shift+Tab, Left, Right | Switch between sections and fields |
+| Enter | Edit the selected field |
+| Space | Flip a switch |
+| Left, Right on a number | Step it down or up |
+| Enter on a picture field | Type the path of a PNG, Tab completes it |
+| `n`, `c`, Del in Scene layers | Add, copy or remove a layer |
+| Alt+Up, Alt+Down in Scene layers | Move a layer in the stack |
+| Ctrl+S | Save |
+| Esc | Leave. With changes it asks to save, discard or keep editing |
+
+After a save the launcher asks if you want to use the skin now. The file lands in your skins folder like any other.
+
+## The easy way, with Claude
+
+Start `claude-launcher`, press Ctrl+O, go to **Skins** and pick **Have Claude create a Claude Launcher skin for you**. The launcher installs the `ccl-skin` skill into your Claude folder and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. It only asks for pictures you already have (a path) and never makes pictures itself. Without one it builds the backdrop from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is never overwritten.
+
+## By hand
+
+### 1. Create a skin
 
 ```bash
 claude-launcher skin new my-skin
 ```
 
-This copies the default skin ("synthwave") into `~/.claude/launcher/skins/my-skin/`: its `skin.toml`, with a comment on every key, and its `logo.png`. Names may use letters, digits, `-` and `_`, up to 40 characters.
+This writes the default skin ("synthwave") to `~/.claude/launcher/skins/my-skin.cclskin`. Names may use letters, digits, `-` and `_`, up to 40 characters.
 
-## 2. Change one color
+To edit it, unpack it into a folder and pack it again.
 
-Open `skin.toml` and change a color. For example, make the selected row in the chat list green:
+```bash
+claude-launcher skin unpack my-skin
+claude-launcher skin pack <folder>
+```
+
+`unpack` writes a folder with `skin.toml` (a comment on every key) and the PNG pictures. `pack` turns a folder back into `<name>.cclskin`. Add `--force` to either command to replace what is already there. Then switch to it.
+
+```bash
+claude-launcher skin use my-skin
+```
+
+### 2. Change one color
+
+Open `skin.toml` and change a color. For example, make the selected row in the chat list green.
 
 ```toml
 [colors]
 highlight_bg = "#1B4A2B"
 ```
 
-Colors are written as `"#RRGGBB"` in quotes. Every key is optional: a key you delete falls back to the default, and a bad value is replaced by the default instead of crashing the launcher.
+Colors are written as `"#RRGGBB"` in quotes. Every key is optional. A key you delete falls back to the default, and a bad value is replaced by the default instead of crashing the launcher.
 
-## 3. Swap the logo
+### 3. Swap the logo
 
-Replace `logo.png` with your own picture, or point `file` at another PNG in the same folder:
+Replace `logo.png` with your own picture, or point `file` at another PNG in the same folder.
 
 ```toml
 [logo]
@@ -34,11 +72,11 @@ size = 12
 tint = "none"
 ```
 
-The PNG can be any size: it is shrunk to fit `size` pixels on its longest side (1 to 20). `tint = "neon"` paints it with the neon gradient from `[colors]`, `tint = "none"` keeps its own colors. Transparent pixels stay transparent.
+The PNG can be any size. It is shrunk to fit `size` pixels on its longest side (1 to 20). `tint = "neon"` paints it with the neon gradient from `[colors]` and `tint = "none"` keeps its own colors. Transparent pixels stay transparent.
 
-## 4. Add an image layer with animation frames
+### 4. Add an image layer with animation frames
 
-The scene is a stack of layers drawn in order, back to front. Add an `image` layer to the end of `skin.toml`, after the layer you want it to sit in front of:
+The scene is a stack of layers drawn in order, back to front. Add an `image` layer to the end of `skin.toml`, after the layer you want it to sit in front of.
 
 ```toml
 [[layer]]
@@ -61,30 +99,82 @@ Transparent pixels show the layer underneath, and partly transparent pixels blen
 
 A scene made only of `image` layers works too. Delete the built-in layers you do not want.
 
-## 5. Check the skin
+Two color keys sit on the built-in layers. A `meteors` layer takes `trail`, the color the tail of each meteor fades to. A `mountains` layer takes `shade`, the color the mountain body darkens to near its base.
+
+## More sections
+
+Every section is optional and falls back to the defaults.
+
+### `[tab]` for the tab status marks
+
+The marks put before the chat name in the terminal tab title. `working`, `your_turn`, `approval`, `question` and `error` are short text (24 cells at most). `separator` sits between the mark and the name, and `progress = true` shows the Windows Terminal progress ring.
+
+```toml
+[tab]
+working = "~"
+your_turn = "!"
+separator = " "
+progress = true
+```
+
+### `[glyphs]` for the characters the picker draws
+
+Single characters such as `pointer`, `bar`, `scrollbar`, `prompt`, `detail`, `marker`, `separator`, `ok`, `fail`, `error`, `rule`, `fill`, `empty`, `next`, `success`, `up` and `down`. `shade_light`, `shade_medium` and `shade_dark` are the three shades before a details heading, and `switch_on`, `switch_off` and `switch_half` draw the settings switches. `spinner` is a list of one-character frames for the sync spinner in the intro. ASCII mode keeps its own glyphs.
+
+### `[intro]` and `[outro]` for the opening and goodbye animations
+
+Both take `enabled` (they also need the global animations switch) and `speed` (0.5 to 2, where 1 is the usual pace).
+
+`[intro.texts]` sets `prompt`, `loading`, `ready` and `empty`. Write `{count}` in `ready` to show the number of chats. `[intro.colors]` sets `status` (two colors), `greeting` (two to four colors) and `prompt` (two colors, the resting color and the glow).
+
+`[outro.texts]` sets `resuming` and `new_chat`, the labels shown above the chat title or folder when you leave the picker.
+
+```toml
+[intro.texts]
+loading = "Warming up"
+ready = "{count} chats ready"
+
+[intro.colors]
+greeting = ["#FF4FD8", "#6C5CE7", "#00E5FF"]
+```
+
+### `[terminal]` for the profile and for chats
+
+The Windows Terminal profile uses every key here, on Windows only and only when you turn the Claude profile on in the settings panel. Keys are `icon` and `background` (PNGs), `background_opacity` (0 to 1), `opacity` (0 to 100), `acrylic`, `font` and `font_size`. `[terminal.scheme]` sets a color scheme with `background`, `foreground`, `cursor`, `selection` and the 16 ANSI colors from `black` to `bright_white`. Missing scheme colors are derived from the skin colors.
+
+The `background` picture and the scheme colors also show behind every chat the launcher starts, in any terminal and tab, on any system. `background_opacity` sets how strong the picture is. The `Skin behind chats` switch in Ctrl+O turns this off. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
+
+Every key of every section, with its range, is listed in the `reference.md` that the `ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
+
+## Check the skin
 
 ```bash
 claude-launcher skin check my-skin
 ```
 
-The report lists each image with its size and frames, shows a small preview in truecolor, 256 and 16 colors, and warns about mistakes such as an unknown key, a picture larger than the screen, or title letters the pixel font cannot draw. It exits with a non-zero code when the skin cannot load, so you can use it in scripts and CI.
+The report lists each image with its size and frames, shows a small preview in truecolor, 256 and 16 colors, and warns about mistakes such as an unknown key, a picture larger than the screen, or title letters the pixel font cannot draw. It takes a skin name, a folder or a `.cclskin` path. It exits with a non-zero code when the skin cannot load, so you can use it in scripts and CI.
 
-## 6. Pick it in the settings panel
+## Pick it in the settings panel
 
 Start `claude-launcher` and press Ctrl+O. Under **Skins**, move to `my-skin` and press Enter. The skin is applied live and saved to `~/.claude/launcher/settings.toml`. To try a skin for one run only, set `CLAUDE_LAUNCHER_SKIN=my-skin`.
 
 If a skin is broken, the panel lists it with the reason, and the launcher falls back to the built-in default.
 
+## Built-in skins
+
+`synthwave` (the default), `bubblegum` and `voyage` come with the launcher. A skin of yours with one of these names replaces the built-in one.
+
 ## Limits
 
 | Limit | Value |
 | --- | --- |
+| Size of one `.cclskin` file | 48 MB (soft limit, a bigger file still works but gives a warning and loads slower) |
 | Size of one image | 2048 x 2048 pixels |
 | Size of one image on disk | 8 MB |
 | Layers in a skin | 32 (layers past the 32nd are dropped, with a warning in `skin check`) |
 | Animation frames in one image | 64 |
 | Decoded pixels in a whole skin | 64 MB |
 | Logo size | 1 to 20 pixels on the longest side |
-| File paths | Must stay inside the skin folder: no `..`, no absolute paths |
+| File paths | Must stay inside the skin folder, no `..` and no absolute paths |
 
 Images over the size limits are refused with a message that says what size to use.

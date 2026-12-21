@@ -3,7 +3,10 @@ use std::path::{Component, Path};
 
 use toml::Table;
 
-use super::{BUILTIN_SKIN_NAME, Skin, SkinIssue, builtin_skin, parse_skin, resolve_skin_path};
+use super::{
+    Skin, SkinIssue, builtin_skin, load_builtin_skin, load_skin_package, parse_skin,
+    resolve_skin_path,
+};
 
 fn make_issue(path: &str, message: String) -> SkinIssue {
     SkinIssue {
@@ -21,7 +24,7 @@ fn is_unsafe_name(name: &str) -> bool {
     !is_single_name || name.contains(['/', '\\', ':']) || name.contains("..")
 }
 
-fn load_skin_file(folder: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
+pub(super) fn load_skin_file(folder: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {
     let file = resolve_skin_path(folder, "skin.toml")
         .map_err(|message| make_issue("skin.toml", message))?;
     let text = fs::read_to_string(&file)
@@ -40,17 +43,20 @@ pub fn try_load_skin(name: &str, launcher_dir: &Path) -> Result<(Skin, Vec<SkinI
             format!("`{name}` is not a valid skin name"),
         ));
     }
+    let package = launcher_dir.join("skins").join(format!("{name}.cclskin"));
+    if package.is_file() {
+        return load_skin_package(&package);
+    }
     let folder = launcher_dir.join("skins").join(name);
     if folder.join("skin.toml").exists() {
         return load_skin_file(&folder);
     }
-    if name == BUILTIN_SKIN_NAME {
-        return Ok((builtin_skin(), Vec::new()));
-    }
-    Err(make_issue(
-        "skin",
-        format!("no skin named `{name}` was found"),
-    ))
+    load_builtin_skin(name).unwrap_or_else(|| {
+        Err(make_issue(
+            "skin",
+            format!("no skin named `{name}` was found"),
+        ))
+    })
 }
 
 pub fn load_skin(name: &str, launcher_dir: &Path) -> (Skin, Vec<SkinIssue>) {

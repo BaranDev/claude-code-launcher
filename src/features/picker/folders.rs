@@ -72,17 +72,17 @@ fn starts_with_drive(typed: &str) -> bool {
         && glyphs.next() == Some(':')
 }
 
-fn trim_typed(typed: &str) -> &str {
+pub(crate) fn trim_typed(typed: &str) -> &str {
     typed.trim().trim_matches(['"', '\'']).trim()
 }
 
-struct Target {
-    parent: PathBuf,
-    prefix: String,
+pub(crate) struct Target {
+    pub(crate) parent: PathBuf,
+    pub(crate) prefix: String,
     folder: Option<PathBuf>,
 }
 
-fn normalize_typed(typed: &str) -> String {
+pub(crate) fn normalize_typed(typed: &str) -> String {
     match typed {
         "~" => "~/".to_string(),
         drive if drive.len() == 2 && starts_with_drive(drive) => format!("{drive}{MAIN_SEPARATOR}"),
@@ -90,7 +90,7 @@ fn normalize_typed(typed: &str) -> String {
     }
 }
 
-fn locate_typed(typed: &str, home: &Path) -> Option<Target> {
+pub(crate) fn locate_typed(typed: &str, home: &Path) -> Option<Target> {
     let typed = normalize_typed(trim_typed(typed));
     if typed.is_empty() {
         return None;

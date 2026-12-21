@@ -1,6 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::aside::list_aside_copies;
+use super::uninstall::schedule_cleanup;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallKind {
     Installer,
@@ -58,7 +61,7 @@ pub fn read_release_version(json: &str) -> Option<String> {
     parse_version(version).map(|_| version.to_string())
 }
 
-fn run_and_capture(command: &mut Command) -> Result<String, String> {
+pub fn run_and_capture(command: &mut Command) -> Result<String, String> {
     let output = command
         .output()
         .map_err(|error| format!("could not run curl: {error}"))?;
@@ -75,12 +78,35 @@ pub fn fetch_latest_version() -> Result<String, String> {
     let json = run_and_capture(Command::new("curl").args([
         "-fsSL",
         "--max-time",
-        "30",
+        "10",
         "-H",
         "Accept: application/vnd.github+json",
         "https://api.github.com/repos/BaranDev/claude-code-launcher/releases/latest",
     ]))?;
     read_release_version(&json).ok_or_else(|| "GitHub sent no usable release version".to_string())
+}
+
+pub fn read_npm_version(json: &str) -> Option<String> {
+    let reply: serde_json::Value = serde_json::from_str(json).ok()?;
+    let version = reply["version"].as_str()?;
+    parse_version(version).map(|_| version.to_string())
+}
+
+pub fn fetch_npm_version() -> Result<String, String> {
+    let json = run_and_capture(Command::new("curl").args([
+        "-fsSL",
+        "--max-time",
+        "10",
+        "https://registry.npmjs.org/@barandev/claude-launcher/latest",
+    ]))?;
+    read_npm_version(&json).ok_or_else(|| "npm sent no usable version".to_string())
+}
+
+pub fn fetch_latest_for(kind: InstallKind) -> Result<String, String> {
+    match kind {
+        InstallKind::Npm | InstallKind::Npx => fetch_npm_version(),
+        _ => fetch_latest_version(),
+    }
 }
 
 pub fn run_installer(is_windows: bool) -> Result<(), String> {
@@ -112,11 +138,36 @@ pub fn run_installer(is_windows: bool) -> Result<(), String> {
     }
 }
 
-pub fn find_moved_aside_copy(exe: &Path) -> Option<PathBuf> {
-    let mut name = exe.as_os_str().to_owned();
-    name.push(".old");
-    let old = PathBuf::from(name);
-    old.is_file().then_some(old)
+pub fn find_aside_copies_to_clean(exe: &Path) -> Vec<PathBuf> {
+    let folder = exe.parent().unwrap_or(Path::new(""));
+    let mut copies: Vec<PathBuf> = [
+        exe,
+        &folder.join("claude-launcher.exe"),
+        &folder.join("ccl.exe"),
+    ]
+    .into_iter()
+    .flat_map(list_aside_copies)
+    .collect();
+    copies.sort();
+    copies.dedup();
+    copies
+}
+
+pub struct InstallRun {
+    pub installed: Result<(), String>,
+    pub cleanup_failure: Option<String>,
+}
+
+pub fn run_installer_and_clean_up(exe: &Path, install_dir: &Path) -> InstallRun {
+    let installed = run_installer(cfg!(windows));
+    let copies = find_aside_copies_to_clean(exe);
+    let cleanup_failure = (!copies.is_empty())
+        .then(|| schedule_cleanup(&copies, install_dir))
+        .and_then(Result::err);
+    InstallRun {
+        installed,
+        cleanup_failure,
+    }
 }
 
 pub fn describe_manual_update(kind: InstallKind) -> &'static str {

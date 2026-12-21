@@ -24,6 +24,7 @@ function stageMainPackage(version, outDir) {
   writeJson(join(target, "package.json"), manifest);
   copyFileSync(join(here, "..", "LICENSE"), join(target, "LICENSE"));
   copyFileSync(join(here, "..", "README.md"), join(target, "README.md"));
+  copyFileSync(join(here, "..", "CHANGELOG.md"), join(target, "CHANGELOG.md"));
 }
 
 function stagePlatformPackage(platform, version, distDir, outDir) {
@@ -40,7 +41,7 @@ function stagePlatformPackage(platform, version, distDir, outDir) {
     name: `${SCOPE}-${platform.suffix}`,
     version,
     description: `The ${platform.suffix} binary for claude-launcher, an animated chat picker for Claude Code`,
-    license: "MIT",
+    license: "SEE LICENSE IN LICENSE",
     repository: {
       type: "git",
       url: "git+https://github.com/BaranDev/claude-code-launcher.git",

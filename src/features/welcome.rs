@@ -12,9 +12,9 @@ use super::settings_panel::setup_view::{SetupSource, push_setup_rows};
 use crate::scene::{Frame, ImageSet, Scene};
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Colors, Skin, list_skins};
-use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
+use crate::term::{Mark, Painter};
 
 pub struct WelcomeScreen {
     pub model: SetupModel,
@@ -81,9 +81,13 @@ impl WelcomeScreen {
                 self.skin_index = cycle_index(self.skin_index, self.skins.len(), direction);
                 true
             }
-            SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
-                self.model.change_row(row, direction)
-            }
+            SetupRow::Ccl
+            | SetupRow::Profile
+            | SetupRow::TabStatus
+            | SetupRow::ChatSkin
+            | SetupRow::AutoUpdate
+            | SetupRow::CheckNow
+            | SetupRow::WhatsNew => self.model.change_row(row, direction),
         };
         match is_changed {
             true => WelcomeStep::Redraw,
@@ -92,10 +96,14 @@ impl WelcomeScreen {
     }
 }
 
-fn find_footer_text(is_unicode: bool) -> &'static str {
-    match is_unicode {
-        true => "↑↓ move   space change   enter start   esc skip",
-        false => "Up/Down move   space change   enter start   esc skip",
+pub fn find_footer_text(painter: &Painter) -> String {
+    match painter.is_unicode() {
+        true => format!(
+            "{}{} move   space change   enter start   esc skip",
+            painter.glyph(Mark::Up),
+            painter.glyph(Mark::Down)
+        ),
+        false => "Up/Down move   space change   enter start   esc skip".to_string(),
     }
 }
 
@@ -119,6 +127,8 @@ pub fn place_welcome_box(
     let source = SetupSource {
         model: &screen.model,
         is_animated: screen.is_animated,
+        is_chat_skin: false,
+        is_update_check: false,
         skin: &screen.skins[screen.skin_index],
     };
     push_setup_rows(
@@ -128,13 +138,14 @@ pub fn place_welcome_box(
         &source,
         (&screen.rows, screen.selected),
     );
+    let footer_text = find_footer_text(painter);
     let footer = match &screen.message {
         Some(message) => Footer {
             text: message,
             color: colors.accent,
         },
         None => Footer {
-            text: find_footer_text(painter.is_unicode()),
+            text: &footer_text,
             color: colors.dim,
         },
     };
@@ -172,6 +183,9 @@ pub fn finish_welcome(screen: &mut WelcomeScreen, settings: &mut Settings) -> bo
     settings.animations = screen.is_animated;
     settings.skin = screen.skins[screen.skin_index].clone();
     settings.welcome_done = is_applied;
+    if is_applied {
+        settings.last_run_version = env!("CARGO_PKG_VERSION").to_string();
+    }
     let launcher_dir = &screen.model.env.launcher_dir;
     let saved = settings.save(launcher_dir);
     screen.message = saved
@@ -183,6 +197,7 @@ pub fn finish_welcome(screen: &mut WelcomeScreen, settings: &mut Settings) -> bo
 
 pub fn skip_welcome(screen: &WelcomeScreen, settings: &mut Settings) -> Option<String> {
     settings.welcome_done = true;
+    settings.last_run_version = env!("CARGO_PKG_VERSION").to_string();
     let launcher_dir = &screen.model.env.launcher_dir;
     let error = settings.save(launcher_dir).err()?;
     Some(describe_save_failure(launcher_dir, &error))
@@ -225,7 +240,7 @@ pub fn run_welcome(
         .map(|entry| entry.name)
         .collect();
     let mut screen = WelcomeScreen::new(model, settings, skins);
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let input = WelcomeInput {
         name,
         colors: &skin.colors,

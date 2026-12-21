@@ -456,12 +456,12 @@ fn chat_list_labels_and_count() {
     assert!(screen.contains("3/3"));
     assert!(screen.contains("▶"));
     assert!(screen.contains("search chats, or type a folder for a new one"));
-    assert!(screen.contains("F1 status"));
-    assert!(screen.contains("ctrl+o settings"));
+    assert!(screen.contains("barandev"));
+    assert!(screen.contains("enter / double-click resume"));
 }
 
 #[test]
-fn ascii_terminals_get_ascii_only() {
+fn ascii_terminals_get_ascii_glyphs_and_keep_letters() {
     let skin = builtin_skin();
     let chats = sample_chats();
     let painter = Painter::new(ColorMode::Palette16, false);
@@ -480,7 +480,9 @@ fn ascii_terminals_get_ascii_only() {
     picker.message = Some("folder is gone: x".to_string());
     let layout = layout_for(120, 40, true).with_message_row();
     for row in render_picker(&picker, &chats, &skin, &header, &layout, &painter) {
-        assert!(visible_text(&row).is_ascii(), "{row:?}");
+        let text = visible_text(&row);
+        let is_ascii_or_letter = |glyph: char| glyph.is_ascii() || glyph.is_alphanumeric();
+        assert!(text.chars().all(is_ascii_or_letter), "{row:?}");
     }
 }
 
@@ -502,7 +504,7 @@ fn footer_is_framed_with_the_message_inside() {
     let rows = render_picker(&open_picker(&chats), &chats, &skin, &[], &layout, &painter);
     assert!(rows[37].contains(&painter.fg(skin.colors.border_footer)));
     assert!(visible_text(&rows[37]).starts_with("╭"));
-    assert!(visible_text(&rows[38]).contains("esc shell"));
+    assert!(visible_text(&rows[38]).contains("barandev"));
     assert!(visible_text(&rows[39]).starts_with("╰"));
 
     let mut picker = open_picker(&chats);
@@ -521,7 +523,7 @@ fn footer_is_framed_with_the_message_inside() {
     let texts: Vec<String> = rows.iter().map(|row| visible_text(row)).collect();
     assert!(texts[36].starts_with("╭"));
     assert!(texts[37].starts_with("│ ✖ folder is gone: D:\\x"));
-    assert!(texts[38].contains("esc shell"));
+    assert!(texts[38].contains("barandev"));
     assert!(texts[39].starts_with("╰"));
 }
 
@@ -543,7 +545,7 @@ fn small_terminals_keep_a_plain_footer_row() {
     );
     let rows = render_picker(&picker, &chats, &builtin_skin(), &[], &layout, &truecolor());
     assert!(visible_text(&rows[6]).contains("✖ oops"));
-    assert!(visible_text(&rows[7]).contains("resume"));
+    assert!(visible_text(&rows[7]).contains("barandev"));
 }
 
 #[test]
@@ -667,7 +669,7 @@ fn header_shows_title_greeting_and_stats() {
     assert!(text[2].contains("C L A U D E"));
     assert!(text[4].contains("good afternoon, Baran"));
     assert!(text[5].contains("3 chats  ·  0 today  ·  most active: vee"));
-    assert!(text[4].contains("Barandev"));
+    assert!(text.iter().all(|line| !line.contains("Barandev")));
     for line in &text {
         assert!(text::width(line) <= 168);
     }
@@ -1015,19 +1017,23 @@ fn ctrl_a_change_is_saved_once_it_happens() {
 }
 
 #[test]
-fn footer_hints_fit_every_width_and_drop_status_before_settings() {
-    for width in 1..=200 {
-        let hints = hints::pick_hints(false, true, true, width);
-        let used: usize = hints
-            .iter()
-            .map(|hint| crate::text::width(hint.key) + 1 + crate::text::width(&hint.action))
-            .sum::<usize>()
-            + 3 * hints.len().saturating_sub(1);
-        assert!(hints.is_empty() || used < width, "{width}");
-        let has_key = |key: &str| hints.iter().any(|hint| hint.key == key);
-        assert!(!has_key("F1") || has_key("ctrl+o"), "{width}");
-        assert!(!has_key("ctrl+o") || has_key("esc"), "{width}");
-    }
-    let wide = hints::pick_hints(false, true, true, 200);
-    assert!(wide.iter().any(|hint| hint.key == "ctrl+o"));
+fn header_joins_title_lines_with_a_space() {
+    let mut skin = builtin_skin();
+    skin.text.title = "CLAUDE\nLAUNCHER".to_string();
+    let lines = header_lines(
+        &sample_chats(),
+        &skin,
+        &ImageSet::default(),
+        &truecolor(),
+        168,
+        "Baran",
+        14,
+        jiff::civil::date(2026, 12, 18),
+    );
+    let text: Vec<String> = lines.iter().map(|line| visible_text(line)).collect();
+    assert!(
+        text.iter()
+            .any(|line| line.contains("C L A U D E   L A U N C H E R")),
+        "{text:?}"
+    );
 }

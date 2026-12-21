@@ -4,12 +4,55 @@ on:
   push:
     tags: ["v*"]
 
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
 jobs:
+  check:
+    name: Check the release branch
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Match the tag, its release branch, the crate and CHANGELOG.md
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          crate=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "$version" != "$crate" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the crate version $crate"
+            exit 1
+          fi
+          if ! grep -qxF "## $version" CHANGELOG.md; then
+            echo "No CHANGELOG.md section for $version"
+            exit 1
+          fi
+          branch=$(git ls-remote origin "refs/heads/release/$version" | cut -f1)
+          if [ -z "$branch" ]; then
+            echo "No release/$version branch. Releases ship only from release branches."
+            exit 1
+          fi
+          if [ "$branch" != "$GITHUB_SHA" ]; then
+            echo "$GITHUB_REF_NAME must point at the head of release/$version ($branch)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build ${{ matrix.target }}
+    needs: [check, ci]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -51,27 +94,41 @@ jobs:
 
   release:
     name: Publish the release
-    needs: build
+    needs: [check, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: dist
           merge-multiple: true
+      - name: Write release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          version="$VERSION"
+          awk -v heading="## $version" '$0 == heading { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "No CHANGELOG.md section for $version"
+            exit 1
+          fi
       - name: Write checksums
         working-directory: dist
         run: sha256sum claude-launcher-* > SHA256SUMS
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5
         with:
+          body_path: notes.md
           files: |
             dist/claude-launcher-*
             dist/SHA256SUMS
 
   publish-npm:
     name: Publish to npm
-    needs: build
+    needs: [check, build, release]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -81,9 +138,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Install a trusted-publishing capable npm
         run: npm install -g npm@^11.5.1
@@ -92,7 +149,9 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Stage the packages
-        run: node npm/stage.mjs "${GITHUB_REF_NAME#v}" dist npm-out
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: node npm/stage.mjs "$VERSION" dist npm-out
       - name: Publish the packages
         run: |
           for dir in npm-out/claude-launcher-* npm-out/claude-launcher; do

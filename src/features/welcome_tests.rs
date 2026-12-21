@@ -223,6 +223,7 @@ fn enter_applies_the_choices_and_marks_the_welcome_done() {
     handle_welcome_key(&mut screen, key(KeyCode::Right));
     assert!(finish_welcome(&mut screen, &mut settings));
     assert!(settings.welcome_done);
+    assert_eq!(settings.last_run_version, env!("CARGO_PKG_VERSION"));
     assert!(!settings.animations);
     assert_eq!(settings.skin, "mine");
     let claude = rig.root.path().join("home").join(".claude");
@@ -263,6 +264,7 @@ fn esc_applies_nothing_but_marks_the_welcome_done() {
     let screen = rig.screen(false, &settings);
     skip_welcome(&screen, &mut settings);
     assert!(settings.welcome_done);
+    assert_eq!(settings.last_run_version, env!("CARGO_PKG_VERSION"));
     assert!(settings.animations);
     let bin = rig.root.path().join("home").join(".local").join("bin");
     assert!(!bin.join("claude-launcher").exists());
@@ -286,7 +288,7 @@ fn the_screen_greets_by_name_and_shows_headings_and_the_exact_footer() {
     );
     assert!(text.contains("ON THIS COMPUTER"), "{text}");
     assert!(text.contains("IN THE LAUNCHER"), "{text}");
-    assert!(text.contains("ccl command"), "{text}");
+    assert!(text.contains("ccl and claude-launcher commands"), "{text}");
     assert!(text.contains("Terminal profile"), "{text}");
     assert!(text.contains("Tab status"), "{text}");
     assert!(text.contains("launcher chats"), "{text}");
@@ -364,4 +366,13 @@ fn a_failure_line_stays_ascii_without_unicode() {
     let plain = welcome_text(&screen, false, (100, 40));
     assert!(plain.is_ascii(), "{plain}");
     assert!(plain.contains("x could not"), "{plain}");
+}
+
+#[test]
+fn footer_uses_the_skin_arrows_in_unicode_only() {
+    let skin = crate::skin::parse_skin("[glyphs]\nup = \"^\"\ndown = \"v\"\n", None).0;
+    let unicode = Painter::new(ColorMode::TrueColor, true).with_glyphs(&skin.glyphs);
+    assert!(find_footer_text(&unicode).starts_with("^v move"));
+    let ascii = Painter::new(ColorMode::TrueColor, false).with_glyphs(&skin.glyphs);
+    assert!(find_footer_text(&ascii).starts_with("Up/Down move"));
 }

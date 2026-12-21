@@ -1,15 +1,18 @@
 use std::path::PathBuf;
 
+use crate::app::read_active_skin_name;
 use crate::features::tab_status::change_tab_status;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
-use crate::setup::ccl::{CclState, install_ccl, read_ccl_state, remove_ccl};
+use crate::setup::ccl::{CclState, find_installed_exe, install_ccl, remove_ccl_alias};
+use crate::setup::ccl_npm::{CclHome, remove_npm_ccl, write_npm_ccl};
 use crate::setup::profile::{
     build_launch_expression, is_profile_on, remove_profile, write_profile,
 };
+use crate::skin::load_skin;
 
 pub use super::setup_env::SetupEnv;
 
-const ROW_COUNT: usize = 5;
+const ROW_COUNT: usize = 9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -17,7 +20,11 @@ pub enum SetupRow {
     Profile,
     TabStatus,
     Animations,
+    ChatSkin,
     Skin,
+    AutoUpdate,
+    CheckNow,
+    WhatsNew,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +39,7 @@ pub enum RowValue {
     Tab(TabStatus),
     Locked,
     Choice(String),
+    Button,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,7 +75,11 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::Profile => "Terminal profile",
         SetupRow::TabStatus => "Tab status",
         SetupRow::Animations => "Animations",
+        SetupRow::ChatSkin => "Skin behind chats",
         SetupRow::Skin => "Skin",
+        SetupRow::AutoUpdate => "Update checks",
+        SetupRow::CheckNow => "Check now",
+        SetupRow::WhatsNew => "What's new",
     }
 }
 
@@ -80,7 +92,9 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
             "launcher chats · every Claude chat · off",
         ],
         SetupRow::Animations => &["intro, outro and the sun"],
-        SetupRow::Skin => &[],
+        SetupRow::ChatSkin => &["the skin shows behind the chat"],
+        SetupRow::Skin | SetupRow::CheckNow | SetupRow::WhatsNew => &[],
+        SetupRow::AutoUpdate => &["look for a new version when the launcher opens"],
     };
     lines.iter().map(ToString::to_string).collect()
 }
@@ -103,19 +117,22 @@ pub struct SetupModel {
     pub wanted: SetupChoices,
     pub actual: SetupChoices,
     ccl_lock: Option<PathBuf>,
+    ccl_home: CclHome,
+    is_ccl_full_install: bool,
     failures: [Option<String>; ROW_COUNT],
     notes: [Option<String>; ROW_COUNT],
 }
 
 impl SetupModel {
     pub fn open(env: SetupEnv, settings: &Settings, is_first_run: bool) -> SetupModel {
-        let state = read_ccl_state(&env.find_install_dir(), &env.search_path, env.is_windows);
+        let state = env.read_ccl_state();
+        let ccl_home = env.find_ccl_home(&state);
         let ccl_lock = match &state {
             CclState::Locked(path) => Some(path.clone()),
-            CclState::On | CclState::Off => None,
+            CclState::On | CclState::Off | CclState::Npm(_) => None,
         };
         let actual = SetupChoices {
-            ccl_on: state == CclState::On,
+            ccl_on: matches!(state, CclState::On | CclState::Npm(_)),
             profile_on: env.is_windows && is_profile_on(&env.find_local_app_data()),
             tab_status: settings.tab_status,
         };
@@ -124,6 +141,8 @@ impl SetupModel {
             wanted: actual.clone(),
             actual,
             ccl_lock,
+            is_ccl_full_install: ccl_home == CclHome::Full,
+            ccl_home,
             failures: Default::default(),
             notes: Default::default(),
         };
@@ -139,10 +158,22 @@ impl SetupModel {
         self.wanted.profile_on |= self.env.is_windows && has_launch_target;
     }
 
+    pub fn find_row_label(&self, row: SetupRow) -> &'static str {
+        match (row, self.is_ccl_full_install) {
+            (SetupRow::Ccl, true) => "ccl and claude-launcher commands",
+            _ => find_row_name(row),
+        }
+    }
+
     pub fn list_panel_rows(&self) -> Vec<SetupRow> {
         list_setup_rows(self.env.is_windows)
             .into_iter()
             .filter(|row| *row != SetupRow::Skin)
+            .flat_map(|row| match row {
+                SetupRow::Animations => vec![row, SetupRow::ChatSkin],
+                _ => vec![row],
+            })
+            .chain([SetupRow::AutoUpdate, SetupRow::CheckNow, SetupRow::WhatsNew])
             .collect()
     }
 
@@ -154,7 +185,12 @@ impl SetupModel {
                 self.wanted.tab_status = cycle_tab_status(self.wanted.tab_status, direction);
                 true
             }
-            SetupRow::Animations | SetupRow::Skin => false,
+            SetupRow::Animations
+            | SetupRow::ChatSkin
+            | SetupRow::Skin
+            | SetupRow::AutoUpdate
+            | SetupRow::CheckNow
+            | SetupRow::WhatsNew => false,
         }
     }
 
@@ -188,7 +224,10 @@ impl SetupModel {
             SetupRow::Ccl => RowValue::Switch(self.wanted.ccl_on),
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
-            SetupRow::Animations | SetupRow::Skin => RowValue::Switch(false),
+            SetupRow::CheckNow | SetupRow::WhatsNew => RowValue::Button,
+            SetupRow::Animations | SetupRow::ChatSkin | SetupRow::Skin | SetupRow::AutoUpdate => {
+                RowValue::Switch(false)
+            }
         }
     }
 
@@ -247,7 +286,8 @@ impl SetupModel {
         let result = match self.wanted.ccl_on {
             true => self.turn_ccl_on(),
             false => self.turn_ccl_off(),
-        };
+        }
+        .and_then(|()| self.remember_ccl_choice(settings));
         let is_ok = self.record_result(SetupRow::Ccl, result);
         if is_ok && !self.actual.ccl_on {
             let repointed = self.repoint_global_hooks(settings);
@@ -291,25 +331,45 @@ impl SetupModel {
             .map_err(|error| describe_save_failure(launcher_dir, &error))
     }
 
-    fn turn_ccl_on(&mut self) -> Result<(), String> {
-        let exe = self
-            .env
-            .current_exe
-            .as_deref()
-            .ok_or_else(|| "could not find the launcher program".to_string())?;
+    fn remember_ccl_choice(&self, settings: &mut Settings) -> Result<(), String> {
+        settings.ccl_wanted = self.wanted.ccl_on;
+        let launcher_dir = &self.env.launcher_dir;
+        settings
+            .save(launcher_dir)
+            .map_err(|error| describe_save_failure(launcher_dir, &error))
+    }
+
+    fn install_ccl_copies(&mut self) -> Result<(), String> {
         let install_dir = self.env.find_install_dir();
+        let exe = find_installed_exe(&install_dir, self.env.is_windows)
+            .or_else(|| self.env.current_exe.clone())
+            .ok_or_else(|| "could not find the launcher program".to_string())?;
         install_ccl(
             &install_dir,
-            exe,
+            &exe,
             self.env.is_windows,
             &*self.env.add_to_path,
         )?;
+        self.ccl_home = CclHome::Alias;
+        Ok(())
+    }
+
+    fn turn_ccl_on(&mut self) -> Result<(), String> {
+        match self.ccl_home.clone() {
+            CclHome::Npm(bin_dir) => write_npm_ccl(&bin_dir, self.env.is_windows)?,
+            CclHome::Alias | CclHome::Full => self.install_ccl_copies()?,
+        }
         self.actual.ccl_on = true;
         Ok(())
     }
 
     fn turn_ccl_off(&mut self) -> Result<(), String> {
-        remove_ccl(&self.env.find_install_dir(), self.env.is_windows)?;
+        match &self.ccl_home {
+            CclHome::Npm(bin_dir) => remove_npm_ccl(bin_dir)?,
+            CclHome::Alias | CclHome::Full => {
+                remove_ccl_alias(&self.env.find_install_dir(), self.env.is_windows)?
+            }
+        }
         self.actual.ccl_on = false;
         Ok(())
     }
@@ -341,15 +401,26 @@ impl SetupModel {
             .find_shell()
             .ok_or_else(|| "PowerShell was not found on your PATH".to_string())?;
         let assets_dir = self.env.launcher_dir.join("assets");
-        write_profile(
+        let (skin, _) = load_skin(
+            &read_active_skin_name(&self.env.launcher_dir),
+            &self.env.launcher_dir,
+        );
+        let warnings = write_profile(
             &self.env.find_local_app_data(),
             &assets_dir,
             &shell,
             &launch,
+            &skin,
         )?;
         self.actual.profile_on = true;
-        self.notes[SetupRow::Profile as usize] =
-            Some("restart Windows Terminal to see it".to_string());
+        let restart = "restart Windows Terminal to see it".to_string();
+        self.notes[SetupRow::Profile as usize] = Some(
+            warnings
+                .into_iter()
+                .chain([restart])
+                .collect::<Vec<_>>()
+                .join("; "),
+        );
         Ok(())
     }
 

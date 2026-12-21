@@ -2,7 +2,7 @@
 const { spawnSync } = require("node:child_process");
 const os = require("node:os");
 const { findPlatformPackage, describeUnsupported, describeMissingPackage } = require("./platform.js");
-const { fetchLatestVersion, updateFromNpm } = require("./update.js");
+const { buildInstallArgs, fetchLatestVersion, updateFromNpm, restartUpdated } = require("./update.js");
 
 function fail(message) {
   process.stderr.write(`${message}\n`);
@@ -37,17 +37,57 @@ function repeatSignal(signal) {
 }
 
 function installVersion(version) {
-  const result = spawnSync("npm", ["i", "-g", `@barandev/claude-launcher@${version}`], {
+  const result = spawnSync("npm", buildInstallArgs(version), {
     stdio: "inherit",
     shell: process.platform === "win32",
   });
   return result.status ?? 1;
 }
 
+const RESTARTED_MARKER = "CLAUDE_LAUNCHER_RESTARTED";
+
+function spawnRestarted(command, commandArgs) {
+  const result = spawnSync(command, commandArgs, {
+    stdio: "inherit",
+    shell: process.platform === "win32" && command === "npx",
+    env: { ...process.env, [RESTARTED_MARKER]: "1" },
+  });
+  if (result.error) {
+    throw result.error;
+  }
+  return result.status ?? 1;
+}
+
+function restartAfterUpdate(binary, args) {
+  return restartUpdated({
+    current: require("../package.json").version,
+    isNpx: isRunningFromNpx(),
+    fetchLatest: fetchLatestVersion,
+    installVersion,
+    runNpxVersion: (version) =>
+      spawnRestarted("npx", ["-y", `@barandev/claude-launcher@${version}`, ...args]),
+    startUpdated: () => spawnRestarted(process.execPath, [__filename, ...args]),
+    startOld: () => spawnRestarted(binary, args),
+    printError: (line) => process.stderr.write(`${line}\n`),
+  });
+}
+
+function failUpdateLoop() {
+  fail("claude-launcher: the update did not take, run npm i -g @barandev/claude-launcher@latest");
+}
+
+function isRunningFromNpx() {
+  return __dirname.includes("_npx");
+}
+
+function failRestart(error) {
+  fail(`claude-launcher: could not restart, ${error.message}`);
+}
+
 function runUpdate() {
   updateFromNpm({
     current: require("../package.json").version,
-    isNpx: __dirname.includes("_npx"),
+    isNpx: isRunningFromNpx(),
     fetchLatest: fetchLatestVersion,
     installVersion,
     print: (line) => process.stdout.write(`${line}\n`),
@@ -70,7 +110,15 @@ function main() {
   if (result.signal) {
     repeatSignal(result.signal);
   }
-  process.exit(result.status ?? 1);
+  if (result.status !== 11) {
+    process.exit(result.status ?? 1);
+  }
+  if (process.env[RESTARTED_MARKER]) {
+    failUpdateLoop();
+  }
+  restartAfterUpdate(binary, args)
+    .then((code) => process.exit(code))
+    .catch(failRestart);
 }
 
 main();

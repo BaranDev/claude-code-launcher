@@ -1,24 +1,39 @@
 use std::path::Path;
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
+use self::skin_chat::{answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt};
+use self::skin_editor_rows::{
+    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, push_create_row,
+    push_new_skin_rows, push_skin_chat_row, run_new_skin_editor, start_new_skin,
+};
+use self::switch_rows::{flip_chat_skin, flip_update_check};
+use self::updates_rows::{begin_check, finish_check};
 use super::panel::{
-    Footer, PlacedBox, Rows, StatusContext, Window, draw_over_backdrop, is_too_small, place_box,
-    place_too_small_message,
+    Footer, PlacedBox, Rows, StatusContext, Window, box_width, draw_over_backdrop, is_too_small,
+    place_box, place_too_small_message,
 };
 use crate::color::Rgb;
+use crate::features::whats_new::show_current_whats_new;
 use crate::settings::{Settings, describe_save_failure};
+use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
-use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
+use crate::term::{Mark, Painter};
+use crate::updates::offer::UpdateSession;
 
 pub mod setup_env;
 pub mod setup_rows;
 pub mod setup_view;
+pub mod skin_chat;
+pub mod skin_editor_rows;
+pub mod switch_rows;
+pub mod updates_rows;
 
 const SUBJECT: &str = "settings panel";
 
@@ -30,12 +45,33 @@ pub struct SettingsInput<'a> {
     pub colors: &'a Colors,
     pub painter: &'a Painter,
     pub message: Option<&'a str>,
+    pub new_skin: Option<&'a NewSkinFlow>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SettingsState {
     pub selected: usize,
     pub message: Option<String>,
+    pub found_update: Option<String>,
+    pub skin_chat_prompt: Option<String>,
+    pub is_replacing_skill: bool,
+    pub use_prompt: Option<String>,
+    pub new_skin: Option<NewSkinFlow>,
+}
+
+impl SettingsState {
+    pub fn is_asking_skin_chat(&self) -> bool {
+        self.skin_chat_prompt.is_some() && self.skin_chat_prompt == self.message
+    }
+
+    pub fn drop_skin_chat_prompt(&mut self) {
+        if self.is_asking_skin_chat() {
+            self.message = None;
+        }
+        self.skin_chat_prompt = None;
+        self.is_replacing_skill = false;
+        self.drop_use_prompt();
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,11 +80,19 @@ pub enum SettingsStep {
     Redraw,
     Close,
     Apply(usize),
+    CheckUpdates,
+    OfferUpdate,
+    OpenWhatsNew,
+    StartSkinChat,
+    OpenEditor,
+    UseNewSkin,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SettingsResult {
-    pub skin_changed: Option<String>,
+pub enum SettingsResult {
+    Closed,
+    SwitchSkin(String),
+    StartSkinChat,
 }
 
 fn list_menu_skins(context: &StatusContext) -> Vec<SkinEntry> {
@@ -97,6 +141,8 @@ impl<'a> PanelBuilder<'a> {
         let source = SetupSource {
             model: self.input.model,
             is_animated: self.input.settings.animations,
+            is_chat_skin: self.input.settings.chat_skin,
+            is_update_check: self.input.settings.update_check,
             skin: self.input.active_skin,
         };
         push_setup_rows(
@@ -117,6 +163,12 @@ impl<'a> PanelBuilder<'a> {
         for (index, entry) in self.input.skins.iter().enumerate() {
             self.push_skin(first_row + index, entry);
         }
+        let create_row = first_row + self.input.skins.len();
+        push_create_row(&mut self.rows, colors, create_row == self.selected);
+        if let Some(flow) = self.input.new_skin {
+            push_new_skin_rows(&mut self.rows, colors, flow);
+        }
+        push_skin_chat_row(&mut self.rows, colors, create_row + 1 == self.selected);
     }
 
     fn push_skin(&mut self, row: usize, entry: &SkinEntry) {
@@ -139,8 +191,9 @@ impl<'a> PanelBuilder<'a> {
         let Some(issue) = entry.issues.first() else {
             return;
         };
+        let mark = format!("    {} ", self.rows.glyph(Mark::Fail));
         self.rows
-            .push_wrapped(colors.accent, "    ✗ ", &issue.to_string());
+            .push_wrapped(colors.accent, &mark, &issue.to_string());
     }
 
     fn build(mut self) -> Rows<'a> {
@@ -148,7 +201,21 @@ impl<'a> PanelBuilder<'a> {
         self.push_setup(&list);
         self.rows.push_blank();
         self.push_skins(list.len());
+        self.push_wide_message();
         self.rows
+    }
+
+    fn push_wide_message(&mut self) {
+        let Some(message) = self.input.message else {
+            return;
+        };
+        if !is_wide_message(message, self.rows.width) {
+            return;
+        }
+        self.rows.push_blank();
+        for part in crate::text::wrap(message, self.rows.width, 4) {
+            self.rows.push_text(self.input.colors.accent, &part);
+        }
     }
 }
 
@@ -161,7 +228,10 @@ pub fn place_settings_box(
         return place_too_small_message(input.painter, input.colors, size.0, SUBJECT);
     }
     let rows = PanelBuilder::new(input, size, selected).build();
-    let footer = match input.message {
+    let footer = match input
+        .message
+        .filter(|message| !is_wide_message(message, inner_width(size.0)))
+    {
         Some(message) => Footer {
             text: message,
             color: input.colors.accent,
@@ -180,6 +250,10 @@ pub fn place_settings_box(
         Window::Follow,
         &footer,
     )
+}
+
+fn inner_width(columns: usize) -> usize {
+    box_width(columns).saturating_sub(4)
 }
 
 fn save_after_change(state: &mut SettingsState, settings: &Settings, launcher_dir: &Path) {
@@ -245,7 +319,24 @@ fn change_selected_row(
     };
     match row {
         SetupRow::Animations => flip_animations(state, settings, &model.env.launcher_dir),
+        SetupRow::ChatSkin => flip_chat_skin(state, settings, &model.env.launcher_dir),
+        SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
+        SetupRow::CheckNow | SetupRow::WhatsNew => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
+    }
+}
+
+fn press_enter_on_row(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    model: &mut SetupModel,
+) -> SettingsStep {
+    let row = model.list_panel_rows().get(state.selected).copied();
+    match (row, &state.found_update) {
+        (Some(SetupRow::CheckNow), Some(_)) => SettingsStep::OfferUpdate,
+        (Some(SetupRow::CheckNow), None) => SettingsStep::CheckUpdates,
+        (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
+        _ => change_selected_row(state, settings, model, Direction::Forward),
     }
 }
 
@@ -253,10 +344,15 @@ fn choose_row(
     state: &mut SettingsState,
     settings: &mut Settings,
     model: &mut SetupModel,
+    skin_count: usize,
 ) -> SettingsStep {
-    match state.selected.checked_sub(model.list_panel_rows().len()) {
-        Some(skin_index) => SettingsStep::Apply(skin_index),
-        None => change_selected_row(state, settings, model, Direction::Forward),
+    let Some(skin_index) = state.selected.checked_sub(model.list_panel_rows().len()) else {
+        return press_enter_on_row(state, settings, model);
+    };
+    match skin_index.checked_sub(skin_count) {
+        Some(0) => start_new_skin(state),
+        Some(_) => start_skin_chat_prompt(state, model),
+        None => SettingsStep::Apply(skin_index),
     }
 }
 
@@ -267,15 +363,21 @@ pub fn handle_settings_key(
     key: KeyEvent,
     skin_count: usize,
 ) -> SettingsStep {
+    let answered = answer_skin_chat_prompt(state, model, key)
+        .or_else(|| answer_use_prompt(state, key))
+        .or_else(|| handle_new_skin_key(state, &model.env.launcher_dir, key));
+    if let Some(step) = answered {
+        return step;
+    }
     if key.modifiers.contains(KeyModifiers::CONTROL) {
         return handle_control_key(state, settings, model, key.code);
     }
-    let row_count = model.list_panel_rows().len() + skin_count;
+    let row_count = model.list_panel_rows().len() + skin_count + 2;
     match key.code {
         KeyCode::Esc => SettingsStep::Close,
         KeyCode::Up => move_selection(state, -1, row_count),
         KeyCode::Down => move_selection(state, 1, row_count),
-        KeyCode::Enter => choose_row(state, settings, model),
+        KeyCode::Enter => choose_row(state, settings, model, skin_count),
         KeyCode::Left => change_selected_row(state, settings, model, Direction::Backward),
         KeyCode::Char(' ') | KeyCode::Right => {
             change_selected_row(state, settings, model, Direction::Forward)
@@ -290,16 +392,21 @@ pub fn run_settings(
     skin: &Skin,
     context: &StatusContext,
     settings: &mut Settings,
+    updates: &mut UpdateSession,
 ) -> SettingsResult {
-    let skins = list_menu_skins(context);
-    let painter = Painter::new(session.caps.colors, session.caps.unicode);
+    let mut skins = list_menu_skins(context);
+    let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let opened_size = session.size();
     let mut model = SetupModel::open(SetupEnv::detect(context.launcher_dir), settings, false);
     let mut state = SettingsState::default();
     let mut needs_draw = true;
+    let mut pending: Option<Receiver<Result<String, String>>> = None;
     loop {
         if session.size() != opened_size {
-            return SettingsResult { skin_changed: None };
+            return SettingsResult::Closed;
+        }
+        if finish_check(&mut state, &mut pending, env!("CARGO_PKG_VERSION")) {
+            needs_draw = true;
         }
         if needs_draw {
             let input = SettingsInput {
@@ -310,6 +417,7 @@ pub fn run_settings(
                 colors: &skin.colors,
                 painter: &painter,
                 message: state.message.as_deref(),
+                new_skin: state.new_skin.as_ref(),
             };
             let placed = place_settings_box(&input, opened_size, state.selected);
             draw_over_backdrop(session, backdrop, &placed);
@@ -322,20 +430,54 @@ pub fn run_settings(
             Input::Key(key) => {
                 handle_settings_key(&mut state, settings, &mut model, key, skins.len())
             }
+            Input::Wheel(_) if state.new_skin.is_some() => SettingsStep::Stay,
             Input::Wheel(step) => {
-                let row_count = model.list_panel_rows().len() + skins.len();
+                state.drop_skin_chat_prompt();
+                let row_count = model.list_panel_rows().len() + skins.len() + 2;
                 move_selection(&mut state, isize::from(step), row_count)
             }
             Input::Resize(..) => SettingsStep::Close,
-            Input::Click { .. } => SettingsStep::Stay,
+            Input::Click { .. } => {
+                state.drop_skin_chat_prompt();
+                SettingsStep::Redraw
+            }
         };
         match step {
             SettingsStep::Stay => {}
             SettingsStep::Redraw => needs_draw = true,
-            SettingsStep::Close => return SettingsResult { skin_changed: None },
+            SettingsStep::Close => return SettingsResult::Closed,
+            SettingsStep::CheckUpdates => {
+                if pending.is_none() {
+                    let kind = updates.kind;
+                    let launcher_dir = context.launcher_dir.to_path_buf();
+                    pending = Some(begin_check(&mut state, launcher_dir, move || {
+                        fetch_latest_for(kind)
+                    }));
+                }
+                needs_draw = true;
+            }
+            SettingsStep::OfferUpdate => {
+                if let Some(latest) = state.found_update.take() {
+                    updates.request_offer(latest);
+                }
+                return SettingsResult::Closed;
+            }
+            SettingsStep::OpenWhatsNew => {
+                show_current_whats_new(session, &skin.colors, &painter);
+                needs_draw = true;
+            }
+            SettingsStep::StartSkinChat => return SettingsResult::StartSkinChat,
+            SettingsStep::OpenEditor => {
+                run_new_skin_editor(session, &mut state, &model, (context, skin));
+                skins = list_menu_skins(context);
+                needs_draw = true;
+            }
+            SettingsStep::UseNewSkin => return finish_use_skin(&mut state),
             SettingsStep::Apply(index) => {
-                let skin_changed = pick_new_skin(&skins, index, context.active_skin);
-                return SettingsResult { skin_changed };
+                return match pick_new_skin(&skins, index, context.active_skin) {
+                    Some(name) => SettingsResult::SwitchSkin(name),
+                    None => SettingsResult::Closed,
+                };
             }
         }
     }
@@ -346,3 +488,9 @@ mod tests;
 
 #[cfg(test)]
 mod setup_rows_tests;
+
+#[cfg(test)]
+mod updates_rows_tests;
+
+#[cfg(test)]
+mod setup_rows_ccl_tests;

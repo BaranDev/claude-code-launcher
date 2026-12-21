@@ -47,6 +47,10 @@ test("stage pins every platform package to the release version", () => {
   });
   assert.ok(existsSync(join(out, "claude-launcher", "bin", "platform.js")));
   assert.ok(existsSync(join(out, "claude-launcher", "bin", "claude-launcher.js")));
+  assert.equal(
+    readFileSync(join(out, "claude-launcher", "CHANGELOG.md"), "utf8"),
+    readFileSync(new URL("../../CHANGELOG.md", import.meta.url), "utf8"),
+  );
 });
 
 test("platform packages carry os, cpu and the binary", () => {

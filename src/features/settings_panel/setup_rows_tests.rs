@@ -229,7 +229,7 @@ fn applying_ccl_on_installs_both_copies_and_adds_the_folder_to_the_path() {
 }
 
 #[test]
-fn applying_ccl_off_removes_the_copies() {
+fn applying_ccl_off_removes_only_the_alias() {
     let rig = Rig::new();
     let mut settings = Settings::default();
     let mut model = rig.open(&[], false);
@@ -239,8 +239,9 @@ fn applying_ccl_off_removes_the_copies() {
     assert!(model.wanted.ccl_on);
     model.change_row(SetupRow::Ccl, Direction::Forward);
     assert!(model.apply_changes(&mut settings));
-    assert!(!exe_in(&rig.install_dir()).exists());
+    assert!(exe_in(&rig.install_dir()).is_file());
     assert!(!rig.install_dir().join("ccl.exe").exists());
+    assert!(!model.actual.ccl_on);
 }
 
 #[test]
@@ -406,7 +407,7 @@ fn the_unix_hint_asks_for_the_path_entry_only_when_it_is_missing() {
     let rig = Rig::new();
     let bin = rig.home().join(".local").join("bin");
     fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join("ccl"), "x").unwrap();
+    fs::write(bin.join("ccl"), "claude-launcher ccl shim").unwrap();
     let mut missing = rig.env(&[]);
     missing.is_windows = false;
     let model = SetupModel::open(missing, &Settings::default(), false);
@@ -441,6 +442,7 @@ fn turning_ccl_off_points_every_chat_hooks_at_the_running_exe() {
     let rig = Rig::new();
     let mut settings = Settings::default();
     install_with_every_chat(&rig, &mut settings);
+    fs::remove_file(exe_in(&rig.install_dir())).unwrap();
     let before = read_hook_command(&rig).unwrap();
     assert!(before.contains("Programs/claude-launcher/"), "{before}");
     let mut model = SetupModel::open(rig.env(&[]), &settings, false);
@@ -461,6 +463,7 @@ fn turning_ccl_off_from_an_npx_copy_falls_back_to_launcher_chats_with_a_reason()
     fs::write(&rig.current_exe, "binary").unwrap();
     let mut settings = Settings::default();
     install_with_every_chat(&rig, &mut settings);
+    fs::remove_file(exe_in(&rig.install_dir())).unwrap();
     let mut model = SetupModel::open(rig.env(&[]), &settings, false);
     model.change_row(SetupRow::Ccl, Direction::Forward);
     assert!(model.apply_changes(&mut settings));
@@ -499,6 +502,7 @@ fn the_npx_fallback_honors_a_tab_status_of_off_chosen_in_the_same_pass() {
     fs::write(&rig.current_exe, "binary").unwrap();
     let mut settings = Settings::default();
     install_with_every_chat(&rig, &mut settings);
+    fs::remove_file(exe_in(&rig.install_dir())).unwrap();
     let mut model = SetupModel::open(rig.env(&[]), &settings, false);
     model.change_row(SetupRow::Ccl, Direction::Forward);
     model.change_row(SetupRow::TabStatus, Direction::Backward);

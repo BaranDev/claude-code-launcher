@@ -5,8 +5,8 @@ use crate::app::find_launcher_dir;
 use crate::features::settings_panel::setup_env::SetupEnv;
 use crate::setup::uninstall::{Targets, remove_from_user_path, schedule_cleanup};
 use crate::setup::update::{
-    InstallKind, classify_install, describe_manual_update, fetch_latest_version,
-    find_moved_aside_copy, is_newer, run_installer,
+    InstallKind, classify_install, describe_manual_update, fetch_latest_version, is_newer,
+    run_installer_and_clean_up,
 };
 
 fn find_launcher_dir_or_report() -> Option<PathBuf> {
@@ -81,6 +81,9 @@ pub fn run_uninstall() -> i32 {
         return 1;
     };
     let targets = Targets::detect(&launcher_dir);
+    if let Some(note) = targets.describe_user_skill() {
+        println!("{note}");
+    }
     let leftovers = targets.list_leftovers();
     if leftovers.is_empty() {
         println!("Nothing to remove.");
@@ -123,6 +126,9 @@ pub fn run_reset() -> i32 {
         return 1;
     };
     let targets = Targets::detect(&launcher_dir);
+    if let Some(note) = targets.describe_user_skill() {
+        println!("{note}");
+    }
     if !ask_to_reset() {
         println!("Nothing changed.");
         return 1;
@@ -141,13 +147,11 @@ pub fn run_reset() -> i32 {
 fn install_update(exe: &Path, install_dir: &Path, latest: &str) -> i32 {
     let current = env!("CARGO_PKG_VERSION");
     println!("Updating claude-launcher {current} -> {latest}");
-    let installed = run_installer(cfg!(windows));
-    let moved_aside = find_moved_aside_copy(exe);
-    let cleanup = moved_aside.map(|old| schedule_cleanup(&[old], install_dir));
-    if let Some(Err(error)) = cleanup {
+    let run = run_installer_and_clean_up(exe, install_dir);
+    if let Some(error) = run.cleanup_failure {
         eprintln!("claude-launcher: {error}");
     }
-    if let Err(error) = installed {
+    if let Err(error) = run.installed {
         eprintln!("claude-launcher: {error}");
         return 1;
     }

@@ -1,4 +1,8 @@
+pub mod apply_skin;
+mod aside;
 pub mod ccl;
+pub mod ccl_npm;
+pub mod ccl_startup;
 pub mod path_env;
 pub mod profile;
 #[cfg(windows)]
@@ -6,6 +10,12 @@ mod registry;
 pub mod uninstall;
 pub mod update;
 
+#[cfg(test)]
+mod apply_skin_tests;
+#[cfg(test)]
+mod aside_tests;
+#[cfg(test)]
+mod ccl_npm_tests;
 #[cfg(test)]
 mod ccl_tests;
 #[cfg(test)]

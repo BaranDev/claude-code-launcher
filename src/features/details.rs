@@ -6,7 +6,7 @@ use crate::color::Rgb;
 use crate::features::picker::folders::{FolderRow, find_dir_key};
 use crate::search::Via;
 use crate::skin::{Colors, Skin};
-use crate::term::{BOLD, Caps, Painter};
+use crate::term::{BOLD, Caps, Mark, Painter};
 use crate::text;
 use crate::ui::Line;
 
@@ -119,6 +119,16 @@ impl<'a> Pane<'a> {
         self.add_blank();
     }
 
+    fn add_shaded_heading(&mut self, heading: &str) {
+        let shades = format!(
+            "{}{}{}",
+            self.painter.glyph(Mark::ShadeLight),
+            self.painter.glyph(Mark::ShadeMedium),
+            self.painter.glyph(Mark::ShadeDark)
+        );
+        self.add_heading(&format!("{shades} {heading}"));
+    }
+
     fn measure_wrap_width(&self) -> usize {
         self.width.saturating_sub(6).max(3)
     }
@@ -130,7 +140,10 @@ impl<'a> Pane<'a> {
             return line;
         }
         line.push("", "  ");
-        line.push(&self.painter.fg(self.colors.pointer), "›");
+        line.push(
+            &self.painter.fg(self.colors.pointer),
+            &self.painter.glyph(Mark::Prompt),
+        );
         line.push("", " ");
         line
     }
@@ -143,7 +156,7 @@ impl<'a> Pane<'a> {
             return;
         };
         self.add_blank();
-        self.add_heading("░▒▓ MATCHED PROMPT");
+        self.add_shaded_heading("MATCHED PROMPT");
         let excerpt = cut_excerpt_around_match(prompt, words, self.measure_wrap_width());
         let plain_style = self.painter.fg(self.colors.text);
         let match_style = format!("{}{BOLD}", self.painter.fg(self.colors.accent));
@@ -162,7 +175,10 @@ impl<'a> Pane<'a> {
     fn push_fact_line(&mut self, key: &str, value: &str, color: Rgb) {
         let mut line = self.start_line();
         line.push("", "  ");
-        line.push(&self.painter.fg(self.colors.accent), "◢");
+        line.push(
+            &self.painter.fg(self.colors.accent),
+            &self.painter.glyph(Mark::Detail),
+        );
         line.push("", " ");
         line.push(&self.painter.fg(self.colors.dim), &format!("{key:<9}"));
         line.push(&self.painter.fg(color), value);
@@ -171,6 +187,7 @@ impl<'a> Pane<'a> {
 
     fn add_summary(&mut self, chat: &Chat, now_ms: i64) {
         let colors = self.colors;
+        let separator = self.painter.glyph(Mark::Separator);
         let inner = self.width.saturating_sub(4);
         self.add_blank();
         let mut title = self.start_line();
@@ -179,7 +196,11 @@ impl<'a> Pane<'a> {
         self.add(title);
         let mut rule = self.start_line();
         rule.push("", "  ");
-        rule.push_gradient("", &"━".repeat(inner), &pick_rule_stops(colors));
+        rule.push_gradient(
+            "",
+            &self.painter.glyph(Mark::Rule).repeat(inner),
+            &pick_rule_stops(colors),
+        );
         self.add(rule);
         self.add_blank();
         let facts = [
@@ -197,15 +218,16 @@ impl<'a> Pane<'a> {
             (
                 "active",
                 format!(
-                    "{}  ·  {}",
+                    "{}  {}  {}",
                     format_age_phrase(now_ms, chat.ts_ms),
+                    separator,
                     format_local_time(chat.ts_ms)
                 ),
                 pick_palette_color(colors, 4),
             ),
             (
                 "prompts",
-                format!("{}  ·  {}", chat.count, format_size(chat.size)),
+                format!("{}  {}  {}", chat.count, separator, format_size(chat.size)),
                 pick_palette_color(colors, 0),
             ),
             ("session", chat.id.chars().take(8).collect(), colors.dim),
@@ -227,7 +249,11 @@ impl<'a> Pane<'a> {
         }
         let mut rule = self.start_line();
         rule.push("", "  ");
-        rule.push_gradient("", &"━".repeat(inner), &pick_rule_stops(colors));
+        rule.push_gradient(
+            "",
+            &self.painter.glyph(Mark::Rule).repeat(inner),
+            &pick_rule_stops(colors),
+        );
         self.add(rule);
         self.add_blank();
         let (count_text, last_text) = match (row.chats, row.last_ms) {
@@ -238,8 +264,9 @@ impl<'a> Pane<'a> {
         let mut facts = vec![("chats", count_text, pick_palette_color(colors, 0))];
         if let Some(last) = last_text {
             let age = format!(
-                "{}  ·  {}",
+                "{}  {}  {}",
                 format_age_phrase(now_ms, last),
+                self.painter.glyph(Mark::Separator),
                 format_local_time(last)
             );
             facts.push(("last use", age, pick_palette_color(colors, 4)));
@@ -260,7 +287,7 @@ impl<'a> Pane<'a> {
         }
         here.sort_by_key(|chat| std::cmp::Reverse(chat.ts_ms));
         self.add_blank();
-        self.add_heading("░▒▓ RECENT CHATS");
+        self.add_shaded_heading("RECENT CHATS");
         let style = self.painter.fg(self.colors.text);
         for chat in here.iter().take(5) {
             let mut line = self.start_prompt_line(0);
@@ -272,7 +299,7 @@ impl<'a> Pane<'a> {
 
     fn add_recent_prompts(&mut self, chat: &Chat) {
         self.add_blank();
-        self.add_heading("░▒▓ RECENT PROMPTS");
+        self.add_shaded_heading("RECENT PROMPTS");
         for prompt in chat.prompts.iter().take(5) {
             let color = match prompt.starts_with('/') {
                 true => pick_palette_color(self.colors, 2),
@@ -409,6 +436,24 @@ mod tests {
                 .iter()
                 .any(|line| line.contains(&format!("{accent}{BOLD}needle")))
         );
+    }
+
+    #[test]
+    fn skin_shades_and_marks_reach_the_details_pane() {
+        let skin = crate::skin::parse_skin(
+            "[glyphs]\nshade_light = \"1\"\nshade_medium = \"2\"\nshade_dark = \"3\"\n\
+             detail = \"*\"\nseparator = \"|\"\n",
+            None,
+        )
+        .0;
+        let painter = Painter::new(ColorMode::TrueColor, true).with_glyphs(&skin.glyphs);
+        let text = lines_for(Via::Name, &[], 60, &painter)
+            .iter()
+            .map(|line| visible_text(line))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(text.contains("123 RECENT PROMPTS"));
+        assert!(text.contains("* active   just now  |  "));
     }
 
     #[test]

@@ -12,6 +12,8 @@ npx @barandev/claude-launcher
 
 ![Launcher intro](assets/demo.webp)
 
+![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.png)
+
 ## Features
 
 - Recent chats from every project
@@ -21,7 +23,10 @@ npx @barandev/claude-launcher
 - Chat details at a glance
 - Back to the list when Claude exits
 - Red tab when Claude waits for you
-- Custom skins
+- Your skin's picture and colors behind every chat, in any terminal
+- A skin editor with a live preview in Ctrl+O
+- Skins that Claude makes for you in a short chat
+- Custom skins in one shareable file
 - Animated retro intro
 - Windows, Linux and macOS
 - Local only, nothing leaves your machine
@@ -68,13 +73,15 @@ The first start shows a welcome screen after the intro. Turn on what you want an
 
 | Row | What it does |
 | --- | --- |
-| ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The row is locked when another `ccl` is already on your PATH |
+| ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
 | Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
 | Tab status | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
 | Skin | Left and Right pick a skin |
 
 Up and Down move between rows. Space, Left or Right change a row.
+
+The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's picture and terminal colors behind Claude's text in any terminal and tab, and it is on by default. Plain `claude` runs instead when it is off, the terminal lacks truecolor, or `claude` is an npm `claude.cmd` shim on Windows.
 
 ## Keys
 
@@ -145,7 +152,24 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most
 
 ## Skins
 
-A skin changes the colors, the logo, the greeting and the animated scene. The default skin, synthwave, is built in. Make your own, then pick it in the settings panel (Ctrl+O).
+Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Three come built in, and you switch between them in Ctrl+O.
+
+| Synthwave | Bubblegum | Voyage |
+| --- | --- | --- |
+| ![Synthwave skin](assets/skins/synthwave-picker.png) | ![Bubblegum skin](assets/skins/bubblegum-picker.png) | ![Voyage skin](assets/skins/voyage-picker.png) |
+| Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
+
+### Your skin follows you into every chat
+
+Claude Code runs inside the launcher, so the skin's picture and colors stay behind Claude's text in any terminal tab. No terminal profile and no restart needed, and a new skin shows up in your next chat.
+
+| Synthwave | Bubblegum | Voyage |
+| --- | --- | --- |
+| ![A Claude chat on synthwave](assets/skins/synthwave-chat.png) | ![A Claude chat on bubblegum](assets/skins/bubblegum-chat.png) | ![A Claude chat on voyage](assets/skins/voyage-chat.png) |
+
+### Make your own
+
+Build one in the editor in Ctrl+O, let Claude make one for you from a short chat, or edit a single `.cclskin` file by hand. One file holds the whole skin, so sharing it is sending one file.
 
 ```bash
 ccl skin new my-skin
@@ -163,14 +187,19 @@ ccl skin check my-skin
 | `ccl reset` | Go back to the default settings |
 | `ccl uninstall` | Remove everything the launcher set up |
 | `ccl skin new <name>` | Create a skin to edit |
-| `ccl skin check [name]` | Check a skin, the active one by default |
+| `ccl skin pack <folder> [--force]` | Pack a skin folder into one `.cclskin` file |
+| `ccl skin unpack <name> [--force]` | Unpack a skin file into a folder to edit |
+| `ccl skin use <name>` | Switch to a skin |
+| `ccl skin check [name\|folder\|file]` | Check a skin, the active one by default |
 | `ccl --version` | Print the version |
 
-`ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`.
+`ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`. You can turn the `ccl` alias off in the ccl command row of Ctrl+O, and it stays off after updates.
 
 ### Update
 
 `ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A `cargo install` copy gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
+
+The launcher also looks for a new release in the background, at most twice a day. It talks only to GitHub or the npm registry and sends nothing about you. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
 
 Copies older than 1.0.2 do not know `update` yet. Run the command you installed with again, either the `npm i -g` line, the one-liner or the `cargo install` line. The one-liner also updates a `ccl` that the welcome screen put in its folder.
 
@@ -197,6 +226,7 @@ Your chats and everything else in `~/.claude` stay. Close other launcher windows
 | `CLAUDE_LAUNCHER_COLORS` | detected | `truecolor`, `256` or `16`, for when the detection guesses wrong |
 | `CLAUDE_LAUNCHER_ASCII` | detected | `1` for plain ASCII glyphs, `0` to force Unicode |
 | `CLAUDE_LAUNCHER_SKIN` | the skin picked in Ctrl+O | Use this skin while the variable is set, over the Ctrl+O choice |
+| `CLAUDE_LAUNCHER_NO_UPDATE_CHECK` | unset | `1` turns the update check off |
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code's own folder setting. The launcher reads your chats there, keeps its `launcher/` folder there and edits the `settings.json` there. In this README `~/.claude` stands for this folder |
 
 The launcher keeps its settings in `~/.claude/launcher/settings.toml`, your skins in `~/.claude/launcher/skins/` and converted pictures in `~/.claude/launcher/cache/`.
@@ -230,6 +260,7 @@ The picture generators are Rust examples.
 ```bash
 cargo run --release --example make_assets   # terminal background and profile icon
 cargo run --release --example render_demo   # target/demo.gif
+cargo run --release --example render_skins  # assets/skins/*.png
 ffmpeg -i target/demo.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/demo.webp
 ```
 
@@ -241,7 +272,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as de
 
 ## License
 
-[MIT](LICENSE). Made by [Barandev](https://github.com/BaranDev).
+[MIT with attribution](LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
 
 An unofficial community tool, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
 

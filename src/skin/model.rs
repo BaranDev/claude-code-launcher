@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use super::sections_model::{Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
 use crate::color::Rgb;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -14,7 +16,20 @@ pub struct Skin {
     pub header: Header,
     pub scene: SceneSettings,
     pub layers: Vec<Layer>,
+    pub tab: TabMarks,
+    pub glyphs: Glyphs,
+    pub intro: Motion,
+    pub intro_colors: IntroColors,
+    pub outro: Motion,
+    pub terminal: TerminalLook,
+    pub images: BTreeMap<String, Vec<u8>>,
     pub dir: Option<PathBuf>,
+}
+
+impl Skin {
+    pub fn is_package(&self) -> bool {
+        self.dir.is_none() && !self.images.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -88,12 +103,26 @@ pub struct Texts {
     pub greeting_night: String,
 }
 
+impl Texts {
+    pub fn title_lines(&self) -> Vec<&str> {
+        self.title.split('\n').collect()
+    }
+
+    pub fn title_joined(&self) -> String {
+        self.title_lines().join(" ")
+    }
+
+    pub fn title_letter_count(&self) -> usize {
+        self.title.chars().filter(|glyph| *glyph != '\n').count()
+    }
+}
+
 impl Default for Texts {
     fn default() -> Texts {
         Texts {
-            title: "CLAUDE".to_string(),
+            title: "CLAUDE\nLAUNCHER".to_string(),
             title_image: None,
-            brand: "Barandev".to_string(),
+            brand: String::new(),
             greeting_morning: "good morning, {name}".to_string(),
             greeting_afternoon: "good afternoon, {name}".to_string(),
             greeting_evening: "good evening, {name}".to_string(),
@@ -117,15 +146,18 @@ pub struct Logo {
     pub size: u8,
     pub tint: Tint,
     pub shadow: bool,
+    #[serde(skip)]
+    pub is_file_explicit: bool,
 }
 
 impl Default for Logo {
     fn default() -> Logo {
         Logo {
             file: Some("logo.png".to_string()),
-            size: 10,
+            size: 15,
             tint: Tint::Neon,
             shadow: true,
+            is_file_explicit: false,
         }
     }
 }
@@ -247,6 +279,8 @@ pub enum Layer {
         every_s: f32,
         #[serde(default = "sky_parallax")]
         parallax: f32,
+        #[serde(default = "meteor_trail")]
+        trail: Rgb,
     },
     Sun {
         #[serde(default = "sun_size")]
@@ -265,6 +299,8 @@ pub enum Layer {
         color: Rgb,
         #[serde(default = "mountain_rim")]
         rim: Rgb,
+        #[serde(default = "mountain_shade")]
+        shade: Rgb,
     },
     Horizon {
         #[serde(default = "horizon_color")]
@@ -352,6 +388,14 @@ fn mountain_rim() -> Rgb {
     Rgb(255, 90, 200)
 }
 
+fn mountain_shade() -> Rgb {
+    Rgb(8, 2, 22)
+}
+
+fn meteor_trail() -> Rgb {
+    Rgb(54, 249, 246)
+}
+
 fn horizon_color() -> Rgb {
     Rgb(255, 120, 215)
 }
@@ -391,6 +435,7 @@ pub fn default_layers() -> Vec<Layer> {
         Layer::Meteors {
             every_s: meteor_interval(),
             parallax: sky_parallax(),
+            trail: meteor_trail(),
         },
         Layer::Sun {
             size: sun_size(),
@@ -402,6 +447,7 @@ pub fn default_layers() -> Vec<Layer> {
             peaks: mountain_peaks(),
             color: mountain_color(),
             rim: mountain_rim(),
+            shade: mountain_shade(),
         },
         Layer::Horizon {
             color: horizon_color(),
