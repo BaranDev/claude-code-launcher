@@ -2,6 +2,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::choose_hook_exe;
+use crate::features::tab_status::dev_build::find_exe_to_keep;
 use crate::launch::find_on_path;
 use crate::setup::ccl::{CclState, find_install_dir, find_installed_exe, read_ccl_state};
 use crate::setup::ccl_npm::{CclHome, find_ccl_home};
@@ -58,8 +59,10 @@ impl SetupEnv {
     }
 
     pub fn find_hook_exe(&self) -> Option<PathBuf> {
-        let installed = find_installed_exe(&self.find_install_dir(), self.is_windows);
-        choose_hook_exe(installed, self.current_exe.as_ref()?)
+        let current_exe = self.current_exe.as_ref()?;
+        let installed = find_installed_exe(&self.find_install_dir(), self.is_windows)
+            .or_else(|| find_exe_to_keep(current_exe, &self.launcher_dir, &self.claude_dir));
+        choose_hook_exe(installed, current_exe)
     }
 
     pub fn read_ccl_state(&self) -> CclState {

@@ -27,6 +27,36 @@ function stageMainPackage(version, outDir) {
   copyFileSync(join(here, "..", "CHANGELOG.md"), join(target, "CHANGELOG.md"));
 }
 
+function buildPlatformReadme(platform) {
+  const name = `${SCOPE}-${platform.suffix}`;
+  return `# ${name}
+
+The ${platform.suffix} program for [Claude Launcher](https://github.com/BaranDev/claude-code-launcher), an animated chat picker for Claude Code.
+
+**You do not need to install this package yourself.** Install the main one and npm picks the right program for your computer.
+
+\`\`\`sh
+npm i -g ${SCOPE}
+ccl
+\`\`\`
+
+## What is inside
+
+- One prebuilt program in \`bin\`, written in Rust
+- No install scripts and no dependencies
+
+## Check where it came from
+
+GitHub Actions builds the program from the public source and publishes it with a signed record of the build. This checks the signatures of the npm packages in your project.
+
+\`\`\`sh
+npm audit signatures
+\`\`\`
+
+The [README](https://github.com/BaranDev/claude-code-launcher#readme) explains what the launcher reads, writes and sends. The [security policy](https://github.com/BaranDev/claude-code-launcher/blob/main/SECURITY.md) says how to report a problem.
+`;
+}
+
 function stagePlatformPackage(platform, version, distDir, outDir) {
   const isWindows = platform.os === "win32";
   const extension = isWindows ? ".exe" : "";
@@ -50,6 +80,7 @@ function stagePlatformPackage(platform, version, distDir, outDir) {
     cpu: [platform.cpu],
     files: ["bin"],
   });
+  writeFileSync(join(target, "README.md"), buildPlatformReadme(platform));
   copyFileSync(join(here, "..", "LICENSE"), join(target, "LICENSE"));
 }
 
