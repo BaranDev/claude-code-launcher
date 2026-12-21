@@ -13,8 +13,9 @@ Issues and pull requests are welcome.
 Releases ship only from release branches, never from `main`.
 
 1. Set the version in `Cargo.toml` and write its section in `CHANGELOG.md` by hand. That one section becomes the GitHub release notes, ships inside the npm package and shows in the app's What's new page and update prompt.
-2. Push a branch named `release/<version>`, for example `release/1.1.0`, with the same version as `Cargo.toml`.
-3. The release workflow runs CI, builds every target, tags `v<version>` on that commit, publishes the GitHub release and then publishes to npm after approval in the `release` environment.
-4. Merge the release branch back into `main`.
+2. Push a branch named `release/<version>`, for example `release/1.1.0`, with the same version as `Cargo.toml`. CI runs on it.
+3. When CI is green, a repository admin tags the head of that branch with `git tag v<version> origin/release/<version>` and `git push origin v<version>`. Only admins can create `v*` tags.
+4. The tag starts the release workflow. It checks that the tag sits on the head of `release/<version>` and matches `Cargo.toml` and `CHANGELOG.md`, runs CI, builds every target, publishes the GitHub release and then publishes to npm after approval in the `release` environment.
+5. Squash-merge the release branch into `main`. Release branches stay.
 
-A version ships once. A fix after a release goes out as a new version on a new release branch, and pushing again to a released branch stops at the first check.
+A version ships once, since `v*` tags can't be moved or deleted. A fix after a release goes out as a new version on a new release branch.
