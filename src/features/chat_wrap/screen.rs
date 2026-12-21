@@ -143,6 +143,7 @@ pub struct ChatScreen {
     term: Term<ReplyListener>,
     parser: Processor,
     state: Arc<Mutex<QueryState>>,
+    has_resize_history: bool,
 }
 
 impl ChatScreen {
@@ -168,6 +169,7 @@ impl ChatScreen {
             term,
             parser: Processor::new(),
             state,
+            has_resize_history: false,
         }
     }
 
@@ -182,6 +184,7 @@ impl ChatScreen {
             state.rows = rows.max(1);
         }
         self.term.grid_mut().clear_history();
+        self.has_resize_history = self.is_alt_screen();
     }
 
     pub fn size(&self) -> (u16, u16) {
@@ -207,6 +210,9 @@ impl ChatScreen {
     pub fn take_scrolled_out(&mut self) -> Vec<Vec<ScreenCell>> {
         if self.is_alt_screen() {
             return Vec::new();
+        }
+        if std::mem::take(&mut self.has_resize_history) {
+            self.term.grid_mut().clear_history();
         }
         let history = self.term.grid().history_size() as i32;
         let lines = (-history..0)

@@ -126,3 +126,14 @@ fn color_query_defaults_and_cube_follow_xterm() {
     assert!(reply.contains("rgb:ffff/0000/0000"), "{reply}");
     assert!(reply.contains("rgb:0808/0808/0808"), "{reply}");
 }
+
+#[test]
+fn resize_on_alt_screen_does_not_leak_into_history() {
+    let mut screen = ChatScreen::new(10, 5);
+    screen.feed(b"a\r\nb\r\nc\r\nd\r\ne");
+    screen.take_scrolled_out();
+    screen.feed(b"\x1b[?1049h");
+    screen.resize(10, 2);
+    screen.feed(b"\x1b[?1049l");
+    assert!(screen.take_scrolled_out().is_empty());
+}
