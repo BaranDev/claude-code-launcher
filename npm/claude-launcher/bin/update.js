@@ -13,6 +13,10 @@ function isNewer(latest, current) {
   return difference > 0;
 }
 
+function buildInstallArgs(version) {
+  return ["i", "-g", "--prefer-online", `@barandev/claude-launcher@${version}`];
+}
+
 async function fetchLatestVersion() {
   const response = await fetch("https://registry.npmjs.org/@barandev/claude-launcher/latest");
   if (!response.ok) {
@@ -84,4 +88,4 @@ async function restartUpdated({
   return startUpdated();
 }
 
-module.exports = { isNewer, fetchLatestVersion, updateFromNpm, restartUpdated };
+module.exports = { isNewer, buildInstallArgs, fetchLatestVersion, updateFromNpm, restartUpdated };

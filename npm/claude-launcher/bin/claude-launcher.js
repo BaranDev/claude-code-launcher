@@ -2,7 +2,7 @@
 const { spawnSync } = require("node:child_process");
 const os = require("node:os");
 const { findPlatformPackage, describeUnsupported, describeMissingPackage } = require("./platform.js");
-const { fetchLatestVersion, updateFromNpm, restartUpdated } = require("./update.js");
+const { buildInstallArgs, fetchLatestVersion, updateFromNpm, restartUpdated } = require("./update.js");
 
 function fail(message) {
   process.stderr.write(`${message}\n`);
@@ -37,7 +37,7 @@ function repeatSignal(signal) {
 }
 
 function installVersion(version) {
-  const result = spawnSync("npm", ["i", "-g", `@barandev/claude-launcher@${version}`], {
+  const result = spawnSync("npm", buildInstallArgs(version), {
     stdio: "inherit",
     shell: process.platform === "win32",
   });

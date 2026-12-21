@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+- When Claude helps you make a skin, it asks which language you want for the greetings instead of guessing
+- The skin helper updates itself when a new version comes out, and asks before replacing a ccl-skin skill you made yourself
+- Updating right after a new release no longer fails with "No matching version found"
+
 ## 1.1.0
 - Your skin's picture and colors now sit behind your Claude chats and the chat list, in any terminal
 - Two new skins, Bubblegum and Voyage, and fresh logos for all three

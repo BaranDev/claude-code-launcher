@@ -3,7 +3,21 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { isNewer, updateFromNpm, restartUpdated } = require("../claude-launcher/bin/update.js");
+const {
+  isNewer,
+  buildInstallArgs,
+  updateFromNpm,
+  restartUpdated,
+} = require("../claude-launcher/bin/update.js");
+
+test("npm installs the exact version and skips its cached package list", () => {
+  assert.deepEqual(buildInstallArgs("1.2.3"), [
+    "i",
+    "-g",
+    "--prefer-online",
+    "@barandev/claude-launcher@1.2.3",
+  ]);
+});
 
 function makeRun(overrides) {
   const printed = [];
