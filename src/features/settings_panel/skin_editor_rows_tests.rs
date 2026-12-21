@@ -51,7 +51,7 @@ fn panel_with_flow_at(flow: &NewSkinFlow, size: (usize, usize), selected: usize)
 #[test]
 fn the_create_row_sits_above_the_claude_row() {
     let settings = Settings::default();
-    let text = panel_text(&settings, true, None, (100, 30), 0);
+    let text = panel_text(&settings, true, None, (100, 40), 0);
     let lines: Vec<&str> = text.lines().collect();
     let create = lines.iter().position(|line| line.contains(CREATE_LABEL));
     let chat = lines.iter().position(|line| line.contains(SKIN_CHAT_LABEL));

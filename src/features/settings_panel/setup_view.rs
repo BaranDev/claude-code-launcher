@@ -100,7 +100,7 @@ fn read_summary_for(
             list_default_hints(row),
             None,
         ),
-        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportBug => {
+        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => {
             (RowValue::Button, Vec::new(), None)
         }
         SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
@@ -148,6 +148,7 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
     let title = match row {
         SetupRow::Animations => "IN THE LAUNCHER",
         SetupRow::AutoUpdate => "Updates",
+        SetupRow::ReportIssue => "Issues",
         SetupRow::Ccl
         | SetupRow::Profile
         | SetupRow::TabStatus
@@ -155,8 +156,7 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
         | SetupRow::ChatsPerPage
         | SetupRow::Skin
         | SetupRow::CheckNow
-        | SetupRow::WhatsNew
-        | SetupRow::ReportBug => return,
+        | SetupRow::WhatsNew => return,
     };
     rows.push_blank();
     rows.push_heading(title);

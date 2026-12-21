@@ -34,9 +34,9 @@ Search covers every chat, even the ones inside a closed group. Each match shows 
 
 The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
 
-![The settings panel with chats per page, skins and Report a bug](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/settings.webp)
+![The settings panel with chats per page, skins and the Issues row](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/settings.webp)
 
-Ctrl+O sets how many chats a page shows and picks a skin. Report a bug opens a GitHub issue with your recent log lines filled in.
+Ctrl+O sets how many chats a page shows and picks a skin. The Issues row opens a GitHub form for a bug or a feature request, with the form filled in for you.
 
 Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 
@@ -55,7 +55,7 @@ Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 - A skin editor with a live preview in Ctrl+O
 - Skins that Claude makes for you in a short chat
 - Custom skins in one shareable file
-- A local action log and Report a bug in Ctrl+O
+- A local action log, and bug reports and feature requests from Ctrl+O
 - Animated retro intro
 - Windows, Linux and macOS
 - Local only, nothing leaves your machine
@@ -128,7 +128,7 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | Settings, skins, chats per page and Report a bug |
+| Ctrl+O | Settings, skins, chats per page, and a bug report or feature request under Issues |
 | Ctrl+A | Animations on or off |
 | Esc or Ctrl+C | Leave to the shell |
 | Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
@@ -285,7 +285,7 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 
 The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, group names, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
 
-To report a bug, press Ctrl+O, choose Report a bug and press Enter. Your browser opens a new GitHub issue with your version, OS, terminal, skin and the newest log lines already filled in. Read them before you submit.
+To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or request a feature under Issues and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. To attach the whole log, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
 
 ## How it works
 

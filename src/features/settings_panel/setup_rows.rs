@@ -26,7 +26,7 @@ pub enum SetupRow {
     AutoUpdate,
     CheckNow,
     WhatsNew,
-    ReportBug,
+    ReportIssue,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +83,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::AutoUpdate => "Update checks",
         SetupRow::CheckNow => "Check now",
         SetupRow::WhatsNew => "What's new",
-        SetupRow::ReportBug => "Report a bug",
+        SetupRow::ReportIssue => "Report a bug or request a feature",
     }
 }
 
@@ -101,7 +101,7 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
         | SetupRow::Skin
         | SetupRow::CheckNow
         | SetupRow::WhatsNew
-        | SetupRow::ReportBug => &[],
+        | SetupRow::ReportIssue => &[],
         SetupRow::AutoUpdate => &["look for a new version when the launcher opens"],
     };
     lines.iter().map(ToString::to_string).collect()
@@ -185,7 +185,7 @@ impl SetupModel {
                 SetupRow::AutoUpdate,
                 SetupRow::CheckNow,
                 SetupRow::WhatsNew,
-                SetupRow::ReportBug,
+                SetupRow::ReportIssue,
             ])
             .collect()
     }
@@ -205,7 +205,7 @@ impl SetupModel {
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
             | SetupRow::WhatsNew
-            | SetupRow::ReportBug => false,
+            | SetupRow::ReportIssue => false,
         }
     }
 
@@ -239,7 +239,7 @@ impl SetupModel {
             SetupRow::Ccl => RowValue::Switch(self.wanted.ccl_on),
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
-            SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportBug => RowValue::Button,
+            SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => RowValue::Button,
             SetupRow::Animations
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage

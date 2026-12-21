@@ -3,6 +3,7 @@
 ## 1.1.3
 ### New
 - A fresh README with pictures of every view, skin and intro
+- Report a bug or request a feature from Ctrl+O, with the form filled in for you
 
 ## 1.1.2
 ### Highlights

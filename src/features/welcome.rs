@@ -93,7 +93,7 @@ impl WelcomeScreen {
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
             | SetupRow::WhatsNew
-            | SetupRow::ReportBug => self.model.change_row(row, direction),
+            | SetupRow::ReportIssue => self.model.change_row(row, direction),
         };
         match is_changed {
             true => WelcomeStep::Redraw,

@@ -29,7 +29,7 @@ fn describe_setting_change(
         | SetupRow::Skin
         | SetupRow::CheckNow
         | SetupRow::WhatsNew
-        | SetupRow::ReportBug => return None,
+        | SetupRow::ReportIssue => return None,
     };
     Some(change)
 }
