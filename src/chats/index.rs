@@ -106,13 +106,18 @@ fn fold_new_history(history: &Path, index: &mut IndexFile) {
     let mut line = Vec::new();
     loop {
         line.clear();
-        if reader.read_until(b'\n', &mut line).is_err() || !line.ends_with(b"\n") {
+        if reader.read_until(b'\n', &mut line).is_err() || !is_complete_line(&line) {
             return;
         }
         index.history_offset += line.len() as u64;
         let text = String::from_utf8_lossy(&line);
         fold_history_line(index, text.trim_end());
     }
+}
+
+fn is_complete_line(line: &[u8]) -> bool {
+    line.ends_with(b"\n")
+        || (!line.is_empty() && serde_json::from_slice::<serde_json::Value>(line).is_ok())
 }
 
 fn fold_history_line(index: &mut IndexFile, line: &str) {

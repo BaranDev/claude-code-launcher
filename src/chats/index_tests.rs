@@ -239,3 +239,26 @@ fn history_before_the_transcript_exists_is_kept() {
     assert_eq!(chats[0].count, 2);
     assert_eq!(chats[0].prompts, vec!["second prompt", "first prompt"]);
 }
+
+#[test]
+fn a_last_line_without_newline_counts_once_and_a_half_line_waits() {
+    let claude = TempDir::new().unwrap();
+    let cache = TempDir::new().unwrap();
+    let id = session_id(9);
+    write_transcript(claude.path(), &id, "{}\n");
+    let first = history_line(&id, "D:\\work\\tail", 1000, "complete without newline");
+    fs::write(claude.path().join("history.jsonl"), &first).unwrap();
+    assert_eq!(load(claude.path(), cache.path())[0].count, 1);
+    let second = history_line(&id, "D:\\work\\tail", 2000, "second");
+    let half = &second[..second.len() / 2];
+    let mut file = OpenOptions::new()
+        .append(true)
+        .open(claude.path().join("history.jsonl"))
+        .unwrap();
+    write!(file, "\n{half}").unwrap();
+    assert_eq!(load(claude.path(), cache.path())[0].count, 1);
+    writeln!(file, "{}", &second[second.len() / 2..]).unwrap();
+    let chats = load(claude.path(), cache.path());
+    assert_eq!(chats[0].count, 2);
+    assert_eq!(chats[0].prompts[0], "second");
+}
