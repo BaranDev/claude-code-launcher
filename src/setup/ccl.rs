@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::launch::find_on_path;
-use crate::setup::aside::{move_aside, remove_aside_copies};
+use crate::setup::aside::{is_present, move_aside, remove_aside_copies};
 use crate::setup::ccl_npm::{is_owned_shim, is_written_shim, remove_npm_ccl};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,10 +27,6 @@ fn name_launcher_file(is_windows: bool) -> &'static str {
         true => "claude-launcher.exe",
         false => "claude-launcher",
     }
-}
-
-fn is_present(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
 }
 
 fn is_own_alias(path: &Path, is_windows: bool) -> bool {

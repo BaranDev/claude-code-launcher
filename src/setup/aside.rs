@@ -5,7 +5,7 @@ use std::hash::BuildHasher;
 use std::io;
 use std::path::{Path, PathBuf};
 
-fn is_present(path: &Path) -> bool {
+pub(super) fn is_present(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 

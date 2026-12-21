@@ -48,12 +48,10 @@ function Remove-AsideFiles($target) {
     $folder = Split-Path -Parent $target
     $base = Split-Path -Leaf $target
     $files = Get-ChildItem -LiteralPath $folder -File -Force -ErrorAction SilentlyContinue
-    foreach ($file in $files) {
-        if (Test-AsideName $base $file.Name) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
-    }
+    $files | Where-Object { Test-AsideName $base $_.Name } | Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
-function Get-AsideName($target) {
+function Reserve-AsideName($target) {
     $old = "$target.old"
     Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
     if (-not (Test-Path -LiteralPath $old)) { return $old }
@@ -68,7 +66,7 @@ function Set-InstalledFile($source, $target) {
     $hadTarget = Test-Path -LiteralPath $target
     try {
         if ($hadTarget) {
-            $aside = Get-AsideName $target
+            $aside = Reserve-AsideName $target
             Move-Item -LiteralPath $target -Destination $aside -Force
         }
         Copy-Item -LiteralPath $source -Destination $target -Force

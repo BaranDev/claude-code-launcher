@@ -138,8 +138,19 @@ pub fn run_installer(is_windows: bool) -> Result<(), String> {
     }
 }
 
-pub fn find_moved_aside_copies(exe: &Path) -> Vec<PathBuf> {
-    list_aside_copies(exe)
+pub fn find_aside_copies_to_clean(exe: &Path) -> Vec<PathBuf> {
+    let folder = exe.parent().unwrap_or(Path::new(""));
+    let mut copies: Vec<PathBuf> = [
+        exe,
+        &folder.join("claude-launcher.exe"),
+        &folder.join("ccl.exe"),
+    ]
+    .into_iter()
+    .flat_map(list_aside_copies)
+    .collect();
+    copies.sort();
+    copies.dedup();
+    copies
 }
 
 pub struct InstallRun {
@@ -149,7 +160,7 @@ pub struct InstallRun {
 
 pub fn run_installer_and_clean_up(exe: &Path, install_dir: &Path) -> InstallRun {
     let installed = run_installer(cfg!(windows));
-    let copies = find_moved_aside_copies(exe);
+    let copies = find_aside_copies_to_clean(exe);
     let cleanup_failure = (!copies.is_empty())
         .then(|| schedule_cleanup(&copies, install_dir))
         .and_then(Result::err);

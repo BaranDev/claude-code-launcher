@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
-use crate::setup::aside::list_aside_copies;
+use crate::setup::aside::{is_present, list_aside_copies};
 use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::profile::{find_fragment_path, remove_profile};
 use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
@@ -23,10 +23,6 @@ pub struct Targets {
 pub struct Removal {
     pub busy: Vec<PathBuf>,
     pub errors: Vec<String>,
-}
-
-fn is_present(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
 }
 
 fn is_our_ccl_link(path: &Path) -> bool {
