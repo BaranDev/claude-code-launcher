@@ -330,7 +330,10 @@ One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat t
 ```bash
 cargo build --release
 cargo test
+cargo run --release
 ```
+
+After `cargo run`, leaving with Ctrl+Q prints `error: process didn't exit successfully ... (exit code: 10)`. That is expected and not a bug. Ctrl+Q leaves with exit code 10 on purpose so a terminal tab that runs the launcher can close itself, and cargo reports any code other than 0 this way. Esc leaves with code 0 and prints nothing.
 
 The picture generators are Rust examples.
 
