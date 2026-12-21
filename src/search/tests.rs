@@ -1,6 +1,10 @@
 use super::*;
 use crate::chats::Chat;
 
+fn scope_line(query: &Query) -> String {
+    scope_line_with(query, "·")
+}
+
 fn chat(title: &str, leaf: &str, prompts: &[&str]) -> Chat {
     Chat {
         id: title.to_string(),

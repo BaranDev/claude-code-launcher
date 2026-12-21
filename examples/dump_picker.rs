@@ -1,4 +1,4 @@
-use claude_launcher::chats::load_chats;
+use claude_launcher::chats::index::{IndexProgress, load_indexed_chats};
 use claude_launcher::features::picker::{
     Picker, header_lines, layout_for, load_header_images, render_picker,
 };
@@ -26,10 +26,10 @@ fn main() {
         }
     };
     let home = std::env::home_dir().expect("cannot find the home folder");
-    let chats = load_chats(&home.join(".claude"), 50);
     let skin = builtin_skin();
     let painter = Painter::new(ColorMode::TrueColor, true);
     let cache_dir = std::env::temp_dir().join("claude-launcher-dump-cache");
+    let chats = load_indexed_chats(&home.join(".claude"), &cache_dir, &IndexProgress::default());
     let (images, _issues) = load_header_images(&skin, ColorMode::TrueColor, &cache_dir);
     let name = std::env::var("CLAUDE_LAUNCHER_NAME")
         .or_else(|_| std::env::var("USERNAME"))

@@ -184,7 +184,8 @@ pub fn place_whats_new_box(
     )
 }
 
-pub fn render_whats_new(
+#[cfg(test)]
+pub(super) fn render_whats_new(
     page: &WhatsNewPage,
     scroll: usize,
     size: (u16, u16),

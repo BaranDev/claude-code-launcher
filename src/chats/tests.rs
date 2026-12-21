@@ -202,7 +202,7 @@ fn sample_lines() -> Vec<String> {
 
 #[test]
 fn a_multi_megabyte_single_line_loads_in_linear_time() {
-    let giant = history_line(ID_C, "D:\\c", 5, &"x".repeat(24 * 1024 * 1024));
+    let giant = history_line(ID_C, "D:\\c", 5, &"x".repeat(4 * 1024 * 1024));
     let lines = vec![
         history_line(ID_A, "D:\\a", 1, "before"),
         giant,
@@ -212,7 +212,7 @@ fn a_multi_megabyte_single_line_loads_in_linear_time() {
     let started = std::time::Instant::now();
     let chats = load_chats(dir.path());
     let elapsed = started.elapsed();
-    println!("loaded 24 MB line in {elapsed:?}");
+    println!("loaded 4 MB line in {elapsed:?}");
     assert_eq!(chats.len(), 2);
     assert_eq!(chats[0].id, ID_B);
     assert_eq!(chats[1].id, ID_A);

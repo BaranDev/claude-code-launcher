@@ -142,16 +142,20 @@ impl Settings {
     }
 
     pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
-        fs::create_dir_all(launcher_dir)?;
-        let text = toml::to_string(self).map_err(io::Error::other)?;
-        let temporary = launcher_dir.join(format!("{FILE_NAME}.tmp"));
-        fs::write(&temporary, text)?;
-        let renamed = fs::rename(&temporary, launcher_dir.join(FILE_NAME));
-        if renamed.is_err() {
-            let _ = fs::remove_file(&temporary);
-        }
-        renamed
+        save_toml(launcher_dir, FILE_NAME, self)
     }
+}
+
+pub fn save_toml(folder: &Path, file_name: &str, value: &impl Serialize) -> io::Result<()> {
+    fs::create_dir_all(folder)?;
+    let text = toml::to_string(value).map_err(io::Error::other)?;
+    let temporary = folder.join(format!("{file_name}.tmp"));
+    fs::write(&temporary, text)?;
+    let renamed = fs::rename(&temporary, folder.join(file_name));
+    if renamed.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    renamed
 }
 
 #[cfg(test)]

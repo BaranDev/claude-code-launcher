@@ -7,7 +7,7 @@ use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::vte::ansi::{Color, NamedColor, Processor, Rgb as VteRgb};
 
-use crate::color::Rgb;
+use crate::color::{ANSI16, Rgb};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CellColor {
@@ -31,25 +31,6 @@ pub struct ScreenCell {
     pub is_hidden: bool,
     pub link: Option<String>,
 }
-
-const XTERM_PALETTE: [Rgb; 16] = [
-    Rgb(0, 0, 0),
-    Rgb(205, 0, 0),
-    Rgb(0, 205, 0),
-    Rgb(205, 205, 0),
-    Rgb(0, 0, 238),
-    Rgb(205, 0, 205),
-    Rgb(0, 205, 205),
-    Rgb(229, 229, 229),
-    Rgb(127, 127, 127),
-    Rgb(255, 0, 0),
-    Rgb(0, 255, 0),
-    Rgb(255, 255, 0),
-    Rgb(92, 92, 255),
-    Rgb(255, 0, 255),
-    Rgb(0, 255, 255),
-    Rgb(255, 255, 255),
-];
 
 const CUBE_LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
 
@@ -158,7 +139,7 @@ impl ChatScreen {
             replies: Vec::new(),
             foreground: Rgb(229, 229, 229),
             background: Rgb(0, 0, 0),
-            palette: XTERM_PALETTE,
+            palette: ANSI16,
             cols,
             rows,
         }));

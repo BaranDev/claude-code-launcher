@@ -217,7 +217,8 @@ impl<'a> MenuBuilder<'a> {
     }
 }
 
-pub fn status_lines(input: &StatusInput, size: (usize, usize)) -> Vec<String> {
+#[cfg(test)]
+fn status_lines(input: &StatusInput, size: (usize, usize)) -> Vec<String> {
     if is_too_small(size) {
         return place_too_small_message(input.painter, input.colors, size.0, SUBJECT).rows;
     }

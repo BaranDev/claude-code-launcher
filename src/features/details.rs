@@ -98,6 +98,15 @@ struct Pane<'a> {
 }
 
 impl<'a> Pane<'a> {
+    fn new(skin: &'a Skin, painter: &'a Painter, width: usize) -> Pane<'a> {
+        Pane {
+            painter,
+            colors: &skin.colors,
+            width,
+            lines: Vec::new(),
+        }
+    }
+
     fn start_line(&self) -> Line<'a> {
         Line::new(self.painter, self.width)
     }
@@ -109,6 +118,18 @@ impl<'a> Pane<'a> {
     fn add_blank(&mut self) {
         let line = self.start_line();
         self.add(line);
+    }
+
+    fn add_rule(&mut self, cells: usize) {
+        let mut rule = self.start_line();
+        rule.push("", "  ");
+        rule.push_gradient(
+            "",
+            &self.painter.glyph(Mark::Rule).repeat(cells),
+            &pick_rule_stops(self.colors),
+        );
+        self.add(rule);
+        self.add_blank();
     }
 
     fn add_heading(&mut self, heading: &str) {
@@ -194,15 +215,7 @@ impl<'a> Pane<'a> {
         title.push("", "  ");
         title.push_gradient_within(BOLD, &chat.title, &colors.neon, inner);
         self.add(title);
-        let mut rule = self.start_line();
-        rule.push("", "  ");
-        rule.push_gradient(
-            "",
-            &self.painter.glyph(Mark::Rule).repeat(inner),
-            &pick_rule_stops(colors),
-        );
-        self.add(rule);
-        self.add_blank();
+        self.add_rule(inner);
         let facts = [
             ("folder", chat.dir.clone(), colors.text),
             (
@@ -247,15 +260,7 @@ impl<'a> Pane<'a> {
             path.push_gradient_within(BOLD, &part, &colors.neon, inner);
             self.add(path);
         }
-        let mut rule = self.start_line();
-        rule.push("", "  ");
-        rule.push_gradient(
-            "",
-            &self.painter.glyph(Mark::Rule).repeat(inner),
-            &pick_rule_stops(colors),
-        );
-        self.add(rule);
-        self.add_blank();
+        self.add_rule(inner);
         let (count_text, last_text) = match (row.chats, row.last_ms) {
             (0, _) | (_, None) => ("no chats here yet".to_string(), None),
             (1, Some(last)) => ("1 chat here".to_string(), Some(last)),
@@ -328,12 +333,7 @@ pub fn details_lines(
     painter: &Painter,
     now_ms: i64,
 ) -> Vec<String> {
-    let mut pane = Pane {
-        painter,
-        colors: &skin.colors,
-        width,
-        lines: Vec::new(),
-    };
+    let mut pane = Pane::new(skin, painter, width);
     pane.add_matched_prompt(chat, via, words);
     pane.add_summary(chat, now_ms);
     pane.add_recent_prompts(chat);
@@ -348,12 +348,7 @@ pub fn folder_details_lines(
     painter: &Painter,
     now_ms: i64,
 ) -> Vec<String> {
-    let mut pane = Pane {
-        painter,
-        colors: &skin.colors,
-        width,
-        lines: Vec::new(),
-    };
+    let mut pane = Pane::new(skin, painter, width);
     pane.add_folder_summary(row, now_ms);
     pane.add_folder_chat_titles(row, chats);
     pane.lines
