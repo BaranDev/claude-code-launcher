@@ -3,11 +3,11 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::actions::{
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{
     ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
 };
-use super::actions_box::draw_actions_box;
-use super::panel::{
+use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
 };
 use crate::open_url::open_url;
@@ -158,3 +158,6 @@ pub fn show_star_prompt_once(
     mark_star_prompt_done(settings);
     save_star_state(settings, launcher_dir)
 }
+
+#[cfg(test)]
+mod tests;

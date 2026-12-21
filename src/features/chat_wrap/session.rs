@@ -258,7 +258,11 @@ impl Host {
         let mut resize_at = Instant::now() + RESIZE_POLL;
         let mut exit_check_at = Instant::now();
         loop {
-            self.pump(PUMP_WAIT)?;
+            let wait = match self.is_dirty {
+                true => PUMP_WAIT,
+                false => EXIT_POLL,
+            };
+            self.pump(wait)?;
             self.render_if_due()?;
             if is_due(&mut resize_at, RESIZE_POLL) {
                 self.follow_resize()?;

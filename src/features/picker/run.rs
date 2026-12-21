@@ -7,7 +7,7 @@ use super::{Action, Outcome, Picker, header_lines, panels, render_picker};
 use crate::chats::Chat;
 use crate::features::panel::StatusContext;
 use crate::features::update_prompt::PromptState;
-use crate::features::update_prompt_run::{PromptExit, PromptScene, run_update_prompt};
+use crate::features::update_prompt::run::{PromptExit, PromptScene, run_update_prompt};
 use crate::scene::ImageSet;
 use crate::settings::Settings;
 use crate::skin::{Skin, SkinIssue};

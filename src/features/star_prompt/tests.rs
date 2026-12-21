@@ -1,6 +1,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::star_prompt::*;
+use crate::features::star_prompt::*;
 use crate::settings::Settings;
 use crate::skin::builtin_skin;
 use crate::term::{ColorMode, Painter};

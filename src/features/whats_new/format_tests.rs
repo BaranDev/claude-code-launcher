@@ -1,5 +1,5 @@
-use super::panel::Rows;
-use super::whats_new_format::push_release_body;
+use crate::features::panel::Rows;
+use crate::features::whats_new::format::push_release_body;
 use crate::skin::builtin_skin;
 use crate::term::{ColorMode, Painter};
 use crate::updates::changelog::{EMBEDDED_CHANGELOG, Release, Section, parse_changelog};

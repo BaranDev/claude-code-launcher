@@ -1,6 +1,6 @@
 use super::look::{ChatLook, build_backdrop, build_chat_look};
 use super::render::{Frame, paint_frame, resolve_color, write_frame_diff, write_plain_line};
-use super::screen::{CellColor, ChatScreen};
+use super::screen::{CellColor, CellText, ChatScreen};
 use crate::color::Rgb;
 use crate::skin::builtin_skin;
 
@@ -35,7 +35,7 @@ fn explicit_background_is_kept() {
     let mut screen = ChatScreen::new(4, 2);
     screen.feed(b"\x1b[48;2;9;9;9m x");
     let frame = paint(&screen, &look);
-    assert_eq!(frame.cells[1].text, "x");
+    assert_eq!(frame.cells[1].text, CellText::One('x'));
     assert_eq!(frame.cells[1].bg, Rgb(9, 9, 9));
 }
 
@@ -170,7 +170,7 @@ fn full_width_plain_line_keeps_last_column() {
     let mut model = ChatScreen::new(5, 2);
     model.feed(b"\x1b[1;1H");
     model.feed(&write_plain_line(&plain_cells(&source), &look));
-    assert_eq!(model.cell(4, 0).text, "e");
+    assert_eq!(model.cell(4, 0).text, CellText::One('e'));
 }
 
 #[test]
@@ -188,9 +188,9 @@ fn hidden_cells_render_as_blanks() {
     let mut screen = ChatScreen::new(10, 2);
     screen.feed(b"\x1b[8msecret\x1b[28m ok");
     let frame = paint(&screen, &look);
-    assert_eq!(frame.cells[0].text, " ");
-    assert_eq!(frame.cells[5].text, " ");
-    assert_eq!(frame.cells[7].text, "o");
+    assert_eq!(frame.cells[0].text, CellText::One(' '));
+    assert_eq!(frame.cells[5].text, CellText::One(' '));
+    assert_eq!(frame.cells[7].text, CellText::One('o'));
     let cells: Vec<_> = (0..10).map(|col| screen.cell(col, 0)).collect();
     let plain = text_of(write_plain_line(&cells, &look));
     assert!(!plain.contains("secret"));

@@ -1,8 +1,11 @@
-use super::screen::{CellColor, ChatScreen};
+use super::screen::{CellColor, CellText, ChatScreen};
 use crate::color::Rgb;
 
 fn row_text(row: &[super::screen::ScreenCell]) -> String {
-    row.iter().map(|cell| cell.text.as_str()).collect()
+    row.iter().fold(String::new(), |mut text, cell| {
+        cell.text.push_onto(&mut text);
+        text
+    })
 }
 
 #[test]
@@ -11,8 +14,8 @@ fn fed_text_lands_in_cells() {
     screen.feed(b"hi");
     let h = screen.cell(0, 0);
     let i = screen.cell(1, 0);
-    assert_eq!(h.text, "h");
-    assert_eq!(i.text, "i");
+    assert_eq!(h.text, CellText::One('h'));
+    assert_eq!(i.text, CellText::One('i'));
     assert_eq!(h.fg, CellColor::Default);
     assert_eq!(h.bg, CellColor::Default);
     assert_eq!(i.fg, CellColor::Default);

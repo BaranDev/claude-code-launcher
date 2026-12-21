@@ -1,10 +1,10 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
-use super::actions::{
+use crate::features::actions::actions_box::place_actions_box;
+use crate::features::actions::{
     ActionGroup, ActionItem, ActionsBox, ActionsStep, count_action_lines, describe_bar,
     is_actions_key, list_bar_items,
 };
-use super::actions_box::place_actions_box;
 use crate::skin::builtin_skin;
 use crate::term::Painter;
 use crate::term::input::Input;

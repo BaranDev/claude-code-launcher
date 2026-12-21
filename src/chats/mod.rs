@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::color::Rgb;
-use crate::text;
 
 pub mod index;
 pub mod rename;
@@ -38,7 +37,6 @@ struct TranscriptTail {
     title: Option<String>,
     branch: Option<String>,
     model: Option<String>,
-    size: u64,
 }
 
 pub fn project_color(leaf: &str, palette: &[Rgb]) -> Rgb {
@@ -174,7 +172,6 @@ fn read_transcript_tail(path: &Path) -> Option<TranscriptTail> {
         title,
         branch,
         model,
-        size,
     })
 }
 
@@ -241,167 +238,6 @@ fn pick_title(tail_title: Option<String>, prompts: &[String]) -> String {
         .find(|prompt| is_typed_prompt(prompt))
         .cloned()
         .unwrap_or_else(|| "(untitled)".to_string())
-}
-
-struct Draft {
-    id: String,
-    path: PathBuf,
-    dir: String,
-    ts_ms: i64,
-    count: usize,
-    prompts: Vec<String>,
-}
-
-fn start_draft(id: &str, path: &Path, entry: &HistoryLine) -> Draft {
-    Draft {
-        id: id.to_string(),
-        path: path.to_path_buf(),
-        dir: entry.project.clone().unwrap_or_default(),
-        ts_ms: entry.timestamp.unwrap_or(0),
-        count: 0,
-        prompts: Vec::new(),
-    }
-}
-
-fn finish_draft(draft: Draft) -> Option<Chat> {
-    let tail = read_transcript_tail(&draft.path)?;
-    let title = pick_title(tail.title, &draft.prompts);
-    let prompts_lower = draft
-        .prompts
-        .iter()
-        .map(|prompt| text::fold_case(prompt))
-        .collect();
-    Some(Chat {
-        leaf: find_leaf(&draft.dir),
-        id: draft.id,
-        dir: draft.dir,
-        ts_ms: draft.ts_ms,
-        title,
-        branch: tail.branch,
-        model: tail.model,
-        size: tail.size,
-        count: draft.count,
-        prompts: draft.prompts,
-        prompts_lower,
-        transcript: draft.path,
-    })
-}
-
-const HISTORY_BLOCK_BYTES: usize = 64 * 1024;
-
-struct Collector {
-    limit: usize,
-    transcripts: HashMap<String, PathBuf>,
-    drafts: Vec<Draft>,
-    positions: HashMap<String, usize>,
-}
-
-impl Collector {
-    fn take_line(&mut self, line: &str) {
-        let Some(id) = extract_session_id(line) else {
-            return;
-        };
-        let known = self.positions.get(id).copied();
-        let admissible = known.is_some()
-            || (self.drafts.len() < self.limit && self.transcripts.contains_key(id));
-        if !admissible {
-            return;
-        }
-        let Ok(entry) = serde_json::from_str::<HistoryLine>(line) else {
-            return;
-        };
-        let position = match known {
-            Some(position) => position,
-            None => self.start_session(id, &entry),
-        };
-        let draft = &mut self.drafts[position];
-        draft.count += 1;
-        let prompt = collapse_whitespace(entry.display.as_deref().unwrap_or(""));
-        if !prompt.is_empty() {
-            draft.prompts.push(prompt);
-        }
-    }
-
-    fn start_session(&mut self, id: &str, entry: &HistoryLine) -> usize {
-        self.drafts
-            .push(start_draft(id, &self.transcripts[id], entry));
-        self.positions.insert(id.to_string(), self.drafts.len() - 1);
-        self.drafts.len() - 1
-    }
-}
-
-fn join_pending(tail: &[u8], pending: &[Vec<u8>]) -> Vec<u8> {
-    let mut line = tail.to_vec();
-    for piece in pending.iter().rev() {
-        line.extend_from_slice(piece);
-    }
-    line
-}
-
-fn pass_lines_backwards(
-    file: &mut fs::File,
-    block_bytes: usize,
-    mut take: impl FnMut(&str),
-) -> std::io::Result<()> {
-    let mut position = file.metadata()?.len();
-    let mut pending: Vec<Vec<u8>> = Vec::new();
-    let mut is_file_end = true;
-    while position > 0 {
-        let step = (block_bytes as u64).min(position);
-        position -= step;
-        file.seek(SeekFrom::Start(position))?;
-        let mut buffer = vec![0u8; step as usize];
-        file.read_exact(&mut buffer)?;
-        let Some(first_newline) = buffer.iter().position(|byte| *byte == b'\n') else {
-            pending.push(buffer);
-            continue;
-        };
-        let head = buffer[..first_newline].to_vec();
-        let mut segments: Vec<&[u8]> = buffer[first_newline + 1..]
-            .split(|byte| *byte == b'\n')
-            .collect();
-        let tail = segments.pop().unwrap_or_default();
-        let joined = join_pending(tail, &pending);
-        take_segment(&joined, is_file_end, &mut take);
-        is_file_end = false;
-        for segment in segments.iter().rev() {
-            take_segment(segment, false, &mut take);
-        }
-        pending = vec![head];
-    }
-    let joined = join_pending(&[], &pending);
-    take_segment(&joined, is_file_end, &mut take);
-    Ok(())
-}
-
-fn take_segment(segment: &[u8], is_file_end: bool, take: &mut impl FnMut(&str)) {
-    let trimmed = match segment.strip_suffix(b"\r") {
-        Some(rest) if !is_file_end => rest,
-        _ => segment,
-    };
-    take(&String::from_utf8_lossy(trimmed));
-}
-
-pub fn load_chats(claude_dir: &Path, limit: usize) -> Vec<Chat> {
-    load_chats_in_blocks(claude_dir, limit, HISTORY_BLOCK_BYTES)
-}
-
-fn load_chats_in_blocks(claude_dir: &Path, limit: usize, block_bytes: usize) -> Vec<Chat> {
-    let Ok(mut file) = fs::File::open(claude_dir.join("history.jsonl")) else {
-        return Vec::new();
-    };
-    let mut collector = Collector {
-        limit,
-        transcripts: find_transcripts(claude_dir),
-        drafts: Vec::new(),
-        positions: HashMap::new(),
-    };
-    let _ = pass_lines_backwards(&mut file, block_bytes, |line| collector.take_line(line));
-    collector
-        .drafts
-        .into_iter()
-        .filter_map(finish_draft)
-        .collect()
 }
 
 #[cfg(test)]

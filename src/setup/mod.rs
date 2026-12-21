@@ -3,6 +3,7 @@ mod aside;
 pub mod ccl;
 pub mod ccl_npm;
 pub mod ccl_startup;
+pub mod env;
 pub mod path_env;
 pub mod profile;
 #[cfg(windows)]

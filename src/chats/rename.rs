@@ -49,7 +49,7 @@ fn ends_with_newline(file: &mut File) -> io::Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chats::load_chats;
+    use crate::chats::tests::load_chats;
     use std::fs;
     use tempfile::TempDir;
 
@@ -146,9 +146,9 @@ mod tests {
         fs::create_dir_all(&project).unwrap();
         let path = project.join(format!("{ID}.jsonl"));
         fs::write(&path, "{\"type\":\"user\"}\n").unwrap();
-        assert_eq!(load_chats(claude.path(), 10)[0].title, "first prompt");
+        assert_eq!(load_chats(claude.path())[0].title, "first prompt");
         rename_chat(&path, ID, "Demo \"Chat\" Türkçe").unwrap();
-        let chats = load_chats(claude.path(), 10);
+        let chats = load_chats(claude.path());
         assert_eq!(chats[0].title, "Demo \"Chat\" Türkçe");
         assert_eq!(chats[0].transcript, path);
     }

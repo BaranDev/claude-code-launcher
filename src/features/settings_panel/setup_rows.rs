@@ -10,7 +10,7 @@ use crate::setup::profile::{
 };
 use crate::skin::load_skin;
 
-pub use super::setup_env::SetupEnv;
+use crate::setup::env::SetupEnv;
 
 const ROW_COUNT: usize = 11;
 

@@ -285,7 +285,7 @@ pub fn remove_from_user_path(_dir: &Path) -> Result<(), String> {
 
 impl Targets {
     pub fn detect(launcher_dir: &Path) -> Targets {
-        let env = crate::features::settings_panel::setup_env::SetupEnv::detect(launcher_dir);
+        let env = crate::setup::env::SetupEnv::detect(launcher_dir);
         let settings = crate::settings::Settings::load(&env.launcher_dir, &env.claude_dir);
         let install_dir = env.find_install_dir();
         let npm_bin_dir = find_npm_bin_dir(&env.read_ccl_state(), &env.search_path, env.is_windows);

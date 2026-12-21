@@ -4,6 +4,7 @@ use std::io;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::settings::save_toml;
 use serde::{Deserialize, Serialize};
 
 const FILE_NAME: &str = "groups.toml";
@@ -36,15 +37,7 @@ impl Organization {
     }
 
     pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
-        fs::create_dir_all(launcher_dir)?;
-        let text = toml::to_string(self).map_err(io::Error::other)?;
-        let temporary = launcher_dir.join(format!("{FILE_NAME}.tmp"));
-        fs::write(&temporary, text)?;
-        let renamed = fs::rename(&temporary, launcher_dir.join(FILE_NAME));
-        if renamed.is_err() {
-            let _ = fs::remove_file(&temporary);
-        }
-        renamed
+        save_toml(launcher_dir, FILE_NAME, self)
     }
 
     pub fn forget_missing(&mut self, known_ids: &HashSet<&str>) {

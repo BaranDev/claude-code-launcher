@@ -1,5 +1,4 @@
 use super::*;
-use crate::chats::load_chats;
 use crate::chats::rename::rename_chat;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -186,7 +185,7 @@ fn corrupt_or_old_index_rebuilds_quietly() {
 }
 
 #[test]
-fn indexed_chats_match_the_plain_loader() {
+fn prompts_titles_and_details_come_from_history_and_transcripts() {
     let claude = TempDir::new().unwrap();
     write_history(
         claude.path(),
@@ -209,14 +208,40 @@ fn indexed_chats_match_the_plain_loader() {
     write_transcript(claude.path(), &session_id(2), "{}\n");
     write_transcript(claude.path(), &session_id(3), "{\"gitBranch\":\"dev\"}\n");
     let cache = TempDir::new().unwrap();
-    let plain = load_chats(claude.path(), usize::MAX);
-    assert_same_chats(&load(claude.path(), cache.path()), &plain);
+    let chats = load(claude.path(), cache.path());
+    let as_owned = |prompts: &[&str]| prompts.iter().map(|text| text.to_string()).collect();
+    let mut expected: Vec<(String, String, usize, i64, Vec<String>)> = vec![
+        (
+            session_id(2),
+            "real typed".to_string(),
+            3,
+            60,
+            as_owned(&["real typed", "/clear", "[Pasted text]"]),
+        ),
+        (session_id(3), "(untitled)".to_string(), 1, 50, Vec::new()),
+        (
+            session_id(1),
+            "Named".to_string(),
+            2,
+            30,
+            as_owned(&["spaced prompt", "first prompt"]),
+        ),
+    ];
+    assert_eq!(summarize(&chats), expected);
+    assert_eq!(chats[2].dir, "D:\\c");
+    assert_eq!(chats[2].model.as_deref(), Some("Opus 5.5"));
+    assert_eq!(chats[1].branch.as_deref(), Some("dev"));
     append_history(
         claude.path(),
         &[history_line(&session_id(3), "D:\\d", 80, "later")],
     );
-    let plain = load_chats(claude.path(), usize::MAX);
-    assert_same_chats(&load(claude.path(), cache.path()), &plain);
+    let mut later = expected.remove(1);
+    later.1 = "later".to_string();
+    later.2 = 2;
+    later.3 = 80;
+    later.4 = as_owned(&["later"]);
+    expected.insert(0, later);
+    assert_eq!(summarize(&load(claude.path(), cache.path())), expected);
 }
 
 #[test]
@@ -261,4 +286,43 @@ fn a_last_line_without_newline_counts_once_and_a_half_line_waits() {
     let chats = load(claude.path(), cache.path());
     assert_eq!(chats[0].count, 2);
     assert_eq!(chats[0].prompts[0], "second");
+}
+
+#[test]
+fn an_unchanged_index_is_not_written_again() {
+    let claude = fixture(3);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    let index_path = cache.path().join("chat-index.json");
+    let long_ago = std::time::SystemTime::UNIX_EPOCH;
+    fs::File::options()
+        .write(true)
+        .open(&index_path)
+        .unwrap()
+        .set_modified(long_ago)
+        .unwrap();
+    let read_modified = || fs::metadata(&index_path).unwrap().modified().unwrap();
+    let kept = read_modified();
+    assert_eq!(load(claude.path(), cache.path()).len(), 3);
+    assert_eq!(read_modified(), kept);
+    append_history(
+        claude.path(),
+        &[history_line(&session_id(1), "D:\\work\\p1", 9000, "more")],
+    );
+    load(claude.path(), cache.path());
+    assert_ne!(read_modified(), kept);
+}
+
+#[test]
+fn a_cleared_history_resets_the_saved_index() {
+    let claude = fixture(3);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    fs::write(claude.path().join("history.jsonl"), "").unwrap();
+    assert!(load(claude.path(), cache.path()).is_empty());
+    let lines: Vec<String> = (1..=9)
+        .map(|number| history_line(&session_id(1), "D:\\work\\p1", number, "again"))
+        .collect();
+    write_history(claude.path(), &lines);
+    assert_eq!(load(claude.path(), cache.path())[0].count, 9);
 }

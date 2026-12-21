@@ -2,7 +2,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 
 use crate::app::find_launcher_dir;
-use crate::features::settings_panel::setup_env::SetupEnv;
+use crate::setup::env::SetupEnv;
 use crate::setup::uninstall::{Targets, remove_from_user_path, schedule_cleanup};
 use crate::setup::update::{
     InstallKind, classify_install, describe_manual_update, fetch_latest_version, is_newer,
@@ -76,14 +76,18 @@ fn report_removal(targets: &Targets, busy: &[PathBuf], errors: &[String]) -> i32
     }
 }
 
-pub fn run_uninstall() -> i32 {
-    let Some(launcher_dir) = find_launcher_dir_or_report() else {
-        return 1;
-    };
-    let targets = Targets::detect(&launcher_dir);
+fn detect_targets_or_report() -> Option<Targets> {
+    let targets = Targets::detect(&find_launcher_dir_or_report()?);
     if let Some(note) = targets.describe_user_skill() {
         println!("{note}");
     }
+    Some(targets)
+}
+
+pub fn run_uninstall() -> i32 {
+    let Some(targets) = detect_targets_or_report() else {
+        return 1;
+    };
     let leftovers = targets.list_leftovers();
     if leftovers.is_empty() {
         println!("Nothing to remove.");
@@ -122,13 +126,9 @@ fn ask_to_keep_skins(targets: &Targets) -> bool {
 }
 
 pub fn run_reset() -> i32 {
-    let Some(launcher_dir) = find_launcher_dir_or_report() else {
+    let Some(targets) = detect_targets_or_report() else {
         return 1;
     };
-    let targets = Targets::detect(&launcher_dir);
-    if let Some(note) = targets.describe_user_skill() {
-        println!("{note}");
-    }
     if !ask_to_reset() {
         println!("Nothing changed.");
         return 1;

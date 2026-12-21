@@ -3,16 +3,16 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::actions::{
-    ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
-};
-use super::actions_box::draw_actions_box;
 use super::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
 use super::{Feature, Support, all_features};
 use crate::color::Rgb;
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{
+    ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
+};
 use crate::skin::{Colors, Skin};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
@@ -217,7 +217,8 @@ impl<'a> MenuBuilder<'a> {
     }
 }
 
-pub fn status_lines(input: &StatusInput, size: (usize, usize)) -> Vec<String> {
+#[cfg(test)]
+fn status_lines(input: &StatusInput, size: (usize, usize)) -> Vec<String> {
     if is_too_small(size) {
         return place_too_small_message(input.painter, input.colors, size.0, SUBJECT).rows;
     }

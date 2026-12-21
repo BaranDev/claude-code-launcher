@@ -1,9 +1,9 @@
-use super::actions::{ActionGroup, ActionsBox};
-use super::panel::{
+use crate::features::actions::{ActionGroup, ActionsBox};
+use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
 };
-use super::whats_new_flow::{key_cap_text, pad_cells};
-use super::whats_new_format::key_style;
+use crate::features::whats_new::flow::{key_cap_text, pad_cells};
+use crate::features::whats_new::format::key_style;
 
 use crate::skin::Colors;
 use crate::term::Painter;

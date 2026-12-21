@@ -2,16 +2,16 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent};
 
-use super::actions::{
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{
     ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
 };
-use super::actions_box::draw_actions_box;
-use super::panel::{
+use crate::features::issues::form::IssueChoice;
+use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
-use super::settings_panel::setup_view::start_choice_line;
-use crate::issue_form::IssueChoice;
+use crate::features::settings_panel::setup_view::start_choice_line;
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};

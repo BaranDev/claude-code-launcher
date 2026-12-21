@@ -175,14 +175,6 @@ fn build_disk_rows(target: &Target, listing: &DiskListing) -> Vec<FolderRow> {
     rows
 }
 
-pub fn list_disk_folders(typed: &str, home: &Path) -> Vec<FolderRow> {
-    let Some(target) = locate_typed(typed, home) else {
-        return Vec::new();
-    };
-    let listing = read_disk_listing(&target.parent);
-    build_disk_rows(&target, &listing)
-}
-
 pub fn filter_folders(rows: &[FolderRow], typed: &str, matcher: &mut Matcher) -> Vec<usize> {
     if typed.trim().is_empty() {
         return (0..rows.len()).collect();
@@ -289,6 +281,14 @@ fn attach_chat_stats(rows: &mut [FolderRow], chats: &[Chat]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn list_disk_folders(typed: &str, home: &Path) -> Vec<FolderRow> {
+        let Some(target) = locate_typed(typed, home) else {
+            return Vec::new();
+        };
+        let listing = read_disk_listing(&target.parent);
+        build_disk_rows(&target, &listing)
+    }
 
     fn chat_at(dir: &str, ts_ms: i64) -> Chat {
         Chat {

@@ -1,9 +1,10 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::welcome::*;
-use crate::features::settings_panel::setup_rows::{SetupEnv, SetupModel, SetupRow};
+use crate::features::settings_panel::setup_rows::{SetupModel, SetupRow};
+use crate::features::welcome::*;
 use crate::settings::{Settings, TabStatus};
 use crate::setup::ccl::{find_install_dir, find_installed_exe};
+use crate::setup::env::SetupEnv;
 use crate::skin::builtin_skin;
 use crate::term::{ColorMode, Painter};
 

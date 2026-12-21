@@ -6,44 +6,42 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use self::actions_list::list_settings_actions;
 use self::change_log::{log_row_change, switch_word};
-use self::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
-use self::setup_view::{SetupSource, push_setup_rows, start_choice_line};
-use self::skin_chat::{answer_skin_chat_prompt, is_wide_message, start_skin_chat_prompt};
+use self::setup_rows::{Direction, SetupModel, SetupRow};
+use self::skin_chat::{answer_skin_chat_prompt, start_skin_chat_prompt};
 use self::skin_editor_rows::{
-    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, push_create_row,
-    push_new_skin_rows, push_skin_chat_row, run_new_skin_editor, start_new_skin,
+    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, run_new_skin_editor,
+    start_new_skin,
 };
 use self::switch_rows::{cycle_page_size, flip_chat_skin, flip_update_check};
 use self::updates_rows::{begin_check, finish_check};
-use super::actions::{ActionsBox, ActionsStep, describe_bar, list_bar_items};
-use super::actions_box::draw_actions_box;
-use super::issues_menu::run_issues_menu;
-use super::panel::{
-    Footer, PlacedBox, Rows, StatusContext, Window, box_width, draw_over_backdrop, is_too_small,
-    place_box, place_too_small_message,
-};
-use crate::color::Rgb;
+use super::panel::{StatusContext, draw_over_backdrop};
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{ActionsBox, ActionsStep};
+use crate::features::issues::form::build_issue_opening;
+use crate::features::issues::menu::run_issues_menu;
 use crate::features::whats_new::show_current_whats_new;
-use crate::issue_form::build_issue_opening;
 use crate::log::log_event;
 use crate::open_url::{open_in_text_editor, open_url};
 use crate::settings::{Settings, describe_save_failure};
+use crate::setup::env::SetupEnv;
 use crate::setup::update::fetch_latest_for;
 use crate::skin::{Colors, Skin, SkinEntry, list_skins};
+use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
-use crate::term::{Mark, Painter};
 use crate::updates::offer::UpdateSession;
 
 pub mod actions_list;
 pub mod change_log;
-pub mod setup_env;
+mod panel_box;
 pub mod setup_rows;
 pub mod setup_view;
 pub mod skin_chat;
 pub mod skin_editor_rows;
 pub mod switch_rows;
 pub mod updates_rows;
+
+pub use panel_box::place_settings_box;
 
 const SUBJECT: &str = "settings panel";
 
@@ -123,150 +121,6 @@ fn list_menu_skins(context: &StatusContext) -> Vec<SkinEntry> {
 fn pick_new_skin(skins: &[SkinEntry], index: usize, active_skin: &str) -> Option<String> {
     let entry = skins.get(index)?;
     (entry.name != active_skin).then(|| entry.name.clone())
-}
-
-struct PanelBuilder<'a> {
-    input: &'a SettingsInput<'a>,
-    selected: usize,
-    rows: Rows<'a>,
-}
-
-impl<'a> PanelBuilder<'a> {
-    fn new(
-        input: &'a SettingsInput<'a>,
-        size: (usize, usize),
-        selected: usize,
-    ) -> PanelBuilder<'a> {
-        PanelBuilder {
-            input,
-            selected,
-            rows: Rows::new(input.painter, input.colors, size.0),
-        }
-    }
-
-    fn style(&self, color: Rgb) -> String {
-        self.rows.style(color)
-    }
-
-    fn push_setup(&mut self, list: &[SetupRow]) {
-        let source = SetupSource {
-            model: self.input.model,
-            is_animated: self.input.settings.animations,
-            is_chat_skin: self.input.settings.chat_skin,
-            is_update_check: self.input.settings.update_check,
-            page_size: self.input.settings.page_size,
-            skin: self.input.active_skin,
-        };
-        push_setup_rows(
-            &mut self.rows,
-            self.input.painter,
-            self.input.colors,
-            &source,
-            (list, self.selected),
-        );
-    }
-
-    fn push_skins(&mut self, first_row: usize) {
-        let colors = self.input.colors;
-        self.rows.push_heading("Skins");
-        if self.input.skins.is_empty() {
-            self.rows.push_text(colors.dim, "  no skins found");
-        }
-        for (index, entry) in self.input.skins.iter().enumerate() {
-            self.push_skin(first_row + index, entry);
-        }
-        let create_row = first_row + self.input.skins.len();
-        push_create_row(&mut self.rows, colors, create_row == self.selected);
-        if let Some(flow) = self.input.new_skin {
-            push_new_skin_rows(&mut self.rows, colors, flow);
-        }
-        push_skin_chat_row(&mut self.rows, colors, create_row + 1 == self.selected);
-    }
-
-    fn push_skin(&mut self, row: usize, entry: &SkinEntry) {
-        let colors = self.input.colors;
-        let mut line = start_choice_line(&mut self.rows, colors, row == self.selected);
-        line.push(&self.style(colors.text), &entry.name);
-        if !entry.author.is_empty() {
-            line.push(&self.style(colors.dim), &format!("  by {}", entry.author));
-        }
-        if entry.builtin {
-            line.push(&self.style(colors.dim), "  built-in");
-        }
-        if entry.overrides_builtin() {
-            line.push(&self.style(colors.dim), "  (overrides built-in)");
-        }
-        if entry.name == self.input.active_skin {
-            line.push(&self.style(colors.label), "  active");
-        }
-        self.rows.push_line(line);
-        let Some(issue) = entry.issues.first() else {
-            return;
-        };
-        let mark = format!("    {} ", self.rows.glyph(Mark::Fail));
-        self.rows
-            .push_wrapped(colors.accent, &mark, &issue.to_string());
-    }
-
-    fn build(mut self) -> Rows<'a> {
-        let list = self.input.model.list_panel_rows();
-        self.push_setup(&list);
-        self.rows.push_blank();
-        self.push_skins(list.len());
-        self.push_wide_message();
-        self.rows
-    }
-
-    fn push_wide_message(&mut self) {
-        let Some(message) = self.input.message else {
-            return;
-        };
-        if !is_wide_message(message, self.rows.width) {
-            return;
-        }
-        self.rows.push_blank();
-        for part in crate::text::wrap(message, self.rows.width, 4) {
-            self.rows.push_text(self.input.colors.accent, &part);
-        }
-    }
-}
-
-pub fn place_settings_box(
-    input: &SettingsInput,
-    size: (usize, usize),
-    selected: usize,
-) -> PlacedBox {
-    if is_too_small(size) {
-        return place_too_small_message(input.painter, input.colors, size.0, SUBJECT);
-    }
-    let rows = PanelBuilder::new(input, size, selected).build();
-    let settings_bar = describe_bar(&list_bar_items(&list_settings_actions()));
-    let footer = match input
-        .message
-        .filter(|message| !is_wide_message(message, inner_width(size.0)))
-    {
-        Some(message) => Footer {
-            text: message,
-            color: input.colors.accent,
-        },
-        None => Footer {
-            text: &settings_bar,
-            color: input.colors.dim,
-        },
-    };
-    place_box(
-        input.painter,
-        input.colors,
-        size,
-        " Settings ",
-        &rows,
-        Window::Follow,
-        &footer,
-    )
-}
-
-fn inner_width(columns: usize) -> usize {
-    box_width(columns).saturating_sub(4)
 }
 
 fn save_after_change(state: &mut SettingsState, settings: &Settings, launcher_dir: &Path) {

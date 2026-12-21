@@ -242,6 +242,39 @@ fn build_chat_row<'a>(
     line
 }
 
+fn start_folder_line<'a>(
+    view: &View<'a>,
+    width: usize,
+    (is_selected, is_open): (bool, bool),
+    (margin, indent): (usize, usize),
+) -> (Line<'a>, String) {
+    let (colors, painter) = (view.colors, view.painter);
+    let mut line = Line::new(painter, width);
+    if is_selected {
+        line = line.on_background(colors.highlight_bg);
+    }
+    let pointer = match is_selected {
+        true => painter.glyph(Mark::Pointer),
+        false => " ".to_string(),
+    };
+    let title_style = match is_selected {
+        true => format!("{}{BOLD}", view.fg(colors.text)),
+        false => view.fg(colors.text),
+    };
+    let arrow = match is_open {
+        true => painter.glyph(Mark::Down),
+        false => painter.glyph(Mark::Next),
+    };
+    line.push("", &" ".repeat(margin));
+    line.push(&view.fg(colors.pointer), &pointer);
+    line.push("", &" ".repeat(1 + indent));
+    line.push(&view.fg(colors.accent), &arrow);
+    line.push("", " ");
+    line.push(&view.fg(colors.accent), &painter.glyph(Mark::Folder));
+    line.push("", " ");
+    (line, title_style)
+}
+
 fn build_group_line<'a>(
     view: &View<'a>,
     group_id: &str,
@@ -260,29 +293,7 @@ fn build_group_line<'a>(
     else {
         return Line::new(painter, width);
     };
-    let mut line = Line::new(painter, width);
-    if is_selected {
-        line = line.on_background(colors.highlight_bg);
-    }
-    let pointer = match is_selected {
-        true => painter.glyph(Mark::Pointer),
-        false => " ".to_string(),
-    };
-    let title_style = match is_selected {
-        true => format!("{}{BOLD}", view.fg(colors.text)),
-        false => view.fg(colors.text),
-    };
-    let arrow = match is_open {
-        true => painter.glyph(Mark::Down),
-        false => painter.glyph(Mark::Next),
-    };
-    line.push("", " ");
-    line.push(&view.fg(colors.pointer), &pointer);
-    line.push("", " ");
-    line.push(&view.fg(colors.accent), &arrow);
-    line.push("", " ");
-    line.push(&view.fg(colors.accent), &painter.glyph(Mark::Folder));
-    line.push("", " ");
+    let (mut line, title_style) = start_folder_line(view, width, (is_selected, is_open), (1, 0));
     if group.is_favorite {
         line.push(&title_style, &format!("{} ", painter.glyph(Mark::Star)));
     }
@@ -318,32 +329,8 @@ fn build_branch_line<'a>(
     width: usize,
 ) -> Line<'a> {
     let colors = view.colors;
-    let painter = view.painter;
-    let mut line = Line::new(painter, width);
-    if is_selected {
-        line = line.on_background(colors.highlight_bg);
-    }
-    let pointer = match is_selected {
-        true => painter.glyph(Mark::Pointer),
-        false => " ".to_string(),
-    };
-    let title_style = match is_selected {
-        true => format!("{}{BOLD}", view.fg(colors.text)),
-        false => view.fg(colors.text),
-    };
-    let arrow = match is_open {
-        true => painter.glyph(Mark::Down),
-        false => painter.glyph(Mark::Next),
-    };
-    line.push("", " ");
-    line.push("", " ");
-    line.push(&view.fg(colors.pointer), &pointer);
-    line.push("", " ");
-    line.push("", &" ".repeat(depth * 2));
-    line.push(&view.fg(colors.accent), &arrow);
-    line.push("", " ");
-    line.push(&view.fg(colors.accent), &painter.glyph(Mark::Folder));
-    line.push("", " ");
+    let (mut line, title_style) =
+        start_folder_line(view, width, (is_selected, is_open), (2, depth * 2));
     let tail = format!("  {count}");
     let tail_w = text::width(&tail);
     line.push_within(

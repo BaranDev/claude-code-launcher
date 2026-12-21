@@ -1,10 +1,10 @@
 use super::look::ChatLook;
-use super::screen::{CellColor, ChatScreen, ScreenCell, extended_color};
+use super::screen::{CellColor, CellText, ChatScreen, ScreenCell, extended_color};
 use crate::color::{Rgb, mix};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaintedCell {
-    pub text: String,
+    pub text: CellText,
     pub fg: Rgb,
     pub bg: Rgb,
     pub is_bold: bool,
@@ -39,23 +39,27 @@ pub fn paint_frame(screen: &ChatScreen, look: &ChatLook, backdrop: &[Rgb]) -> Fr
                 .get(usize::from(row) * usize::from(cols) + usize::from(col))
                 .copied()
                 .unwrap_or(look.base);
-            paint_cell(&screen.cell(col, row), look, backdrop_color)
+            paint_cell(screen.cell(col, row), look, backdrop_color)
         })
         .collect();
     Frame { cols, rows, cells }
 }
 
-fn paint_cell(cell: &ScreenCell, look: &ChatLook, backdrop_color: Rgb) -> PaintedCell {
-    let (fg, bg) = resolve_cell_colors(cell, look, backdrop_color);
+fn paint_cell(cell: ScreenCell, look: &ChatLook, backdrop_color: Rgb) -> PaintedCell {
+    let (fg, bg) = resolve_cell_colors(&cell, look, backdrop_color);
+    let text = match cell.is_hidden {
+        true => CellText::One(' '),
+        false => cell.text,
+    };
     PaintedCell {
-        text: visible_text(cell),
+        text,
         fg,
         bg,
         is_bold: cell.is_bold,
         is_italic: cell.is_italic,
         is_underlined: cell.is_underlined,
         is_wide_spacer: cell.is_wide_spacer,
-        link: cell.link.clone(),
+        link: cell.link,
     }
 }
 
@@ -69,13 +73,6 @@ fn resolve_cell_colors(cell: &ScreenCell, look: &ChatLook, default_bg: Rgb) -> (
         fg = mix(fg, bg, 0.5);
     }
     (fg, bg)
-}
-
-fn visible_text(cell: &ScreenCell) -> String {
-    match cell.text.is_empty() || cell.is_hidden {
-        true => " ".to_string(),
-        false => cell.text.clone(),
-    }
 }
 
 pub fn write_frame_diff(
@@ -126,19 +123,19 @@ impl DiffWriter {
             self.style = Some(cell.clone());
         }
         self.push_text(cell);
-        self.position = match cell.text.chars().count() > 1 {
-            true => None,
-            false => Some((col + if is_wide { 2 } else { 1 }, row)),
+        self.position = match cell.text {
+            CellText::Joined(_) => None,
+            CellText::One(_) => Some((col + if is_wide { 2 } else { 1 }, row)),
         };
     }
 
     fn push_text(&mut self, cell: &PaintedCell) {
         let Some(link) = &cell.link else {
-            self.out.push_str(&cell.text);
+            cell.text.push_onto(&mut self.out);
             return;
         };
         self.out.push_str(&format!("\x1b]8;;{link}\x1b\\"));
-        self.out.push_str(&cell.text);
+        cell.text.push_onto(&mut self.out);
         self.out.push_str("\x1b]8;;\x1b\\");
     }
 
@@ -193,7 +190,10 @@ pub fn write_plain_line(line: &[ScreenCell], look: &ChatLook) -> Vec<u8> {
             out.push_str(&plain_sgr(style));
             last_style = Some(style);
         }
-        out.push_str(&visible_text(cell));
+        match cell.is_hidden {
+            true => out.push(' '),
+            false => cell.text.push_onto(&mut out),
+        }
     }
     out.push_str("\x1b[0m");
     out.into_bytes()

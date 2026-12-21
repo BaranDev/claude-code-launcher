@@ -1,10 +1,12 @@
+pub mod run;
+
 use std::ops::Range;
 use std::path::Path;
 
 use crossterm::event::KeyCode;
 
-use super::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
-use super::whats_new::WhatsNewPage;
+use crate::features::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
+use crate::features::whats_new::WhatsNewPage;
 use crate::settings::{Settings, describe_save_failure};
 use crate::setup::update::{InstallKind, describe_manual_update};
 use crate::skin::Colors;
@@ -299,3 +301,6 @@ pub fn save_skipped_version(
     let error = settings.save(launcher_dir).err()?;
     Some(describe_save_failure(launcher_dir, &error))
 }
+
+#[cfg(test)]
+mod tests;

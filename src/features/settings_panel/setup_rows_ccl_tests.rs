@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
-use super::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
+use super::setup_rows::{Direction, SetupModel, SetupRow};
 use crate::settings::{Settings, TabStatus};
 use crate::setup::ccl::find_install_dir;
+use crate::setup::env::SetupEnv;
 
 struct Rig {
     root: TempDir,

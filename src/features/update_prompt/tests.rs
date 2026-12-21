@@ -1,7 +1,7 @@
 use crossterm::event::KeyCode;
 
-use super::update_prompt::*;
-use super::whats_new::WhatsNewPage;
+use crate::features::update_prompt::*;
+use crate::features::whats_new::WhatsNewPage;
 use crate::setup::update::InstallKind;
 use crate::skin::builtin_skin;
 use crate::term::{ColorMode, Painter};

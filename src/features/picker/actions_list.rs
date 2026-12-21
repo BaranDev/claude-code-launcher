@@ -1,7 +1,7 @@
 use super::rows::ListRow;
 use super::{Action, Picker};
+use crate::features::actions::actions_box::place_actions_box;
 use crate::features::actions::{ActionGroup, ActionItem, ActionsStep, list_bar_items};
-use crate::features::actions_box::place_actions_box;
 use crate::features::panel::PlacedBox;
 use crate::search::scopes::SCOPES;
 use crate::skin::Colors;

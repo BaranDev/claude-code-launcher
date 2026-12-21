@@ -5,7 +5,7 @@ use tempfile::tempdir;
 
 use super::apply_skin::*;
 use super::profile::find_fragment_path;
-use crate::features::settings_panel::setup_env::SetupEnv;
+use crate::setup::env::SetupEnv;
 use crate::skin::cache::fnv1a;
 use crate::skin::terminal_pictures::find_png_problem;
 use crate::skin::test_png::encode_solid;

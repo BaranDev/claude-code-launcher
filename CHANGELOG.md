@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.5
+### New
+- The chat screen draws in about half the time, so your computer works less while Claude writes
+- An open chat that is waiting for you wakes your computer up less often
+- When the bottom bar slides, barandev stays in place on the left and only the shortcuts move
+
 ## 1.1.4
 ### Fixes
 - Pictures cached by older versions are now cleared, so the cache folder no longer grows with every update

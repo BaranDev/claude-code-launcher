@@ -71,10 +71,6 @@ impl Query {
     }
 }
 
-pub fn scope_line(q: &Query) -> String {
-    scope_line_with(q, "·")
-}
-
 pub fn scope_line_with(q: &Query, separator: &str) -> String {
     let labels: Vec<String> = SCOPES
         .iter()

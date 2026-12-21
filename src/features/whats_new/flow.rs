@@ -1,4 +1,4 @@
-use super::panel::Rows;
+use crate::features::panel::Rows;
 use crate::term::Painter;
 use crate::text;
 use crate::updates::changelog_markup::Span;

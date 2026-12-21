@@ -1,6 +1,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::whats_new::*;
+use crate::features::whats_new::*;
 use crate::skin::builtin_skin;
 use crate::term::{ColorMode, Painter};
 use crate::updates::changelog::{Release, Section};

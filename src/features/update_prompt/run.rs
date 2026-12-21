@@ -1,16 +1,16 @@
 use std::path::Path;
 use std::time::Duration;
 
-use super::actions::{ActionsBox, ActionsStep};
-use super::actions_box::draw_actions_box;
-use super::panel::{PlacedBox, draw_over_backdrop};
-use super::update_prompt::list_update_prompt_actions;
-use super::update_prompt::{
+use crate::features::actions::actions_box::draw_actions_box;
+use crate::features::actions::{ActionsBox, ActionsStep};
+use crate::features::panel::{PlacedBox, draw_over_backdrop};
+use crate::features::update_prompt::list_update_prompt_actions;
+use crate::features::update_prompt::{
     PromptChoice, PromptState, PromptStep, build_changelog_page, find_prompt_rect,
     handle_prompt_click, handle_prompt_key, is_prompt_too_small, render_fetching_prompt,
     render_update_prompt, save_skipped_version,
 };
-use super::whats_new::{WhatsNewExit, run_whats_new};
+use crate::features::whats_new::{WhatsNewExit, run_whats_new};
 use crate::settings::Settings;
 use crate::setup::update::InstallKind;
 use crate::skin::Colors;

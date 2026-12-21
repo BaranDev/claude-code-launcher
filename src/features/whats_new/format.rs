@@ -1,6 +1,8 @@
-use super::panel::Rows;
-use super::whats_new_flow::{Piece, TokenBuilder, key_cap_text, pad_cells, push_flow, read_tokens};
 use crate::color::Rgb;
+use crate::features::panel::Rows;
+use crate::features::whats_new::flow::{
+    Piece, TokenBuilder, key_cap_text, pad_cells, push_flow, read_tokens,
+};
 use crate::skin::Colors;
 use crate::term::{BOLD, Painter};
 use crate::text;
@@ -92,7 +94,7 @@ fn is_highlight_title(title: &str) -> bool {
     title.eq_ignore_ascii_case("highlights")
 }
 
-pub(super) fn key_style(painter: &Painter, colors: &Colors) -> String {
+pub fn key_style(painter: &Painter, colors: &Colors) -> String {
     match painter.is_unicode() {
         true => format!(
             "{}{}{BOLD}",

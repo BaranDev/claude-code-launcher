@@ -4,7 +4,6 @@ pub mod chats;
 pub mod cli;
 pub mod color;
 pub mod features;
-pub mod issue_form;
 pub mod launch;
 pub mod log;
 pub mod maintenance;
@@ -20,8 +19,6 @@ pub mod text;
 pub mod ui;
 pub mod updates;
 
-#[cfg(test)]
-mod issue_form_tests;
 #[cfg(test)]
 mod log_tests;
 #[cfg(test)]
