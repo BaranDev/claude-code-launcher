@@ -40,7 +40,7 @@ function stagePlatformPackage(platform, version, distDir, outDir) {
     name: `${SCOPE}-${platform.suffix}`,
     version,
     description: `The ${platform.suffix} binary for claude-launcher, an animated chat picker for Claude Code`,
-    license: "MIT",
+    license: "SEE LICENSE IN LICENSE",
     repository: {
       type: "git",
       url: "git+https://github.com/BaranDev/claude-code-launcher.git",

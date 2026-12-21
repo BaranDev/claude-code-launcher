@@ -12,6 +12,8 @@ npx @barandev/claude-launcher
 
 ![Launcher intro](assets/demo.webp)
 
+![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.png)
+
 ## Features
 
 - Recent chats from every project
@@ -150,7 +152,24 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most
 
 ## Skins
 
-A skin changes the colors, the logo, the greeting, the tab marks and the animated scene. Build one in the editor in Ctrl+O, let Claude make one for you from a short chat, or edit a single `.cclskin` file by hand. Synthwave, bubblegum and voyage are built in. Pick yours in the settings panel (Ctrl+O).
+Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Three come built in, and you switch between them in Ctrl+O.
+
+| Synthwave | Bubblegum | Voyage |
+| --- | --- | --- |
+| ![Synthwave skin](assets/skins/synthwave-picker.png) | ![Bubblegum skin](assets/skins/bubblegum-picker.png) | ![Voyage skin](assets/skins/voyage-picker.png) |
+| Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
+
+### Your skin follows you into every chat
+
+Claude Code runs inside the launcher, so the skin's picture and colors stay behind Claude's text in any terminal tab. No terminal profile and no restart needed, and a new skin shows up in your next chat.
+
+| Synthwave | Bubblegum | Voyage |
+| --- | --- | --- |
+| ![A Claude chat on synthwave](assets/skins/synthwave-chat.png) | ![A Claude chat on bubblegum](assets/skins/bubblegum-chat.png) | ![A Claude chat on voyage](assets/skins/voyage-chat.png) |
+
+### Make your own
+
+Build one in the editor in Ctrl+O, let Claude make one for you from a short chat, or edit a single `.cclskin` file by hand. One file holds the whole skin, so sharing it is sending one file.
 
 ```bash
 ccl skin new my-skin
@@ -241,6 +260,7 @@ The picture generators are Rust examples.
 ```bash
 cargo run --release --example make_assets   # terminal background and profile icon
 cargo run --release --example render_demo   # target/demo.gif
+cargo run --release --example render_skins  # assets/skins/*.png
 ffmpeg -i target/demo.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/demo.webp
 ```
 
@@ -252,7 +272,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as de
 
 ## License
 
-[MIT](LICENSE). Made by [Barandev](https://github.com/BaranDev).
+[MIT with attribution](LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
 
 An unofficial community tool, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
 

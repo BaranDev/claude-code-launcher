@@ -2,7 +2,7 @@
   "name": "@barandev/claude-launcher",
   "version": "0.0.0",
   "description": "An animated chat picker for Claude Code",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/BaranDev/claude-code-launcher.git"
