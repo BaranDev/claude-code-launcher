@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.2
+- The terminal tab is titled Claude Launcher while the launcher is open, and gets its own title back when you leave
+
 ## 1.1.1
 - When Claude helps you make a skin, it asks which language you want for the greetings instead of guessing
 - The skin helper updates itself when a new version comes out, and asks before replacing a ccl-skin skill you made yourself
