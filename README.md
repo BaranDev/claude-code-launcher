@@ -75,10 +75,11 @@ The first start shows a welcome screen after the intro. Turn on what you want an
 | Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
 | Tab status | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
-| Skin behind chats | Shows the skin's picture and terminal colors behind Claude's text in any terminal and tab. On by default. Plain `claude` runs instead when this is off, the terminal lacks truecolor, or `claude` is an npm `claude.cmd` shim on Windows |
 | Skin | Left and Right pick a skin |
 
 Up and Down move between rows. Space, Left or Right change a row.
+
+The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's picture and terminal colors behind Claude's text in any terminal and tab, and it is on by default. Plain `claude` runs instead when it is off, the terminal lacks truecolor, or `claude` is an npm `claude.cmd` shim on Windows.
 
 ## Keys
 

@@ -138,11 +138,11 @@ ready = "{count} chats ready"
 greeting = ["#FF4FD8", "#6C5CE7", "#00E5FF"]
 ```
 
-### `[terminal]` for the Windows Terminal profile
+### `[terminal]` for the profile and for chats
 
-Used on Windows only, and only when you turn the Claude profile on in the settings panel. Keys are `icon` and `background` (PNGs), `background_opacity` (0 to 1), `opacity` (0 to 100), `acrylic`, `font` and `font_size`. `[terminal.scheme]` sets a color scheme with `background`, `foreground`, `cursor`, `selection` and the 16 ANSI colors from `black` to `bright_white`. Missing scheme colors are derived from the skin colors.
+The Windows Terminal profile uses every key here, on Windows only and only when you turn the Claude profile on in the settings panel. Keys are `icon` and `background` (PNGs), `background_opacity` (0 to 1), `opacity` (0 to 100), `acrylic`, `font` and `font_size`. `[terminal.scheme]` sets a color scheme with `background`, `foreground`, `cursor`, `selection` and the 16 ANSI colors from `black` to `bright_white`. Missing scheme colors are derived from the skin colors.
 
-The `background` picture and the scheme colors also show behind chats in any terminal and tab, while the launcher runs them. `background_opacity` sets how strong the picture is. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
+The `background` picture and the scheme colors also show behind every chat the launcher starts, in any terminal and tab, on any system. `background_opacity` sets how strong the picture is. The `Skin behind chats` switch in Ctrl+O turns this off. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
 
 Every key of every section, with its range, is listed in the `reference.md` that the `ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
 
