@@ -222,6 +222,17 @@ impl Picker {
         self.view == PickerView::Directory
     }
 
+    pub(super) fn current_view(&self) -> PickerView {
+        self.view
+    }
+
+    pub(super) fn show_view(&mut self, view: PickerView, chats: &[Chat]) -> Action {
+        match self.view == view {
+            true => Action::None,
+            false => self.toggle_directory_view(chats),
+        }
+    }
+
     pub(super) fn directory_rows(&self, chats: &[Chat]) -> Vec<ListRow> {
         match self.is_searching() {
             true => build_tree_rows(&self.hits, chats, &|_: &str| true),

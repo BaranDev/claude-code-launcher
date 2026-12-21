@@ -433,7 +433,7 @@ fn narrow_moves_details_below() {
     let wide = layout_for(100, 40, true);
     let right = wide.details.expect("details at 100x40");
     assert!(right.x >= wide.list.x + wide.list.w);
-    assert_eq!(right.y, wide.list.y);
+    assert_eq!(right.y + super::tabs::TAB_HEIGHT, wide.list.y);
     assert_eq!(right.w, 40);
 
     assert!(layout_for(120, 15, true).details.is_none());

@@ -165,7 +165,7 @@ fn chats_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
         ActionGroup::new(
             "Screen",
             vec![
-                item("ctrl+d", "by folder"),
+                bar("ctrl+d", "folder view"),
                 animations_item(picker.has_animations),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -198,7 +198,7 @@ fn directory_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
                 animations_item(picker.has_animations),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
-                bar("ctrl+d", "chats"),
+                bar("ctrl+d", "all chats"),
                 bar("ctrl+k", "actions"),
                 bar("esc", "shell"),
             ],

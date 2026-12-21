@@ -86,7 +86,12 @@ pub fn run_picker(
             session.clear();
             needs_draw = true;
         }
-        let layout = compute_layout(picker.message.is_some(), size, has_chats);
+        let layout = compute_layout(
+            picker.message.is_some(),
+            size,
+            has_chats,
+            picker.is_folder_view,
+        );
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.draw_rows(&rows, 0);

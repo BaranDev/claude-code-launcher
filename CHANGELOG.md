@@ -8,7 +8,7 @@
 - Star a chat or group with `Ctrl+F` and it stays at the top
 - Press `Ctrl+G` to pick chats with `Enter`, then `Ctrl+G` again to put them in a group
 - Rename a group with `Ctrl+R` or remove it with `Ctrl+X`, and its chats stay in the list
-- See your chats by folder with `Ctrl+D`
+- Switch between the All Chats and Folder View tabs with `Ctrl+D`
 - Choose how many chats each page shows in `Ctrl+O`
 - Report a bug from `Ctrl+O` with your recent log filled in for you
 - The first start after the update reads your chats once and stays quick after that

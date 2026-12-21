@@ -14,6 +14,7 @@ use super::footer::build_footer_line;
 use super::layout::{Layout, Mode};
 use super::query_window::find_query_window;
 use super::render_rows::draw_list_rows;
+use super::tabs::draw_tabs;
 
 pub(super) struct View<'a> {
     pub(super) picker: &'a Picker,
@@ -110,15 +111,22 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
     let search = layout.search.inner();
     screen.put_line(search.x, search.y, build_search_line(view, search.w));
     draw_scope_line(screen, view, layout.scope, 4);
+    let list_title = match view.popup {
+        Some(_) => "",
+        None => list_label,
+    };
     let list_box = BoxStyle {
         border: colors.border_list,
-        label: match view.popup {
+        label: match layout.tabs {
             Some(_) => "",
-            None => list_label,
+            None => list_title,
         },
         label_color: colors.accent,
     };
     screen.draw_box(view.painter, layout.list, &list_box);
+    if let Some(tabs) = layout.tabs {
+        draw_tabs(screen, view, tabs, layout.list, list_title);
+    }
     draw_list_rows(screen, view, layout.list_area());
     if let Some(rect) = layout.details {
         let details_box = BoxStyle {

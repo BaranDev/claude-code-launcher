@@ -20,6 +20,7 @@ mod row_state;
 mod rows;
 mod run;
 mod selection_mode;
+mod tabs;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -471,6 +472,9 @@ impl Picker {
         {
             return self.click_suggestion(row - popup.y, chats);
         }
+        if let Some(view) = tabs::view_at(layout.tabs, col, row) {
+            return self.show_view(view, chats);
+        }
         let area = layout.list_area();
         if !area.contains(col, row) {
             return Action::None;
@@ -516,6 +520,8 @@ mod rename_tests;
 mod rows_tests;
 #[cfg(test)]
 mod selection_mode_tests;
+#[cfg(test)]
+mod tabs_tests;
 
 #[cfg(test)]
 mod tests;

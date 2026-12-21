@@ -1,5 +1,7 @@
 use crate::ui::Rect;
 
+use super::tabs::{find_tab_rects, lift_list_below_tabs};
+
 fn lift_bottom(rect: Rect, floor: usize) -> Rect {
     if rect.bottom() != floor {
         return rect;
@@ -26,6 +28,7 @@ pub struct Layout {
     pub search: Rect,
     pub scope: Rect,
     pub list: Rect,
+    pub tabs: Option<[Rect; 2]>,
     pub details: Option<Rect>,
     pub message: Option<Rect>,
     pub footer: Rect,
@@ -78,8 +81,13 @@ impl Layout {
     }
 }
 
-pub fn compute_layout(has_message: bool, size: (usize, usize), has_chats: bool) -> Layout {
-    let layout = layout_for(size.0, size.1, has_chats);
+pub fn compute_layout(
+    has_message: bool,
+    size: (usize, usize),
+    has_chats: bool,
+    is_folder_view: bool,
+) -> Layout {
+    let layout = layout_for_view(size.0, size.1, has_chats, is_folder_view);
     match has_message {
         true => layout.with_message_row(),
         false => layout,
@@ -87,13 +95,17 @@ pub fn compute_layout(has_message: bool, size: (usize, usize), has_chats: bool) 
 }
 
 pub fn layout_for(w: usize, h: usize, has_chats: bool) -> Layout {
+    layout_for_view(w, h, has_chats, false)
+}
+
+pub fn layout_for_view(w: usize, h: usize, has_chats: bool, is_folder_view: bool) -> Layout {
     if w < 20 || h < 6 {
         return build_too_small_layout(w, h);
     }
     if w < 40 || h < 12 {
         return build_plain_layout(w, h);
     }
-    build_framed_layout(w, h, has_chats)
+    build_framed_layout(w, h, has_chats, has_chats && !is_folder_view)
 }
 
 fn make_row_rect(y: usize, w: usize) -> Rect {
@@ -109,6 +121,7 @@ fn build_too_small_layout(w: usize, h: usize) -> Layout {
         search: Rect::default(),
         scope: Rect::default(),
         list: Rect::default(),
+        tabs: None,
         details: None,
         message: None,
         footer: Rect::default(),
@@ -129,13 +142,14 @@ fn build_plain_layout(w: usize, h: usize) -> Layout {
             w,
             h: h - 3,
         },
+        tabs: None,
         details: None,
         message: None,
         footer: make_row_rect(h - 1, w),
     }
 }
 
-fn build_framed_layout(w: usize, h: usize, has_chats: bool) -> Layout {
+fn build_framed_layout(w: usize, h: usize, has_chats: bool, shows_tabs: bool) -> Layout {
     let header = (h >= 30).then_some(Rect {
         x: 0,
         y: 0,
@@ -162,6 +176,14 @@ fn build_framed_layout(w: usize, h: usize, has_chats: bool) -> Layout {
         h: footer.y - scope.bottom(),
     };
     let (list, details) = split_body(body, has_chats && h >= 16);
+    let tabs = match shows_tabs {
+        true => find_tab_rects(list),
+        false => None,
+    };
+    let list = match tabs {
+        Some(_) => lift_list_below_tabs(list),
+        None => list,
+    };
     Layout {
         w,
         h,
@@ -170,6 +192,7 @@ fn build_framed_layout(w: usize, h: usize, has_chats: bool) -> Layout {
         search,
         scope,
         list,
+        tabs,
         details,
         message: None,
         footer,

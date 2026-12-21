@@ -193,7 +193,7 @@ fn chats_view_hints_offer_the_folder_view_on_ctrl_d() {
     assert!(
         hints
             .iter()
-            .any(|hint| hint.key == "ctrl+d" && hint.label == "by folder")
+            .any(|hint| hint.key == "ctrl+d" && hint.label == "folder view")
     );
 }
 
@@ -212,6 +212,6 @@ fn directory_view_hints_drop_the_organize_keys_and_offer_chats_on_ctrl_d() {
     assert!(
         hints
             .iter()
-            .any(|hint| hint.key == "ctrl+d" && hint.label == "chats")
+            .any(|hint| hint.key == "ctrl+d" && hint.label == "all chats")
     );
 }

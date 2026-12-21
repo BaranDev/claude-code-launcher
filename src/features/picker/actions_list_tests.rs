@@ -75,6 +75,7 @@ fn chat_row_bar_is_resume_favorite_group_new_chat_settings_actions_shell() {
             "enter resume",
             "ctrl+f favorite",
             "ctrl+g group",
+            "ctrl+d folder view",
             "ctrl+n new chat",
             "ctrl+o settings",
             "ctrl+k actions",
@@ -95,6 +96,7 @@ fn closed_group_row_bar_offers_open_rename_ungroup_favorite() {
             "ctrl+r rename",
             "ctrl+x ungroup",
             "ctrl+f favorite",
+            "ctrl+d folder view",
             "ctrl+k actions",
             "esc shell",
         ]
@@ -122,6 +124,7 @@ fn chat_row_bar_has_no_mark_key() {
             "enter resume",
             "ctrl+f favorite",
             "ctrl+g group",
+            "ctrl+d folder view",
             "ctrl+n new chat",
             "ctrl+o settings",
             "ctrl+k actions",
@@ -142,7 +145,7 @@ fn folder_view_chat_row_bar_offers_resume_chats_actions_shell() {
         bar_texts(&picker, true),
         [
             "enter resume",
-            "ctrl+d chats",
+            "ctrl+d all chats",
             "ctrl+k actions",
             "esc shell"
         ]
@@ -320,6 +323,6 @@ fn footer_text_matches_the_bar_for_the_chat_row() {
     let bar = describe_bar(&bar_items(&picker, true));
     assert_eq!(
         bar,
-        "enter resume   ctrl+f favorite   ctrl+g group   ctrl+n new chat   ctrl+o settings   ctrl+k actions   esc shell"
+        "enter resume   ctrl+f favorite   ctrl+g group   ctrl+d folder view   ctrl+n new chat   ctrl+o settings   ctrl+k actions   esc shell"
     );
 }
