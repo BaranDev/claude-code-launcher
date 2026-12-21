@@ -57,6 +57,8 @@ pub struct Glyphs {
     pub success: String,
     pub up: String,
     pub down: String,
+    pub star: String,
+    pub folder: String,
 }
 
 impl Default for Glyphs {
@@ -86,6 +88,8 @@ impl Default for Glyphs {
             success: "✔".to_string(),
             up: "↑".to_string(),
             down: "↓".to_string(),
+            star: "★".to_string(),
+            folder: "▤".to_string(),
         }
     }
 }

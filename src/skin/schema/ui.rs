@@ -193,6 +193,18 @@ pub(super) const GLYPH_FIELDS: &[Field] = &[
         FieldKind::Glyph,
         "Shown in the key hints.",
     ),
+    field(
+        "glyphs.star",
+        "Star mark",
+        FieldKind::Glyph,
+        "Marks a favorite chat or group in the picker.",
+    ),
+    field(
+        "glyphs.folder",
+        "Folder mark",
+        FieldKind::Glyph,
+        "Marks a folder row in the directory view.",
+    ),
 ];
 
 pub(super) const INTRO_FIELDS: &[Field] = &[

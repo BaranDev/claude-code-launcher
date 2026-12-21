@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::render_reference;
 
-pub const SKILL_VERSION: &str = "2";
+pub const SKILL_VERSION: &str = "3";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SkillState {

@@ -43,6 +43,8 @@ const FALLBACKS: &[(&str, &str)] = &[
     ("glyphs.success", "\"✔\""),
     ("glyphs.up", "\"↑\""),
     ("glyphs.down", "\"↓\""),
+    ("glyphs.star", "\"★\""),
+    ("glyphs.folder", "\"▤\""),
     ("intro.enabled", "true"),
     ("intro.speed", "1.0"),
     ("intro.texts.prompt", "\"press any key or click\""),

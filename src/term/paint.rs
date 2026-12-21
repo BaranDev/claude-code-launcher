@@ -32,9 +32,11 @@ pub enum Mark {
     Success,
     Up,
     Down,
+    Star,
+    Folder,
 }
 
-const MARK_COUNT: usize = 23;
+const MARK_COUNT: usize = 25;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Painter {
@@ -69,6 +71,8 @@ fn read_marks(glyphs: &Glyphs) -> [char; MARK_COUNT] {
         (&glyphs.success, &fallback.success),
         (&glyphs.up, &fallback.up),
         (&glyphs.down, &fallback.down),
+        (&glyphs.star, &fallback.star),
+        (&glyphs.folder, &fallback.folder),
     ];
     pairs.map(|(chosen, default)| {
         chosen
@@ -83,9 +87,9 @@ fn ascii_glyph(glyph: char) -> char {
     match glyph {
         '▌' | '┃' => '|',
         '▸' | '▶' | '◢' | '›' => '>',
-        '◆' => '*',
+        '◆' | '★' => '*',
         '·' => '-',
-        '✓' => '+',
+        '✓' | '▤' => '+',
         '✗' | '✖' => 'x',
         '━' => '=',
         '█' | '▓' => '#',
@@ -217,6 +221,30 @@ mod tests {
     }
 
     #[test]
+    fn unicode_painter_gives_star_and_folder() {
+        let painter = Painter::new(ColorMode::TrueColor, true);
+        assert_eq!(painter.glyph(Mark::Star), "★");
+        assert_eq!(painter.glyph(Mark::Folder), "▤");
+    }
+
+    #[test]
+    fn ascii_painter_gives_star_and_folder_fallbacks() {
+        let painter = Painter::new(ColorMode::TrueColor, false);
+        assert_eq!(painter.plain(&painter.glyph(Mark::Star)), "*");
+        assert_eq!(painter.plain(&painter.glyph(Mark::Folder)), "+");
+    }
+
+    #[test]
+    fn custom_star_glyph_replaces_the_default() {
+        let glyphs = Glyphs {
+            star: "♥".to_string(),
+            ..Glyphs::default()
+        };
+        let painter = Painter::new(ColorMode::TrueColor, true).with_glyphs(&glyphs);
+        assert_eq!(painter.glyph(Mark::Star), "♥");
+    }
+
+    #[test]
     fn ascii_mode_ignores_glyphs() {
         let painter = Painter::new(ColorMode::TrueColor, false).with_glyphs(&custom_glyphs());
         assert_eq!(painter.plain(&painter.glyph(Mark::Pointer)), ">");
@@ -227,7 +255,7 @@ mod tests {
     fn plain_maps_glyphs() {
         assert_eq!(
             Painter::new(ColorMode::Palette16, false).plain("▶ a·b…★"),
-            "> a-b...?"
+            "> a-b...*"
         );
         assert_eq!(
             Painter::new(ColorMode::Palette16, false).plain("Ağalibeyli ŞÜÖÇİı é"),

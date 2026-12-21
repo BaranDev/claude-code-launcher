@@ -233,6 +233,23 @@ fn the_last_ui_marks_are_skinnable() {
 }
 
 #[test]
+fn star_and_folder_glyphs_are_skinnable() {
+    let builtin = builtin_skin();
+    assert_eq!(builtin.glyphs.star, "★");
+    assert_eq!(builtin.glyphs.folder, "▤");
+    let (skin, issues) = parse_skin("[glyphs]\nstar = \"♥\"\n", None);
+    assert_eq!(skin.glyphs.star, "♥");
+    assert!(issues.is_empty(), "{issues:?}");
+}
+
+#[test]
+fn two_cell_star_is_an_issue_and_falls_back() {
+    let (skin, issues) = parse_skin("[glyphs]\nstar = \"★★\"\n", None);
+    assert_eq!(skin.glyphs.star, "★");
+    find_issue(&issues, "glyphs.star");
+}
+
+#[test]
 fn three_line_title_is_an_issue() {
     let (skin, issues) = parse_skin("[text]\ntitle = \"ONE\\nTWO\\nTHREE\"\n", None);
     assert_eq!(skin.text.title, "ONE\nTWO");

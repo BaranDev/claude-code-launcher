@@ -84,6 +84,8 @@ switch_half = "~"
 success = "+"
 up = "^"
 down = "v"
+star = "*"
+folder = "+"
 
 [intro]
 enabled = true
