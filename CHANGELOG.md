@@ -9,6 +9,8 @@
 ### Safety
 - Release binaries now carry a signed record of how they were built, check one with `gh attestation verify`
 - Dependencies are checked for known security problems on every change to a release branch
+- The code is scanned for security bugs with CodeQL
+- A clear security policy says how to report a problem and what happens next
 - The README explains what the launcher reads, writes and sends
 ### Keys
 - `Ctrl+L` play the intro again (chat list)
