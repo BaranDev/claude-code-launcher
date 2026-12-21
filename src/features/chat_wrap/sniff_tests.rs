@@ -114,3 +114,13 @@ fn oversized_osc_is_dropped_and_scanning_recovers() {
         vec![b"\x1b]0;ok\x07".to_vec()]
     );
 }
+
+#[test]
+fn kitty_set_on_empty_stack_applies_mode() {
+    let mut sniffer = OutputSniffer::new();
+    sniffer.scan(b"\x1b[=1;3u");
+    assert_eq!(sniffer.modes().kitty_flags, vec![0]);
+    let mut sniffer = OutputSniffer::new();
+    sniffer.scan(b"\x1b[=5;1u");
+    assert_eq!(sniffer.modes().kitty_flags, vec![5]);
+}

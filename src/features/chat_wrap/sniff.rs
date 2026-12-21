@@ -2,13 +2,6 @@ use std::collections::BTreeSet;
 
 const ESC: u8 = 0x1b;
 const BEL: u8 = 0x07;
-const MAX_OSC_BYTES: usize = 64 * 1024;
-const MAX_CSI_BYTES: usize = 256;
-const MOUSE_MODES: [u16; 6] = [1000, 1002, 1003, 1005, 1006, 1015];
-const WIN32_INPUT_MODE: u16 = 9001;
-const FOCUS_MODE: u16 = 1004;
-const BRACKETED_PASTE_MODE: u16 = 2004;
-const PASS_THROUGH_OSC: [&[u8]; 4] = [b"0", b"2", b"9", b"52"];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InputModes {
@@ -115,7 +108,7 @@ impl OutputSniffer {
             self.apply_csi(byte);
             return;
         }
-        if self.csi.len() >= MAX_CSI_BYTES {
+        if self.csi.len() >= 256 {
             self.state = State::Ground;
             return;
         }
@@ -146,7 +139,7 @@ impl OutputSniffer {
     }
 
     fn push_osc_byte(&mut self, byte: u8) {
-        if self.osc.len() >= MAX_OSC_BYTES {
+        if self.osc.len() >= 64 * 1024 {
             self.osc_overflowed = true;
             return;
         }
@@ -188,10 +181,12 @@ impl OutputSniffer {
             return;
         };
         match mode {
-            WIN32_INPUT_MODE => self.modes.win32_input = is_enabled,
-            FOCUS_MODE => self.modes.focus = is_enabled,
-            BRACKETED_PASTE_MODE => self.modes.bracketed_paste = is_enabled,
-            _ if MOUSE_MODES.contains(&mode) => self.set_mouse_mode(mode, is_enabled),
+            9001 => self.modes.win32_input = is_enabled,
+            1004 => self.modes.focus = is_enabled,
+            2004 => self.modes.bracketed_paste = is_enabled,
+            _ if [1000, 1002, 1003, 1005, 1006, 1015].contains(&mode) => {
+                self.set_mouse_mode(mode, is_enabled)
+            }
             _ => {}
         }
     }
@@ -219,15 +214,16 @@ impl OutputSniffer {
         let numbers = parse_numbers(params);
         let flags = numbers.first().copied().flatten().unwrap_or(0);
         let how = numbers.get(1).copied().flatten().unwrap_or(1);
-        let Some(top) = self.modes.kitty_flags.last_mut() else {
-            self.modes.kitty_flags.push(flags);
-            return;
-        };
-        *top = match how {
-            2 => *top | flags,
-            3 => *top & !flags,
+        let current = self.modes.kitty_flags.last().copied().unwrap_or(0);
+        let updated = match how {
+            2 => current | flags,
+            3 => current & !flags,
             _ => flags,
         };
+        match self.modes.kitty_flags.last_mut() {
+            Some(top) => *top = updated,
+            None => self.modes.kitty_flags.push(updated),
+        }
     }
 }
 
@@ -239,7 +235,7 @@ fn is_pass_through_osc(sequence: &[u8]) -> bool {
     let body = &sequence[2..];
     let number = body.split(|&byte| byte == b';' || byte == BEL || byte == ESC);
     let number = number.into_iter().next().unwrap_or(&[]);
-    PASS_THROUGH_OSC.contains(&number)
+    [&b"0"[..], b"2", b"9", b"52"].contains(&number)
 }
 
 fn parse_numbers(params: &[u8]) -> Vec<Option<u32>> {
