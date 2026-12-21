@@ -3,14 +3,21 @@ use std::io::ErrorKind;
 use crossterm::event::{KeyCode, KeyEvent};
 
 use super::complete::find_byte_at;
+use super::rows::RowKey;
 use super::{Action, Outcome, Picker, is_control_shortcut};
 use crate::chats::Chat;
 use crate::chats::rename::{clean_title, rename_chat};
 
 pub(super) struct RenameState {
-    pub chat_index: usize,
+    pub target: RenameTarget,
     pub text: String,
     pub cursor: usize,
+}
+
+pub(super) enum RenameTarget {
+    Chat(usize),
+    Group(String),
+    NewGroup,
 }
 
 fn describe_rename_failure(error: &std::io::Error) -> String {
@@ -32,22 +39,43 @@ impl Picker {
         }
     }
 
+    pub fn rename_label(&self) -> Option<&'static str> {
+        let state = self.rename.as_ref()?;
+        match state.target {
+            RenameTarget::NewGroup => Some(" GROUP "),
+            RenameTarget::Chat(_) | RenameTarget::Group(_) => Some(" RENAME "),
+        }
+    }
+
     pub(super) fn start_rename(&mut self, chats: &[Chat]) -> Action {
-        if self.is_folder_view {
+        if self.is_folder_view || self.is_directory_view() {
             return Action::None;
         }
-        let Some(hit) = self.hits.get(self.selected) else {
+        match self.selected_key(chats) {
+            Some(RowKey::Chat(_)) => self.start_chat_rename(chats),
+            Some(RowKey::Group(group_id)) => self.start_group_rename(&group_id),
+            _ => Action::None,
+        }
+    }
+
+    fn start_chat_rename(&mut self, chats: &[Chat]) -> Action {
+        let Some(index) = self.find_selected_chat() else {
             return Action::None;
         };
-        let Some(chat) = chats.get(hit.index) else {
+        let Some(chat) = chats.get(index) else {
             return Action::None;
         };
+        self.begin_rename(RenameTarget::Chat(index), chat.title.clone())
+    }
+
+    pub(super) fn begin_rename(&mut self, target: RenameTarget, text: String) -> Action {
         self.message = None;
         self.last_click = None;
+        let cursor = text.chars().count();
         self.rename = Some(RenameState {
-            chat_index: hit.index,
-            text: chat.title.clone(),
-            cursor: chat.title.chars().count(),
+            target,
+            text,
+            cursor,
         });
         Action::Redraw
     }
@@ -97,15 +125,23 @@ impl Picker {
         let Some(state) = self.rename.take() else {
             return Action::None;
         };
-        let Some(chat) = chats.get(state.chat_index) else {
+        match state.target {
+            RenameTarget::Chat(index) => self.save_chat_title(chats, index, &state.text),
+            RenameTarget::Group(group_id) => self.save_group_name(&group_id, &state.text, chats),
+            RenameTarget::NewGroup => self.save_new_group(&state.text, chats),
+        }
+    }
+
+    fn save_chat_title(&mut self, chats: &[Chat], index: usize, typed: &str) -> Action {
+        let Some(chat) = chats.get(index) else {
             return Action::Redraw;
         };
-        let Some(title) = clean_title(&state.text).filter(|title| *title != chat.title) else {
+        let Some(title) = clean_title(typed).filter(|title| *title != chat.title) else {
             return Action::Redraw;
         };
         match rename_chat(&chat.transcript, &chat.id, &title) {
             Ok(()) => {
-                self.saved_title = Some((state.chat_index, title));
+                self.saved_title = Some((index, title));
                 self.show_notice("renamed");
             }
             Err(error) => self.show_error(describe_rename_failure(&error)),

@@ -14,10 +14,38 @@ npx @barandev/claude-launcher
 
 ![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.png)
 
+## What you get
+
+Every chat you have run, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
+
+![Starred chats and two groups, one open and one closed](assets/showcase/chats-favorites-groups.png)
+
+Ctrl+F stars a chat or a group. Ctrl+G picks chats for a group. Press Enter on each one, then Ctrl+G again to group them. Enter opens a group to show its chats.
+
+![Folder tree with two folders open](assets/showcase/folder-view.png)
+
+Ctrl+D switches to the Folder View tab. Open a folder to see the chats inside it.
+
+![A search for fix with a match in a closed group](assets/showcase/search.png)
+
+Search covers every chat, even the ones inside a closed group. Each match shows its group name.
+
+![The indexing screen with a tip](assets/showcase/loading-tips.png)
+
+The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
+
+![The settings panel with chats per page, skins and Report a bug](assets/showcase/settings.png)
+
+Ctrl+O sets how many chats a page shows and picks a skin. Report a bug opens a GitHub issue with your recent log lines filled in.
+
+Your skin's picture sits behind every chat too. See [Skins](#skins) below.
+
 ## Features
 
-- Recent chats from every project
-- Search by chat name or by what you typed
+- Every chat from every project, with no limit
+- Search by chat name or by what you typed, across every chat
+- Favorites with Ctrl+F and groups with Ctrl+G
+- Folder view with Ctrl+D
 - Resumes in the chat's own folder
 - New chat in any folder
 - Chat details at a glance
@@ -27,6 +55,7 @@ npx @barandev/claude-launcher
 - A skin editor with a live preview in Ctrl+O
 - Skins that Claude makes for you in a short chat
 - Custom skins in one shareable file
+- A local action log and Report a bug in Ctrl+O
 - Animated retro intro
 - Windows, Linux and macOS
 - Local only, nothing leaves your machine
@@ -90,15 +119,20 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Any key or click | Skip the intro |
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search |
-| Enter or double-click | Resume the chat in its folder |
+| Enter or double-click | Resume the chat in its folder. On a group or folder row, open or close it. While picking chats for a group, select the chat |
 | Ctrl+N | Start a new chat in a folder |
-| Ctrl+R | Rename the chat. Claude Code and `claude --resume` show the new name too |
+| Ctrl+R | Rename the chat, or the group on a group row. A chat's new name shows in Claude Code and `claude --resume` too |
+| Ctrl+F | Add the chat or group to your favorites, or take it out |
+| Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
+| Ctrl+X | On a group row, remove the group and keep its chats |
+| Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | Settings and skins |
+| Ctrl+O | Settings, skins, chats per page and Report a bug |
 | Ctrl+A | Animations on or off |
 | Esc or Ctrl+C | Leave to the shell |
 | Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
+| Ctrl+K | Show every action you can take on this screen. The bottom bar lists the main ones |
 
 ### Search
 
@@ -199,7 +233,7 @@ ccl skin check my-skin
 
 `ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A `cargo install` copy gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
 
-The launcher also looks for a new release in the background, at most twice a day. It talks only to GitHub or the npm registry and sends nothing about you. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
+The launcher also looks for a new release in the background, at most every 3 hours. It talks only to GitHub or the npm registry and sends nothing about you. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
 
 Copies older than 1.0.2 do not know `update` yet. Run the command you installed with again, either the `npm i -g` line, the one-liner or the `cargo install` line. The one-liner also updates a `ccl` that the welcome screen put in its folder.
 
@@ -244,6 +278,12 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 }
 ```
 
+## Logs and bug reports
+
+The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, group names, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
+
+To report a bug, press Ctrl+O, choose Report a bug and press Enter. Your browser opens a new GitHub issue with your version, OS, terminal, skin and the newest log lines already filled in. Read them before you submit.
+
 ## How it works
 
 One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing leaves your machine.
@@ -261,6 +301,7 @@ The picture generators are Rust examples.
 cargo run --release --example make_assets   # terminal background and profile icon
 cargo run --release --example render_demo   # target/demo.gif
 cargo run --release --example render_skins  # assets/skins/*.png
+cargo run --release --example render_showcase  # assets/showcase/*.png
 ffmpeg -i target/demo.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/demo.webp
 ```
 

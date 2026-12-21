@@ -1,0 +1,264 @@
+use super::*;
+use crate::chats::load_chats;
+use crate::chats::rename::rename_chat;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use tempfile::TempDir;
+
+fn session_id(number: usize) -> String {
+    format!("{number:08x}-0000-0000-0000-{number:012x}")
+}
+
+fn history_line(id: &str, project: &str, timestamp: i64, display: &str) -> String {
+    let project = serde_json::to_string(project).unwrap();
+    let display = serde_json::to_string(display).unwrap();
+    format!(
+        "{{\"display\":{display},\"timestamp\":{timestamp},\"project\":{project},\"sessionId\":\"{id}\"}}"
+    )
+}
+
+fn write_history(claude: &Path, lines: &[String]) {
+    fs::write(claude.join("history.jsonl"), lines.join("\n") + "\n").unwrap();
+}
+
+fn append_history(claude: &Path, lines: &[String]) {
+    let mut file = OpenOptions::new()
+        .append(true)
+        .open(claude.join("history.jsonl"))
+        .unwrap();
+    for line in lines {
+        writeln!(file, "{line}").unwrap();
+    }
+}
+
+fn transcript_path(claude: &Path, id: &str) -> PathBuf {
+    claude
+        .join("projects")
+        .join("demo")
+        .join(format!("{id}.jsonl"))
+}
+
+fn write_transcript(claude: &Path, id: &str, body: &str) {
+    let project = claude.join("projects").join("demo");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(project.join(format!("{id}.jsonl")), body).unwrap();
+}
+
+fn fixture(session_count: usize) -> TempDir {
+    let claude = TempDir::new().unwrap();
+    let lines: Vec<String> = (1..=session_count)
+        .map(|number| {
+            history_line(
+                &session_id(number),
+                &format!("D:\\work\\p{number}"),
+                number as i64 * 1000,
+                &format!("Prompt {number}"),
+            )
+        })
+        .collect();
+    write_history(claude.path(), &lines);
+    for number in 1..=session_count {
+        write_transcript(claude.path(), &session_id(number), "{\"type\":\"user\"}\n");
+    }
+    claude
+}
+
+fn load(claude: &Path, cache: &Path) -> Vec<Chat> {
+    load_indexed_chats(claude, cache, &IndexProgress::default())
+}
+
+fn summarize(chats: &[Chat]) -> Vec<(String, String, usize, i64, Vec<String>)> {
+    chats
+        .iter()
+        .map(|chat| {
+            (
+                chat.id.clone(),
+                chat.title.clone(),
+                chat.count,
+                chat.ts_ms,
+                chat.prompts.clone(),
+            )
+        })
+        .collect()
+}
+
+fn assert_same_chats(actual: &[Chat], expected: &[Chat]) {
+    assert_eq!(summarize(actual), summarize(expected));
+    assert_eq!(format!("{actual:?}"), format!("{expected:?}"));
+}
+
+#[test]
+fn first_load_indexes_every_chat_without_a_limit() {
+    let claude = fixture(120);
+    let cache = TempDir::new().unwrap();
+    let progress = IndexProgress::default();
+    let chats = load_indexed_chats(claude.path(), cache.path(), &progress);
+    assert_eq!(chats.len(), 120);
+    assert_eq!(chats[0].id, session_id(120));
+    assert_eq!(chats[119].id, session_id(1));
+    assert!(cache.path().join("chat-index.json").exists());
+    assert_eq!(progress.total.load(Ordering::Relaxed), 120);
+    assert_eq!(progress.done.load(Ordering::Relaxed), 120);
+}
+
+#[test]
+fn second_load_reads_only_new_history_lines() {
+    let claude = fixture(3);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    append_history(
+        claude.path(),
+        &[
+            history_line(&session_id(2), "D:\\work\\p2", 5000, "follow up"),
+            history_line(&session_id(9), "D:\\work\\p9", 9000, "brand new"),
+        ],
+    );
+    write_transcript(claude.path(), &session_id(9), "{\"type\":\"user\"}\n");
+    let progress = IndexProgress::default();
+    let chats = load_indexed_chats(claude.path(), cache.path(), &progress);
+    assert_eq!(chats.len(), 4);
+    let followed = chats.iter().find(|chat| chat.id == session_id(2)).unwrap();
+    assert_eq!(followed.count, 2);
+    assert!(chats.iter().any(|chat| chat.id == session_id(9)));
+    assert_eq!(progress.total.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_rename_updates_the_same_entry() {
+    let claude = fixture(2);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    rename_chat(
+        &transcript_path(claude.path(), &session_id(1)),
+        &session_id(1),
+        "Renamed chat",
+    )
+    .unwrap();
+    let chats = load(claude.path(), cache.path());
+    assert_eq!(chats.len(), 2);
+    let renamed: Vec<&Chat> = chats
+        .iter()
+        .filter(|chat| chat.id == session_id(1))
+        .collect();
+    assert_eq!(renamed.len(), 1);
+    assert_eq!(renamed[0].title, "Renamed chat");
+}
+
+#[test]
+fn shrunk_history_rebuilds_from_scratch() {
+    let claude = fixture(5);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    write_history(
+        claude.path(),
+        &[history_line(&session_id(4), "D:\\work\\p4", 4000, "short")],
+    );
+    let rebuilt = load(claude.path(), cache.path());
+    let fresh_cache = TempDir::new().unwrap();
+    let fresh = load(claude.path(), fresh_cache.path());
+    assert_eq!(rebuilt.len(), 1);
+    assert_same_chats(&rebuilt, &fresh);
+}
+
+#[test]
+fn deleted_transcript_drops_its_chat() {
+    let claude = fixture(3);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    fs::remove_file(transcript_path(claude.path(), &session_id(2))).unwrap();
+    let chats = load(claude.path(), cache.path());
+    let ids: Vec<&str> = chats.iter().map(|chat| chat.id.as_str()).collect();
+    assert_eq!(ids, vec![session_id(3).as_str(), session_id(1).as_str()]);
+}
+
+#[test]
+fn corrupt_or_old_index_rebuilds_quietly() {
+    let claude = fixture(4);
+    let cache = TempDir::new().unwrap();
+    load(claude.path(), cache.path());
+    let index_path = cache.path().join("chat-index.json");
+    fs::write(&index_path, "not json").unwrap();
+    assert_eq!(load(claude.path(), cache.path()).len(), 4);
+    fs::write(&index_path, "{\"version\":0}").unwrap();
+    assert_eq!(load(claude.path(), cache.path()).len(), 4);
+}
+
+#[test]
+fn indexed_chats_match_the_plain_loader() {
+    let claude = TempDir::new().unwrap();
+    write_history(
+        claude.path(),
+        &[
+            history_line(&session_id(1), "D:\\a", 10, "first prompt"),
+            history_line(&session_id(2), "D:\\b", 20, "[Pasted text]"),
+            history_line(&session_id(1), "D:\\c", 30, "  spaced \n  prompt  "),
+            history_line(&session_id(2), "D:\\b", 40, "/clear"),
+            history_line(&session_id(3), "D:\\d", 50, ""),
+            format!("{{\"sessionId\":\"{}\", broken", session_id(2)),
+            history_line(&session_id(2), "D:\\b", 60, "real typed"),
+            history_line(&session_id(4), "D:\\e", 70, "no transcript"),
+        ],
+    );
+    write_transcript(
+        claude.path(),
+        &session_id(1),
+        "{\"customTitle\":\"Named\",\"gitBranch\":\"main\",\"model\":\"claude-opus-5-5\"}\n",
+    );
+    write_transcript(claude.path(), &session_id(2), "{}\n");
+    write_transcript(claude.path(), &session_id(3), "{\"gitBranch\":\"dev\"}\n");
+    let cache = TempDir::new().unwrap();
+    let plain = load_chats(claude.path(), usize::MAX);
+    assert_same_chats(&load(claude.path(), cache.path()), &plain);
+    append_history(
+        claude.path(),
+        &[history_line(&session_id(3), "D:\\d", 80, "later")],
+    );
+    let plain = load_chats(claude.path(), usize::MAX);
+    assert_same_chats(&load(claude.path(), cache.path()), &plain);
+}
+
+#[test]
+fn history_before_the_transcript_exists_is_kept() {
+    let claude = TempDir::new().unwrap();
+    let cache = TempDir::new().unwrap();
+    let id = session_id(7);
+    write_history(
+        claude.path(),
+        &[history_line(&id, "D:\\work\\early", 1000, "first prompt")],
+    );
+    assert!(load(claude.path(), cache.path()).is_empty());
+    write_transcript(claude.path(), &id, "{}\n");
+    append_history(
+        claude.path(),
+        &[history_line(&id, "D:\\work\\early", 2000, "second prompt")],
+    );
+    let chats = load(claude.path(), cache.path());
+    assert_eq!(chats.len(), 1);
+    assert_eq!(chats[0].count, 2);
+    assert_eq!(chats[0].prompts, vec!["second prompt", "first prompt"]);
+}
+
+#[test]
+fn a_last_line_without_newline_counts_once_and_a_half_line_waits() {
+    let claude = TempDir::new().unwrap();
+    let cache = TempDir::new().unwrap();
+    let id = session_id(9);
+    write_transcript(claude.path(), &id, "{}\n");
+    let first = history_line(&id, "D:\\work\\tail", 1000, "complete without newline");
+    fs::write(claude.path().join("history.jsonl"), &first).unwrap();
+    assert_eq!(load(claude.path(), cache.path())[0].count, 1);
+    let second = history_line(&id, "D:\\work\\tail", 2000, "second");
+    let half = &second[..second.len() / 2];
+    let mut file = OpenOptions::new()
+        .append(true)
+        .open(claude.path().join("history.jsonl"))
+        .unwrap();
+    write!(file, "\n{half}").unwrap();
+    assert_eq!(load(claude.path(), cache.path())[0].count, 1);
+    writeln!(file, "{}", &second[second.len() / 2..]).unwrap();
+    let chats = load(claude.path(), cache.path());
+    assert_eq!(chats[0].count, 2);
+    assert_eq!(chats[0].prompts[0], "second");
+}

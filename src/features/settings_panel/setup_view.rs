@@ -12,6 +12,7 @@ pub struct SetupSource<'a> {
     pub is_animated: bool,
     pub is_chat_skin: bool,
     pub is_update_check: bool,
+    pub page_size: usize,
     pub skin: &'a str,
 }
 
@@ -88,13 +89,20 @@ fn read_summary_for(
             list_default_hints(row),
             None,
         ),
+        SetupRow::ChatsPerPage => (
+            RowValue::Choice(source.page_size.to_string()),
+            Vec::new(),
+            None,
+        ),
         SetupRow::Skin => (RowValue::Choice(source.skin.to_string()), Vec::new(), None),
         SetupRow::AutoUpdate => (
             RowValue::Switch(source.is_update_check),
             list_default_hints(row),
             None,
         ),
-        SetupRow::CheckNow | SetupRow::WhatsNew => (RowValue::Button, Vec::new(), None),
+        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportBug => {
+            (RowValue::Button, Vec::new(), None)
+        }
         SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
             let summary = source.model.describe_row(row);
             (summary.value, summary.hints, summary.failure)
@@ -144,9 +152,11 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
         | SetupRow::Profile
         | SetupRow::TabStatus
         | SetupRow::ChatSkin
+        | SetupRow::ChatsPerPage
         | SetupRow::Skin
         | SetupRow::CheckNow
-        | SetupRow::WhatsNew => return,
+        | SetupRow::WhatsNew
+        | SetupRow::ReportBug => return,
     };
     rows.push_blank();
     rows.push_heading(title);

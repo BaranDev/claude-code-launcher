@@ -11,8 +11,8 @@ fn parses_sections_newest_first() {
             .collect::<Vec<_>>(),
         ["1.0.2", "1.0.1"]
     );
-    assert_eq!(releases[0].lines, ["- b"]);
-    assert_eq!(releases[1].lines, ["- a"]);
+    assert_eq!(releases[0].sections[0].items, ["- b"]);
+    assert_eq!(releases[1].sections[0].items, ["- a"]);
 }
 
 #[test]

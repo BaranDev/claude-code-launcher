@@ -3,7 +3,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::whats_new::*;
 use crate::skin::builtin_skin;
 use crate::term::{ColorMode, Painter};
-use crate::updates::changelog::Release;
+use crate::updates::changelog::{Release, Section};
 
 fn visible_text(line: &str) -> String {
     let mut text = String::new();
@@ -35,10 +35,13 @@ fn page(releases: Vec<Release>, can_update: bool) -> WhatsNewPage {
 fn sample_release() -> Release {
     Release {
         version: "1.0.3".to_string(),
-        lines: vec![
-            "- Unicode borders now show in Windows Terminal".to_string(),
-            "- A second change".to_string(),
-        ],
+        sections: vec![Section {
+            title: None,
+            items: vec![
+                "- Unicode borders now show in Windows Terminal".to_string(),
+                "- A second change".to_string(),
+            ],
+        }],
     }
 }
 

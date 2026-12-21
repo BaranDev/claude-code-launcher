@@ -46,6 +46,8 @@ pub(super) const GLYPH_KEYS: &[&str] = &[
     "success",
     "up",
     "down",
+    "star",
+    "folder",
 ];
 
 pub(super) const MOTION_KEYS: &[&str] = &["enabled", "speed", "texts"];
@@ -280,6 +282,8 @@ pub(super) fn read_glyphs(table: &Table, issues: &mut Vec<SkinIssue>) -> Glyphs 
         ("success", &mut glyphs.success, &defaults.success),
         ("up", &mut glyphs.up, &defaults.up),
         ("down", &mut glyphs.down, &defaults.down),
+        ("star", &mut glyphs.star, &defaults.star),
+        ("folder", &mut glyphs.folder, &defaults.folder),
     ];
     for (name, glyph, default) in slots {
         fix_glyph(glyph, default, &join_path("glyphs", name), issues);

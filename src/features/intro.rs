@@ -1,9 +1,11 @@
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use crate::canvas::Canvas;
 use crate::chats::Chat;
+use crate::chats::index::IndexProgress;
 use crate::color::{Rgb, ease_out, mix};
 use crate::scene::{Frame, ImageSet, Scene, darken_canvas, draw_logo};
 use crate::skin::{Glyphs, Skin, Texts, Tint};
@@ -12,6 +14,7 @@ use crate::term::session::Session;
 use crate::term::{Caps, ColorMode, Painter};
 use crate::text;
 
+use super::loading::describe_progress;
 use super::{Feature, Support};
 
 pub struct Intro;
@@ -212,6 +215,7 @@ fn describe_status(
     chat_count: usize,
     t: f32,
     is_unicode: bool,
+    progress: (usize, usize),
 ) -> String {
     let texts = &skin.intro;
     if is_loading {
@@ -219,11 +223,11 @@ fn describe_status(
             true => skin.glyphs.spinner.clone(),
             false => "|/-\\".chars().map(String::from).collect(),
         };
-        return format!(
-            "{} {}",
-            spinner[(t * 12.0) as usize % spinner.len()],
-            texts.find_text("loading")
-        );
+        let label = match progress.1 {
+            0 => texts.find_text("loading").to_string(),
+            total => describe_progress(progress.0, total),
+        };
+        return format!("{} {label}", spinner[(t * 12.0) as usize % spinner.len()]);
     }
     let marker = &skin.glyphs.marker;
     if chat_count > 0 {
@@ -340,6 +344,7 @@ pub fn play_intro(
     chats: &Receiver<Vec<Chat>>,
     name: &str,
     cache_dir: &Path,
+    progress: &IndexProgress,
 ) -> ChatLoad {
     let mut loading = Loading::new();
     let size = session.size();
@@ -374,12 +379,17 @@ pub fn play_intro(
             break;
         }
         loading.poll(chats);
+        let counts = (
+            progress.done.load(Ordering::Relaxed),
+            progress.total.load(Ordering::Relaxed),
+        );
         let status = describe_status(
             skin,
             loading.is_loading(),
             loading.count(),
             t,
             session.caps.unicode,
+            counts,
         );
         let canvas = intro_frame(
             &stage.scene,

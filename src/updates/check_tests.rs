@@ -17,8 +17,8 @@ fn future_timestamp_is_not_fresh() {
         checked_at: 2_000,
         latest: "1.0.4".into(),
     };
-    assert!(is_cache_fresh(&cache, 2_000 + 43_199));
-    assert!(!is_cache_fresh(&cache, 2_000 + 43_200));
+    assert!(is_cache_fresh(&cache, 2_000 + 10_799));
+    assert!(!is_cache_fresh(&cache, 2_000 + 10_800));
     assert!(!is_cache_fresh(&cache, 1_000));
 }
 

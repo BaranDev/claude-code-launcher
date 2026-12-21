@@ -196,16 +196,3 @@ fn failed_skin_save_gives_a_warning() {
     assert!(warning.starts_with("claude-launcher: could not save settings to "));
     assert_eq!(settings.skin, "mine");
 }
-
-#[test]
-fn lost_chat_load_gives_an_empty_list() {
-    let (_sender, receiver) = mpsc::channel();
-    assert!(collect_chats(ChatLoad::Lost, &receiver).is_empty());
-}
-
-#[test]
-fn pending_chat_load_waits_for_the_thread() {
-    let (sender, receiver) = mpsc::channel();
-    sender.send(vec![chat("a", "first")]).unwrap();
-    assert_eq!(collect_chats(ChatLoad::Pending, &receiver).len(), 1);
-}

@@ -1,7 +1,30 @@
 # Changelog
 
 ## 1.1.2
+### Highlights
+- **Every chat shows in the list now**, not only the newest 50
+- **Favorites and groups** keep the chats you care about at the top
+### New
+- Star a chat or group with `Ctrl+F` and it stays at the top
+- Press `Ctrl+G` to pick chats with `Enter`, then `Ctrl+G` again to put them in a group
+- Rename a group with `Ctrl+R` or remove it with `Ctrl+X`, and its chats stay in the list
+- Switch between the All Chats and Folder View tabs with `Ctrl+D`
+- Choose how many chats each page shows in `Ctrl+O`
+- Report a bug from `Ctrl+O` with your recent log filled in for you
+- The first start after the update reads your chats once and stays quick after that
+- Updates are checked every 3 hours
+- Press `Ctrl+K` on any screen to see every action you can take there
+- What's new groups each update into sections and highlights the new keys
+### Fixes
 - The terminal tab is titled Claude Launcher while the launcher is open, and gets its own title back when you leave
+### Keys
+- `Ctrl+F` favorite a chat or group (chat list)
+- `Ctrl+G` pick chats for a group, then press it again to group them (chat list)
+- `Ctrl+R` rename a chat or group (chat list)
+- `Ctrl+X` remove a group (group row)
+- `Ctrl+D` switch between All Chats and Folder View (chat list)
+- `Enter` open or close a group or folder (group and folder rows)
+- `Ctrl+K` show every action you can take (every screen)
 
 ## 1.1.1
 - When Claude helps you make a skin, it asks which language you want for the greetings instead of guessing

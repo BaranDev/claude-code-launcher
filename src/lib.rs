@@ -5,7 +5,10 @@ pub mod cli;
 pub mod color;
 pub mod features;
 pub mod launch;
+pub mod log;
 pub mod maintenance;
+pub mod open_url;
+pub mod organize;
 pub mod scene;
 pub mod search;
 pub mod settings;
@@ -15,3 +18,8 @@ pub mod term;
 pub mod text;
 pub mod ui;
 pub mod updates;
+
+#[cfg(test)]
+mod log_tests;
+#[cfg(test)]
+mod open_url_tests;

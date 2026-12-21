@@ -5,7 +5,7 @@ use crate::term::{Mark, Painter};
 use crate::ui::Line;
 
 use super::Picker;
-use super::hints::pick_hints;
+use super::actions_list::bar_items;
 
 type Cell = (String, char);
 
@@ -51,15 +51,15 @@ fn list_footer_cells(
         (String::new(), " ".to_string()),
         (key_style.clone(), format!("{logo}barandev")),
     ];
-    for hint in pick_hints(picker, has_chats) {
-        let key = hint
+    for item in bar_items(picker, has_chats) {
+        let key = item
             .key
             .replace('↑', &painter.glyph(Mark::Up))
             .replace('↓', &painter.glyph(Mark::Down));
         pieces.push((String::new(), "   ".to_string()));
         pieces.push((key_style.clone(), key));
         pieces.push((String::new(), " ".to_string()));
-        pieces.push((dim_style.clone(), hint.action));
+        pieces.push((dim_style.clone(), item.label));
     }
     pieces
         .into_iter()

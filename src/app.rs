@@ -1,22 +1,28 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossterm::event;
 
+use crate::chats::Chat;
 use crate::chats::find_leaf;
-use crate::chats::{Chat, load_chats};
+use crate::chats::index::{IndexProgress, load_indexed_chats};
 use crate::features::intro::{ChatLoad, play_intro};
+use crate::features::loading::wait_for_chats;
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
 use crate::features::settings_panel::setup_rows::SetupEnv;
+use crate::features::star_prompt::show_star_prompt_once;
 use crate::features::tab_status::hook::{TabState, build_sequence};
 use crate::features::tab_status::name::{find_chat_name, shorten_name};
 use crate::features::tab_status::refresh_tab_hooks;
 use crate::features::welcome::run_welcome;
 use crate::features::whats_new_once::show_whats_new_once;
+use crate::log::log_event;
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
@@ -68,19 +74,38 @@ fn find_display_name() -> String {
         .unwrap_or_else(|| "there".to_string())
 }
 
-fn start_chat_loading(claude_dir: &Path) -> Receiver<Vec<Chat>> {
+fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiver<Vec<Chat>> {
     let (sender, receiver) = mpsc::channel();
-    let claude_dir = claude_dir.to_path_buf();
+    let claude_dir = folders.claude.clone();
+    let cache_dir = folders.cache.clone();
+    let launcher_dir = folders.launcher.clone();
     thread::spawn(move || {
-        let _ = sender.send(load_chats(&claude_dir, 50));
+        let started = Instant::now();
+        let chats = load_indexed_chats(&claude_dir, &cache_dir, &progress);
+        log_event(
+            &launcher_dir,
+            &format!(
+                "index chats={} read={} ms={}",
+                chats.len(),
+                progress.total.load(Ordering::Relaxed),
+                started.elapsed().as_millis()
+            ),
+        );
+        let _ = sender.send(chats);
     });
     receiver
 }
 
-fn collect_chats(load: ChatLoad, receiver: &Receiver<Vec<Chat>>) -> Vec<Chat> {
+fn collect_chats(
+    load: ChatLoad,
+    session: &mut Session,
+    skin: &Skin,
+    receiver: &Receiver<Vec<Chat>>,
+    progress: &IndexProgress,
+) -> Vec<Chat> {
     match load {
         ChatLoad::Loaded(chats) => chats,
-        ChatLoad::Pending => receiver.recv().unwrap_or_default(),
+        ChatLoad::Pending => wait_for_chats(session, skin, receiver, progress),
         ChatLoad::Lost => Vec::new(),
     }
 }
@@ -140,12 +165,13 @@ fn play_intro_when_enabled(
     name: &str,
     folders: &Folders,
     should_play_intro: bool,
+    progress: &IndexProgress,
 ) -> Vec<Chat> {
     let load = match should_play_intro {
-        true => play_intro(session, skin, receiver, name, &folders.cache),
+        true => play_intro(session, skin, receiver, name, &folders.cache, progress),
         false => ChatLoad::Pending,
     };
-    collect_chats(load, receiver)
+    collect_chats(load, session, skin, receiver, progress)
 }
 
 struct PickerEnd {
@@ -192,6 +218,7 @@ fn run_picker_until_done(
                 warning,
             };
         };
+        log_event(&folders.launcher, &format!("skin_switch {chosen}"));
         let saved = save_chosen_skin(settings, &chosen, &folders.launcher);
         warning = warning
             .or(saved)
@@ -225,7 +252,8 @@ fn run_session(
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     session.show_skin(&first_skin.0);
     let name = find_display_name();
-    let receiver = start_chat_loading(&folders.claude);
+    let progress = Arc::new(IndexProgress::default());
+    let receiver = start_chat_loading(folders, Arc::clone(&progress));
     let should_play_intro =
         should_play_intro_for(should_play_intro, &first_skin.0, settings.animations);
     let mut chats = play_intro_when_enabled(
@@ -235,12 +263,15 @@ fn run_session(
         &name,
         folders,
         should_play_intro,
+        &progress,
     );
     let (first_skin, welcome_warning) =
         show_welcome_once(&mut session, settings, folders, &name, first_skin);
     let whats_new_warning =
         show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let welcome_warning = welcome_warning.or(whats_new_warning);
+    let star_warning =
+        show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0);
+    let welcome_warning = welcome_warning.or(whats_new_warning).or(star_warning);
     let end = run_picker_until_done(
         &mut session,
         settings,
@@ -314,6 +345,16 @@ pub fn run(should_play_intro: bool, updates: &mut UpdateSession) -> Outcome {
     };
     let (mut settings, migration_warning) =
         Settings::load_with_warning(&folders.launcher, &folders.claude);
+    log_event(
+        &folders.launcher,
+        &format!(
+            "start version={} os={} terminal={} skin={}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            caps.terminal,
+            skin_name(&settings)
+        ),
+    );
     drop_unwanted_ccl_quietly(&settings, &folders.launcher);
     let apply_warning = needs_apply(&folders.launcher)
         .then(|| apply_skin_quietly(&folders.launcher))

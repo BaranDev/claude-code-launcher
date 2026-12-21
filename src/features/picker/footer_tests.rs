@@ -27,8 +27,8 @@ fn footer_starts_with_the_logo_credit_and_keeps_every_hint_when_wide() {
         text.starts_with(" \u{2897}\u{28f6}\u{287a}barandev   "),
         "{text:?}"
     );
-    assert!(text.contains("ctrl+r rename"));
-    assert!(text.contains("ctrl+q close"));
+    assert!(text.contains("ctrl+n new chat"));
+    assert!(text.contains("ctrl+k actions"));
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn only_an_overflowing_footer_slides() {
     let skin = builtin_skin();
     let painter = truecolor();
     let picker = Picker::new();
-    assert!(is_footer_sliding(&picker, true, &skin.colors, &painter, 80));
+    assert!(is_footer_sliding(&picker, true, &skin.colors, &painter, 40));
     assert!(!is_footer_sliding(
         &picker,
         true,
@@ -71,6 +71,6 @@ fn only_an_overflowing_footer_slides() {
         &painter,
         300
     ));
-    let narrow = footer_text(&picker, &painter, 80);
+    let narrow = footer_text(&picker, &painter, 40);
     assert!(narrow.contains("barandev"), "{narrow:?}");
 }

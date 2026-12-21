@@ -154,27 +154,42 @@ fn skin_texts_and_glyphs_reach_the_prompt_line() {
 fn status_line_uses_skin_texts_and_marker() {
     let skin = builtin_skin();
     assert_eq!(
-        describe_status(&skin, false, 3, 0.0, true),
+        describe_status(&skin, false, 3, 0.0, true, (0, 0)),
         "◆ 3 chats ready"
     );
     assert_eq!(
-        describe_status(&skin, false, 0, 0.0, true),
+        describe_status(&skin, false, 0, 0.0, true, (0, 0)),
         "◆ no chats yet, type a folder next to start one"
     );
     assert_eq!(
-        describe_status(&skin, true, 0, 0.0, true),
+        describe_status(&skin, true, 0, 0.0, true, (0, 0)),
         "⠋ syncing chats"
     );
     assert_eq!(
-        describe_status(&skin, true, 0, 0.0, false),
+        describe_status(&skin, true, 0, 0.0, false, (0, 0)),
         "| syncing chats"
     );
     let custom = skin_from(
         "[glyphs]\nmarker = \"*\"\nspinner = [\"a\", \"b\"]\n[intro.texts]\n\
          ready = \"{count} here\"\nloading = \"wait\"\n",
     );
-    assert_eq!(describe_status(&custom, false, 7, 0.0, true), "* 7 here");
-    assert_eq!(describe_status(&custom, true, 0, 0.0, true), "a wait");
+    assert_eq!(
+        describe_status(&custom, false, 7, 0.0, true, (0, 0)),
+        "* 7 here"
+    );
+    assert_eq!(
+        describe_status(&custom, true, 0, 0.0, true, (0, 0)),
+        "a wait"
+    );
+}
+
+#[test]
+fn loading_status_shows_index_progress_once_a_total_is_known() {
+    let skin = builtin_skin();
+    assert_eq!(
+        describe_status(&skin, true, 0, 0.0, true, (840, 2310)),
+        "⠋ indexing 840 / 2,310 chats"
+    );
 }
 
 #[test]

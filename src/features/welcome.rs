@@ -3,6 +3,10 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::actions::{
+    ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
+};
+use super::actions_box::draw_actions_box;
 use super::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
@@ -10,7 +14,7 @@ use super::panel::{
 use super::settings_panel::setup_rows::{Direction, SetupEnv, SetupModel, SetupRow};
 use super::settings_panel::setup_view::{SetupSource, push_setup_rows};
 use crate::scene::{Frame, ImageSet, Scene};
-use crate::settings::{Settings, describe_save_failure};
+use crate::settings::{PAGE_SIZES, Settings, describe_save_failure};
 use crate::skin::{Colors, Skin, list_skins};
 use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
@@ -85,9 +89,11 @@ impl WelcomeScreen {
             | SetupRow::Profile
             | SetupRow::TabStatus
             | SetupRow::ChatSkin
+            | SetupRow::ChatsPerPage
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
-            | SetupRow::WhatsNew => self.model.change_row(row, direction),
+            | SetupRow::WhatsNew
+            | SetupRow::ReportBug => self.model.change_row(row, direction),
         };
         match is_changed {
             true => WelcomeStep::Redraw,
@@ -96,15 +102,28 @@ impl WelcomeScreen {
     }
 }
 
-pub fn find_footer_text(painter: &Painter) -> String {
-    match painter.is_unicode() {
-        true => format!(
-            "{}{} move   space change   enter start   esc skip",
-            painter.glyph(Mark::Up),
-            painter.glyph(Mark::Down)
+pub fn list_welcome_actions(painter: &Painter) -> Vec<ActionGroup> {
+    let moves = match painter.is_unicode() {
+        true => format!("{}{}", painter.glyph(Mark::Up), painter.glyph(Mark::Down)),
+        false => "Up/Down".to_string(),
+    };
+    vec![
+        ActionGroup::new(
+            "Setup",
+            vec![
+                ActionItem::on_bar(&moves, "move"),
+                ActionItem::on_bar("space", "change"),
+                ActionItem::on_bar("enter", "start"),
+                ActionItem::on_bar("esc", "skip"),
+                ActionItem::new("left/right", "change"),
+            ],
         ),
-        false => "Up/Down move   space change   enter start   esc skip".to_string(),
-    }
+        ActionGroup::new("Screen", vec![ActionItem::on_bar("ctrl+k", "actions")]),
+    ]
+}
+
+pub fn find_footer_text(painter: &Painter) -> String {
+    describe_bar(&list_bar_items(&list_welcome_actions(painter)))
 }
 
 pub fn place_welcome_box(
@@ -129,6 +148,7 @@ pub fn place_welcome_box(
         is_animated: screen.is_animated,
         is_chat_skin: false,
         is_update_check: false,
+        page_size: PAGE_SIZES[0],
         skin: &screen.skins[screen.skin_index],
     };
     push_setup_rows(
@@ -248,15 +268,33 @@ pub fn run_welcome(
     };
     let cache_dir = launcher_dir.join("cache");
     let mut backdrop = build_backdrop(session, skin, &painter, &cache_dir);
+    let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     loop {
         if needs_draw {
             draw_welcome(session, &input, &screen, &backdrop);
+            let groups = list_welcome_actions(&painter);
+            draw_actions_box(
+                session,
+                &actions,
+                &groups,
+                session.size(),
+                &skin.colors,
+                &painter,
+            );
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
+        if matches!(received, Input::Resize(..)) {
+            actions.close();
+        }
+        let groups = list_welcome_actions(&painter);
+        if let Some(actions_step) = actions.take_input(&received, &groups, session.size().1) {
+            needs_draw |= actions_step == ActionsStep::Redraw;
+            continue;
+        }
         let step = match received {
             Input::Key(key) => handle_welcome_key(&mut screen, key),
             Input::Wheel(step) => screen.move_selection(isize::from(step)),

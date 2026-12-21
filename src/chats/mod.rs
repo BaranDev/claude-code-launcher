@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crate::color::Rgb;
 use crate::text;
 
+pub mod index;
 pub mod rename;
 
 #[derive(Clone, Debug)]

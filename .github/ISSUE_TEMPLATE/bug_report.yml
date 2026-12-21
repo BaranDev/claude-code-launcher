@@ -1,21 +1,44 @@
 name: Bug report
 description: Something in the launcher does not work
-labels: [bug]
+title: "[bug] "
+labels: ["bug"]
 body:
   - type: textarea
+    id: what
     attributes:
       label: What happened
-      description: What you did, what you expected and what you saw. Screenshots help.
+      description: What you did and what you saw. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest steps that show the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: input
+    id: version
+    attributes:
+      label: Launcher version
+      description: Output of `claude-launcher --version`
+      placeholder: claude-launcher 1.1.2
     validations:
       required: true
   - type: input
+    id: environment
     attributes:
       label: OS and terminal
       placeholder: Windows 11 + Windows Terminal 1.24, Ubuntu 24.04 + GNOME Terminal
     validations:
       required: true
-  - type: input
+  - type: textarea
+    id: logs
     attributes:
-      label: Launcher version
-      description: Output of `claude-launcher --version`
-      placeholder: claude-launcher 1.0.0
+      label: Recent launcher log, review before sending
+      description: The newest lines of your local log. Remove anything you do not want to share.
+      render: shell

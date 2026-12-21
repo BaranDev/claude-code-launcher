@@ -3,6 +3,10 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::actions::{
+    ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
+};
+use super::actions_box::draw_actions_box;
 use super::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
@@ -220,13 +224,37 @@ pub fn status_lines(input: &StatusInput, size: (usize, usize)) -> Vec<String> {
     MenuBuilder::new(input, size).build().into_lines()
 }
 
+pub fn list_status_actions() -> Vec<ActionGroup> {
+    vec![
+        ActionGroup::new(
+            "Read",
+            vec![
+                ActionItem::on_bar("Up/Down", "scroll"),
+                ActionItem::on_bar("Esc", "close"),
+                ActionItem::new("wheel", "scroll"),
+                ActionItem::new("F1", "close"),
+            ],
+        ),
+        ActionGroup::new(
+            "Go to",
+            vec![
+                ActionItem::new("ctrl+o", "settings"),
+                ActionItem::new("ctrl+n", "what's new"),
+                ActionItem::new("ctrl+c", "close"),
+                ActionItem::on_bar("ctrl+k", "actions"),
+            ],
+        ),
+    ]
+}
+
 pub fn place_status_box(input: &StatusInput, size: (usize, usize), scroll: usize) -> PlacedBox {
     if is_too_small(size) {
         return place_too_small_message(input.painter, input.colors, size.0, SUBJECT);
     }
     let rows = MenuBuilder::new(input, size).build();
+    let bar = describe_bar(&list_bar_items(&list_status_actions()));
     let footer = Footer {
-        text: "Up/Down scroll   Esc close",
+        text: &bar,
         color: input.colors.dim,
     };
     place_box(
@@ -284,6 +312,7 @@ pub fn run_status(
         painter: &painter,
     };
     let mut state = StatusState::default();
+    let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     loop {
         if session.size() != opened_size {
@@ -293,11 +322,25 @@ pub fn run_status(
             let placed = place_status_box(&input, opened_size, state.scroll);
             state.scroll = placed.start;
             draw_over_backdrop(session, backdrop, &placed);
+            let groups = list_status_actions();
+            draw_actions_box(
+                session,
+                &actions,
+                &groups,
+                opened_size,
+                input.colors,
+                input.painter,
+            );
             needs_draw = false;
         }
         let Some(received) = poll_input(Duration::from_millis(500)) else {
             continue;
         };
+        let groups = list_status_actions();
+        if let Some(actions_step) = actions.take_input(&received, &groups, opened_size.1) {
+            needs_draw |= actions_step == ActionsStep::Redraw;
+            continue;
+        }
         let step = match received {
             Input::Key(key) => handle_status_key(&mut state, key),
             Input::Wheel(step) => scroll_by(&mut state, isize::from(step)),

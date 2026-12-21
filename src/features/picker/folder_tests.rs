@@ -236,7 +236,7 @@ fn folder_view_renders_labels_scope_and_hints() {
 #[test]
 fn chat_list_footer_offers_ctrl_n() {
     let chats = vec![chat("one", "/tmp/x", &[])];
-    let screen = screen_text(&open_picker(&chats), &chats, 150, 40);
+    let screen = screen_text(&open_picker(&chats), &chats, 200, 40);
     assert!(screen.contains("ctrl+n new chat"));
     assert!(!screen.contains("folder + enter"));
 }

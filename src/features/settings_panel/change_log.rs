@@ -1,0 +1,42 @@
+use crate::log::log_event;
+use crate::settings::Settings;
+
+use super::setup_rows::{SetupModel, SetupRow};
+
+pub(super) fn switch_word(is_on: bool) -> String {
+    match is_on {
+        true => "on".to_string(),
+        false => "off".to_string(),
+    }
+}
+
+fn describe_setting_change(
+    row: SetupRow,
+    settings: &Settings,
+    model: &SetupModel,
+) -> Option<(&'static str, String)> {
+    let change = match row {
+        SetupRow::ChatSkin => ("chat_skin", switch_word(settings.chat_skin)),
+        SetupRow::ChatsPerPage => ("chats_per_page", settings.page_size.to_string()),
+        SetupRow::AutoUpdate => ("update_checks", switch_word(settings.update_check)),
+        SetupRow::Ccl => ("ccl", switch_word(model.wanted.ccl_on)),
+        SetupRow::Profile => ("profile", switch_word(model.wanted.profile_on)),
+        SetupRow::TabStatus => (
+            "tab_status",
+            format!("{:?}", model.wanted.tab_status).to_lowercase(),
+        ),
+        SetupRow::Animations
+        | SetupRow::Skin
+        | SetupRow::CheckNow
+        | SetupRow::WhatsNew
+        | SetupRow::ReportBug => return None,
+    };
+    Some(change)
+}
+
+pub(super) fn log_row_change(row: SetupRow, settings: &Settings, model: &SetupModel) {
+    let Some((name, value)) = describe_setting_change(row, settings, model) else {
+        return;
+    };
+    log_event(&model.env.launcher_dir, &format!("settings {name}={value}"));
+}

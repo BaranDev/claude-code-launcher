@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 pub use super::setup_env::SetupEnv;
 
-const ROW_COUNT: usize = 9;
+const ROW_COUNT: usize = 11;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -21,10 +21,12 @@ pub enum SetupRow {
     TabStatus,
     Animations,
     ChatSkin,
+    ChatsPerPage,
     Skin,
     AutoUpdate,
     CheckNow,
     WhatsNew,
+    ReportBug,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,10 +78,12 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::TabStatus => "Tab status",
         SetupRow::Animations => "Animations",
         SetupRow::ChatSkin => "Skin behind chats",
+        SetupRow::ChatsPerPage => "Chats per page",
         SetupRow::Skin => "Skin",
         SetupRow::AutoUpdate => "Update checks",
         SetupRow::CheckNow => "Check now",
         SetupRow::WhatsNew => "What's new",
+        SetupRow::ReportBug => "Report a bug",
     }
 }
 
@@ -93,7 +97,11 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
         ],
         SetupRow::Animations => &["intro, outro and the sun"],
         SetupRow::ChatSkin => &["the skin shows behind the chat"],
-        SetupRow::Skin | SetupRow::CheckNow | SetupRow::WhatsNew => &[],
+        SetupRow::ChatsPerPage
+        | SetupRow::Skin
+        | SetupRow::CheckNow
+        | SetupRow::WhatsNew
+        | SetupRow::ReportBug => &[],
         SetupRow::AutoUpdate => &["look for a new version when the launcher opens"],
     };
     lines.iter().map(ToString::to_string).collect()
@@ -170,10 +178,15 @@ impl SetupModel {
             .into_iter()
             .filter(|row| *row != SetupRow::Skin)
             .flat_map(|row| match row {
-                SetupRow::Animations => vec![row, SetupRow::ChatSkin],
+                SetupRow::Animations => vec![row, SetupRow::ChatSkin, SetupRow::ChatsPerPage],
                 _ => vec![row],
             })
-            .chain([SetupRow::AutoUpdate, SetupRow::CheckNow, SetupRow::WhatsNew])
+            .chain([
+                SetupRow::AutoUpdate,
+                SetupRow::CheckNow,
+                SetupRow::WhatsNew,
+                SetupRow::ReportBug,
+            ])
             .collect()
     }
 
@@ -187,10 +200,12 @@ impl SetupModel {
             }
             SetupRow::Animations
             | SetupRow::ChatSkin
+            | SetupRow::ChatsPerPage
             | SetupRow::Skin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
-            | SetupRow::WhatsNew => false,
+            | SetupRow::WhatsNew
+            | SetupRow::ReportBug => false,
         }
     }
 
@@ -224,10 +239,12 @@ impl SetupModel {
             SetupRow::Ccl => RowValue::Switch(self.wanted.ccl_on),
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
-            SetupRow::CheckNow | SetupRow::WhatsNew => RowValue::Button,
-            SetupRow::Animations | SetupRow::ChatSkin | SetupRow::Skin | SetupRow::AutoUpdate => {
-                RowValue::Switch(false)
-            }
+            SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportBug => RowValue::Button,
+            SetupRow::Animations
+            | SetupRow::ChatSkin
+            | SetupRow::ChatsPerPage
+            | SetupRow::Skin
+            | SetupRow::AutoUpdate => RowValue::Switch(false),
         }
     }
 

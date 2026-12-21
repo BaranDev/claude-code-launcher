@@ -14,7 +14,7 @@ fn split_leaf(dir: &str) -> (&str, &str) {
     (&trimmed[..leaf_start], &trimmed[leaf_start..])
 }
 
-fn format_chat_count(count: usize) -> String {
+pub(super) fn format_chat_count(count: usize) -> String {
     match count {
         0 => String::new(),
         1 => "1 chat".to_string(),
@@ -86,12 +86,16 @@ pub(super) fn build_folder_row<'a>(
 
 pub(super) fn pick_list_labels(
     is_folder_view: bool,
+    is_directory_view: bool,
     has_chats: bool,
+    is_selecting: bool,
 ) -> (&'static str, &'static str) {
-    match (is_folder_view, has_chats) {
-        (true, _) => (" NEW CHAT ", " FOLDERS "),
-        (false, true) => (" SEARCH ", " RECENT CHATS "),
-        (false, false) => (" NEW CHAT ", " NO CHATS YET "),
+    match (is_folder_view, is_directory_view, has_chats, is_selecting) {
+        (true, _, _, _) => (" NEW CHAT ", " FOLDERS "),
+        (false, true, true, _) => (" SEARCH ", " BY FOLDER "),
+        (false, false, true, true) => (" SEARCH ", " SELECT CHATS "),
+        (false, false, true, false) => (" SEARCH ", " RECENT CHATS "),
+        (false, _, false, _) => (" NEW CHAT ", " NO CHATS YET "),
     }
 }
 

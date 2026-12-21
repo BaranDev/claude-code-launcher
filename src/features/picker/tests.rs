@@ -297,19 +297,28 @@ fn ctrl_o_opens_settings_and_f1_opens_status() {
     );
 }
 
+fn listed_text(picker: &Picker, chats: &[Chat]) -> String {
+    super::actions_list::list_picker_actions(picker, !chats.is_empty())
+        .iter()
+        .flat_map(|group| group.items.iter())
+        .map(|item| format!("{} {}", item.key, item.label))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[test]
 fn ctrl_a_toggles_animations() {
     let chats = sample_chats();
-    let layout = layout_for(160, 40, true);
+    let layout = layout_for(200, 40, true);
     let mut picker = open_picker(&chats);
     picker.has_animations = true;
-    assert!(screen_text(&picker, &chats, 160, 40).contains("animations on"));
+    assert!(listed_text(&picker, &chats).contains("animations on"));
     assert_eq!(
         picker.handle(ctrl('a'), &chats, &layout, Path::new("/")),
         Action::Redraw
     );
     assert!(!picker.has_animations);
-    assert!(screen_text(&picker, &chats, 160, 40).contains("animations off"));
+    assert!(listed_text(&picker, &chats).contains("animations off"));
 }
 
 #[test]
@@ -424,7 +433,7 @@ fn narrow_moves_details_below() {
     let wide = layout_for(100, 40, true);
     let right = wide.details.expect("details at 100x40");
     assert!(right.x >= wide.list.x + wide.list.w);
-    assert_eq!(right.y, wide.list.y);
+    assert_eq!(right.y + super::tabs::TAB_HEIGHT, wide.list.y);
     assert_eq!(right.w, 40);
 
     assert!(layout_for(120, 15, true).details.is_none());
@@ -453,11 +462,11 @@ fn chat_list_labels_and_count() {
     assert!(screen.contains("SEARCH"));
     assert!(screen.contains("RECENT CHATS"));
     assert!(screen.contains("DETAILS"));
-    assert!(screen.contains("3/3"));
+    assert!(screen.contains("3 / 3"));
     assert!(screen.contains("▶"));
     assert!(screen.contains("search chats, or type a folder for a new one"));
     assert!(screen.contains("barandev"));
-    assert!(screen.contains("enter / double-click resume"));
+    assert!(screen.contains("enter resume"));
 }
 
 #[test]

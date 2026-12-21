@@ -3,6 +3,7 @@ use std::path::Path;
 
 use crossterm::event::KeyCode;
 
+use super::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
 use super::whats_new::WhatsNewPage;
 use crate::settings::{Settings, describe_save_failure};
 use crate::setup::update::{InstallKind, describe_manual_update};
@@ -182,7 +183,8 @@ fn build_prompt_rows(
         true => Vec::new(),
         false => text::wrap(describe_manual_update(kind), BOX_WIDTH - 4, usize::MAX),
     };
-    let height = BUTTON_ROW + 3 + manual.len();
+    let footer_row = BUTTON_ROW + 2 + manual.len();
+    let height = footer_row + 2;
     let mut screen = Screen::new(BOX_WIDTH, height);
     let style = BoxStyle {
         border: colors.border_details,
@@ -225,7 +227,30 @@ fn build_prompt_rows(
             part,
         );
     }
+    let bar = describe_bar(&list_bar_items(&list_update_prompt_actions(state)));
+    put_text(
+        &mut screen,
+        painter,
+        &painter.fg(colors.dim),
+        footer_row,
+        &bar,
+    );
     screen.into_lines()
+}
+
+pub fn list_update_prompt_actions(state: &PromptState) -> Vec<ActionGroup> {
+    let mut choose = vec![
+        ActionItem::new("←→ tab", "choose"),
+        ActionItem::on_bar("enter", "confirm"),
+        ActionItem::on_bar("esc", "later"),
+    ];
+    if state.can_update {
+        choose.push(ActionItem::new("u", "update"));
+    }
+    vec![
+        ActionGroup::new("Choose", choose),
+        ActionGroup::new("Screen", vec![ActionItem::on_bar("ctrl+k", "actions")]),
+    ]
 }
 
 pub fn find_prompt_rect(height: usize, size: (usize, usize)) -> Rect {

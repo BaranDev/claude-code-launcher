@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::log::log_event;
 use crate::setup::update::is_newer;
 
 const CACHE_FILE: &str = "update-check.json";
@@ -35,7 +36,7 @@ pub fn write_cache(launcher_dir: &Path, cache: &UpdateCache) -> io::Result<()> {
 }
 
 pub fn is_cache_fresh(cache: &UpdateCache, now: u64) -> bool {
-    cache.checked_at <= now && now - cache.checked_at < 43_200
+    cache.checked_at <= now && now - cache.checked_at < 10_800
 }
 
 pub fn is_check_allowed(is_setting_on: bool, env: &dyn Fn(&str) -> Option<String>) -> bool {
@@ -68,6 +69,7 @@ pub fn start_update_check(
     thread::spawn(move || {
         let result = fetch();
         if let Ok(latest) = &result {
+            log_event(&launcher_dir, &format!("update_check latest={latest}"));
             let cache = UpdateCache {
                 checked_at: now,
                 latest: latest.clone(),
