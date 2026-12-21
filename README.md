@@ -10,7 +10,7 @@ You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen
 npx @barandev/claude-launcher
 ```
 
-![Launcher intro](assets/intro/voyage.gif)
+![Launcher intro](assets/intro/voyage.webp)
 
 ![Every Claude Code chat from every project in one list](assets/skins/voyage-picker.png)
 
@@ -192,7 +192,7 @@ Make the launcher feel like your desk. A skin changes the colors, the logo, the 
 | --- | --- | --- |
 | ![Synthwave skin](assets/skins/synthwave-picker.png) | ![Bubblegum skin](assets/skins/bubblegum-picker.png) | ![Voyage skin](assets/skins/voyage-picker.png) |
 | Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
-| ![Synthwave intro](assets/intro/synthwave.gif) | ![Bubblegum intro](assets/intro/bubblegum.gif) | ![Voyage intro](assets/intro/voyage.gif) |
+| ![Synthwave intro](assets/intro/synthwave.webp) | ![Bubblegum intro](assets/intro/bubblegum.webp) | ![Voyage intro](assets/intro/voyage.webp) |
 
 Each skin opens with its own animated scene.
 
@@ -306,7 +306,7 @@ cargo run --release --example render_demo   # target/demo.gif
 cargo run --release --example render_demo -- target/intro-voyage.gif voyage  # one skin's intro
 cargo run --release --example render_skins  # assets/skins/*.png
 cargo run --release --example render_showcase  # assets/showcase/*.png
-ffmpeg -i target/intro-voyage.gif -vf "fps=10,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none" assets/intro/voyage.gif
+ffmpeg -i target/intro-voyage.gif -c:v libwebp_anim -lossless 1 -loop 0 assets/intro/voyage.webp
 ```
 
 `cargo test --release --test budgets -- --ignored --nocapture` checks start time, memory, frame time, binary size and search time against the budgets.
