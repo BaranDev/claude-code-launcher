@@ -90,7 +90,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
 pub fn list_default_hints(row: SetupRow) -> Vec<String> {
     let lines: &[&str] = match row {
         SetupRow::Ccl => &["type ccl in any terminal to open the launcher"],
-        SetupRow::Profile => &["adds \"Claude\" to the Windows Terminal tab menu"],
+        SetupRow::Profile => &["adds \"Claude Launcher\" to the Windows Terminal tab menu"],
         SetupRow::TabStatus => &[
             "ring and ! on the tab while Claude waits for you",
             "launcher chats · every Claude chat · off",

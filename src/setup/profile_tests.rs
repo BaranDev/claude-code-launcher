@@ -27,7 +27,7 @@ fn fragment_has_the_profile_fields() {
     );
     let profile = &fragment["profiles"][0];
     assert_eq!(profile["guid"], GUID);
-    assert_eq!(profile["name"], "Claude");
+    assert_eq!(profile["name"], "Claude Launcher");
     assert_eq!(
         profile["commandline"],
         "\"C:\\p\\pwsh.exe\" -NoLogo -NoExit -Command \"claude-launcher; if ($LASTEXITCODE -eq 10) { exit 0 }\""
@@ -45,7 +45,7 @@ fn fragment_has_the_profile_fields() {
         Path::new("C:\\assets").join("bg.png").display().to_string()
     );
     assert_eq!(profile["tabColor"], "#FF2A6D");
-    assert_eq!(profile["tabTitle"], "CLAUDE");
+    assert_eq!(profile["tabTitle"], "Claude Launcher");
     assert_eq!(profile["colorScheme"], "Claude");
     assert_eq!(profile["font"]["face"], "Cascadia Code");
     assert_eq!(profile["font"]["size"], 11);
@@ -143,12 +143,12 @@ fn default_look_reproduces_todays_fragment() {
     let expected = serde_json::json!({
         "profiles": [{
             "guid": GUID,
-            "name": "Claude",
+            "name": "Claude Launcher",
             "commandline": "\"pwsh\" -NoLogo -NoExit -Command \"x; if ($LASTEXITCODE -eq 10) { exit 0 }\"",
             "startingDirectory": "%USERPROFILE%",
             "icon": assets.join("icon.png").display().to_string(),
             "tabColor": "#FF2A6D",
-            "tabTitle": "CLAUDE",
+            "tabTitle": "Claude Launcher",
             "colorScheme": "Claude",
             "font": { "face": "Cascadia Code", "size": 11 },
             "cursorShape": "filledBox",
