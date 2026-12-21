@@ -128,11 +128,56 @@ fn linked_cell_is_wrapped_in_osc8() {
 fn plain_line_uses_default_background() {
     let look = test_look();
     let mut screen = ChatScreen::new(6, 1);
-    screen.feed(b"\x1b[48;2;9;9;9mhi");
+    screen.feed(b"hi");
     let line: Vec<_> = (0..6).map(|col| screen.cell(col, 0)).collect();
     let out = text_of(write_plain_line(&line, &look));
     assert!(out.contains("\x1b[49m"));
     assert!(!out.contains("48;2;"));
     assert!(out.contains("hi"));
-    assert!(out.ends_with("\x1b[0m\x1b[K"));
+    assert!(out.starts_with("\x1b[2K"));
+    assert!(out.ends_with("\x1b[0m"));
+}
+
+fn plain_cells(screen: &ChatScreen) -> Vec<super::screen::ScreenCell> {
+    let (cols, _) = screen.size();
+    (0..cols).map(|col| screen.cell(col, 0)).collect()
+}
+
+#[test]
+fn plain_line_keeps_explicit_background() {
+    let look = test_look();
+    let mut screen = ChatScreen::new(4, 1);
+    screen.feed(b"\x1b[42mg");
+    let out = text_of(write_plain_line(&plain_cells(&screen), &look));
+    let Rgb(r, g, b) = look.palette[2];
+    assert!(out.contains(&format!("48;2;{r};{g};{b}m")));
+}
+
+#[test]
+fn plain_line_keeps_inverse_readable() {
+    let look = test_look();
+    let mut screen = ChatScreen::new(4, 1);
+    screen.feed(b"\x1b[38;2;1;2;3;48;2;4;5;6;7mi");
+    let out = text_of(write_plain_line(&plain_cells(&screen), &look));
+    assert!(out.contains("38;2;4;5;6;48;2;1;2;3m"));
+}
+
+#[test]
+fn full_width_plain_line_keeps_last_column() {
+    let look = test_look();
+    let mut source = ChatScreen::new(5, 1);
+    source.feed(b"abcde");
+    let mut model = ChatScreen::new(5, 2);
+    model.feed(b"\x1b[1;1H");
+    model.feed(&write_plain_line(&plain_cells(&source), &look));
+    assert_eq!(model.cell(4, 0).text, "e");
+}
+
+#[test]
+fn multi_codepoint_cell_is_followed_by_cup() {
+    let look = test_look();
+    let mut screen = ChatScreen::new(6, 1);
+    screen.feed("e\u{301}x".as_bytes());
+    let out = text_of(write_frame_diff(None, &paint(&screen, &look), None));
+    assert!(out.contains("e\u{301}\x1b[1;2H"));
 }

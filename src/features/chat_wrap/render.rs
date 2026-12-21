@@ -46,14 +46,7 @@ pub fn paint_frame(screen: &ChatScreen, look: &ChatLook, backdrop: &[Rgb]) -> Fr
 }
 
 fn paint_cell(cell: &ScreenCell, look: &ChatLook, backdrop_color: Rgb) -> PaintedCell {
-    let mut fg = resolve_color(cell.fg, look, look.foreground);
-    let mut bg = resolve_color(cell.bg, look, backdrop_color);
-    if cell.is_inverse {
-        std::mem::swap(&mut fg, &mut bg);
-    }
-    if cell.is_dim {
-        fg = mix(fg, bg, 0.5);
-    }
+    let (fg, bg) = resolve_cell_colors(cell, look, backdrop_color);
     PaintedCell {
         text: visible_text(cell),
         fg,
@@ -64,6 +57,18 @@ fn paint_cell(cell: &ScreenCell, look: &ChatLook, backdrop_color: Rgb) -> Painte
         is_wide_spacer: cell.is_wide_spacer,
         link: cell.link.clone(),
     }
+}
+
+fn resolve_cell_colors(cell: &ScreenCell, look: &ChatLook, default_bg: Rgb) -> (Rgb, Rgb) {
+    let mut fg = resolve_color(cell.fg, look, look.foreground);
+    let mut bg = resolve_color(cell.bg, look, default_bg);
+    if cell.is_inverse {
+        std::mem::swap(&mut fg, &mut bg);
+    }
+    if cell.is_dim {
+        fg = mix(fg, bg, 0.5);
+    }
+    (fg, bg)
 }
 
 fn visible_text(cell: &ScreenCell) -> String {
@@ -121,7 +126,10 @@ impl DiffWriter {
             self.style = Some(cell.clone());
         }
         self.push_text(cell);
-        self.position = Some((col + if is_wide { 2 } else { 1 }, row));
+        self.position = match cell.text.chars().count() > 1 {
+            true => None,
+            false => Some((col + if is_wide { 2 } else { 1 }, row)),
+        };
     }
 
     fn push_text(&mut self, cell: &PaintedCell) {
@@ -174,9 +182,11 @@ fn attribute_codes(is_bold: bool, is_italic: bool, is_underlined: bool) -> Strin
     format!("{codes};")
 }
 
+type PlainStyle = (Rgb, Option<Rgb>, bool, bool, bool);
+
 pub fn write_plain_line(line: &[ScreenCell], look: &ChatLook) -> Vec<u8> {
-    let mut out = String::from("\x1b[49m");
-    let mut last_style: Option<(Rgb, bool, bool, bool)> = None;
+    let mut out = String::from("\x1b[2K");
+    let mut last_style: Option<PlainStyle> = None;
     for cell in line.iter().filter(|cell| !cell.is_wide_spacer) {
         let style = plain_style(cell, look);
         if last_style != Some(style) {
@@ -185,22 +195,26 @@ pub fn write_plain_line(line: &[ScreenCell], look: &ChatLook) -> Vec<u8> {
         }
         out.push_str(&visible_text(cell));
     }
-    out.push_str("\x1b[0m\x1b[K");
+    out.push_str("\x1b[0m");
     out.into_bytes()
 }
 
-fn plain_style(cell: &ScreenCell, look: &ChatLook) -> (Rgb, bool, bool, bool) {
-    let fg = resolve_color(cell.fg, look, look.foreground);
-    let fg = match cell.is_dim {
-        true => mix(fg, look.base, 0.5),
-        false => fg,
+fn plain_style(cell: &ScreenCell, look: &ChatLook) -> PlainStyle {
+    let (fg, bg) = resolve_cell_colors(cell, look, look.base);
+    let is_terminal_default = cell.bg == CellColor::Default && !cell.is_inverse;
+    let bg = match is_terminal_default {
+        true => None,
+        false => Some(bg),
     };
-    (fg, cell.is_bold, cell.is_italic, cell.is_underlined)
+    (fg, bg, cell.is_bold, cell.is_italic, cell.is_underlined)
 }
 
-fn plain_sgr((Rgb(r, g, b), is_bold, is_italic, is_underlined): (Rgb, bool, bool, bool)) -> String {
-    format!(
-        "\x1b[0{}38;2;{r};{g};{b}m\x1b[49m",
-        attribute_codes(is_bold, is_italic, is_underlined)
-    )
+fn plain_sgr((Rgb(r, g, b), bg, is_bold, is_italic, is_underlined): PlainStyle) -> String {
+    let attributes = attribute_codes(is_bold, is_italic, is_underlined);
+    match bg {
+        None => format!("\x1b[0{attributes}38;2;{r};{g};{b}m\x1b[49m"),
+        Some(Rgb(br, bg, bb)) => {
+            format!("\x1b[0{attributes}38;2;{r};{g};{b};48;2;{br};{bg};{bb}m")
+        }
+    }
 }
