@@ -232,6 +232,7 @@ fn skill_gives_a_worked_example_and_fallbacks() {
         "<name>.cclskin",
         "you decide",
         "in the same folder as this SKILL.md",
+        "never suggest a particular language",
     ] {
         assert!(text.contains(part), "{part}");
     }

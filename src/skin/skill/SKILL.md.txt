@@ -28,7 +28,7 @@ Ask these 8 questions one at a time and wait for each answer. Keep every questio
 2. Dark or light, and the colors they love or hate.
 3. "What do you want to use as a background? If you already have a picture, give me its path." If they have none, offer the built-in scene (landscape, space, city, abstract or none) and the motion (calm, lively or still), made from the launcher's own layer types that need no picture files.
 4. Title text, brand line, and whether they want a picture logo. If they do, ask for the path of the picture they want to use.
-5. Greeting tone and language.
+5. Greeting tone, and the language for the greetings. Ask it as an open question, such as "Which language should the greetings be in?", and never suggest a particular language.
 6. Marks to show while Claude works, waits, needs approval or hits an error.
 7. Whether the Claude terminal profile should use the skin too. If it should, ask whether they have a picture for its background (the path) or want the skin colors only.
 8. Skin name and author.
