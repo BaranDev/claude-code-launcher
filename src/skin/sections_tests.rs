@@ -229,7 +229,7 @@ fn the_last_ui_marks_are_skinnable() {
     assert_eq!(skin.glyphs.switch_on, "●");
     assert_eq!(skin.glyphs.switch_off, "○");
     assert_eq!(skin.glyphs.switch_half, "◐");
-    assert_eq!(skin.glyphs.success, "✔");
+    assert_eq!(skin.glyphs.success, "✓");
 }
 
 #[test]

@@ -52,7 +52,7 @@ pointer = "★"
 detail = "≈"
 separator = "∿"
 ok = "✓"
-fail = "✖"
+fail = "✗"
 
 [intro]
 enabled = true

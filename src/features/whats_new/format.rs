@@ -66,7 +66,7 @@ fn section_icon(title: &str, painter: &Painter) -> &'static str {
         ("highlights", false) => "*",
         ("new", true) => "✦",
         ("new", false) => "+",
-        ("fixes", true) => "✔",
+        ("fixes", true) => "✓",
         ("fixes", false) => "v",
         (_, true) => "▸",
         (_, false) => ">",

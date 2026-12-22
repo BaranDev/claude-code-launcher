@@ -95,7 +95,7 @@ fn new_and_fixes_items_keep_the_bullet() {
     let rows = release_rows(&release, &painter, 100);
     assert!(rows.contains(&"✦ NEW".to_string()), "{rows:?}");
     assert!(rows.contains(&"- Star a chat".to_string()), "{rows:?}");
-    assert!(rows.contains(&"✔ FIXES".to_string()), "{rows:?}");
+    assert!(rows.contains(&"✓ FIXES".to_string()), "{rows:?}");
     assert!(
         rows.contains(&"- The tab title is back".to_string()),
         "{rows:?}"
@@ -206,7 +206,7 @@ fn text_width(row: &str) -> usize {
 fn embedded_1_1_2_renders_every_section_and_the_strip() {
     let painter = Painter::new(ColorMode::TrueColor, true);
     let rows = release_rows(&embedded_release("1.1.2"), &painter, 100);
-    for heading in ["★ HIGHLIGHTS", "✦ NEW", "✔ FIXES", "── NEW KEYS"] {
+    for heading in ["★ HIGHLIGHTS", "✦ NEW", "✓ FIXES", "── NEW KEYS"] {
         assert!(
             rows.iter().any(|row| row.starts_with(heading)),
             "{heading} {rows:?}"

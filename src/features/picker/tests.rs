@@ -533,7 +533,7 @@ fn footer_is_framed_with_the_message_inside() {
     let rows = render_picker(&picker, &chats, &skin, &[], &layout, &painter);
     let texts: Vec<String> = rows.iter().map(|row| visible_text(row)).collect();
     assert!(texts[36].starts_with("╭"));
-    assert!(texts[37].starts_with("│ ✖ folder is gone: D:\\x"));
+    assert!(texts[37].starts_with("│ ✗ folder is gone: D:\\x"));
     assert!(texts[38].contains("barandev"));
     assert!(texts[39].starts_with("╰"));
 }
@@ -555,7 +555,7 @@ fn small_terminals_keep_a_plain_footer_row() {
         }
     );
     let rows = render_picker(&picker, &chats, &builtin_skin(), &[], &layout, &truecolor());
-    assert!(visible_text(&rows[6]).contains("✖ oops"));
+    assert!(visible_text(&rows[6]).contains("✗ oops"));
     assert!(visible_text(&rows[7]).contains("barandev"));
 }
 
