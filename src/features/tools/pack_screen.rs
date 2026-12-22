@@ -43,9 +43,21 @@ fn find_free_file(name: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| "too many packs with this name".to_string())
 }
 
+fn count_keys(count: usize) -> String {
+    match count {
+        1 => "1 key is".to_string(),
+        count => format!("{count} keys are"),
+    }
+}
+
 fn describe_plan(chat_count: usize, total_bytes: u64, blanked: &[String]) -> Vec<String> {
+    let chats = match chat_count {
+        0 => String::new(),
+        1 => ", with 1 chat".to_string(),
+        count => format!(", with {count} chats"),
+    };
     let mut intro = vec![format!(
-        "{} before it gets smaller, with {chat_count} chats.",
+        "{} before it gets smaller{chats}.",
         format_size(total_bytes)
     )];
     if chat_count > 0 {
@@ -55,8 +67,8 @@ fn describe_plan(chat_count: usize, total_bytes: u64, blanked: &[String]) -> Vec
     }
     if !blanked.is_empty() {
         intro.push(format!(
-            "Your login is never inside. {} keys are left out and listed for later.",
-            blanked.len()
+            "Your login is never inside. {} left out, listed below.",
+            count_keys(blanked.len())
         ));
     }
     intro
@@ -73,14 +85,16 @@ fn pack(stage: &mut Stage, scene: &ToolScene, what: PackWhat) -> ToolsEnd {
         Err(problem) => return ToolsEnd::Problem(problem),
     };
     let plan = plan_pack(&source, scene.chats, &what);
-    let mut entries = vec![ListEntry::new("Save", format!("to {}", target.display()))];
+    let mut entries = vec![ListEntry::new("Save the file", "")];
     if !plan.blanked.is_empty() {
         entries.push(ListEntry::heading("Keys left out"));
         entries.extend(plan.blanked.iter().map(|key| ListEntry::new(key, "")));
     }
+    let mut intro = describe_plan(plan.chat_count, plan.total_bytes, &plan.blanked);
+    intro.push(format!("It goes to {}", target.display()));
     let screen = ListScreen {
         title: TITLE,
-        intro: describe_plan(plan.chat_count, plan.total_bytes, &plan.blanked),
+        intro,
         entries,
         enter_label: "save",
         keys: Vec::new(),
