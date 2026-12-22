@@ -42,6 +42,7 @@ impl Fixture {
         };
         fixture.write_chat();
         fixture.write_tab_status_off();
+        fixture.write_claude_settings(r#"{"cleanupPeriodDays": 3650}"#);
         fixture.write_stub_claude();
         fixture
     }
@@ -122,6 +123,15 @@ impl Fixture {
         fs::write(launcher.join("settings.toml"), text).unwrap();
     }
 
+    fn write_claude_settings(&self, text: &str) {
+        fs::write(self.home().join(".claude/settings.json"), text).unwrap();
+    }
+
+    fn write_account_answers(&self, status: &str, usage: &str) {
+        fs::write(self.root.join("auth_status"), status).unwrap();
+        fs::write(self.root.join("usage"), usage).unwrap();
+    }
+
     fn require_welcome(&self) {
         self.write_settings("tab_status = false\n");
     }
@@ -131,6 +141,7 @@ impl Fixture {
     }
 
     fn write_stub_claude(&self) {
+        self.write_account_answers(r#"{"loggedIn":true,"apiProvider":"firstParty"}"#, "{}");
         self.write_stub_claude_running("");
     }
 
@@ -138,9 +149,10 @@ impl Fixture {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
+            "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.355 (Claude Code)'; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
             self.result_path().display(),
-            self.env_result_path().display()
+            self.env_result_path().display(),
+            root = self.root.display()
         );
         let stub = bin.join("claude");
         fs::write(&stub, script).unwrap();
@@ -894,4 +906,45 @@ fn ctrl_o_lists_the_setup_rows() {
     assert!(plain.contains("ON THIS COMPUTER"), "{plain}");
     assert!(plain.contains("ccl and claude-launcher commands"));
     assert!(plain.contains("Tab status"));
+}
+
+const KEEP_DRAWN: Wait = Wait::Text("KEEP YOUR CHATS");
+
+#[test]
+fn keeping_chats_is_asked_once_and_raises_the_limit() {
+    let fixture = Fixture::new();
+    fixture.write_claude_settings("{\"theme\": \"dark\"}");
+    fixture.run(&[INTRO_KEY, (KEEP_DRAWN, ENTER), (PICKER_DRAWN, ESC)], &[]);
+    let saved = fs::read_to_string(fixture.home().join(".claude/settings.json")).unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(parsed["cleanupPeriodDays"], 3650);
+    assert_eq!(parsed["theme"], "dark");
+    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
+    assert!(!text.contains("KEEP YOUR CHATS"));
+}
+
+#[test]
+fn a_logged_out_user_is_told_how_to_log_in() {
+    let fixture = Fixture::new();
+    fixture.write_account_answers(r#"{"loggedIn":false,"apiProvider":"firstParty"}"#, "{}");
+    let (text, _) = fixture.run(
+        &[
+            INTRO_KEY,
+            (Wait::Text("NOT LOGGED IN"), ENTER),
+            (Wait::Secs(1.0), ESC),
+        ],
+        &[],
+    );
+    assert!(strip_escapes(&text).contains("Please run claude in a new terminal and log in"));
+}
+
+#[test]
+fn the_header_shows_the_limits_claude_reports() {
+    let fixture = Fixture::new();
+    fixture.write_account_answers(
+        r#"{"loggedIn":true,"apiProvider":"firstParty"}"#,
+        r#"{"num_turns":0,"result":"Current session: 19% used\nCurrent week (all models): 86% used"}"#,
+    );
+    let (text, _) = fixture.run(&[INTRO_KEY, (Wait::Text("86%"), ESC)], &[]);
+    assert!(strip_escapes(&text).contains("19% used"));
 }

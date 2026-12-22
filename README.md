@@ -4,6 +4,8 @@
 
 **Get back into any Claude Code chat, in the right folder, in seconds.**
 
+An unofficial community tool, not affiliated with or endorsed by Anthropic.
+
 You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen projects. Each chat lives in the folder it started in, so getting back to one means remembering where it was, going there and resuming it. This launcher shows your recent chats from every project in one list. Pick one and it opens right there.
 
 ```bash
@@ -16,7 +18,7 @@ npx @barandev/claude-launcher
 
 ## What you get
 
-Every chat you have run, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
+Every chat Claude Code still has, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
 
 ![Starred chats and two groups, one open and one closed](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/chats-favorites-groups.webp)
 
@@ -40,9 +42,24 @@ Ctrl+O sets how many chats a page shows and picks a skin. The Issues row opens a
 
 Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 
+### Never lose a chat
+
+Claude Code deletes chats you have not used for 30 days, and it does not tell you. The launcher asks once if you want to keep them for 10 years instead. A chat that is about to go says **Gets auto-deleted in 5 days** in the list.
+
+Ctrl+X deletes a chat you do not need. You can bring it back for 30 days with Ctrl+T, which also lists the chats Claude Code already removed and shows what you typed in them.
+
+Moved a project? Open one of its chats, type where the folder is now, and all its chats open there from then on.
+
+### Your limits at the top
+
+The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer.
+
 ## Features
 
 - Every chat from every project, with no limit
+- A warning before Claude Code deletes a chat, and one key to keep them all
+- Deleted chats come back for 30 days
+- Your 5 hour and 7 day limits in the header
 - Search by chat name or by what you typed, across every chat
 - Favorites with Ctrl+F and groups with Ctrl+G
 - Folder view with Ctrl+D
@@ -58,21 +75,23 @@ Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 - A local action log, and bug reports and feature requests from Ctrl+O
 - Animated retro intro
 - Windows, Linux and macOS
-- No telemetry, the only network call is the update check
+- No telemetry, the launcher itself only checks for updates
 - One small Rust binary, starts in milliseconds
 
 ## Safe by design
 
 The launcher is a small program that runs on your computer. Here is what it reads, writes and sends, so you can check it yourself.
 
-**Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks.
+**Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks and to see how long Claude Code keeps your chats.
 
-**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check and the log. Renaming a chat adds a title line to that chat's transcript. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check, your last known limits, the folders you moved and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
 - The update check, on by default. It asks GitHub for the newest release, or the npm registry for npm installs, at most every 3 hours. It sends no personal data.
 - Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
+
+It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token.
 
 Things you start yourself also use the network, such as Check now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Update checks**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
 
@@ -157,11 +176,12 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+R | Rename the chat, or the group on a group row. A chat's new name shows in Claude Code and `claude --resume` too |
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
 | Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
-| Ctrl+X | On a group row, remove the group and keep its chats |
+| Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
+| Ctrl+T | Show deleted chats. Enter brings one back |
 | Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | Settings, skins, chats per page, and a bug report or feature request under Issues |
+| Ctrl+O | Settings, skins, chats per page, how long chats are kept, and a bug report or feature request under Issues |
 | Ctrl+A | Animations on or off |
 | Ctrl+L | Play the intro again |
 | Esc or Ctrl+C | Leave to the shell |
@@ -283,11 +303,11 @@ Copies older than 1.0.2 do not know `update` yet. Run the command you installed 
 Run `ccl uninstall` before you remove the package. It lists what it found and asks first, then removes
 
 - the launcher hooks in `~/.claude/settings.json`, the `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` entry if the launcher added it, and `settings.json.launcher-backup`
-- `~/.claude/launcher/` with your settings, skins and cache
+- `~/.claude/launcher/` with your settings, skins, cache and the deleted chats you could still bring back
 - the Windows Terminal profile
 - the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
 
-Your chats and everything else in `~/.claude` stay. Close other launcher windows first. If it prints the usage text instead, your copy is older than 1.0.1, so [update](#update) it first. A theme or profile you added by hand to Windows Terminal stays, so remove it there. Then remove the package if you installed one, with `npm rm -g @barandev/claude-launcher` or `cargo uninstall claude-launcher`.
+Your chats and everything else in `~/.claude` stay, and so does the time you chose to keep chats. Close other launcher windows first. If it prints the usage text instead, your copy is older than 1.0.1, so [update](#update) it first. A theme or profile you added by hand to Windows Terminal stays, so remove it there. Then remove the package if you installed one, with `npm rm -g @barandev/claude-launcher` or `cargo uninstall claude-launcher`.
 
 ## Configuration
 
@@ -359,6 +379,6 @@ MIT, plus one rule. Keep the barandev credit visible in the app.
 
 [MIT with attribution](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
 
-An unofficial community tool, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
+Claude and Claude Code are trademarks of Anthropic.
 
 The pixel GitHub mark comes from GitHub's own favicon. GitHub and the GitHub logo are trademarks of GitHub, Inc.

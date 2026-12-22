@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use crate::chats::retention::describe_days_left;
 use crate::chats::{Chat, format_age};
 use crate::organize::Group;
 use crate::search::{Searcher, Via};
@@ -220,10 +221,15 @@ fn build_chat_row<'a>(
         true => line.count_free_cells() - 2 - leaf_w,
         false => line.count_free_cells(),
     };
-    let suffix = match flags.group {
-        Some(name) => format!("  {} {name}", view.painter.glyph(Mark::Separator)),
-        None => String::new(),
-    };
+    let suffix: String = [
+        flags.group.map(str::to_string),
+        chat.days_left.map(describe_days_left),
+        chat.is_in_trash.then(|| "can be restored".to_string()),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|note| format!("  {} {note}", view.painter.glyph(Mark::Separator)))
+    .collect();
     let title_start = line.count_used_cells();
     let title_room = title_w.saturating_sub(text::width(&suffix));
     line.push_marked(
@@ -297,8 +303,9 @@ fn build_group_line<'a>(
     if group.is_favorite {
         line.push(&title_style, &format!("{} ", painter.glyph(Mark::Star)));
     }
-    let newest_ms = find_newest_member_ms(group, view.chats);
-    let count = format_chat_count(group.members.len());
+    let member_times = list_member_times(group, view.chats);
+    let newest_ms = member_times.iter().copied().max().unwrap_or(0);
+    let count = format_chat_count(member_times.len());
     let age = format_age(view.now_ms, newest_ms);
     let tail_w = text::width(&format!("  {count}  {age}"));
     line.push_within(
@@ -342,12 +349,11 @@ fn build_branch_line<'a>(
     line
 }
 
-fn find_newest_member_ms(group: &Group, chats: &[Chat]) -> i64 {
+fn list_member_times(group: &Group, chats: &[Chat]) -> Vec<i64> {
     let member_ids: HashSet<&str> = group.members.iter().map(String::as_str).collect();
     chats
         .iter()
         .filter(|chat| member_ids.contains(chat.id.as_str()))
         .map(|chat| chat.ts_ms)
-        .max()
-        .unwrap_or(0)
+        .collect()
 }

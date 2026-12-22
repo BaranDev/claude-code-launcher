@@ -143,3 +143,34 @@ fn a_requested_offer_shows_again_after_an_earlier_offer() {
         Some("9.9.9".to_string())
     );
 }
+
+fn answer_check(updates: &mut UpdateSession, latest: &str) {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    sender.send(Ok(latest.to_string())).unwrap();
+    updates.expect_answer(receiver);
+    updates.poll();
+}
+
+#[test]
+fn a_check_after_a_chat_offers_only_a_version_not_shown_yet() {
+    let mut updates = session_with_latest("9.9.8");
+    assert!(updates.take_offer("", false, true).is_some());
+    answer_check(&mut updates, "9.9.8");
+    assert_eq!(updates.take_offer("", false, true), None);
+    answer_check(&mut updates, "9.9.9");
+    assert_eq!(
+        updates.take_offer("", false, true),
+        Some("9.9.9".to_string())
+    );
+}
+
+#[test]
+fn a_check_after_a_chat_waits_while_keys_are_pressed() {
+    let mut updates = session_with_latest("9.9.8");
+    updates.finish_picker(false);
+    updates.note_key_pressed();
+    let (_sender, receiver) = std::sync::mpsc::channel();
+    updates.expect_answer(receiver);
+    assert!(updates.is_first_picker);
+    assert!(!updates.has_seen_keys);
+}

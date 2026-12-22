@@ -18,6 +18,7 @@ pub(super) enum RenameTarget {
     Chat(usize),
     Group(String),
     NewGroup,
+    MovedFolder(usize),
 }
 
 fn describe_rename_failure(error: &std::io::Error) -> String {
@@ -43,6 +44,7 @@ impl Picker {
         let state = self.rename.as_ref()?;
         match state.target {
             RenameTarget::NewGroup => Some(" GROUP "),
+            RenameTarget::MovedFolder(_) => Some(" NEW FOLDER "),
             RenameTarget::Chat(_) | RenameTarget::Group(_) => Some(" RENAME "),
         }
     }
@@ -109,6 +111,7 @@ impl Picker {
 
     pub(super) fn cancel_rename(&mut self) -> Action {
         self.rename = None;
+        self.message = None;
         Action::Redraw
     }
 
@@ -129,6 +132,7 @@ impl Picker {
             RenameTarget::Chat(index) => self.save_chat_title(chats, index, &state.text),
             RenameTarget::Group(group_id) => self.save_group_name(&group_id, &state.text, chats),
             RenameTarget::NewGroup => self.save_new_group(&state.text, chats),
+            RenameTarget::MovedFolder(index) => self.open_in_new_folder(index, &state.text, chats),
         }
     }
 
@@ -163,7 +167,7 @@ impl Picker {
         self.is_notice = false;
     }
 
-    fn show_notice(&mut self, text: &str) {
+    pub(super) fn show_notice(&mut self, text: &str) {
         self.message = Some(text.to_string());
         self.is_notice = true;
     }

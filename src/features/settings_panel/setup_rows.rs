@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 use crate::setup::env::SetupEnv;
 
-const ROW_COUNT: usize = 11;
+const ROW_COUNT: usize = 12;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -22,6 +22,7 @@ pub enum SetupRow {
     Animations,
     ChatSkin,
     ChatsPerPage,
+    KeepChats,
     Skin,
     AutoUpdate,
     CheckNow,
@@ -79,6 +80,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::Animations => "Animations",
         SetupRow::ChatSkin => "Skin behind chats",
         SetupRow::ChatsPerPage => "Chats per page",
+        SetupRow::KeepChats => "Keep chats for",
         SetupRow::Skin => "Skin",
         SetupRow::AutoUpdate => "Update checks",
         SetupRow::CheckNow => "Check now",
@@ -97,6 +99,7 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
         ],
         SetupRow::Animations => &["intro, outro and the sun"],
         SetupRow::ChatSkin => &["the skin shows behind the chat"],
+        SetupRow::KeepChats => &["Claude deletes chats you have not used for this long"],
         SetupRow::ChatsPerPage
         | SetupRow::Skin
         | SetupRow::CheckNow
@@ -178,7 +181,12 @@ impl SetupModel {
             .into_iter()
             .filter(|row| *row != SetupRow::Skin)
             .flat_map(|row| match row {
-                SetupRow::Animations => vec![row, SetupRow::ChatSkin, SetupRow::ChatsPerPage],
+                SetupRow::Animations => vec![
+                    row,
+                    SetupRow::ChatSkin,
+                    SetupRow::ChatsPerPage,
+                    SetupRow::KeepChats,
+                ],
                 _ => vec![row],
             })
             .chain([
@@ -201,6 +209,7 @@ impl SetupModel {
             SetupRow::Animations
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
+            | SetupRow::KeepChats
             | SetupRow::Skin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
@@ -243,6 +252,7 @@ impl SetupModel {
             SetupRow::Animations
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
+            | SetupRow::KeepChats
             | SetupRow::Skin
             | SetupRow::AutoUpdate => RowValue::Switch(false),
         }

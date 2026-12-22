@@ -25,6 +25,7 @@ pub(super) fn chat(title: &str, dir: &str, prompts: &[&str]) -> Chat {
         prompts: prompts.iter().map(|p| p.to_string()).collect(),
         prompts_lower: prompts.iter().map(|p| p.to_lowercase()).collect(),
         transcript: std::path::PathBuf::new(),
+        ..Chat::default()
     }
 }
 
@@ -215,7 +216,8 @@ fn gone_folder_shows_message() {
         picker.message,
         Some(format!("folder is gone: {}", gone.to_string_lossy()))
     );
-    assert_eq!(picker.query, "@name ");
+    assert_eq!(picker.query, "@name Gone");
+    assert_eq!(picker.rename_label(), Some(" NEW FOLDER "));
     assert_eq!(picker.hits.len(), 1);
 }
 

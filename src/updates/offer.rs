@@ -15,6 +15,7 @@ pub struct UpdateSession {
     pub has_seen_keys: bool,
     pub is_first_picker: bool,
     pub is_requested: bool,
+    offered: Option<String>,
     receiver: Option<Receiver<Result<String, String>>>,
 }
 
@@ -28,6 +29,7 @@ impl UpdateSession {
             has_seen_keys: false,
             is_first_picker: true,
             is_requested: false,
+            offered: None,
             receiver: None,
         }
     }
@@ -53,6 +55,22 @@ impl UpdateSession {
         UpdateSession::with_receiver(kind, receiver)
     }
 
+    pub fn check_again(&mut self, launcher_dir: &Path, settings: &Settings) {
+        if self.receiver.is_some() {
+            return;
+        }
+        let fresh = UpdateSession::start(launcher_dir, settings, self.kind);
+        if let Some(receiver) = fresh.receiver {
+            self.expect_answer(receiver);
+        }
+    }
+
+    pub(super) fn expect_answer(&mut self, receiver: Receiver<Result<String, String>>) {
+        self.receiver = Some(receiver);
+        self.has_seen_keys = false;
+        self.is_first_picker = true;
+    }
+
     pub fn note_key_pressed(&mut self) {
         self.has_seen_keys = true;
     }
@@ -70,6 +88,7 @@ impl UpdateSession {
         match receiver.try_recv() {
             Ok(result) => {
                 self.latest = result.ok();
+                self.is_shown = self.latest.is_some() && self.latest == self.offered;
                 self.receiver = None;
             }
             Err(TryRecvError::Empty) => {}
@@ -106,9 +125,19 @@ impl UpdateSession {
             return None;
         }
         self.is_shown = true;
+        self.offered = Some(latest.clone());
         self.is_requested = false;
         Some(latest)
     }
+}
+
+pub fn check_again_after_chat(updates: &mut UpdateSession) {
+    let Some(launcher_dir) = find_launcher_dir() else {
+        return;
+    };
+    let claude_dir = launcher_dir.parent().unwrap_or(&launcher_dir);
+    let settings = Settings::load(&launcher_dir, claude_dir);
+    updates.check_again(&launcher_dir, &settings);
 }
 
 pub fn start_for_this_run() -> UpdateSession {

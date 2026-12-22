@@ -7,10 +7,14 @@ use std::time::{Duration, Instant};
 
 use crossterm::event;
 
+use crate::account::AccountWatch;
 use crate::chats::Chat;
 use crate::chats::find_leaf;
-use crate::chats::index::{IndexProgress, load_indexed_chats};
+use crate::chats::index::IndexProgress;
+use crate::chats::ready::load_ready_chats;
+use crate::chats::trash::empty_old_trash;
 use crate::features::intro::{ChatLoad, play_intro};
+use crate::features::keep_chats::show_keep_prompt_once;
 use crate::features::loading::wait_for_chats;
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
@@ -81,7 +85,7 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
     let launcher_dir = folders.launcher.clone();
     thread::spawn(move || {
         let started = Instant::now();
-        let chats = load_indexed_chats(&claude_dir, &cache_dir, &progress);
+        let chats = load_ready_chats(&claude_dir, &launcher_dir, &cache_dir, &progress);
         log_event(
             &launcher_dir,
             &format!(
@@ -92,6 +96,7 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
             ),
         );
         let _ = sender.send(chats);
+        empty_old_trash(&launcher_dir, jiff::Timestamp::now().as_millisecond());
     });
     receiver
 }
@@ -187,7 +192,7 @@ fn run_picker_until_done(
     session: &mut Session,
     settings: &mut Settings,
     folders: &Folders,
-    chats: &mut [Chat],
+    chats: &mut Vec<Chat>,
     name: &str,
     first_skin: (Skin, Vec<SkinIssue>),
     first_warning: Option<String>,
@@ -196,6 +201,8 @@ fn run_picker_until_done(
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
     let mut warning = first_warning;
+    let search_path = std::env::var_os("PATH").unwrap_or_default();
+    let mut account = AccountWatch::start(&folders.launcher, &search_path);
     loop {
         session.show_skin(&skin);
         let (images, _image_issues) =
@@ -206,7 +213,15 @@ fn run_picker_until_done(
             skin_issues: &skin_issues,
         };
         let outcome = run_picker(
-            session, chats, &skin, &images, settings, name, &status, updates,
+            session,
+            chats,
+            &skin,
+            &images,
+            settings,
+            name,
+            &status,
+            updates,
+            &mut account,
         );
         updates.finish_picker(matches!(outcome, Outcome::SwitchSkin(_)));
         let Outcome::SwitchSkin(chosen) = outcome else {
@@ -267,11 +282,21 @@ fn run_session(
     );
     let (first_skin, welcome_warning) =
         show_welcome_once(&mut session, settings, folders, &name, first_skin);
+    let keep_warning = show_keep_prompt_once(
+        &mut session,
+        settings,
+        &folders.launcher,
+        &first_skin.0,
+        &mut chats,
+    );
     let whats_new_warning =
         show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
     let star_warning =
         show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let welcome_warning = welcome_warning.or(whats_new_warning).or(star_warning);
+    let welcome_warning = welcome_warning
+        .or(keep_warning)
+        .or(whats_new_warning)
+        .or(star_warning);
     let end = run_picker_until_done(
         &mut session,
         settings,

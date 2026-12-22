@@ -1,9 +1,12 @@
 pub mod actions;
+pub mod ask_box;
 pub mod chat_wrap;
 pub mod details;
 pub mod intro;
 pub mod issues;
+pub mod keep_chats;
 pub mod loading;
+pub mod login_notice;
 pub mod outro;
 pub mod panel;
 pub mod picker;

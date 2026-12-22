@@ -1,3 +1,4 @@
+use crate::chats::retention::read_keep_limit;
 use crate::log::log_event;
 use crate::settings::Settings;
 
@@ -18,6 +19,10 @@ fn describe_setting_change(
     let change = match row {
         SetupRow::ChatSkin => ("chat_skin", switch_word(settings.chat_skin)),
         SetupRow::ChatsPerPage => ("chats_per_page", settings.page_size.to_string()),
+        SetupRow::KeepChats => (
+            "keep_chats_days",
+            read_keep_limit(&model.env.claude_dir).days.to_string(),
+        ),
         SetupRow::AutoUpdate => ("update_checks", switch_word(settings.update_check)),
         SetupRow::Ccl => ("ccl", switch_word(model.wanted.ccl_on)),
         SetupRow::Profile => ("profile", switch_word(model.wanted.profile_on)),

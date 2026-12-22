@@ -3,8 +3,14 @@ use std::time::Duration;
 
 use super::layout::compute_layout;
 use super::organize_keys::load_organization;
-use super::{Action, Outcome, Picker, header_lines, panels, render_picker};
+use super::{Action, Outcome, Picker, header_lines_with_limits, panels, render_picker};
+use crate::account::limits::UsageLimits;
+use crate::account::{AccountNews, AccountWatch};
 use crate::chats::Chat;
+use crate::chats::index::{IndexProgress, load_deleted_chats};
+use crate::chats::ready::load_ready_chats;
+use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
+use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::StatusContext;
 use crate::features::update_prompt::PromptState;
 use crate::features::update_prompt::run::{PromptExit, PromptScene, run_update_prompt};
@@ -13,13 +19,14 @@ use crate::settings::Settings;
 use crate::skin::{Skin, SkinIssue};
 use crate::term::input::{Input, poll_input};
 
+use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
 use super::intro_replay::replay_intro;
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 use crate::updates::offer::UpdateSession;
 
-fn draw_picker_actions(
+pub(super) fn draw_picker_actions(
     session: &mut Session,
     picker: &Picker,
     has_chats: bool,
@@ -33,6 +40,37 @@ fn draw_picker_actions(
     session.draw_block(&placed.rows, placed.left, placed.top);
 }
 
+fn describe_expiring(chats: &[Chat]) -> Option<String> {
+    match count_expiring_chats(chats) {
+        0 => None,
+        1 => Some("1 chat gets auto-deleted this week. Ctrl+O keeps it longer.".to_string()),
+        count => Some(format!(
+            "{count} chats get auto-deleted this week. Ctrl+O keeps them longer."
+        )),
+    }
+}
+
+fn refresh_expiring(picker: &mut Picker, chats: &mut [Chat], launcher_dir: &Path) {
+    let old_notice = describe_expiring(chats);
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    let keep_days = read_keep_limit(claude_dir).days;
+    mark_expiring_chats(chats, keep_days, jiff::Timestamp::now().as_millisecond());
+    if old_notice.is_some() && picker.message == old_notice {
+        picker.message = describe_expiring(chats);
+    }
+}
+
+fn reload_chats(chats: &mut Vec<Chat>, launcher_dir: &Path) {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    let cache_dir = launcher_dir.join("cache");
+    *chats = load_ready_chats(
+        claude_dir,
+        launcher_dir,
+        &cache_dir,
+        &IndexProgress::default(),
+    );
+}
+
 pub fn load_header_images(
     skin: &Skin,
     mode: ColorMode,
@@ -44,13 +82,14 @@ pub fn load_header_images(
 #[allow(clippy::too_many_arguments)]
 pub fn run_picker(
     session: &mut Session,
-    chats: &mut [Chat],
+    chats: &mut Vec<Chat>,
     skin: &Skin,
     images: &ImageSet,
     settings: &mut Settings,
     name: &str,
     status: &StatusContext,
     updates: &mut UpdateSession,
+    account: &mut AccountWatch,
 ) -> Outcome {
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let home = std::env::home_dir().unwrap_or_default();
@@ -66,25 +105,36 @@ pub fn run_picker(
     if let Some(failure) = updates.failure.clone() {
         picker.show_error(failure);
     }
+    if let Some(notice) = describe_expiring(chats) {
+        picker.show_error(notice);
+    }
     let mut size = (0, 0);
     let mut header = Vec::new();
+    let mut needs_header = true;
     let mut needs_draw = true;
+    let build_header = |chats: &[Chat], limits: UsageLimits, screen_width: usize| {
+        header_lines_with_limits(
+            chats,
+            skin,
+            images,
+            &painter,
+            screen_width.saturating_sub(4),
+            name,
+            now.hour() as u8,
+            now.date(),
+            limits,
+        )
+    };
     loop {
         let current_size = session.size();
         if current_size != size {
             size = current_size;
-            let header_width = size.0.saturating_sub(4);
-            header = header_lines(
-                chats,
-                skin,
-                images,
-                &painter,
-                header_width,
-                name,
-                now.hour() as u8,
-                now.date(),
-            );
             session.clear();
+            needs_header = true;
+        }
+        if needs_header {
+            header = build_header(chats, account.limits, size.0);
+            needs_header = false;
             needs_draw = true;
         }
         let layout = compute_layout(
@@ -98,6 +148,19 @@ pub fn run_picker(
             session.draw_rows(&rows, 0);
             draw_picker_actions(session, &picker, has_chats, size, skin, &painter);
             needs_draw = false;
+        }
+        match account.poll() {
+            Some(AccountNews::Limits(_)) => {
+                needs_header = true;
+                continue;
+            }
+            Some(AccountNews::LoggedOut) => {
+                show_login_notice(session, &skin.colors, &painter);
+                picker.show_error(LOGIN_HELP.to_string());
+                size = (0, 0);
+                continue;
+            }
+            None => {}
         }
         updates.poll();
         let offer = updates.take_offer(
@@ -152,10 +215,40 @@ pub fn run_picker(
         }
         let action = picker.handle(input, chats, &layout, &home);
         picker.apply_saved_title(chats);
+        if picker.apply_removed_chat(chats) {
+            size = (0, 0);
+        }
         panels::save_animations_change(&mut picker, settings, status.launcher_dir);
         match action {
             Action::Done(outcome) => return outcome,
             Action::Redraw => needs_draw = true,
+            Action::OpenDeleted => {
+                needs_draw = true;
+                picker.message = None;
+                let claude_dir = status.launcher_dir.parent().unwrap_or(status.launcher_dir);
+                let cache_dir = status.launcher_dir.join("cache");
+                let mut deleted = load_deleted_chats(claude_dir, &cache_dir, status.launcher_dir);
+                if deleted.is_empty() {
+                    picker.show_notice("No deleted chats.");
+                    continue;
+                }
+                let end = run_deleted_view(
+                    session,
+                    &mut deleted,
+                    skin,
+                    &|width| build_header(chats, account.limits, width),
+                    status.launcher_dir,
+                    &painter,
+                );
+                if let Some(outcome) = end.outcome {
+                    return outcome;
+                }
+                if end.has_restored {
+                    reload_chats(chats, status.launcher_dir);
+                    picker.refresh_hits(chats);
+                }
+                size = (0, 0);
+            }
             Action::ReplayIntro => {
                 replay_intro(session, skin, name, status.launcher_dir, chats);
                 session.clear();
@@ -169,6 +262,7 @@ pub fn run_picker(
                 let switched =
                     panels::run_panels(session, &rows, skin, status, settings, updates, first);
                 picker.has_animations = settings.animations;
+                refresh_expiring(&mut picker, chats, status.launcher_dir);
                 session.clear();
                 needs_draw = true;
                 if let Some(outcome) = switched {

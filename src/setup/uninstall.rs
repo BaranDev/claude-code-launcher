@@ -3,6 +3,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::chats::trash::list_trashed_chats;
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
 use crate::setup::aside::{is_present, list_aside_copies};
 use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
@@ -60,7 +61,7 @@ fn remove_dir_if_present(path: &Path) -> io::Result<()> {
 
 fn should_reset_entry(name: &OsStr, should_keep_skins: bool) -> bool {
     let is_kept_skins = should_keep_skins && name == "skins";
-    name != "assets" && !is_kept_skins
+    name != "assets" && name != "trash" && !is_kept_skins
 }
 
 fn describe_failure(path: &Path, error: io::Error) -> String {
@@ -132,6 +133,11 @@ impl Targets {
         if is_present(&self.launcher_dir) {
             let folder = self.launcher_dir.display();
             lines.push(format!("{folder} (settings, skins, cache)"));
+        }
+        match list_trashed_chats(&self.launcher_dir).len() {
+            0 => {}
+            1 => lines.push("1 deleted chat you could still bring back".to_string()),
+            count => lines.push(format!("{count} deleted chats you could still bring back")),
         }
         if matches!(read_skill_state(&self.claude_dir), SkillState::Ours(_)) {
             let folder = find_skill_dir(&self.claude_dir);

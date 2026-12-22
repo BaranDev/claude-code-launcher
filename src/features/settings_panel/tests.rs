@@ -2,6 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::setup_rows::{SetupModel, SetupRow};
 use super::*;
+use crate::chats::retention::read_keep_limit;
 use crate::features::panel::StatusContext;
 use crate::setup::env::SetupEnv;
 use crate::skin::{SkinEntry, SkinIssue, builtin_skin};
@@ -173,10 +174,29 @@ fn enter_on_skin_behind_chats_flips_and_saves() {
 }
 
 #[test]
+fn keep_chats_only_ever_gets_longer() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::KeepChats);
+    assert!(pointer_row(&rig).contains("30 days"));
+    let days = |rig: &Rig| read_keep_limit(&rig.model.env.claude_dir).days;
+    let press = |rig: &mut Rig, code| {
+        rig.press(key(code));
+        days(rig)
+    };
+    assert_eq!(press(&mut rig, KeyCode::Enter), 90);
+    assert_eq!(press(&mut rig, KeyCode::Left), 90);
+    let message = rig.state.message.clone().unwrap();
+    assert!(message.contains("cleanupPeriodDays"), "{message}");
+    assert_eq!(press(&mut rig, KeyCode::Right), 365);
+    assert_eq!(press(&mut rig, KeyCode::Right), 3650);
+    assert_eq!(press(&mut rig, KeyCode::Right), 3650);
+}
+
+#[test]
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 9);
+    assert_eq!(row_count, 10);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -191,6 +211,8 @@ fn up_down_skip_headings() {
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));
     }
+    assert!(pointer_row(&rig).contains("Keep chats for"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Chats per page"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Skin behind chats"));

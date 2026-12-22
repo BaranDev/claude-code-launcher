@@ -5,12 +5,25 @@ use super::rename::RenameTarget;
 use super::rows::RowKey;
 use super::{Action, Picker};
 use crate::chats::Chat;
+use crate::chats::trash::list_trashed_chats;
 use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 
 pub(super) fn load_organization(launcher_dir: &Path, chats: &[Chat]) -> Organization {
     let mut organization = Organization::load(launcher_dir);
-    let known_ids = chats.iter().map(|chat| chat.id.as_str()).collect();
+    for chat in chats {
+        organization.replace_chat_ids(&chat.previous_ids, &chat.id);
+    }
+    let trashed = list_trashed_chats(launcher_dir);
+    let trashed_ids = trashed
+        .iter()
+        .flat_map(|chat| [&chat.id].into_iter().chain(&chat.previous_ids));
+    let known_ids = chats
+        .iter()
+        .map(|chat| &chat.id)
+        .chain(trashed_ids)
+        .map(String::as_str)
+        .collect();
     organization.forget_missing(&known_ids);
     organization
 }
@@ -33,7 +46,7 @@ impl Picker {
         match letter {
             'f' => Some(self.toggle_favorite_selected(chats)),
             'g' => Some(self.press_group_key(chats)),
-            'x' => Some(self.remove_selected_group(chats)),
+            'x' => Some(self.press_delete_key(chats)),
             _ => None,
         }
     }
@@ -108,13 +121,10 @@ impl Picker {
         Action::Redraw
     }
 
-    fn remove_selected_group(&mut self, chats: &[Chat]) -> Action {
-        let Some(RowKey::Group(group_id)) = self.selected_key(chats) else {
-            return Action::None;
-        };
-        self.organization.remove_group(&group_id);
+    pub(super) fn remove_group(&mut self, group_id: &str, chats: &[Chat]) -> Action {
+        self.organization.remove_group(group_id);
         log_event(&self.launcher_dir, "group_remove");
-        self.open_groups.remove(&group_id);
+        self.open_groups.remove(group_id);
         self.save_organization();
         self.refresh_rows(chats, None);
         Action::Redraw

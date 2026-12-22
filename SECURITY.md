@@ -17,7 +17,7 @@ Only the newest release gets security fixes. Update with `ccl update` or the in-
 
 ## What the launcher touches
 
-The launcher reads files under `~/.claude` and starts `claude` on your machine. It writes its own files under `~/.claude/launcher/` and adds a title line to a chat when you rename it. Tab status hooks in `~/.claude/settings.json`, a Windows Terminal profile and a PATH entry are added only when you turn them on. Skins are plain data and are never executed.
+The launcher reads files under `~/.claude` and starts `claude` on your machine. It writes its own files under `~/.claude/launcher/` and adds a title line to a chat when you rename it. Deleting a chat moves it to `~/.claude/launcher/trash/` for 30 days. When you choose to keep chats longer, it sets `cleanupPeriodDays` in `~/.claude/settings.json`. Tab status hooks in `~/.claude/settings.json`, a Windows Terminal profile and a PATH entry are added only when you turn them on. Skins are plain data and are never executed.
 
-Its only network requests are the update check and the changelog it shows, sent to GitHub or the npm registry, and they carry nothing about you. Bug reports and feature requests open in your browser and are sent only when you submit them. The Safe by design section of the README has the full list.
+Its only network requests are the update check and the changelog it shows, sent to GitHub or the npm registry, and they carry nothing about you. For the limits in the header it runs `claude auth status` and `claude -p "/usage"`, so Claude Code does the asking and the launcher never reads your login or token. Bug reports and feature requests open in your browser and are sent only when you submit them. The Safe by design section of the README has the full list.
 

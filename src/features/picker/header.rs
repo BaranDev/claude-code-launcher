@@ -1,6 +1,8 @@
+use jiff::Zoned;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
+use crate::account::limits::UsageLimits;
 use crate::chats::Chat;
 use crate::color::Rgb;
 use crate::features::intro::greeting;
@@ -10,6 +12,7 @@ use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::Line;
 
+use super::limits_line::push_limits;
 use super::render::pick_bar_color;
 
 fn find_most_active(chats: &[Chat]) -> Option<&str> {
@@ -153,6 +156,24 @@ pub fn header_lines(
     hour: u8,
     today: Date,
 ) -> Vec<String> {
+    let no_limits = UsageLimits::default();
+    header_lines_with_limits(
+        chats, skin, images, painter, width, name, hour, today, no_limits,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn header_lines_with_limits(
+    chats: &[Chat],
+    skin: &Skin,
+    images: &ImageSet,
+    painter: &Painter,
+    width: usize,
+    name: &str,
+    hour: u8,
+    today: Date,
+    limits: UsageLimits,
+) -> Vec<String> {
     let colors = &skin.colors;
     let title = space_title_letters(&skin.text.title_joined());
     let greet = greeting(&skin.text, name, hour);
@@ -174,6 +195,11 @@ pub fn header_lines(
     let brand = build_brand(skin, images, painter);
     let has_brand = has_art && width >= text_x + text_w + 2 + brand.width();
     let brand_x = width.saturating_sub(brand.width());
+    let limits_w = match has_brand {
+        true => brand_x.saturating_sub(text_x + 2),
+        false => width.saturating_sub(text_x),
+    };
+    let now = Zoned::now();
     (0..8)
         .map(|row| {
             let mut line = Line::new(painter, width);
@@ -185,6 +211,7 @@ pub fn header_lines(
                 2 => line.push_gradient(BOLD, &title, &colors.neon),
                 4 => line.push(&painter.fg(colors.text), &greet),
                 5 => push_stats(&mut line, painter, colors, &stats, top),
+                6 => push_limits(&mut line, limits_w, limits, &now, colors, painter),
                 _ => {}
             }
             if has_brand {

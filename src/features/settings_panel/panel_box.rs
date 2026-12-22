@@ -4,6 +4,7 @@ use super::setup_view::{SetupSource, push_setup_rows, start_choice_line};
 use super::skin_chat::is_wide_message;
 use super::skin_editor_rows::{push_create_row, push_new_skin_rows, push_skin_chat_row};
 use super::{SUBJECT, SettingsInput};
+use crate::chats::retention::read_keep_limit;
 use crate::color::Rgb;
 use crate::features::actions::{describe_bar, list_bar_items};
 use crate::features::panel::{
@@ -42,6 +43,7 @@ impl<'a> PanelBuilder<'a> {
             is_chat_skin: self.input.settings.chat_skin,
             is_update_check: self.input.settings.update_check,
             page_size: self.input.settings.page_size,
+            keep_days: read_keep_limit(&self.input.model.env.claude_dir).days,
             skin: self.input.active_skin,
         };
         push_setup_rows(

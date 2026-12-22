@@ -42,6 +42,33 @@ fn rename_actions() -> Vec<ActionGroup> {
     ]
 }
 
+fn delete_actions() -> Vec<ActionGroup> {
+    vec![
+        ActionGroup::new("Delete", vec![bar("enter", "delete"), bar("esc", "keep")]),
+        screen_help_group(),
+    ]
+}
+
+fn deleted_view_actions(picker: &Picker) -> Vec<ActionGroup> {
+    let enter = match picker.is_selected_restorable() {
+        true => "restore",
+        false => "new chat in this folder",
+    };
+    vec![
+        move_group(),
+        ActionGroup::new("Selected", vec![bar("enter", enter)]),
+        ActionGroup::new(
+            "Screen",
+            vec![
+                bar("esc", "back to your chats"),
+                item("ctrl+q", "close"),
+                bar("ctrl+k", "actions"),
+            ],
+        ),
+        search_group(),
+    ]
+}
+
 fn move_group() -> ActionGroup {
     ActionGroup::new(
         "Move",
@@ -96,6 +123,7 @@ fn start_actions(has_animations: bool) -> Vec<ActionGroup> {
             "Screen",
             vec![
                 animations_item(has_animations),
+                item("ctrl+t", "deleted chats"),
                 item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -119,6 +147,7 @@ fn row_items_of_chat() -> Vec<ActionItem> {
         bar("ctrl+f", "favorite"),
         bar("ctrl+g", "group"),
         item("ctrl+r", "rename"),
+        item("ctrl+x", "delete"),
     ]
 }
 
@@ -168,6 +197,7 @@ fn chats_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
             vec![
                 bar("ctrl+d", "folder view"),
                 animations_item(picker.has_animations),
+                item("ctrl+t", "deleted chats"),
                 item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -198,6 +228,7 @@ fn directory_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
                 item("ctrl+n", "new chat"),
                 item("ctrl+o", "settings"),
                 animations_item(picker.has_animations),
+                item("ctrl+t", "deleted chats"),
                 item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -214,8 +245,14 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
     if picker.is_confirming_create() {
         return create_actions();
     }
+    if picker.is_confirming_delete() {
+        return delete_actions();
+    }
     if picker.is_renaming() {
         return rename_actions();
+    }
+    if picker.is_deleted_view {
+        return deleted_view_actions(picker);
     }
     if picker.is_folder_view {
         return folder_actions(has_chats);

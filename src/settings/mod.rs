@@ -56,6 +56,7 @@ pub struct Settings {
     pub page_size: usize,
     pub boot_count: u8,
     pub star_prompt_done: bool,
+    pub keep_prompt_done: bool,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -104,6 +105,7 @@ impl Default for Settings {
             page_size: PAGE_SIZES[0],
             boot_count: 0,
             star_prompt_done: false,
+            keep_prompt_done: false,
         }
     }
 }
@@ -184,6 +186,7 @@ mod tests {
             page_size: 125,
             boot_count: 3,
             star_prompt_done: true,
+            keep_prompt_done: true,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);

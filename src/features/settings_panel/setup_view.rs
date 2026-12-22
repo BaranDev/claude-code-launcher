@@ -1,4 +1,5 @@
 use super::setup_rows::{RowValue, SetupModel, SetupRow, list_default_hints};
+use crate::chats::retention::describe_keep_days;
 use crate::color::Rgb;
 use crate::features::panel::Rows;
 use crate::settings::TabStatus;
@@ -13,6 +14,7 @@ pub struct SetupSource<'a> {
     pub is_chat_skin: bool,
     pub is_update_check: bool,
     pub page_size: usize,
+    pub keep_days: i64,
     pub skin: &'a str,
 }
 
@@ -94,6 +96,11 @@ fn read_summary_for(
             Vec::new(),
             None,
         ),
+        SetupRow::KeepChats => (
+            RowValue::Choice(describe_keep_days(source.keep_days)),
+            list_default_hints(row),
+            None,
+        ),
         SetupRow::Skin => (RowValue::Choice(source.skin.to_string()), Vec::new(), None),
         SetupRow::AutoUpdate => (
             RowValue::Switch(source.is_update_check),
@@ -154,6 +161,7 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
         | SetupRow::TabStatus
         | SetupRow::ChatSkin
         | SetupRow::ChatsPerPage
+        | SetupRow::KeepChats
         | SetupRow::Skin
         | SetupRow::CheckNow
         | SetupRow::WhatsNew => return,

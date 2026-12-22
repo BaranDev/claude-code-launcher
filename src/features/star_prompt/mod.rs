@@ -1,12 +1,9 @@
 use std::path::Path;
-use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use crate::features::actions::actions_box::draw_actions_box;
-use crate::features::actions::{
-    ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
-};
+use crate::features::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
+use crate::features::ask_box::ask_in_box;
 use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
 };
@@ -14,7 +11,6 @@ use crate::open_url::open_url;
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Colors, Skin};
 use crate::term::Painter;
-use crate::term::input::{Input, poll_input};
 use crate::term::session::Session;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,37 +96,14 @@ pub fn handle_star_key(key: KeyEvent) -> Option<StarAnswer> {
 }
 
 pub fn run_star_prompt(session: &mut Session, colors: &Colors, painter: &Painter) -> StarAnswer {
-    let mut needs_draw = true;
-    let mut actions = ActionsBox::default();
-    loop {
-        if needs_draw {
-            let placed = place_star_box(session.size(), colors, painter);
-            session.clear();
-            session.draw_block(&placed.rows, placed.left, placed.top);
-            let groups = list_star_actions();
-            draw_actions_box(session, &actions, &groups, session.size(), colors, painter);
-            needs_draw = false;
-        }
-        let Some(received) = poll_input(Duration::from_millis(500)) else {
-            continue;
-        };
-        let groups = list_star_actions();
-        if let Some(actions_step) = actions.take_input(&received, &groups, session.size().1) {
-            needs_draw |= actions_step == ActionsStep::Redraw;
-            continue;
-        }
-        let answer = match received {
-            Input::Key(key) => handle_star_key(key),
-            Input::Resize(..) => {
-                needs_draw = true;
-                None
-            }
-            Input::Wheel(_) | Input::Click { .. } => None,
-        };
-        if let Some(answer) = answer {
-            return answer;
-        }
-    }
+    ask_in_box(
+        session,
+        colors,
+        painter,
+        &list_star_actions(),
+        &|size| place_star_box(size, colors, painter),
+        handle_star_key,
+    )
 }
 
 fn save_star_state(settings: &Settings, launcher_dir: &Path) -> Option<String> {

@@ -100,6 +100,7 @@ fn make_chat(index: usize, sample: &(&str, &str, i64, &str, &str), now_ms: i64) 
         prompts: vec![prompt.to_string()],
         prompts_lower: vec![prompt.to_lowercase()],
         transcript: PathBuf::new(),
+        ..Chat::default()
     }
 }
 

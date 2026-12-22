@@ -12,7 +12,7 @@ use self::skin_editor_rows::{
     NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, run_new_skin_editor,
     start_new_skin,
 };
-use self::switch_rows::{cycle_page_size, flip_chat_skin, flip_update_check};
+use self::switch_rows::{cycle_page_size, flip_chat_skin, flip_update_check, lengthen_keep_limit};
 use self::updates_rows::{begin_check, finish_check};
 use super::panel::{StatusContext, draw_over_backdrop};
 use crate::features::actions::actions_box::draw_actions_box;
@@ -194,6 +194,7 @@ fn change_selected_row(
         SetupRow::ChatsPerPage => {
             cycle_page_size(state, settings, &model.env.launcher_dir, direction)
         }
+        SetupRow::KeepChats => lengthen_keep_limit(state, &model.env.claude_dir, direction),
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
         SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),

@@ -304,6 +304,7 @@ mod tests {
             prompts: Vec::new(),
             prompts_lower: Vec::new(),
             transcript: std::path::PathBuf::new(),
+            ..Chat::default()
         }
     }
 

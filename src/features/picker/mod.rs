@@ -1,6 +1,8 @@
 mod actions_list;
 mod complete;
 mod create_folder;
+mod delete_chat;
+mod deleted_view;
 mod directory;
 mod folder_rows;
 mod folder_view;
@@ -9,6 +11,8 @@ mod footer;
 mod header;
 mod intro_replay;
 mod layout;
+mod limits_line;
+mod moved_folder;
 mod organize_keys;
 mod panels;
 mod paths;
@@ -46,7 +50,7 @@ pub use complete::Suggestions;
 use complete::find_byte_at;
 pub use create_folder::create_folder;
 use folders::FolderList;
-pub use header::header_lines;
+pub use header::{header_lines, header_lines_with_limits};
 use layout::find_first_visible_row;
 pub use paths::{FolderTarget, find_folder_target, resolve_folder};
 use rows::ListRow;
@@ -79,6 +83,7 @@ pub enum Action {
     Done(Outcome),
     OpenStatus,
     OpenSettings,
+    OpenDeleted,
     ReplayIntro,
 }
 
@@ -95,6 +100,7 @@ pub struct Picker {
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
+    pub is_deleted_view: bool,
     pub opened_at: Instant,
     pub launcher_dir: PathBuf,
     pub organization: Organization,
@@ -108,6 +114,9 @@ pub struct Picker {
     shown_rows: usize,
     rename: Option<RenameState>,
     create_target: Option<PathBuf>,
+    delete_target: Option<usize>,
+    removed_chat: Option<usize>,
+    restorable: BTreeSet<usize>,
     saved_title: Option<(usize, String)>,
     home: PathBuf,
     dismissed: Option<(usize, usize)>,
@@ -162,6 +171,7 @@ impl Picker {
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
+            is_deleted_view: false,
             opened_at: Instant::now(),
             launcher_dir: PathBuf::new(),
             organization: Organization::default(),
@@ -175,6 +185,9 @@ impl Picker {
             shown_rows: PAGE_SIZES[0],
             rename: None,
             create_target: None,
+            delete_target: None,
+            removed_chat: None,
+            restorable: BTreeSet::new(),
             saved_title: None,
             home: PathBuf::new(),
             dismissed: None,
@@ -210,9 +223,10 @@ impl Picker {
             Input::Click { col, row } => {
                 self.rename = None;
                 self.create_target = None;
+                self.delete_target = None;
                 self.handle_click(usize::from(col), usize::from(row), chats, layout, home)
             }
-            Input::Wheel(_) if self.is_renaming() || self.is_confirming_create() => Action::None,
+            Input::Wheel(_) if self.is_renaming() || self.is_asking() => Action::None,
             Input::Wheel(step) => self.move_selection(isize::from(step)),
             Input::Resize(..) => Action::Redraw,
         };
@@ -225,6 +239,10 @@ impl Picker {
         action
     }
 
+    fn is_asking(&self) -> bool {
+        self.is_confirming_create() || self.is_confirming_delete()
+    }
+
     fn handle_key(
         &mut self,
         key: KeyEvent,
@@ -234,6 +252,9 @@ impl Picker {
     ) -> Action {
         if self.is_confirming_create() {
             return self.handle_create_key(key);
+        }
+        if self.is_confirming_delete() {
+            return self.handle_delete_key(key, chats);
         }
         if self.is_renaming() {
             return self.handle_rename_key(key, chats);
@@ -256,6 +277,7 @@ impl Picker {
             KeyCode::Down => self.move_selection(1),
             KeyCode::Enter => self.choose_selected(chats, home),
             KeyCode::Tab => self.open_selected_folder(chats),
+            KeyCode::Esc if self.is_deleted_view => Action::OpenDeleted,
             KeyCode::Esc if self.is_selecting() => self.stop_selecting(),
             KeyCode::Esc => self.go_back(chats),
             KeyCode::F(1) => Action::OpenStatus,
@@ -270,6 +292,8 @@ impl Picker {
         match letter.to_ascii_lowercase() {
             'c' => Action::Done(Outcome::Leave),
             'q' => Action::Done(Outcome::Quit),
+            't' => Action::OpenDeleted,
+            _ if self.is_deleted_view => Action::None,
             'o' => Action::OpenSettings,
             'l' => self.request_intro_replay(),
             'n' => self.toggle_folder_view(chats),
@@ -341,6 +365,9 @@ impl Picker {
     }
 
     fn choose_selected(&mut self, chats: &[Chat], home: &Path) -> Action {
+        if self.is_deleted_view {
+            return self.choose_deleted_chat(chats);
+        }
         if self.is_folder_view {
             return self.choose_folder(home);
         }
@@ -373,9 +400,8 @@ impl Picker {
                 id: chat.id.clone(),
             });
         }
-        self.reset_query(chats);
-        self.show_error(format!("folder is gone: {}", chat.dir));
-        Action::Redraw
+        let reason = format!("folder is gone: {}", chat.dir);
+        self.ask_new_folder(index, chat.dir.clone(), reason)
     }
 
     fn start_new_chat(&mut self, home: &Path) -> Action {
@@ -444,6 +470,8 @@ mod footer_tests;
 mod intro_replay_tests;
 #[cfg(test)]
 mod organize_keys_tests;
+#[cfg(test)]
+mod protection_tests;
 #[cfg(test)]
 mod protocol_dir_tests;
 #[cfg(test)]

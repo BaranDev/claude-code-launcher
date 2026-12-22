@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::setup_rows::Direction;
 use super::{SettingsState, SettingsStep, save_after_change};
+use crate::chats::retention::{KeepSource, find_longer_keep, raise_keep_days, read_keep_limit};
 use crate::settings::{PAGE_SIZES, Settings};
 
 pub(super) fn flip_update_check(
@@ -45,5 +46,27 @@ pub(super) fn cycle_page_size(
 ) -> SettingsStep {
     settings.page_size = step_page_size(settings.page_size, direction);
     save_after_change(state, settings, launcher_dir);
+    SettingsStep::Redraw
+}
+
+pub fn lengthen_keep_limit(
+    state: &mut SettingsState,
+    claude_dir: &Path,
+    direction: Direction,
+) -> SettingsStep {
+    let limit = read_keep_limit(claude_dir);
+    if limit.source == KeepSource::Company {
+        state.message = Some("your company's Claude settings decide this".to_string());
+        return SettingsStep::Redraw;
+    }
+    let longer = find_longer_keep(limit.days).filter(|_| direction == Direction::Forward);
+    let Some(days) = longer else {
+        state.message = Some(
+            "to keep chats for less time, change cleanupPeriodDays in Claude's settings.json"
+                .to_string(),
+        );
+        return SettingsStep::Redraw;
+    };
+    state.message = raise_keep_days(claude_dir, days).err();
     SettingsStep::Redraw
 }

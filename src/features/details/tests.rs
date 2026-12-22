@@ -38,6 +38,7 @@ fn sample_chat() -> Chat {
         prompts: prompts.iter().map(|p| p.to_string()).collect(),
         prompts_lower: prompts.iter().map(|p| text::fold_case(p)).collect(),
         transcript: std::path::PathBuf::new(),
+        ..Chat::default()
     }
 }
 
@@ -184,4 +185,34 @@ fn every_width_fits() {
             }
         }
     }
+}
+
+#[test]
+fn the_pane_says_when_a_chat_gets_auto_deleted_or_is_gone() {
+    let painter = Painter::new(ColorMode::TrueColor, true);
+    let show = |chat: &Chat| {
+        details_lines(
+            chat,
+            &Via::Name,
+            &[],
+            60,
+            &builtin_skin(),
+            &painter,
+            chat.ts_ms,
+        )
+        .iter()
+        .map(|line| visible_text(line))
+        .collect::<Vec<_>>()
+        .join("\n")
+    };
+    let mut expiring = sample_chat();
+    expiring.days_left = Some(1);
+    assert!(show(&expiring).contains("Gets auto-deleted in 1 day"));
+    let mut trashed = sample_chat();
+    trashed.is_in_trash = true;
+    assert!(show(&trashed).contains("Enter brings it back"));
+    let mut gone = sample_chat();
+    gone.is_gone = true;
+    assert!(show(&gone).contains("file is gone"));
+    assert!(!show(&sample_chat()).contains("gone"));
 }

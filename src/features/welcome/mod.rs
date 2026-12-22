@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use crate::chats::retention::DEFAULT_KEEP_DAYS;
 use crate::features::actions::actions_box::draw_actions_box;
 use crate::features::actions::{
     ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
@@ -93,6 +94,7 @@ impl WelcomeScreen {
             | SetupRow::TabStatus
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
+            | SetupRow::KeepChats
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
             | SetupRow::WhatsNew
@@ -152,6 +154,7 @@ pub fn place_welcome_box(
         is_chat_skin: false,
         is_update_check: false,
         page_size: PAGE_SIZES[0],
+        keep_days: DEFAULT_KEEP_DAYS,
         skin: &screen.skins[screen.skin_index],
     };
     push_setup_rows(

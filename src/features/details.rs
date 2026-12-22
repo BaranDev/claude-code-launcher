@@ -1,6 +1,7 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
+use crate::chats::retention::describe_days_left;
 use crate::chats::{Chat, format_age_phrase, format_size};
 use crate::color::Rgb;
 use crate::features::picker::folders::{FolderRow, find_dir_key};
@@ -250,6 +251,31 @@ impl<'a> Pane<'a> {
         }
     }
 
+    fn add_note(&mut self, note: &str) {
+        self.add_blank();
+        let style = format!("{}{BOLD}", self.painter.fg(self.colors.accent));
+        for part in text::wrap(note, self.width.saturating_sub(4).max(3), 5) {
+            let mut line = self.start_line();
+            line.push("", "  ");
+            line.push(&style, &part);
+            self.add(line);
+        }
+    }
+
+    fn add_status_note(&mut self, chat: &Chat) {
+        if let Some(days) = chat.days_left {
+            self.add_note(&describe_days_left(days));
+        }
+        if chat.is_in_trash {
+            self.add_note("You deleted this chat. Enter brings it back.");
+        }
+        if chat.is_gone {
+            self.add_note(
+                "This chat's file is gone. What you typed is still here, Claude's answers are not.",
+            );
+        }
+    }
+
     fn add_folder_summary(&mut self, row: &FolderRow, now_ms: i64) {
         let colors = self.colors;
         let inner = self.width.saturating_sub(4);
@@ -336,6 +362,7 @@ pub fn details_lines(
     let mut pane = Pane::new(skin, painter, width);
     pane.add_matched_prompt(chat, via, words);
     pane.add_summary(chat, now_ms);
+    pane.add_status_note(chat);
     pane.add_recent_prompts(chat);
     pane.lines
 }

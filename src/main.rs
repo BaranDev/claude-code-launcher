@@ -5,7 +5,7 @@ use claude_launcher::launch::{LaunchEnd, start_picked_chat};
 use claude_launcher::term::codepage::Utf8Console;
 use claude_launcher::term::session::install_panic_hook;
 use claude_launcher::updates::apply::{UpdateEnd, apply_update, describe_update_failure};
-use claude_launcher::updates::offer::start_for_this_run;
+use claude_launcher::updates::offer::{check_again_after_chat, start_for_this_run};
 
 fn run_launcher() -> i32 {
     let _console = Utf8Console::enter();
@@ -25,7 +25,10 @@ fn run_launcher() -> i32 {
                     should_play_intro = false;
                 }
             },
-            LaunchEnd::ClaudeExited => should_play_intro = false,
+            LaunchEnd::ClaudeExited => {
+                should_play_intro = false;
+                check_again_after_chat(&mut updates);
+            }
         }
     }
 }

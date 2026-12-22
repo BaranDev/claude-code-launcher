@@ -101,6 +101,10 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
         view.has_chats(),
         view.picker.is_selecting(),
     );
+    let list_label = match view.picker.is_deleted_view {
+        true => " DELETED CHATS ",
+        false => list_label,
+    };
     let search_label = view.picker.rename_label().unwrap_or(search_label);
     let search_box = BoxStyle {
         border: colors.border_search,
@@ -218,7 +222,10 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
         area.saturating_sub(line.count_used_cells()),
     );
     if view.query.text.is_empty() && !is_renaming {
-        let ghost = pick_ghost_text(view.has_chats(), view.is_folder_view());
+        let ghost = match view.picker.is_deleted_view {
+            true => "search deleted chats".to_string(),
+            false => pick_ghost_text(view.has_chats(), view.is_folder_view()),
+        };
         line.push_within(
             &view.fg(colors.ghost),
             &ghost,
@@ -333,7 +340,7 @@ fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     let style = format!("{}{BOLD}", view.fg(view.colors.accent));
     let mut line = Line::new(view.painter, rect.w);
     line.push("", " ");
-    let mark = match (view.picker.is_confirming_create(), view.picker.is_notice) {
+    let mark = match (view.picker.is_asking(), view.picker.is_notice) {
         (true, _) => "? ".to_string(),
         (false, true) => format!("{} ", view.painter.glyph(Mark::Success)),
         (false, false) => format!("{} ", view.painter.glyph(Mark::Error)),

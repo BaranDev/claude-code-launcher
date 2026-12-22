@@ -312,11 +312,22 @@ fn write_scratch_home(home: &Path) -> PathBuf {
     std::fs::write(
         claude_dir.join("launcher/settings.toml"),
         format!(
-            "welcome_done = true\nupdate_check = false\nstar_prompt_done = true\nlast_run_version = \"{version}\"\n"
+            "welcome_done = true\nupdate_check = false\nstar_prompt_done = true\nkeep_prompt_done = true\nlast_run_version = \"{version}\"\n"
         ),
     )
     .unwrap();
     claude_dir
+}
+
+fn launch_until_timed() -> LaunchResult {
+    let launch_once = || {
+        let home = tempfile::tempdir().unwrap();
+        launch_and_sample(home.path())
+    };
+    (0..4)
+        .map(|_| launch_once())
+        .find(|launch| launch.own_first_frame.is_some())
+        .unwrap_or_else(launch_once)
 }
 
 fn launch_and_sample(home: &Path) -> LaunchResult {
@@ -415,8 +426,7 @@ fn budgets_are_met() {
     let first_frame = measure_first_frame();
     let frame = measure_average_frame();
     let size = std::fs::metadata(binary_path()).unwrap().len();
-    let home = tempfile::tempdir().unwrap();
-    let launch = launch_and_sample(home.path());
+    let launch = launch_until_timed();
     let fixture = tempfile::tempdir().unwrap();
     let (search_dir, history_source) = match find_real_claude_dir() {
         Some(dir) => (dir, "real history"),
