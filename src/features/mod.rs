@@ -16,6 +16,7 @@ pub mod skin_editor;
 pub mod star_prompt;
 pub mod status;
 pub mod tab_status;
+pub mod tools;
 pub mod update_prompt;
 pub mod welcome;
 pub mod whats_new;

@@ -35,6 +35,7 @@ use crate::setup::env::SetupEnv;
 use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
 use crate::term::{Painter, detect_caps, is_pseudo_console};
+use crate::undo::trim_store;
 use crate::updates::offer::UpdateSession;
 
 struct Folders {
@@ -97,7 +98,9 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
             ),
         );
         let _ = sender.send(chats);
-        empty_old_trash(&launcher_dir, jiff::Timestamp::now().as_millisecond());
+        let now_ms = jiff::Timestamp::now().as_millisecond();
+        empty_old_trash(&launcher_dir, now_ms);
+        trim_store(&launcher_dir, now_ms, 14 * 86_400_000, 2 << 30);
     });
     receiver
 }
@@ -126,14 +129,14 @@ fn drain_pending_input() {
 
 fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, String)> {
     match outcome {
-        Outcome::Resume { dir, id } => {
+        Outcome::Resume { dir, id } | Outcome::Fork { dir, id } => {
             let title = chats
                 .iter()
                 .find(|chat| &chat.id == id)
                 .map_or_else(|| dir.clone(), |chat| chat.title.clone());
             Some(("resuming", title))
         }
-        Outcome::NewChat { dir } => Some(("new_chat", dir.clone())),
+        Outcome::NewChat { dir } | Outcome::Worktree { dir } => Some(("new_chat", dir.clone())),
         Outcome::SwitchSkin(_)
         | Outcome::SkinChat
         | Outcome::Update { .. }
@@ -144,14 +147,14 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
 
 fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
     let raw = match outcome {
-        Outcome::Resume { id, dir } => {
+        Outcome::Resume { id, dir } | Outcome::Fork { id, dir } => {
             let transcript = chats
                 .iter()
                 .find(|chat| &chat.id == id)
                 .map(|chat| chat.transcript.as_path());
             find_chat_name(transcript, None, Some(dir))
         }
-        Outcome::NewChat { dir } => find_leaf(dir),
+        Outcome::NewChat { dir } | Outcome::Worktree { dir } => find_leaf(dir),
         Outcome::SkinChat => "CCL Skin Creation".to_string(),
         Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave | Outcome::Quit => {
             return None;

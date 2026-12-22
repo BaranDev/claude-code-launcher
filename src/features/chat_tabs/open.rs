@@ -4,12 +4,13 @@ use std::path::Path;
 use portable_pty::CommandBuilder;
 
 use super::host::TabHost;
-use super::report::TAB_VARIABLE;
+use super::report::{TAB_VARIABLE, needs_answer};
 use super::sessions::list_sessions;
 use super::tab::{ChatStart, TabKind};
 use crate::chats::{Chat, find_leaf};
 use crate::features::chat_wrap::session::{build_wrapped_command, is_wrappable_program};
 use crate::features::picker::Outcome;
+use crate::features::tab_status::hook::TabState;
 use crate::features::tab_status::write_chat_tab_hooks;
 use crate::launch::{ChatCommand, find_claude, prepare_chat};
 use crate::log::log_event;
@@ -54,10 +55,16 @@ pub fn build_tab_command(chat: &ChatCommand) -> CommandBuilder {
     command
 }
 
-fn describe_start(outcome: &Outcome, chat: Option<&Chat>) -> ChatStart {
+fn describe_start(outcome: &Outcome, chat: Option<&Chat>, folder: &str) -> ChatStart {
     let title = match (outcome, chat) {
         (_, Some(chat)) => chat.title.clone(),
-        (Outcome::NewChat { dir } | Outcome::Resume { dir, .. }, None) => find_leaf(dir),
+        (
+            Outcome::NewChat { dir }
+            | Outcome::Resume { dir, .. }
+            | Outcome::Worktree { dir }
+            | Outcome::Fork { dir, .. },
+            None,
+        ) => find_leaf(dir),
         _ => "CCL Skin Creation".to_string(),
     };
     let chat_id = match outcome {
@@ -68,8 +75,14 @@ fn describe_start(outcome: &Outcome, chat: Option<&Chat>) -> ChatStart {
         title,
         is_resumed: chat_id.is_some(),
         chat_id,
+        folder: folder.to_string(),
         kind: TabKind::Own,
     }
+}
+
+fn is_same_folder(left: &Path, right: &Path) -> bool {
+    let normal = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    normal(left) == normal(right)
 }
 
 impl TabHost {
@@ -92,6 +105,27 @@ impl TabHost {
         self.lookup.find_background(&ids)?.background_id
     }
 
+    pub fn find_busy_chat_in(&self, folder: &Path) -> Option<String> {
+        let is_same = |other: &str| is_same_folder(Path::new(other), folder);
+        let busy_tab = self.tabs.iter().find(|tab| {
+            let state = tab.live().state.clone();
+            tab.exit.is_none()
+                && is_same(&tab.start.folder)
+                && (state == TabState::Working || needs_answer(&state))
+        });
+        if let Some(tab) = busy_tab {
+            return Some(tab.find_name());
+        }
+        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default())?;
+        sessions
+            .into_iter()
+            .find(|session| {
+                session.read_state() == TabState::Working
+                    && session.folder.as_deref().is_some_and(is_same)
+            })
+            .map(|session| session.name.unwrap_or_else(|| "Another chat".to_string()))
+    }
+
     pub fn open_chat(&mut self, outcome: &Outcome, chats: &[Chat]) -> Result<(), String> {
         let chat = match outcome {
             Outcome::Resume { id, .. } => chats.iter().find(|chat| &chat.id == id),
@@ -105,7 +139,7 @@ impl TabHost {
         let mut command = prepare_chat(outcome, Some(&self.launcher_dir), hooks.as_deref())
             .ok_or_else(|| "nothing to open".to_string())?
             .map_err(|problem| problem.message)?;
-        let mut start = describe_start(outcome, chat);
+        let mut start = describe_start(outcome, chat, &command.dir);
         if let Some(short_id) = chat.and_then(|chat| self.find_attach_id(chat)) {
             command.args = vec![OsString::from("attach"), OsString::from(short_id)];
             start.kind = TabKind::Attached;

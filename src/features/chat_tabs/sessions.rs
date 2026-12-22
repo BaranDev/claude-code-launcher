@@ -13,14 +13,21 @@ pub struct ClaudeSession {
     pub process_id: Option<u32>,
     pub background_id: Option<String>,
     pub status: String,
+    pub folder: Option<String>,
+    pub name: Option<String>,
 }
 
 impl ClaudeSession {
+    fn is_in_background(&self) -> bool {
+        self.background_id.is_some() && self.status != "stopped"
+    }
+
     pub fn read_state(&self) -> TabState {
         match self.status.as_str() {
-            "busy" => TabState::Working,
-            "waiting" => TabState::Question,
-            "idle" => TabState::YourTurn,
+            "busy" | "working" | "running" => TabState::Working,
+            "waiting" | "blocked" => TabState::Question,
+            "failed" => TabState::Failed,
+            "idle" | "done" => TabState::YourTurn,
             _ => TabState::Quiet,
         }
     }
@@ -39,7 +46,11 @@ pub fn parse_sessions(json: &[u8]) -> Option<Vec<ClaudeSession>> {
                         .as_u64()
                         .and_then(|pid| u32::try_from(pid).ok()),
                     background_id: read_text(session, "id"),
-                    status: read_text(session, "status").unwrap_or_default(),
+                    status: read_text(session, "state")
+                        .or_else(|| read_text(session, "status"))
+                        .unwrap_or_default(),
+                    folder: read_text(session, "cwd"),
+                    name: read_text(session, "name"),
                 })
             })
             .collect(),
@@ -95,14 +106,12 @@ impl SessionLookup {
         known
             .iter()
             .flatten()
-            .filter(|session| session.background_id.is_some())
+            .filter(|session| session.is_in_background())
             .map(|session| session.session_id.clone())
             .collect()
     }
 
     pub fn find_background(&self, chat_ids: &[&String]) -> Option<ClaudeSession> {
-        self.find(|session| {
-            session.background_id.is_some() && chat_ids.contains(&&session.session_id)
-        })
+        self.find(|session| session.is_in_background() && chat_ids.contains(&&session.session_id))
     }
 }

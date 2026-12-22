@@ -71,6 +71,24 @@ When you quit with chats open, the launcher asks once. Keep them working in the 
 
 Tabs need **Skin behind chats** on, a terminal with true color, and Claude from its own installer.
 
+### Undo what a chat did to your files
+
+Press Ctrl+E on a chat, pick **Undo file changes**, and turn it on for the folder. From then on the launcher saves your project before each message you send. Pick a message to see which files would change, and go back to before it. Your current files are saved first, so you can undo the undo.
+
+Copies stay on your computer for 14 days, up to 2 GB. Your own git history is never touched. You need git installed. Not covered are files your `.gitignore` skips, files over 50 MB, folders with their own git, databases and websites.
+
+### Read and search every chat
+
+Ctrl+E also opens a chat to read, with the part Claude summed up. Jump between your messages, find words, or save it as a Markdown file. **Search inside every chat** looks through your messages, Claude's answers and the files a chat changed.
+
+The same menu forks a chat, starts one in its own worktree, shows what changed since your last commit, and estimates tokens and cost.
+
+### Move to another computer with one file
+
+**Pack my setup** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins and groups in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Unpack a file**.
+
+Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so share a pack only with people you trust. Unpacking keeps what is already there, copies everything it replaces, and asks before it takes anything that runs a program.
+
 ## Features
 
 - Every chat from every project, with no limit
@@ -194,6 +212,7 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
 | Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
 | Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
+| Ctrl+E | Chat tools. Read, undo file changes, fork, export, search inside every chat, pack |
 | Ctrl+T | Show deleted chats. Enter brings one back |
 | Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |
@@ -294,6 +313,9 @@ ccl skin check my-skin
 | `ccl update` | Update to the newest release |
 | `ccl reset` | Go back to the default settings |
 | `ccl uninstall` | Remove everything the launcher set up |
+| `ccl search <words> [--json]` | Search inside every chat |
+| `ccl pack [--chats] <file>` | Save your setup in one file, with every chat if you add `--chats` |
+| `ccl unpack <file>` | Bring a packed setup here |
 | `ccl skin new <name>` | Create a skin to edit |
 | `ccl skin pack <folder> [--force]` | Pack a skin folder into one `.cclskin` file |
 | `ccl skin unpack <name> [--force]` | Unpack a skin file into a folder to edit |

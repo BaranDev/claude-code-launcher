@@ -97,6 +97,7 @@ pub enum TabKind {
 pub struct ChatStart {
     pub title: String,
     pub chat_id: Option<String>,
+    pub folder: String,
     pub is_resumed: bool,
     pub kind: TabKind,
 }

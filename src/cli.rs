@@ -2,7 +2,10 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use crate::app::{find_launcher_dir, read_active_skin_name};
-use crate::features::tab_status::hook::run_hook;
+use crate::cli_tools::{
+    pack_from_command_line, search_from_command_line, unpack_from_command_line,
+};
+use crate::features::tab_status::hook::{run_hook, run_only_undo_hook};
 use crate::maintenance::{run_reset, run_uninstall, run_update};
 use crate::skin::{check_skin, find_size_warning, new_skin, pack_skin, unpack_skin, use_skin};
 
@@ -16,6 +19,10 @@ pub enum Command {
     UnpackSkin(String, bool),
     UseSkin(String),
     Hook,
+    UndoHook,
+    PackAll(bool, String),
+    Unpack(String),
+    Search(Vec<String>, bool),
     Uninstall,
     Update,
     Reset,
@@ -36,6 +43,16 @@ pub fn parse_args(args: &[String]) -> Command {
         ["skin", "unpack", name, "--force"] => Command::UnpackSkin(name.to_string(), true),
         ["skin", "use", name] => Command::UseSkin(name.to_string()),
         ["hook"] => Command::Hook,
+        ["hook", "undo"] => Command::UndoHook,
+        ["pack", file] => Command::PackAll(false, file.to_string()),
+        ["pack", "--chats", file] => Command::PackAll(true, file.to_string()),
+        ["unpack", file] => Command::Unpack(file.to_string()),
+        ["search", words @ .., "--json"] if !words.is_empty() => {
+            Command::Search(words.iter().map(ToString::to_string).collect(), true)
+        }
+        ["search", words @ ..] if !words.is_empty() => {
+            Command::Search(words.iter().map(ToString::to_string).collect(), false)
+        }
         ["uninstall"] => Command::Uninstall,
         ["update"] => Command::Update,
         ["reset"] => Command::Reset,
@@ -146,6 +163,19 @@ pub fn run_command(command: Command) -> i32 {
         Command::UnpackSkin(name, force) => run_skin_unpack(&name, force),
         Command::UseSkin(name) => run_skin_use(&name),
         Command::Hook => run_hook_command(),
+        Command::UndoHook => {
+            run_only_undo_hook(&mut io::stdin().lock());
+            0
+        }
+        Command::PackAll(is_everything, file) => run_with_launcher_dir(|launcher_dir| {
+            pack_from_command_line(launcher_dir, is_everything, &file)
+        }),
+        Command::Unpack(file) => {
+            run_with_launcher_dir(|launcher_dir| unpack_from_command_line(launcher_dir, &file))
+        }
+        Command::Search(words, is_json) => run_with_launcher_dir(|launcher_dir| {
+            search_from_command_line(launcher_dir, &words, is_json)
+        }),
         Command::Uninstall => run_uninstall(),
         Command::Update => run_update(),
         Command::Reset => run_reset(),
@@ -155,6 +185,9 @@ pub fn run_command(command: Command) -> i32 {
   claude-launcher                    open the launcher
   claude-launcher --version          print the version
   claude-launcher skin check [name|folder|file]  check a skin (default: the active skin)
+  claude-launcher search <words>     search inside every chat, --json for scripts
+  claude-launcher pack <file>        save your setup in one file, --chats before the file adds every chat
+  claude-launcher unpack <file>      bring a packed setup here
   claude-launcher skin new <name>    create a skin to edit
   claude-launcher skin pack <folder> [--force]  pack a skin folder into one file
   claude-launcher skin unpack <name> [--force]  unpack a skin file into a folder

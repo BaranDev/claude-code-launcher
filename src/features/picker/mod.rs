@@ -10,6 +10,7 @@ pub mod folders;
 mod footer;
 mod header;
 mod home_tabs;
+mod home_tools;
 mod intro_replay;
 mod layout;
 mod limits_line;
@@ -70,6 +71,8 @@ const FOLDER_TOKEN: &str = "@folder ";
 pub enum Outcome {
     Resume { dir: String, id: String },
     NewChat { dir: String },
+    Fork { dir: String, id: String },
+    Worktree { dir: String },
     SwitchSkin(String),
     SkinChat,
     Update { latest: String },
@@ -85,6 +88,7 @@ pub enum Action {
     OpenStatus,
     OpenSettings,
     OpenDeleted,
+    OpenTools,
     ReplayIntro,
 }
 
@@ -298,6 +302,7 @@ impl Picker {
             't' => Action::OpenDeleted,
             _ if self.is_deleted_view => Action::None,
             'o' => Action::OpenSettings,
+            'e' => Action::OpenTools,
             'l' => self.request_intro_replay(),
             'n' => self.toggle_folder_view(chats),
             'r' if is_popup_open => Action::None,

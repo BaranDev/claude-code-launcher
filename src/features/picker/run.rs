@@ -23,6 +23,7 @@ use crate::term::input::{Input, poll_input};
 use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
 use super::home_tabs::{TabsStep, settle_outcome, take_tab_input};
+use super::home_tools::open_tools;
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use crate::term::session::Session;
@@ -330,6 +331,17 @@ pub fn run_picker(
                     picker.refresh_hits(chats);
                 }
                 size = (0, 0);
+            }
+            Action::OpenTools => {
+                size = (0, 0);
+                leaving = open_tools(
+                    session,
+                    &mut picker,
+                    chats,
+                    status.launcher_dir,
+                    tabs,
+                    (&skin.colors, &painter),
+                );
             }
             Action::ReplayIntro => {
                 replay_intro(session, skin, name, status.launcher_dir, chats);

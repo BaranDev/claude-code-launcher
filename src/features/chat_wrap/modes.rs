@@ -26,12 +26,7 @@ impl MirroredModes {
         };
         sync_flag(&mut self.win32_input, wanted.win32_input, 9001, out);
         sync_flag(&mut self.focus, wanted.focus, 1004, out);
-        sync_flag(
-            &mut self.bracketed_paste,
-            wanted.bracketed_paste,
-            2004,
-            out,
-        );
+        sync_flag(&mut self.bracketed_paste, wanted.bracketed_paste, 2004, out);
         sync_mouse(&mut self.mouse_modes, &mouse, out);
     }
 

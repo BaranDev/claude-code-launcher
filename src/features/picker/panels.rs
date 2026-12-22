@@ -28,6 +28,7 @@ impl Panel {
             | Action::Redraw
             | Action::Done(_)
             | Action::OpenDeleted
+            | Action::OpenTools
             | Action::ReplayIntro => None,
         }
     }

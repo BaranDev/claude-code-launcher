@@ -124,6 +124,7 @@ fn start_actions(has_animations: bool) -> Vec<ActionGroup> {
             vec![
                 animations_item(has_animations),
                 item("ctrl+t", "deleted chats"),
+                bar("ctrl+e", "tools"),
                 item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -147,6 +148,7 @@ fn row_items_of_chat() -> Vec<ActionItem> {
         bar("ctrl+f", "favorite"),
         bar("ctrl+g", "group"),
         item("ctrl+r", "rename"),
+        bar("ctrl+e", "chat tools"),
         item("ctrl+x", "delete"),
     ]
 }

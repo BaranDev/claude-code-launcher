@@ -1,0 +1,117 @@
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+
+use crate::app::find_home_dir;
+use crate::chats::index::IndexProgress;
+use crate::chats::ready::load_ready_chats;
+use crate::chats::{Chat, format_size};
+use crate::features::tools::guess_folder;
+use crate::pack::{
+    PackSource, PackWhat, apply_unpack, build_checklist, plan_pack, plan_unpack, read_manifest,
+    write_pack,
+};
+use crate::transcript::reader::Role;
+use crate::transcript::search::{build_search_json, search_chats};
+
+fn load_chats(launcher_dir: &Path) -> Vec<Chat> {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    load_ready_chats(
+        claude_dir,
+        launcher_dir,
+        &launcher_dir.join("cache"),
+        &IndexProgress::default(),
+    )
+}
+
+fn find_source(launcher_dir: &Path) -> Result<PackSource, String> {
+    let home = find_home_dir().ok_or_else(|| "could not find your home folder".to_string())?;
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    let has_config_dir = std::env::var_os("CLAUDE_CONFIG_DIR").is_some();
+    Ok(PackSource::find(
+        claude_dir,
+        launcher_dir,
+        &home,
+        has_config_dir,
+    ))
+}
+
+pub fn search_from_command_line(
+    launcher_dir: &Path,
+    words: &[String],
+    is_json: bool,
+) -> Result<String, String> {
+    let chats = load_chats(launcher_dir);
+    let found = search_chats(&chats, words, 3, &AtomicBool::new(false));
+    if is_json {
+        return Ok(build_search_json(&chats, &found));
+    }
+    if found.is_empty() {
+        return Err(format!("nothing found for {}", words.join(" ")));
+    }
+    let lines: Vec<String> = found
+        .iter()
+        .filter_map(|item| {
+            let chat = chats.get(item.chat_index)?;
+            let who = match (item.is_changed_file, item.role) {
+                (true, _) => "changed",
+                (false, Role::You) => "you",
+                (false, Role::Claude) => "claude",
+            };
+            Some(format!(
+                "{}  {who}  {}\n  claude --resume {}",
+                chat.title, item.snippet, chat.id
+            ))
+        })
+        .collect();
+    Ok(lines.join("\n"))
+}
+
+pub fn pack_from_command_line(
+    launcher_dir: &Path,
+    is_everything: bool,
+    file: &str,
+) -> Result<String, String> {
+    let source = find_source(launcher_dir)?;
+    let chats = load_chats(launcher_dir);
+    let what = match is_everything {
+        true => PackWhat::Everything,
+        false => PackWhat::Setup,
+    };
+    let plan = plan_pack(&source, &chats, &what);
+    let bytes = write_pack(&source, &plan, Path::new(file))?;
+    let mut lines = vec![format!(
+        "Saved {} with {} chats to {file}",
+        format_size(bytes),
+        plan.chat_count
+    )];
+    lines.extend(plan.blanked.iter().map(|key| format!("Left out {key}")));
+    Ok(lines.join("\n"))
+}
+
+pub fn unpack_from_command_line(launcher_dir: &Path, file: &str) -> Result<String, String> {
+    let source = find_source(launcher_dir)?;
+    let pack = PathBuf::from(file);
+    let manifest = read_manifest(&pack)?;
+    let home = source.home.to_string_lossy().into_owned();
+    let folders: Vec<(String, String)> = std::iter::once((manifest.source_home.clone(), home))
+        .chain(manifest.project_folders.iter().map(|folder| {
+            let guess = guess_folder(folder, &manifest.source_home, &source.home);
+            (folder.clone(), guess)
+        }))
+        .collect();
+    let plan = plan_unpack(&pack, &source, &folders)?;
+    let now_ms = jiff::Timestamp::now().as_millisecond();
+    let report = apply_unpack(&pack, &source, &plan, &BTreeSet::new(), &folders, now_ms)?;
+    let mut lines = vec![format!(
+        "{} added, {} merged, {} kept as they were",
+        report.added.len(),
+        report.merged.len(),
+        report.kept.len()
+    )];
+    lines.extend(report.left_out_programs.iter().map(|name| {
+        format!("Left out {name}, it runs a program. Open Tools in the launcher to choose it")
+    }));
+    lines.extend(build_checklist(&manifest, &report));
+    Ok(lines.join("\n"))
+}

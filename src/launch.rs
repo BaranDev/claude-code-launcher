@@ -8,11 +8,12 @@ use crate::app;
 use crate::features::chat_wrap::launch_wrap::try_run_wrapped_chat;
 use crate::features::chat_wrap::session::WrapEnd;
 use crate::features::picker::Outcome;
-use crate::features::tab_status::find_hooks_file;
+use crate::features::tab_status::{find_hooks_file, write_undo_hooks};
 use crate::log::log_event;
 use crate::settings::TabStatus;
 use crate::skin::skill::build_skin_chat_args;
 use crate::term::session::write_to_console;
+use crate::undo::UndoSettings;
 
 pub fn find_on_path(
     search_path: &OsStr,
@@ -106,8 +107,10 @@ fn find_start(
     launcher_dir: Option<&Path>,
 ) -> Option<Result<(String, Option<String>), String>> {
     match outcome {
-        Outcome::Resume { dir, id } => Some(Ok((dir.clone(), Some(id.clone())))),
-        Outcome::NewChat { dir } => Some(Ok((dir.clone(), None))),
+        Outcome::Resume { dir, id } | Outcome::Fork { dir, id } => {
+            Some(Ok((dir.clone(), Some(id.clone()))))
+        }
+        Outcome::NewChat { dir } | Outcome::Worktree { dir } => Some(Ok((dir.clone(), None))),
         Outcome::SkinChat => Some(prepare_skins_dir(launcher_dir).map(|skins| (skins, None))),
         _ => None,
     }
@@ -144,10 +147,22 @@ pub fn prepare_chat(
         }));
     };
     let mut args = build_claude_args(resume_id.as_deref(), hooks_file);
-    if *outcome == Outcome::SkinChat {
-        args.extend(build_skin_chat_args());
+    match outcome {
+        Outcome::SkinChat => args.extend(build_skin_chat_args()),
+        Outcome::Fork { .. } => args.push(OsString::from("--fork-session")),
+        Outcome::Worktree { .. } => args.push(OsString::from("--worktree")),
+        _ => {}
     }
     Some(Ok(ChatCommand { claude, args, dir }))
+}
+
+fn find_undo_hooks(launcher_dir: &Path, outcome: &Outcome) -> Option<PathBuf> {
+    let (dir, _) = find_start(outcome, Some(launcher_dir))?.ok()?;
+    let is_global = app::read_tab_status(launcher_dir) == TabStatus::Everywhere;
+    let is_on = UndoSettings::load(launcher_dir).is_on_for(Path::new(&dir));
+    (is_on && !is_global)
+        .then(|| write_undo_hooks(launcher_dir).ok())
+        .flatten()
 }
 
 pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
@@ -156,7 +171,12 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
         .as_deref()
         .map(find_hooks_file)
         .filter(|hooks| hooks.is_file());
-    let prepared = prepare_chat(&outcome, launcher_dir.as_deref(), hooks_file.as_deref());
+    let undo_hooks = launcher_dir
+        .as_deref()
+        .filter(|_| hooks_file.is_none())
+        .and_then(|dir| find_undo_hooks(dir, &outcome));
+    let settings_file = hooks_file.as_deref().or(undo_hooks.as_deref());
+    let prepared = prepare_chat(&outcome, launcher_dir.as_deref(), settings_file);
     let ChatCommand { claude, args, dir } = match (prepared, outcome) {
         (Some(Ok(command)), _) => command,
         (Some(Err(problem)), _) => {
