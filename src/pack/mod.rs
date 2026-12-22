@@ -15,7 +15,7 @@ mod unpack;
 mod write;
 
 pub use apply::{UnpackReport, apply_unpack};
-pub use checklist::build_checklist;
+pub use checklist::{build_checklist, name_item};
 pub use collect::plan_pack;
 pub use open::read_manifest;
 pub use unpack::{Change, UnpackItem, UnpackPlan, plan_unpack};
@@ -78,6 +78,7 @@ pub struct PackPlan {
     pub files: Vec<PackFile>,
     pub total_bytes: u64,
     pub blanked: Vec<String>,
+    pub skipped_links: Vec<String>,
     pub chat_count: usize,
     pub plugins: Vec<String>,
     pub project_folders: Vec<String>,

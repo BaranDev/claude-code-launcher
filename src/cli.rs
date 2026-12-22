@@ -21,7 +21,7 @@ pub enum Command {
     Hook,
     UndoHook,
     PackAll(bool, String),
-    Unpack(String),
+    Unpack(String, bool),
     Search(Vec<String>, bool),
     Uninstall,
     Update,
@@ -46,7 +46,8 @@ pub fn parse_args(args: &[String]) -> Command {
         ["hook", "undo"] => Command::UndoHook,
         ["pack", file] => Command::PackAll(false, file.to_string()),
         ["pack", "--chats", file] => Command::PackAll(true, file.to_string()),
-        ["unpack", file] => Command::Unpack(file.to_string()),
+        ["unpack", "--trust", file] => Command::Unpack(file.to_string(), true),
+        ["unpack", file] => Command::Unpack(file.to_string(), false),
         ["search", words @ .., "--json"] if !words.is_empty() => {
             Command::Search(words.iter().map(ToString::to_string).collect(), true)
         }
@@ -170,9 +171,9 @@ pub fn run_command(command: Command) -> i32 {
         Command::PackAll(is_everything, file) => run_with_launcher_dir(|launcher_dir| {
             pack_from_command_line(launcher_dir, is_everything, &file)
         }),
-        Command::Unpack(file) => {
-            run_with_launcher_dir(|launcher_dir| unpack_from_command_line(launcher_dir, &file))
-        }
+        Command::Unpack(file, is_trusted) => run_with_launcher_dir(|launcher_dir| {
+            unpack_from_command_line(launcher_dir, &file, is_trusted)
+        }),
         Command::Search(words, is_json) => run_with_launcher_dir(|launcher_dir| {
             search_from_command_line(launcher_dir, &words, is_json)
         }),
@@ -187,7 +188,7 @@ pub fn run_command(command: Command) -> i32 {
   claude-launcher skin check [name|folder|file]  check a skin (default: the active skin)
   claude-launcher search <words>     search inside every chat, --json for scripts
   claude-launcher pack <file>        save your setup in one file, --chats before the file adds every chat
-  claude-launcher unpack <file>      bring a packed setup here
+  claude-launcher unpack <file>      bring a packed setup here, --trust before the file takes skills and hooks too
   claude-launcher skin new <name>    create a skin to edit
   claude-launcher skin pack <folder> [--force]  pack a skin folder into one file
   claude-launcher skin unpack <name> [--force]  unpack a skin file into a folder

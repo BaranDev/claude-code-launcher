@@ -16,15 +16,34 @@ pub(super) const GROUPS: &str = "launcher/groups.toml";
 
 pub(super) fn is_denied_file(name: &str) -> bool {
     let lower = name.to_lowercase();
-    let has_denied_ending = [".key", ".pem", ".pfx", ".p12"]
-        .iter()
-        .any(|ending| lower.ends_with(ending));
+    let has_denied_ending = [
+        ".key", ".pem", ".pfx", ".p12", ".env", ".npmrc", ".netrc", ".pypirc",
+    ]
+    .iter()
+    .any(|ending| lower.ends_with(ending));
     has_denied_ending
         || lower.starts_with(".env")
         || lower.starts_with("id_rsa")
         || lower.starts_with("id_ed25519")
+        || lower.contains("secret")
+        || lower.contains("password")
         || lower.contains("token")
         || lower.contains("credential")
+}
+
+pub(super) fn needs_trust(name: &str) -> bool {
+    let Some(inner) = name.strip_prefix("claude/") else {
+        return false;
+    };
+    let is_in_tree = TREES.iter().any(|tree| {
+        inner
+            .strip_prefix(tree)
+            .is_some_and(|rest| rest.starts_with('/'))
+    });
+    let has_memory = inner
+        .split('/')
+        .any(|part| part.eq_ignore_ascii_case("memory"));
+    is_in_tree || inner == "CLAUDE.md" || has_memory
 }
 
 pub(super) fn is_denied_folder(name: &str) -> bool {

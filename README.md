@@ -89,7 +89,7 @@ The same menu forks a chat, starts one in its own worktree, shows what changed s
 
 **Pack my setup** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins and groups in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Unpack a file**.
 
-Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so share a pack only with people you trust. Unpacking keeps what is already there, copies everything it replaces, and asks before it takes anything that runs a program.
+Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so share a pack only with people you trust. Unpacking keeps what is already there, copies everything it replaces, and asks before it takes anything that can run a program or tell Claude what to do, such as skills, hooks and MCP servers.
 
 ### Several accounts, side by side
 
@@ -331,7 +331,7 @@ ccl skin check my-skin
 | `ccl uninstall` | Remove everything the launcher set up |
 | `ccl search <words> [--json]` | Search inside every chat |
 | `ccl pack [--chats] <file>` | Save your setup in one file, with every chat if you add `--chats` |
-| `ccl unpack <file>` | Bring a packed setup here |
+| `ccl unpack [--trust] <file>` | Bring a packed setup here. `--trust` also takes skills, hooks and everything else that can run programs, for a file you made yourself |
 | `ccl skin new <name>` | Create a skin to edit |
 | `ccl skin pack <folder> [--force]` | Pack a skin folder into one `.cclskin` file |
 | `ccl skin unpack <name> [--force]` | Unpack a skin file into a folder to edit |

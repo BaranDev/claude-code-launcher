@@ -12,6 +12,7 @@ use crate::settings::save_toml;
 pub struct UndoSettings {
     pub all_folders: bool,
     pub folders: Vec<String>,
+    pub folders_off: Vec<String>,
 }
 
 impl UndoSettings {
@@ -28,26 +29,57 @@ impl UndoSettings {
     }
 
     pub fn is_on_for(&self, folder: &Path) -> bool {
-        self.all_folders || self.has_folder(folder)
+        match self.all_folders {
+            true => !holds_folder(&self.folders_off, folder),
+            false => holds_folder(&self.folders, folder),
+        }
     }
 
     pub fn turn_on(&mut self, folder: &Path) {
-        if self.has_folder(folder) {
-            return;
+        remove_folder(&mut self.folders_off, folder);
+        if !holds_folder(&self.folders, folder) {
+            self.folders.push(folder.to_string_lossy().into_owned());
         }
-        self.folders.push(folder.to_string_lossy().into_owned());
     }
 
     pub fn turn_off(&mut self, folder: &Path) {
-        let key = build_folder_key(folder);
-        self.folders
-            .retain(|known| build_folder_key(Path::new(known)) != key);
+        remove_folder(&mut self.folders, folder);
+        if self.all_folders && !holds_folder(&self.folders_off, folder) {
+            self.folders_off.push(folder.to_string_lossy().into_owned());
+        }
     }
+}
 
-    fn has_folder(&self, folder: &Path) -> bool {
-        let key = build_folder_key(folder);
-        self.folders
-            .iter()
-            .any(|known| build_folder_key(Path::new(known)) == key)
+fn holds_folder(folders: &[String], folder: &Path) -> bool {
+    let key = build_folder_key(folder);
+    folders
+        .iter()
+        .any(|known| build_folder_key(Path::new(known)) == key)
+}
+
+fn remove_folder(folders: &mut Vec<String>, folder: &Path) {
+    let key = build_folder_key(folder);
+    folders.retain(|known| build_folder_key(Path::new(known)) != key);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_folder_can_be_turned_off_while_the_others_stay_on() {
+        let root = tempfile::tempdir().unwrap();
+        let (left, right) = (root.path().join("left"), root.path().join("right"));
+        fs::create_dir_all(&left).unwrap();
+        fs::create_dir_all(&right).unwrap();
+        let mut settings = UndoSettings {
+            all_folders: true,
+            ..UndoSettings::default()
+        };
+        settings.turn_off(&left);
+        assert!(!settings.is_on_for(&left));
+        assert!(settings.is_on_for(&right));
+        settings.turn_on(&left);
+        assert!(settings.is_on_for(&left));
     }
 }

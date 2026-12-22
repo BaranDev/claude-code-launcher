@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
+use super::text_input::show_message;
 use crate::account::limits::UsageLimits;
 use crate::account::read_known_limits;
 use crate::app::find_main_claude_dir;
@@ -81,7 +82,15 @@ pub fn choose_profile(
     let active = profiles.find_name_of(active_dir);
     let is_accepted =
         profiles.at_limit == AtLimit::Switch || accept_profile(stage, &active, &profile);
-    if !is_accepted || copy_if_resumed(&outcome, chats, &profile).is_err() {
+    if !is_accepted {
+        return outcome;
+    }
+    if let Err(problem) = copy_if_resumed(&outcome, chats, &profile) {
+        show_message(
+            stage,
+            "USAGE LIMIT",
+            vec![format!("Stays with {active}, {problem}.")],
+        );
         return outcome;
     }
     log_event(launcher_dir, "profile_switch reason=limit");

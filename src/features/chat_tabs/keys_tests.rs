@@ -25,6 +25,8 @@ fn alt_and_a_number_work_in_every_form() {
 fn altgr_and_a_number_reach_the_chat() {
     let altgr = b"\x1b[50;3;50;1;9;1_";
     assert_eq!(feed(altgr), pass(altgr));
+    let number_pad_code = b"\x1b[98;80;0;1;2;1_";
+    assert_eq!(feed(number_pad_code), pass(number_pad_code));
     let control_alt = b"\x1b[50;7u";
     assert_eq!(feed(control_alt), pass(control_alt));
 }

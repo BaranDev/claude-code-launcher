@@ -24,6 +24,7 @@ pub struct LiveChat {
     pub clipboard: Vec<u8>,
     pub notices: Vec<TabState>,
     pub has_messages: bool,
+    pub has_report: bool,
     reported_name: Option<String>,
     sniffer: OutputSniffer,
 }
@@ -40,6 +41,7 @@ impl LiveChat {
             clipboard: Vec::new(),
             notices: Vec::new(),
             has_messages: false,
+            has_report: false,
             reported_name: None,
             sniffer: OutputSniffer::new(),
         }
@@ -58,9 +60,14 @@ impl LiveChat {
         self.screen.take_replies()
     }
 
+    pub fn is_at_rest(&self) -> bool {
+        self.has_report && matches!(self.state, TabState::Quiet | TabState::YourTurn)
+    }
+
     fn sort_signal(&mut self, sequence: Vec<u8>) {
         if let Some((state, name)) = parse_tab_report(&sequence) {
             self.enter_state(state);
+            self.has_report = true;
             self.reported_name = Some(name).filter(|name| !name.is_empty());
             return;
         }
@@ -266,7 +273,8 @@ impl ChatTab {
     }
 
     pub fn has_nothing_to_keep(&self) -> bool {
-        !self.start.is_resumed && !self.live().has_messages
+        let live = self.live();
+        !self.start.is_resumed && live.has_report && !live.has_messages
     }
 
     pub fn stop(&mut self) {

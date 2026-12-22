@@ -225,7 +225,7 @@ impl Unpacker<'_> {
             name: name.to_string(),
             change,
             target: target.clone(),
-            runs_programs: false,
+            runs_programs: names::needs_trust(name),
         };
         match name {
             names::SETTINGS | names::MCP => {

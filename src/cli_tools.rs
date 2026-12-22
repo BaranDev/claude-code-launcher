@@ -6,10 +6,10 @@ use crate::app::find_home_dir;
 use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::{Chat, format_size};
-use crate::features::tools::guess_folder;
+use crate::features::tools::{guess_folder, is_any_chat_open};
 use crate::pack::{
-    PackSource, PackWhat, apply_unpack, build_checklist, plan_pack, plan_unpack, read_manifest,
-    write_pack,
+    Change, PackSource, PackWhat, apply_unpack, build_checklist, plan_pack, plan_unpack,
+    read_manifest, write_pack,
 };
 use crate::profiles::has_own_config_dir;
 use crate::transcript::reader::Role;
@@ -87,10 +87,19 @@ pub fn pack_from_command_line(
         plan.chat_count
     )];
     lines.extend(plan.blanked.iter().map(|key| format!("Left out {key}")));
+    let links = plan.skipped_links.iter();
+    lines.extend(links.map(|name| format!("Left out {name}, it is a link to another place")));
     Ok(lines.join("\n"))
 }
 
-pub fn unpack_from_command_line(launcher_dir: &Path, file: &str) -> Result<String, String> {
+pub fn unpack_from_command_line(
+    launcher_dir: &Path,
+    file: &str,
+    is_trusted: bool,
+) -> Result<String, String> {
+    if is_any_chat_open() {
+        return Err("close your open chats first, then unpack".to_string());
+    }
     let source = find_source(launcher_dir)?;
     let pack = PathBuf::from(file);
     let manifest = read_manifest(&pack)?;
@@ -102,17 +111,25 @@ pub fn unpack_from_command_line(launcher_dir: &Path, file: &str) -> Result<Strin
         }))
         .collect();
     let plan = plan_unpack(&pack, &source, &folders)?;
+    let taken: BTreeSet<String> = plan
+        .items
+        .iter()
+        .filter(|item| is_trusted && item.runs_programs && item.change == Change::Added)
+        .map(|item| item.name.clone())
+        .collect();
     let now_ms = jiff::Timestamp::now().as_millisecond();
-    let report = apply_unpack(&pack, &source, &plan, &BTreeSet::new(), &folders, now_ms)?;
+    let report = apply_unpack(&pack, &source, &plan, &taken, &folders, now_ms)?;
     let mut lines = vec![format!(
         "{} added, {} merged, {} kept as they were",
         report.added.len(),
         report.merged.len(),
         report.kept.len()
     )];
-    lines.extend(report.left_out_programs.iter().map(|name| {
-        format!("Left out {name}, it runs a program. Open Tools in the launcher to choose it")
-    }));
     lines.extend(build_checklist(&manifest, &report));
+    let has_left_out = !report.left_out_programs.is_empty();
+    lines.extend(has_left_out.then(|| {
+        "If you made this file yourself, add --trust before its name to take what was left out"
+            .to_string()
+    }));
     Ok(lines.join("\n"))
 }

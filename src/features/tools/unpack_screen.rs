@@ -7,13 +7,13 @@ use super::pack_screen::find_pack_source;
 use super::text_input::{ask_text, draw_wait, show_message};
 use crate::features::chat_tabs::sessions::list_sessions;
 use crate::pack::{
-    Change, Manifest, PackSource, UnpackItem, UnpackPlan, apply_unpack, build_checklist,
+    Change, Manifest, PackSource, UnpackItem, UnpackPlan, apply_unpack, build_checklist, name_item,
     plan_unpack, read_manifest,
 };
 
 const TITLE: &str = "UNPACK";
 
-fn is_any_chat_open() -> bool {
+pub fn is_any_chat_open() -> bool {
     list_sessions(&std::env::var_os("PATH").unwrap_or_default())
         .is_some_and(|sessions| sessions.iter().any(|session| session.process_id.is_some()))
 }
@@ -59,53 +59,80 @@ fn ask_folders(
     Some(pairs)
 }
 
-pub fn describe_item(item: &UnpackItem, is_taken: bool) -> ListEntry {
-    let note = match (item.runs_programs, item.change, is_taken) {
-        (true, _, false) => "runs programs, left out",
-        (true, _, true) => "runs programs, taken",
-        (_, Change::Added, _) => "new",
-        (_, Change::Same, _) => "same",
-        (_, Change::Changed, true) => "take the one in the file",
-        (_, Change::Changed, false) => "different, keep mine",
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub label: String,
+    pub names: Vec<String>,
+    pub is_new: bool,
+}
+
+pub fn group_choices(items: &[UnpackItem]) -> Vec<Choice> {
+    let mut choices: Vec<Choice> = Vec::new();
+    let asked = items.iter().filter(|item| {
+        item.change == Change::Changed || (item.runs_programs && item.change == Change::Added)
+    });
+    for item in asked {
+        let label = name_item(&item.name);
+        match choices.iter_mut().find(|choice| choice.label == label) {
+            Some(choice) => choice.names.push(item.name.clone()),
+            None => choices.push(Choice {
+                label,
+                names: vec![item.name.clone()],
+                is_new: item.change == Change::Added,
+            }),
+        }
+    }
+    choices
+}
+
+pub fn describe_choice(choice: &Choice, taken: &BTreeSet<String>) -> ListEntry {
+    let is_taken = choice.names.iter().all(|name| taken.contains(name));
+    let note = match (is_taken, choice.is_new) {
+        (true, _) => "take",
+        (false, true) => "leave out",
+        (false, false) => "different, keep mine",
     };
-    ListEntry::new(item.name.clone(), note)
+    ListEntry::new(choice.label.clone(), note)
+}
+
+fn toggle_choice(choice: &Choice, taken: &mut BTreeSet<String>) {
+    let is_taken = choice.names.iter().all(|name| taken.contains(name));
+    for name in &choice.names {
+        match is_taken {
+            true => taken.remove(name),
+            false => taken.insert(name.clone()),
+        };
+    }
+}
+
+fn describe_counts(items: &[UnpackItem]) -> String {
+    let count = |wanted: Change| items.iter().filter(|item| item.change == wanted).count();
+    format!(
+        "{} new, {} different, {} the same. A copy of everything that gets replaced is kept.",
+        count(Change::Added),
+        count(Change::Changed),
+        count(Change::Same)
+    )
 }
 
 fn choose_items(stage: &mut Stage, plan: &UnpackPlan) -> Option<BTreeSet<String>> {
-    let count = |wanted: Change| {
-        plan.items
-            .iter()
-            .filter(|item| item.change == wanted && !item.runs_programs)
-            .count()
-    };
-    let asked: Vec<&UnpackItem> = plan
-        .items
-        .iter()
-        .filter(|item| item.runs_programs || item.change == Change::Changed)
-        .collect();
+    let choices = group_choices(&plan.items);
     let mut taken = BTreeSet::new();
     let mut selected = 0;
     loop {
-        let mut entries = vec![ListEntry::new("Unpack now", "")];
-        if !asked.is_empty() {
+        let mut entries = vec![
+            ListEntry::new("Unpack now", "with the choices below"),
+            ListEntry::new("Take everything", "I made this file myself"),
+        ];
+        if !choices.is_empty() {
             entries.push(ListEntry::heading("Enter changes a choice"));
         }
-        entries.extend(
-            asked
-                .iter()
-                .map(|item| describe_item(item, taken.contains(&item.name))),
-        );
+        entries.extend(choices.iter().map(|choice| describe_choice(choice, &taken)));
         let screen = ListScreen {
             title: TITLE,
             intro: vec![
-                format!(
-                    "{} new, {} different, {} the same. A copy of everything that gets replaced is kept.",
-                    count(Change::Added),
-                    count(Change::Changed),
-                    count(Change::Same)
-                ),
-                "Hooks and MCP servers run programs. Take them only from a file you trust."
-                    .to_string(),
+                describe_counts(&plan.items),
+                "Skills, agents, commands, rules, hooks and MCP servers can run programs or tell Claude what to do. Take them only from a file you trust.".to_string(),
             ],
             entries,
             enter_label: "choose",
@@ -115,11 +142,10 @@ fn choose_items(stage: &mut Stage, plan: &UnpackPlan) -> Option<BTreeSet<String>
             return None;
         };
         selected = index;
-        let Some(item) = index.checked_sub(2).and_then(|index| asked.get(index)) else {
-            return Some(taken);
-        };
-        if !taken.remove(&item.name) {
-            taken.insert(item.name.clone());
+        match index {
+            0 => return Some(taken),
+            1 => return Some(plan.items.iter().map(|item| item.name.clone()).collect()),
+            _ => toggle_choice(&choices[index - 3], &mut taken),
         }
     }
 }

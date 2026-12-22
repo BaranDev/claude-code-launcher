@@ -3,6 +3,7 @@ use std::fs;
 use std::io::{self, BufWriter, Read, Write};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::folders::translate_path;
 use super::merge::{merge_organization, read_local_json, set_key};
@@ -29,13 +30,13 @@ fn describe_write(target: &Path, error: io::Error) -> String {
 }
 
 fn find_temporary(target: &Path) -> PathBuf {
-    let mut name = target.file_name().unwrap_or_default().to_os_string();
-    name.push(".unpack-tmp");
-    target.with_file_name(name)
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let number = NEXT.fetch_add(1, Ordering::Relaxed);
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    target.with_file_name(format!("{name}.{}-{number}.unpack-tmp", std::process::id()))
 }
 
 fn create_temporary(temporary: &Path, target: &Path) -> io::Result<fs::File> {
-    let _ = fs::remove_file(temporary);
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -186,11 +187,15 @@ impl Applier<'_> {
     }
 
     fn apply_file(&mut self, name: &str, body: &mut dyn Read, target: &Path) -> Result<(), String> {
+        let is_chosen = self.take_from_pack.contains(name);
+        if names::needs_trust(name) && !is_chosen && !target.exists() {
+            self.report.left_out_programs.push(name.to_string());
+            return Ok(());
+        }
         let temporary = stage_file(target, |out| self.unpacker.copy_entry(name, body, out))
             .map_err(|error| describe_write(target, error))?;
         let incoming = digest_file(&temporary);
         let local = digest_file(target);
-        let is_chosen = self.take_from_pack.contains(name);
         let is_shorter_chat = names::find_transcript_id(name).is_some()
             && local.as_ref().map(|file| file.length) > incoming.as_ref().map(|file| file.length);
         let is_same = local.is_some() && local == incoming;
@@ -242,6 +247,18 @@ fn ends_with_newline(path: &Path) -> io::Result<bool> {
     Ok(last == *b"\n")
 }
 
+fn describe_half_done(problem: String, report: &UnpackReport) -> String {
+    let written = report.added.len() + report.replaced.len() + report.merged.len();
+    match (&report.backup_dir, written) {
+        (_, 0) => problem,
+        (None, _) => format!("{problem} {written} items were already unpacked."),
+        (Some(backup), _) => format!(
+            "{problem} {written} items were already unpacked. The old files are in {}",
+            backup.display()
+        ),
+    }
+}
+
 fn find_backup_dir(launcher_dir: &Path, now_ms: i64) -> PathBuf {
     let backups = launcher_dir.join("backup");
     let mut candidate = backups.join(format!("unpack-{now_ms}"));
@@ -281,7 +298,8 @@ pub fn apply_unpack(
             applier.apply_entry(name, size, body)?;
         }
         Ok(ControlFlow::Continue(()))
-    })?;
+    })
+    .map_err(|problem| describe_half_done(problem, &applier.report))?;
     let mut report = applier.report;
     report.missing_folders = plan
         .manifest

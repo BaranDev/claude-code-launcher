@@ -6,7 +6,7 @@ use super::reader_screen::find_target_dir;
 use super::text_input::draw_wait;
 use crate::app::find_home_dir;
 use crate::chats::{Chat, format_size};
-use crate::pack::{PackSource, PackWhat, plan_pack, write_pack};
+use crate::pack::{PackSource, PackWhat, name_item, plan_pack, write_pack};
 use crate::profiles::has_own_config_dir;
 
 const TITLE: &str = "PACK";
@@ -89,6 +89,11 @@ fn pack(stage: &mut Stage, scene: &ToolScene, what: PackWhat) -> ToolsEnd {
     if !plan.blanked.is_empty() {
         entries.push(ListEntry::heading("Keys left out"));
         entries.extend(plan.blanked.iter().map(|key| ListEntry::new(key, "")));
+    }
+    if !plan.skipped_links.is_empty() {
+        entries.push(ListEntry::heading("Links to other places left out"));
+        let links = plan.skipped_links.iter();
+        entries.extend(links.map(|name| ListEntry::new(name_item(name), "")));
     }
     let mut intro = describe_plan(plan.chat_count, plan.total_bytes, &plan.blanked);
     intro.push(format!("It goes to {}", target.display()));

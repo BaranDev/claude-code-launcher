@@ -14,20 +14,24 @@ const SPLIT_KEYS: [&str; 4] = [
     "extraKnownMarketplaces",
 ];
 
-const PROGRAM_KEYS: [&str; 13] = [
-    "hooks",
-    "statusLine",
-    "subagentStatusLine",
-    "apiKeyHelper",
-    "awsAuthRefresh",
-    "awsCredentialExport",
-    "env",
-    "permissions",
-    "sandbox",
-    "enabledPlugins",
-    "extraKnownMarketplaces",
-    "enableAllProjectMcpServers",
-    "enabledMcpjsonServers",
+const HARMLESS_KEYS: [&str; 17] = [
+    "$schema",
+    "alwaysThinkingEnabled",
+    "autoUpdatesChannel",
+    "editorMode",
+    "effortLevel",
+    "fastMode",
+    "includeCoAuthoredBy",
+    "model",
+    "outputStyle",
+    "prefersReducedMotion",
+    "respectGitignore",
+    "showTurnDuration",
+    "spinnerTipsEnabled",
+    "spinnerVerbs",
+    "theme",
+    "tui",
+    "verbose",
 ];
 
 pub(super) struct KeyChange {
@@ -91,7 +95,7 @@ fn holds_command(value: &Value) -> bool {
 }
 
 fn is_program_key(key: &str, value: &Value) -> bool {
-    PROGRAM_KEYS.contains(&key) || key.ends_with("Helper") || holds_command(value)
+    !HARMLESS_KEYS.contains(&key) || holds_command(value)
 }
 
 fn compare_setting(key: &str, value: &Value, local: &Value) -> Vec<KeyChange> {

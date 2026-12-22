@@ -140,10 +140,24 @@ fn unpack(pack: &Path, computer: &Computer, take: &[&str]) -> UnpackReport {
 fn a_full_setup_arrives_on_an_empty_computer() {
     let (old, new) = (new_computer(), new_computer());
     let pack = make_pack(&old, PackWhat::Everything);
+    let rule = format!("claude/rules/{}", long_name());
+    let new_dir = new.root.path().join("work").join("demo");
+    let new_dir = new_dir.display().to_string();
+    let memory = format!(
+        "claude/projects/{}/memory/MEMORY.md",
+        encode_folder(OLD_DIR)
+    );
     let report = unpack(
         &pack,
         &new,
-        &["MCP server github", "settings.json, env.EMPTY"],
+        &[
+            "MCP server github",
+            "settings.json, env.EMPTY",
+            "claude/CLAUDE.md",
+            "claude/skills/a/SKILL.md",
+            &rule,
+            &memory,
+        ],
     );
     let claude = &new.source.claude_dir;
     assert_eq!(read(&claude.join("CLAUDE.md")), "rules of the house");
@@ -162,8 +176,6 @@ fn a_full_setup_arrives_on_an_empty_computer() {
         claude_json["mcpServers"]["github"]["env"]["GITHUB_TOKEN"],
         ""
     );
-    let new_dir = new.root.path().join("work").join("demo");
-    let new_dir = new_dir.display().to_string();
     let folder = claude.join("projects").join(encode_folder(&new_dir));
     assert_eq!(read(&folder.join("memory/MEMORY.md")), "remember");
     assert_eq!(
@@ -202,6 +214,59 @@ fn a_full_setup_arrives_on_an_empty_computer() {
     );
     assert!(checklist.iter().any(|line| line.ends_with("tool@market")));
     assert!(checklist.iter().any(|line| line.ends_with(&new_dir)));
+}
+
+#[test]
+fn files_that_steer_claude_are_left_out_until_they_are_chosen() {
+    let (old, new) = (new_computer(), new_computer());
+    let pack = make_pack(&old, PackWhat::Everything);
+    let report = unpack(&pack, &new, &[]);
+    let claude = &new.source.claude_dir;
+    assert!(!claude.join("skills").exists());
+    assert!(!claude.join("CLAUDE.md").exists());
+    for name in ["claude/skills/a/SKILL.md", "claude/CLAUDE.md"] {
+        assert!(report.left_out_programs.contains(&name.to_string()));
+    }
+    assert!(claude.join("history.jsonl").is_file());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_another_place_is_left_out_and_named() {
+    let old = new_computer();
+    let outside = old.root.path().join("private");
+    put(&outside.join("diary.md"), "private");
+    let skills = old.source.claude_dir.join("skills");
+    fs::create_dir_all(&skills).unwrap();
+    std::os::unix::fs::symlink(&outside, skills.join("linked")).unwrap();
+    let plan = plan_pack(&old.source, &[], &PackWhat::Setup);
+    assert_eq!(plan.skipped_links, ["claude/skills/linked"]);
+    assert!(plan.files.iter().all(|file| !file.name.contains("diary")));
+}
+
+#[test]
+fn an_unknown_setting_is_asked_about() {
+    let incoming = json!({ "theme": "dark", "cleanupPeriodDays": 1, "someNewCommand": "run me" });
+    let keys = super::merge::compare_settings(&incoming, &json!({}));
+    let asked: Vec<&str> = keys
+        .iter()
+        .filter(|key| key.runs_programs)
+        .map(|key| key.name.as_str())
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            "settings.json, cleanupPeriodDays",
+            "settings.json, someNewCommand"
+        ]
+    );
+}
+
+#[test]
+fn memory_needs_trust_in_any_letter_case() {
+    assert!(super::names::needs_trust("claude/projects/x/memory/a.md"));
+    assert!(super::names::needs_trust("claude/projects/x/Memory/a.md"));
+    assert!(!super::names::needs_trust("claude/projects/x/abc/a.md"));
 }
 
 #[test]

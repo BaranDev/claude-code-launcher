@@ -185,15 +185,15 @@ impl TabHost {
         let Some(tab) = self.find(id) else {
             return;
         };
-        let is_safe = tab.exit.is_some()
-            || tab.start.kind == TabKind::Attached
-            || matches!(tab.live().state, TabState::Quiet | TabState::YourTurn);
+        let is_safe =
+            tab.exit.is_some() || tab.start.kind == TabKind::Attached || tab.live().is_at_rest();
         if is_safe {
             self.remove(id);
             return;
         }
         let state = match tab.live().state {
             TabState::Working => "is still working",
+            TabState::Quiet => "may still be working",
             _ => "waits for your answer",
         };
         let line = format!("{} {state}.", tab.find_name());

@@ -385,7 +385,7 @@ fn read_windows_key(body: &str) -> Option<KeyPress> {
         27 => TabKey::Escape,
         16..=18 | 20 | 91 | 92 | 144 => TabKey::Modifier,
         48..=57 => TabKey::Char(char::from_u32(code)?),
-        96..=105 => TabKey::Char(char::from_digit(code - 96, 10)?),
+        96..=105 if state & 3 == 0 => TabKey::Char(char::from_digit(code - 96, 10)?),
         _ => char::from_u32(letter)
             .filter(|letter| *letter != '\0')
             .map_or(TabKey::Other, TabKey::Char),

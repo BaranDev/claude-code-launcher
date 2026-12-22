@@ -37,6 +37,13 @@ fn add_bytes(plan: &mut PackPlan, name: &str, bytes: Vec<u8>) {
     });
 }
 
+fn leads_outside(path: &Path, folder: &Path) -> bool {
+    let (Ok(real), Ok(parent)) = (path.canonicalize(), folder.canonicalize()) else {
+        return true;
+    };
+    !real.starts_with(parent)
+}
+
 fn add_tree(plan: &mut PackPlan, prefix: &str, folder: &Path, depth: usize) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
@@ -49,6 +56,10 @@ fn add_tree(plan: &mut PackPlan, prefix: &str, folder: &Path, depth: usize) {
         };
         let path = entry.path();
         let inner = format!("{prefix}/{name}");
+        if leads_outside(&path, folder) {
+            plan.skipped_links.push(inner);
+            continue;
+        }
         match path.is_dir() {
             true if depth < 32 && !names::is_denied_folder(&name) => {
                 add_tree(plan, &inner, &path, depth + 1);

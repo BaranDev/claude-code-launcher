@@ -50,6 +50,7 @@ fn offer_undo(
         }
         ListEnd::Picked(1) => {
             settings.all_folders = true;
+            settings.turn_on(folder);
             "every folder"
         }
         _ => return ToolsEnd::Closed,
@@ -115,7 +116,7 @@ fn confirm_restore(stage: &mut Stage, snapshot: &Snapshot, changes: &[FileChange
         enter_label: "go back",
         keys: Vec::new(),
     };
-    matches!(run_list(stage, &screen, 0), ListEnd::Picked(_))
+    run_list(stage, &screen, 0) == ListEnd::Picked(0)
 }
 
 fn restore_snapshot(
@@ -169,7 +170,6 @@ fn pick_snapshot(
             ListEnd::Closed => return ToolsEnd::Closed,
             ListEnd::Key(..) => {
                 settings.turn_off(folder);
-                settings.all_folders = false;
                 return match settings.save(launcher_dir) {
                     Ok(()) => ToolsEnd::Notice("Undo is off for this folder.".to_string()),
                     Err(problem) => describe_failure(problem),

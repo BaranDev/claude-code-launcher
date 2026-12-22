@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::answer::{has_typed_text, is_message_box_empty};
@@ -7,7 +8,7 @@ use super::pack_screen::build_pack_name;
 use super::reader_screen::build_chat_lines;
 use super::text_view::{LineKind, find_next_line, wrap_into};
 use super::undo_screen::list_snapshot_entries;
-use super::unpack_screen::{describe_item, guess_folder};
+use super::unpack_screen::{describe_choice, group_choices, guess_folder};
 use crate::pack::{Change, PackWhat, UnpackItem};
 use crate::skin::Colors;
 use crate::term::{ColorMode, Painter};
@@ -118,6 +119,8 @@ fn a_message_goes_only_into_an_empty_box() {
         "please add a test for the login page"
     ));
     assert!(!has_typed_text(&rows(&["please add"]), "please add"));
+    assert!(!has_typed_text(&rows(&["❯ 1. Yes"]), "1"));
+    assert!(has_typed_text(&rows(&["❯ 1"]), "1"));
 }
 
 #[test]
@@ -135,26 +138,31 @@ fn project_folders_follow_the_home_folder() {
 }
 
 #[test]
-fn unpack_choices_say_what_happens() {
-    let item = |change, runs_programs| UnpackItem {
-        name: "x".to_string(),
+fn unpack_asks_once_per_skill_and_for_everything_that_differs() {
+    let item = |name: &str, change, runs_programs| UnpackItem {
+        name: name.to_string(),
         change,
         target: "x".into(),
         runs_programs,
     };
-    let note = |item: &UnpackItem, is_taken| describe_item(item, is_taken).note;
+    let choices = group_choices(&[
+        item("claude/skills/deploy/SKILL.md", Change::Added, true),
+        item("claude/skills/deploy/run.sh", Change::Added, true),
+        item("claude/CLAUDE.md", Change::Same, true),
+        item("settings.json, theme", Change::Changed, false),
+        item("settings.json, model", Change::Added, false),
+    ]);
+    let labels: Vec<&str> = choices.iter().map(|choice| choice.label.as_str()).collect();
+    assert_eq!(labels, ["skill deploy", "settings.json, theme"]);
+    assert_eq!(choices[0].names.len(), 2);
+    let mut taken = BTreeSet::new();
+    assert_eq!(describe_choice(&choices[0], &taken).note, "leave out");
     assert_eq!(
-        note(&item(Change::Added, true), false),
-        "runs programs, left out"
-    );
-    assert_eq!(
-        note(&item(Change::Changed, false), false),
+        describe_choice(&choices[1], &taken).note,
         "different, keep mine"
     );
-    assert_eq!(
-        note(&item(Change::Changed, false), true),
-        "take the one in the file"
-    );
+    taken.extend(choices[0].names.clone());
+    assert_eq!(describe_choice(&choices[0], &taken).note, "take");
 }
 
 #[test]

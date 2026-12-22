@@ -95,4 +95,10 @@ fn a_chat_is_copied_and_a_longer_copy_is_kept() {
     fs::write(&copy, "one\ntwo\n").unwrap();
     copy_chat_to(&transcript, &work).unwrap();
     assert_eq!(fs::read_to_string(&copy).unwrap(), "one\ntwo\n");
+    fs::write(&transcript, "one\ntwo\nthree\n").unwrap();
+    copy_chat_to(&transcript, &work).unwrap();
+    assert_eq!(fs::read_to_string(&copy).unwrap(), "one\ntwo\nthree\n");
+    fs::write(&copy, "one\nonly here\n").unwrap();
+    assert!(copy_chat_to(&transcript, &work).is_err());
+    assert_eq!(fs::read_to_string(&copy).unwrap(), "one\nonly here\n");
 }

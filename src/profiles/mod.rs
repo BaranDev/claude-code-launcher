@@ -1,5 +1,5 @@
 use std::fs;
-use std::io;
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
@@ -169,6 +169,32 @@ impl Profiles {
     }
 }
 
+enum Relation {
+    TargetIsNewer,
+    TargetIsOlder,
+    Different,
+}
+
+fn compare_transcripts(source: &Path, target: &Path) -> io::Result<Relation> {
+    let mut source = BufReader::new(fs::File::open(source)?);
+    let mut target = BufReader::new(fs::File::open(target)?);
+    loop {
+        let (left, right) = (source.fill_buf()?, target.fill_buf()?);
+        let shared = left.len().min(right.len());
+        if left[..shared] != right[..shared] {
+            return Ok(Relation::Different);
+        }
+        if shared == 0 {
+            return Ok(match left.is_empty() {
+                true => Relation::TargetIsNewer,
+                false => Relation::TargetIsOlder,
+            });
+        }
+        source.consume(shared);
+        target.consume(shared);
+    }
+}
+
 pub fn copy_chat_to(transcript: &Path, profile: &Profile) -> Result<(), String> {
     let describe = |error: io::Error| format!("could not copy the chat, {error}");
     let (Some(file), Some(folder)) = (
@@ -179,9 +205,18 @@ pub fn copy_chat_to(transcript: &Path, profile: &Profile) -> Result<(), String> 
     };
     let target_dir = profile.dir.join("projects").join(folder);
     let target = target_dir.join(file);
-    let length = |path: &Path| fs::metadata(path).map_or(0, |meta| meta.len());
-    if length(&target) >= length(transcript) && length(&target) > 0 {
-        return Ok(());
+    if target.is_file() {
+        let relation = compare_transcripts(transcript, &target).map_err(describe)?;
+        match relation {
+            Relation::TargetIsNewer => return Ok(()),
+            Relation::TargetIsOlder => {}
+            Relation::Different => {
+                return Err(format!(
+                    "this chat went on in {} too, open it there",
+                    profile.name
+                ));
+            }
+        }
     }
     fs::create_dir_all(&target_dir).map_err(describe)?;
     fs::copy(transcript, target).map(|_| ()).map_err(describe)

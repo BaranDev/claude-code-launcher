@@ -17,4 +17,4 @@ mod tests;
 
 pub use menu::{ToolScene, ToolsEnd, run_chat_tools, run_home_tools};
 pub use profile_offer::choose_profile;
-pub use unpack_screen::guess_folder;
+pub use unpack_screen::{guess_folder, is_any_chat_open};

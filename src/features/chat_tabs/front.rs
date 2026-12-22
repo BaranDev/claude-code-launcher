@@ -11,7 +11,6 @@ use super::bar::{BarTarget, find_bar_target, paint_bar};
 use super::host::{TabHost, read_terminal_size};
 use super::keys::{KeyFilter, MouseReport, Piece, TabCommand};
 use super::panes::{build_empty_frame, copy_frame, cut_backdrop, draw_rules};
-use super::report::needs_answer;
 use super::tab::TabKind;
 use crate::color::Rgb;
 use crate::features::chat_wrap::look::{
@@ -22,7 +21,6 @@ use crate::features::chat_wrap::raw_input::{InputForwarder, enter_raw_input};
 use crate::features::chat_wrap::render::{Frame, paint_frame, write_frame_diff};
 use crate::features::chat_wrap::screen::ChatScreen;
 use crate::features::chat_wrap::session::DroppingTerminal;
-use crate::features::tab_status::hook::TabState;
 use crate::term::session::open_console_device;
 
 pub enum FrontEvent {
@@ -68,6 +66,8 @@ struct Front<'a> {
 }
 
 pub fn run_front(host: &mut TabHost) -> io::Result<FrontEnd> {
+    while host.events.try_recv().is_ok() {}
+    host.is_output_pending.store(false, Ordering::SeqCst);
     let terminal = open_console_device()?;
     let raw_input = enter_raw_input()?;
     let input = Box::new(ChannelWriter(host.sender.clone()));
@@ -82,10 +82,7 @@ pub fn run_front(host: &mut TabHost) -> io::Result<FrontEnd> {
 
 fn needs_close_question(host: &TabHost, id: u64) -> bool {
     host.find(id).is_some_and(|tab| {
-        let state = tab.live().state.clone();
-        tab.exit.is_none()
-            && tab.start.kind == TabKind::Own
-            && (needs_answer(&state) || state == TabState::Working)
+        tab.exit.is_none() && tab.start.kind == TabKind::Own && !tab.live().is_at_rest()
     })
 }
 

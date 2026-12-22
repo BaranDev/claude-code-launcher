@@ -15,22 +15,25 @@ pub fn can_answer(tabs: &TabHost, chat: &Chat) -> bool {
         .is_some_and(|tab| matches!(tab.live().state, TabState::YourTurn | TabState::Quiet))
 }
 
-pub fn is_message_box_empty(screen: &[String]) -> bool {
-    let boxes: Vec<&str> = screen
+fn read_message_box(screen: &[String]) -> Option<String> {
+    screen
         .iter()
         .map(|row| row.trim().trim_matches(['│', '|']).trim())
-        .filter(|row| row.starts_with(['❯', '>']))
-        .collect();
-    boxes
-        .last()
-        .is_some_and(|row| row.trim_start_matches(['❯', '>']).trim().is_empty())
+        .rfind(|row| row.starts_with(['❯', '>']))
+        .map(|row| row.trim_start_matches(['❯', '>']).trim().to_string())
+}
+
+pub fn is_message_box_empty(screen: &[String]) -> bool {
+    read_message_box(screen).is_some_and(|text| text.is_empty())
 }
 
 pub fn has_typed_text(screen: &[String], message: &str) -> bool {
     let start: String = message.chars().take(20).collect();
-    screen
-        .iter()
-        .any(|row| row.trim().starts_with(['❯', '>', '│', '|']) && row.contains(start.trim()))
+    let is_short = start.len() == message.len();
+    read_message_box(screen).is_some_and(|text| match is_short {
+        true => text == start.trim(),
+        false => text.starts_with(start.trim()),
+    })
 }
 
 pub fn send_answer(stage: &mut Stage, tabs: &TabHost, chat: &Chat) -> ToolsEnd {
@@ -58,6 +61,9 @@ pub fn send_answer(stage: &mut Stage, tabs: &TabHost, chat: &Chat) -> ToolsEnd {
             );
         }
         thread::sleep(Duration::from_millis(50));
+    }
+    if needs_answer(&tab.live().state) {
+        return ToolsEnd::Problem("it just asked a question, the message was not sent".to_string());
     }
     tab.send(b"\r");
     ToolsEnd::Notice(format!("Sent to {}.", chat.title))
