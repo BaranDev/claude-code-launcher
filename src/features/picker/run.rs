@@ -219,6 +219,7 @@ pub fn run_picker(
             needs_header = false;
             needs_draw = true;
         }
+        needs_draw |= picker.drop_old_message(Instant::now());
         let layout = compute_layout(
             picker.message.is_some(),
             size,
@@ -239,7 +240,7 @@ pub fn run_picker(
             }
             Some(AccountNews::LoggedOut) => {
                 show_login_notice(session, &skin.colors, &painter);
-                picker.show_error(LOGIN_HELP.to_string());
+                picker.show_lasting_error(LOGIN_HELP.to_string());
                 size = (0, 0);
                 continue;
             }

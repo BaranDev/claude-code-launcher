@@ -14,6 +14,7 @@ mod home_tools;
 mod intro_replay;
 mod layout;
 mod limits_line;
+mod message;
 mod moved_folder;
 mod organize_keys;
 mod panels;
@@ -116,6 +117,7 @@ pub struct Picker {
     pub hits: Vec<Hit>,
     pub message: Option<String>,
     pub is_notice: bool,
+    pub message_ends_at: Option<Instant>,
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
     pub suggestions: Option<Suggestions>,
@@ -188,6 +190,7 @@ impl Picker {
             hits: Vec::new(),
             message: None,
             is_notice: false,
+            message_ends_at: None,
             last_click: None,
             has_animations: true,
             suggestions: None,

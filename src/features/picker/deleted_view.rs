@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::layout::compute_layout;
 use super::run::draw_picker_actions;
@@ -91,6 +91,7 @@ pub(super) fn run_deleted_view(
             session.clear();
             needs_draw = true;
         }
+        needs_draw |= picker.drop_old_message(Instant::now());
         let layout = compute_layout(picker.message.is_some(), size, true, true);
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, painter);

@@ -161,16 +161,6 @@ impl Picker {
             chat.title = title;
         }
     }
-
-    pub(super) fn show_error(&mut self, text: String) {
-        self.message = Some(text);
-        self.is_notice = false;
-    }
-
-    pub(super) fn show_notice(&mut self, text: &str) {
-        self.message = Some(text.to_string());
-        self.is_notice = true;
-    }
 }
 
 fn insert_at_cursor(state: &mut RenameState, letter: char) {
