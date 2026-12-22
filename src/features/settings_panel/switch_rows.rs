@@ -35,6 +35,26 @@ pub(super) fn flip_usage_limits(
     SettingsStep::Redraw
 }
 
+pub(super) fn flip_chat_tabs(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+) -> SettingsStep {
+    settings.chat_tabs = !settings.chat_tabs;
+    save_after_change(state, settings, launcher_dir);
+    SettingsStep::Redraw
+}
+
+pub(super) fn flip_chat_alerts(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+) -> SettingsStep {
+    settings.chat_alerts = !settings.chat_alerts;
+    save_after_change(state, settings, launcher_dir);
+    SettingsStep::Redraw
+}
+
 pub fn step_page_size(current: usize, direction: Direction) -> usize {
     let count = PAGE_SIZES.len();
     let index = PAGE_SIZES

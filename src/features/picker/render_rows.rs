@@ -222,6 +222,7 @@ fn build_chat_row<'a>(
         false => line.count_free_cells(),
     };
     let suffix: String = [
+        view.picker.live_notes.get(&chat.id).cloned(),
         flags.group.map(str::to_string),
         chat.days_left.map(describe_days_left),
         chat.is_in_trash.then(|| "can be restored".to_string()),

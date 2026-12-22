@@ -174,6 +174,17 @@ fn enter_on_skin_behind_chats_flips_and_saves() {
 }
 
 #[test]
+fn chat_tabs_start_off_and_the_choice_is_saved() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::ChatTabs);
+    assert!(pointer_row(&rig).contains("off"));
+    rig.press(key(KeyCode::Enter));
+    let claude = tempfile::tempdir().unwrap();
+    assert!(Settings::load(&rig.launcher_dir(), claude.path()).chat_tabs);
+    assert!(pointer_row(&rig).contains("on"));
+}
+
+#[test]
 fn usage_limits_can_be_turned_off_and_the_choice_is_saved() {
     let mut rig = Rig::new();
     rig.select(SetupRow::UsageLimits);
@@ -207,7 +218,7 @@ fn keep_chats_only_ever_gets_longer() {
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 11);
+    assert_eq!(row_count, 13);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -222,6 +233,10 @@ fn up_down_skip_headings() {
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));
     }
+    assert!(pointer_row(&rig).contains("Tell me when a chat needs me"));
+    rig.press(key(KeyCode::Up));
+    assert!(pointer_row(&rig).contains("Chat tabs (experimental)"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Usage limits"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Keep chats for"));
@@ -282,7 +297,7 @@ fn ctrl_a_still_flips_animations() {
 #[test]
 fn switch_rows_show_state_and_hint() {
     let mut settings = Settings::default();
-    let on = panel_text(&settings, true, None, (100, 40), 0);
+    let on = panel_text(&settings, true, None, (100, 50), 0);
     assert!(on.contains("● on"), "{on}");
     assert!(on.contains("intro, outro and the sun"), "{on}");
     assert!(on.contains("Skins"), "{on}");
@@ -290,8 +305,9 @@ fn switch_rows_show_state_and_hint() {
     settings.animations = false;
     settings.chat_skin = false;
     settings.usage_limits = false;
+    settings.chat_alerts = false;
     settings.update_check = false;
-    let off = panel_text(&settings, true, None, (100, 40), 0);
+    let off = panel_text(&settings, true, None, (100, 50), 0);
     assert!(!off.contains("● on"), "{off}");
 }
 
@@ -325,7 +341,7 @@ fn save_failure_shows_message() {
     );
     let message = state.message.clone().unwrap();
     assert!(message.starts_with("claude-launcher: could not save settings to "));
-    let text = panel_text(&settings, true, Some(&message), (160, 40), 0);
+    let text = panel_text(&settings, true, Some(&message), (160, 50), 0);
     assert!(text.contains("could not save settings"), "{text}");
 }
 
@@ -436,7 +452,7 @@ fn skin_rows_show_active_issues_and_override() {
         message: None,
         new_skin: None,
     };
-    let text = place_settings_box(&input, (100, 40), 0)
+    let text = place_settings_box(&input, (100, 50), 0)
         .rows
         .iter()
         .map(|line| visible_text(line))
@@ -449,7 +465,7 @@ fn skin_rows_show_active_issues_and_override() {
 
 #[test]
 fn the_panel_lists_the_setup_rows_under_two_headings() {
-    let text = panel_text(&Settings::default(), true, None, (100, 40), 0);
+    let text = panel_text(&Settings::default(), true, None, (100, 50), 0);
     for expected in [
         "ON THIS COMPUTER",
         "ccl and claude-launcher commands",
@@ -605,7 +621,7 @@ impl Rig {
 #[test]
 fn the_last_skins_row_offers_the_claude_skin_chat() {
     let settings = Settings::default();
-    let text = panel_text(&settings, true, None, (100, 40), 0);
+    let text = panel_text(&settings, true, None, (100, 50), 0);
     let lines: Vec<&str> = text.lines().collect();
     let label_line = lines.iter().position(|line| line.contains(SKIN_CHAT_LABEL));
     let mine_line = lines.iter().position(|line| line.contains("mine"));
@@ -689,7 +705,7 @@ fn a_failed_install_shows_the_error_and_never_starts_the_chat() {
 fn a_long_prompt_message_is_wrapped_into_the_panel() {
     let settings = Settings::default();
     let message = "Installed the ccl-skin skill to /home/someone/.claude/skills/ccl-skin. Open a new chat named CCL Skin Creation now? enter yes, esc no";
-    let text = panel_text(&settings, true, Some(message), (100, 40), 0);
+    let text = panel_text(&settings, true, Some(message), (100, 50), 0);
     assert!(text.contains("esc no"), "{text}");
     assert!(text.contains("Installed the ccl-skin skill"), "{text}");
 }

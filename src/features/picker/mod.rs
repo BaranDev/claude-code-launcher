@@ -9,6 +9,7 @@ mod folder_view;
 pub mod folders;
 mod footer;
 mod header;
+mod home_tabs;
 mod intro_replay;
 mod layout;
 mod limits_line;
@@ -28,7 +29,7 @@ mod selection_mode;
 mod suggestion_keys;
 mod tabs;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -105,6 +106,7 @@ pub struct Picker {
     pub launcher_dir: PathBuf,
     pub organization: Organization,
     pub page_size: usize,
+    pub live_notes: BTreeMap<String, String>,
     rows: Vec<ListRow>,
     open_groups: BTreeSet<String>,
     open_branches: BTreeSet<String>,
@@ -176,6 +178,7 @@ impl Picker {
             launcher_dir: PathBuf::new(),
             organization: Organization::default(),
             page_size: PAGE_SIZES[0],
+            live_notes: BTreeMap::new(),
             rows: Vec::new(),
             open_groups: BTreeSet::new(),
             open_branches: BTreeSet::new(),

@@ -1,0 +1,124 @@
+use std::ffi::OsString;
+use std::path::Path;
+
+use portable_pty::CommandBuilder;
+
+use super::host::TabHost;
+use super::report::TAB_VARIABLE;
+use super::sessions::list_sessions;
+use super::tab::{ChatStart, TabKind};
+use crate::chats::{Chat, find_leaf};
+use crate::features::chat_wrap::session::{build_wrapped_command, is_wrappable_program};
+use crate::features::picker::Outcome;
+use crate::features::tab_status::write_chat_tab_hooks;
+use crate::launch::{ChatCommand, find_claude, prepare_chat};
+use crate::log::log_event;
+use crate::settings::{Settings, TabStatus};
+use crate::term::{Caps, ColorMode};
+
+pub fn find_missing_part(is_chat_skin_on: bool) -> Option<&'static str> {
+    if !is_chat_skin_on {
+        return Some("needs Skin behind chats on");
+    }
+    let search_path = std::env::var_os("PATH").unwrap_or_default();
+    let claude = find_claude(&search_path, cfg!(windows), &|path| path.is_file())?;
+    (!is_wrappable_program(&claude)).then_some("needs Claude's own installer, not the npm one")
+}
+
+fn remove_session_variables(command: &mut CommandBuilder) {
+    let names = [
+        "CLAUDECODE",
+        "AI_AGENT",
+        "CLAUDE_CODE_BRIDGE_SESSION_ID",
+        "CLAUDE_CODE_CHILD_NOTES_DIR",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID",
+        "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN",
+    ];
+    for name in names {
+        command.env_remove(name);
+    }
+}
+
+pub fn build_tab_command(chat: &ChatCommand) -> CommandBuilder {
+    let mut command = build_wrapped_command(&chat.claude, &chat.args, Path::new(&chat.dir), true);
+    remove_session_variables(&mut command);
+    command.env("CLAUDE_CODE_NO_FLICKER", "1");
+    command.env(TAB_VARIABLE, "1");
+    command
+}
+
+fn describe_start(outcome: &Outcome, chat: Option<&Chat>) -> ChatStart {
+    let title = match (outcome, chat) {
+        (_, Some(chat)) => chat.title.clone(),
+        (Outcome::NewChat { dir } | Outcome::Resume { dir, .. }, None) => find_leaf(dir),
+        _ => "CCL Skin Creation".to_string(),
+    };
+    let chat_id = match outcome {
+        Outcome::Resume { id, .. } => Some(id.clone()),
+        _ => None,
+    };
+    ChatStart {
+        title,
+        is_resumed: chat_id.is_some(),
+        chat_id,
+        kind: TabKind::Own,
+    }
+}
+
+impl TabHost {
+    pub fn follow_settings(&mut self, settings: &Settings, caps: &Caps) {
+        self.has_alerts = settings.chat_alerts;
+        self.has_window_titles = settings.tab_status != TabStatus::Off;
+        let can_run = settings.chat_tabs
+            && caps.colors == ColorMode::TrueColor
+            && find_missing_part(settings.chat_skin).is_none();
+        self.is_on = can_run || !self.tabs.is_empty();
+    }
+
+    fn find_attach_id(&self, chat: &Chat) -> Option<String> {
+        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
+        self.lookup.remember(sessions);
+        let ids: Vec<&String> = std::iter::once(&chat.id)
+            .chain(&chat.previous_ids)
+            .chain(&chat.continued_in)
+            .collect();
+        self.lookup.find_background(&ids)?.background_id
+    }
+
+    pub fn open_chat(&mut self, outcome: &Outcome, chats: &[Chat]) -> Result<(), String> {
+        let chat = match outcome {
+            Outcome::Resume { id, .. } => chats.iter().find(|chat| &chat.id == id),
+            _ => None,
+        };
+        if let Some(id) = chat.and_then(|chat| self.find_tab_of(chat)) {
+            self.select(id);
+            return Ok(());
+        }
+        let hooks = write_chat_tab_hooks(&self.launcher_dir).ok();
+        let mut command = prepare_chat(outcome, Some(&self.launcher_dir), hooks.as_deref())
+            .ok_or_else(|| "nothing to open".to_string())?
+            .map_err(|problem| problem.message)?;
+        let mut start = describe_start(outcome, chat);
+        if let Some(short_id) = chat.and_then(|chat| self.find_attach_id(chat)) {
+            command.args = vec![OsString::from("attach"), OsString::from(short_id)];
+            start.kind = TabKind::Attached;
+        }
+        let kind = match start.kind {
+            TabKind::Own => "own",
+            TabKind::Attached => "attached",
+        };
+        self.open(start, build_tab_command(&command))?;
+        log_event(
+            &self.launcher_dir,
+            &format!("tab_open kind={kind} open={}", self.count_open()),
+        );
+        Ok(())
+    }
+}

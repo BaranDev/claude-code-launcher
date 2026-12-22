@@ -1,0 +1,226 @@
+use super::background::{explain_blocked_move, is_command_ready};
+use super::bar::{BarTab, BarTarget, BarView, find_bar_target, paint_bar};
+use super::panes::{has_room_for, place_panes};
+use super::report::{build_tab_report, parse_tab_report, rank_urgency};
+use super::sessions::parse_sessions;
+use super::tab::{LiveChat, TabExit};
+use crate::features::chat_wrap::look::build_chat_look;
+use crate::features::tab_status::hook::TabState;
+use crate::skin::{Colors, load_skin};
+use crate::term::{ColorMode, Painter};
+use crate::ui::Rect;
+use std::time::Duration;
+
+const AREA: Rect = Rect {
+    x: 0,
+    y: 1,
+    w: 121,
+    h: 39,
+};
+
+fn plain(text: &str) -> String {
+    let mut out = String::new();
+    let mut is_escape = false;
+    for letter in text.chars() {
+        match (is_escape, letter) {
+            (false, '\u{1b}') => is_escape = true,
+            (false, other) => out.push(other),
+            (true, 'm') => is_escape = false,
+            (true, _) => {}
+        }
+    }
+    out
+}
+
+fn tab(id: u64, name: &str, state: TabState) -> BarTab {
+    BarTab {
+        id,
+        name: name.to_string(),
+        state,
+        is_seen: false,
+        has_ended: false,
+    }
+}
+
+fn view(tabs: Vec<BarTab>, selected: BarTarget) -> BarView {
+    BarView {
+        tabs,
+        selected,
+        hint: "F2 keys".to_string(),
+    }
+}
+
+fn unicode_painter() -> Painter {
+    Painter::new(ColorMode::TrueColor, true)
+}
+
+#[test]
+fn every_state_survives_the_report() {
+    let states = [
+        TabState::Working,
+        TabState::YourTurn,
+        TabState::Approval("Bash".to_string()),
+        TabState::Question,
+        TabState::Failed,
+        TabState::Quiet,
+        TabState::Ended,
+    ];
+    for state in states {
+        let report = build_tab_report(&state, "fix | login");
+        assert_eq!(
+            parse_tab_report(report.as_bytes()),
+            Some((state.clone(), "fix | login".to_string()))
+        );
+        assert_eq!(
+            parse_tab_report(report.replacen("]2;", "]0;", 1).as_bytes()),
+            Some((state, "fix | login".to_string()))
+        );
+    }
+    assert_eq!(parse_tab_report(b"\x1b]2;ccl-tab\x07"), None);
+    assert_eq!(parse_tab_report(b"\x1b]2;my title\x07"), None);
+}
+
+#[test]
+fn a_question_is_more_urgent_than_work_and_work_than_a_finished_chat() {
+    let ranks = [
+        rank_urgency(&TabState::Question, true),
+        rank_urgency(&TabState::Working, true),
+        rank_urgency(&TabState::YourTurn, false),
+        rank_urgency(&TabState::YourTurn, true),
+    ];
+    assert!(ranks.windows(2).all(|pair| pair[0] > pair[1]), "{ranks:?}");
+}
+
+#[test]
+fn the_bar_shows_marks_and_every_name_can_be_clicked() {
+    let tabs = vec![
+        tab(4, "marketing", TabState::Working),
+        tab(9, "fix login", TabState::Question),
+    ];
+    let bar = paint_bar(
+        &view(tabs, BarTarget::Tab(9)),
+        100,
+        &Colors::default(),
+        &unicode_painter(),
+    );
+    let text = plain(&bar.text);
+    assert!(
+        text.starts_with(" Home │ ● 1 marketing │ ? 2 fix login │"),
+        "{text}"
+    );
+    assert!(text.trim_end().ends_with("F2 keys"), "{text}");
+    assert_eq!(find_bar_target(&bar.zones, 2), Some(BarTarget::Home));
+    let col = text.chars().position(|letter| letter == 'l').unwrap();
+    assert!(col > 0);
+    assert_eq!(find_bar_target(&bar.zones, 10), Some(BarTarget::Tab(4)));
+    assert_eq!(find_bar_target(&bar.zones, 27), Some(BarTarget::Tab(9)));
+    assert_eq!(find_bar_target(&bar.zones, 90), None);
+}
+
+#[test]
+fn a_narrow_bar_keeps_the_selected_chat() {
+    let tabs: Vec<BarTab> = (1..=9)
+        .map(|id| tab(id, "a very long chat name", TabState::Quiet))
+        .collect();
+    for selected in [1, 5, 9] {
+        let bar = paint_bar(
+            &view(tabs.clone(), BarTarget::Tab(selected)),
+            40,
+            &Colors::default(),
+            &unicode_painter(),
+        );
+        assert_eq!(crate::text::width(&plain(&bar.text)), 40);
+        assert!(
+            bar.zones
+                .iter()
+                .any(|(_, target)| *target == BarTarget::Tab(selected)),
+            "{selected}"
+        );
+    }
+}
+
+#[test]
+fn panes_never_overlap_and_stay_inside() {
+    for count in 1..=4 {
+        let panes = place_panes(count, AREA);
+        assert_eq!(panes.len(), count);
+        for row in AREA.y..AREA.y + AREA.h {
+            for col in 0..AREA.w {
+                let owners = panes.iter().filter(|pane| pane.contains(col, row)).count();
+                assert!(owners <= 1, "{count} {col} {row}");
+            }
+        }
+        assert!(
+            panes
+                .iter()
+                .all(|pane| pane.x + pane.w <= AREA.w && pane.y + pane.h <= AREA.y + AREA.h)
+        );
+    }
+    assert!(has_room_for(4, AREA));
+    assert!(!has_room_for(2, Rect { w: 70, ..AREA }));
+}
+
+#[test]
+fn an_error_or_a_very_short_run_keeps_its_last_screen() {
+    let exit = |code, seconds| TabExit {
+        code,
+        ran_for: Duration::from_secs(seconds),
+    };
+    assert!(exit(1, 60).should_keep_screen());
+    assert!(exit(0, 2).should_keep_screen());
+    assert!(!exit(0, 60).should_keep_screen());
+}
+
+#[test]
+fn a_live_chat_sorts_its_reports_bells_and_clipboard() {
+    let look = build_chat_look(&load_skin("synthwave", std::path::Path::new("")).0);
+    let mut live = LiveChat::new(40, 10, &look);
+    let report = build_tab_report(&TabState::Working, "docs");
+    live.absorb(format!("hi{report}\u{7}\u{1b}]52;c;aGk=\u{7}").as_bytes());
+    assert_eq!(live.state, TabState::Working);
+    assert!(live.has_messages);
+    assert_eq!(live.signals, b"\x07");
+    assert_eq!(live.clipboard, b"\x1b]52;c;aGk=\x07");
+    assert!(live.absorb(b"\x1b[c").starts_with(b"\x1b["));
+}
+
+fn screen(rows: &[&str]) -> Vec<String> {
+    rows.iter().map(ToString::to_string).collect()
+}
+
+#[test]
+fn enter_is_pressed_only_when_the_command_stands_alone() {
+    let suggestion = "  ❯ /background (bg)     Send this session to the background";
+    assert!(is_command_ready(&screen(&[
+        suggestion,
+        "────",
+        "❯ /bg",
+        "────"
+    ])));
+    assert!(!is_command_ready(&screen(&["────", "❯ /bg", "────"])));
+    assert!(!is_command_ready(&screen(&[
+        suggestion,
+        "❯ half written/bg"
+    ])));
+    assert!(!is_command_ready(&screen(&[
+        "Do you want to proceed?",
+        "❯ 1. Yes"
+    ])));
+}
+
+#[test]
+fn a_chat_moves_only_when_claude_says_it_can() {
+    let sessions = parse_sessions(
+        br#"[{"pid":7,"sessionId":"a","status":"busy"},{"pid":8,"sessionId":"b","status":"waiting"},{"sessionId":"c","id":"4236558c","status":"idle"}]"#,
+    )
+    .unwrap();
+    assert_eq!(explain_blocked_move(Some(7), Some(&sessions)), None);
+    assert_eq!(
+        explain_blocked_move(Some(8), Some(&sessions)),
+        Some("it is waiting for your answer")
+    );
+    assert!(explain_blocked_move(Some(9), Some(&sessions)).is_some());
+    assert!(explain_blocked_move(None, Some(&sessions)).is_some());
+    assert!(explain_blocked_move(Some(7), None).is_some());
+    assert_eq!(sessions[2].background_id.as_deref(), Some("4236558c"));
+}

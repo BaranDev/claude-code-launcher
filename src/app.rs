@@ -13,6 +13,7 @@ use crate::chats::find_leaf;
 use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
+use crate::features::chat_tabs::host::TabHost;
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::keep_chats::{is_question_ahead, show_keep_prompt_once};
 use crate::features::loading::wait_for_chats;
@@ -33,7 +34,7 @@ use crate::setup::ccl_startup::drop_unwanted_ccl_quietly;
 use crate::setup::env::SetupEnv;
 use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
-use crate::term::{detect_caps, is_pseudo_console};
+use crate::term::{Painter, detect_caps, is_pseudo_console};
 use crate::updates::offer::UpdateSession;
 
 struct Folders {
@@ -199,11 +200,15 @@ fn run_picker_until_done(
     updates: &mut UpdateSession,
     account: &mut AccountWatch,
 ) -> PickerEnd {
+    let mut tabs: Option<TabHost> = None;
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
     let mut warning = first_warning;
     loop {
         session.show_skin(&skin);
+        let painter = Painter::new(session.caps.colors, session.caps.unicode);
+        let tabs = tabs.get_or_insert_with(|| TabHost::new(&folders.launcher, &skin, painter));
+        tabs.show_skin(&skin, painter);
         let (images, _image_issues) =
             load_header_images(&skin, session.caps.colors, &folders.cache);
         let status = StatusContext {
@@ -212,7 +217,7 @@ fn run_picker_until_done(
             skin_issues: &skin_issues,
         };
         let outcome = run_picker(
-            session, chats, &skin, &images, settings, name, &status, updates, account,
+            session, chats, &skin, &images, settings, name, &status, updates, account, tabs,
         );
         updates.finish_picker(matches!(outcome, Outcome::SwitchSkin(_)));
         let Outcome::SwitchSkin(chosen) = outcome else {

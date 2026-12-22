@@ -16,6 +16,9 @@ pub struct SetupSource<'a> {
     pub page_size: usize,
     pub keep_days: i64,
     pub has_usage_limits: bool,
+    pub has_chat_tabs: bool,
+    pub has_chat_alerts: bool,
+    pub missing_for_tabs: Option<&'static str>,
     pub skin: &'a str,
 }
 
@@ -107,6 +110,16 @@ fn read_summary_for(
             list_default_hints(row),
             None,
         ),
+        SetupRow::ChatTabs => (
+            RowValue::Switch(source.has_chat_tabs),
+            list_default_hints(row),
+            source.missing_for_tabs.map(str::to_string),
+        ),
+        SetupRow::ChatAlerts => (
+            RowValue::Switch(source.has_chat_alerts),
+            list_default_hints(row),
+            None,
+        ),
         SetupRow::Skin => (RowValue::Choice(source.skin.to_string()), Vec::new(), None),
         SetupRow::AutoUpdate => (
             RowValue::Switch(source.is_update_check),
@@ -169,6 +182,8 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
         | SetupRow::ChatsPerPage
         | SetupRow::KeepChats
         | SetupRow::UsageLimits
+        | SetupRow::ChatTabs
+        | SetupRow::ChatAlerts
         | SetupRow::Skin
         | SetupRow::CheckNow
         | SetupRow::WhatsNew => return,

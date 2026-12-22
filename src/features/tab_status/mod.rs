@@ -77,6 +77,16 @@ pub fn write_hooks_file(launcher_dir: &Path, exe: &Path) -> Result<(), String> {
     fs::write(find_hooks_file(launcher_dir), text).map_err(|error| error.to_string())
 }
 
+pub fn write_chat_tab_hooks(launcher_dir: &Path) -> Result<PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let text = serde_json::to_string_pretty(&build_hooks_json(&build_hook_command(&exe)?))
+        .map_err(|error| error.to_string())?;
+    let file = launcher_dir.join("chat-tab-hooks.json");
+    fs::create_dir_all(launcher_dir).map_err(|error| error.to_string())?;
+    fs::write(&file, text).map_err(|error| error.to_string())?;
+    Ok(file)
+}
+
 pub fn remove_hooks_file(launcher_dir: &Path) {
     let _ = fs::remove_file(find_hooks_file(launcher_dir));
 }

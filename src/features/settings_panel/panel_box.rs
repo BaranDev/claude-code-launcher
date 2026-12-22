@@ -7,6 +7,7 @@ use super::{SUBJECT, SettingsInput};
 use crate::chats::retention::read_keep_limit;
 use crate::color::Rgb;
 use crate::features::actions::{describe_bar, list_bar_items};
+use crate::features::chat_tabs::open::find_missing_part;
 use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, box_width, is_too_small, place_box, place_too_small_message,
 };
@@ -45,6 +46,14 @@ impl<'a> PanelBuilder<'a> {
             page_size: self.input.settings.page_size,
             keep_days: read_keep_limit(&self.input.model.env.claude_dir).days,
             has_usage_limits: self.input.settings.usage_limits,
+            has_chat_tabs: self.input.settings.chat_tabs,
+            has_chat_alerts: self.input.settings.chat_alerts,
+            missing_for_tabs: self
+                .input
+                .settings
+                .chat_tabs
+                .then(|| find_missing_part(self.input.settings.chat_skin))
+                .flatten(),
             skin: self.input.active_skin,
         };
         push_setup_rows(

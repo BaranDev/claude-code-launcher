@@ -1,6 +1,5 @@
-use std::collections::BTreeSet;
-
 use super::look::{ChatLook, build_backdrop, build_padding_sequence};
+use super::modes::{MirroredModes, sync_kitty};
 use super::render::{Frame, paint_frame, write_frame_diff, write_plain_line};
 use super::screen::{ChatScreen, ScreenCell};
 use super::sniff::OutputSniffer;
@@ -11,17 +10,6 @@ const CLEAR_SCROLLBACK: &[u8] = b"\x1b[3J";
 pub struct Output {
     pub to_terminal: Vec<u8>,
     pub to_child: Vec<u8>,
-}
-
-#[derive(Default)]
-struct MirroredModes {
-    win32_input: bool,
-    focus: bool,
-    bracketed_paste: bool,
-    mouse_modes: BTreeSet<u16>,
-    kitty_flags: Vec<u32>,
-    inactive_kitty_flags: Vec<u32>,
-    is_alt_screen: bool,
 }
 
 pub struct Compositor {
@@ -114,7 +102,7 @@ impl Compositor {
 
     pub fn finish(&mut self) -> Vec<u8> {
         let mut out = Vec::new();
-        self.sync_modes_off(&mut out);
+        self.mirrored.turn_off(&mut out);
         if self.mirrored.is_alt_screen {
             self.leave_alt_mirror(&mut out);
             sync_kitty(&mut self.mirrored.kitty_flags, &[], &mut out);
@@ -157,67 +145,10 @@ impl Compositor {
     }
 
     fn sync_modes(&mut self, is_alt: bool, out: &mut Vec<u8>) {
-        self.sync_input_modes(is_alt, out);
-        let wanted = self.sniffer.modes().kitty_flags.clone();
-        sync_kitty(&mut self.mirrored.kitty_flags, &wanted, out);
+        self.mirrored.sync(self.sniffer.modes(), is_alt, out);
     }
 
     fn sync_input_modes(&mut self, is_alt: bool, out: &mut Vec<u8>) {
-        let wanted = self.sniffer.modes().clone();
-        let mouse = match is_alt {
-            true => wanted.mouse_modes,
-            false => BTreeSet::new(),
-        };
-        let mirrored = &mut self.mirrored;
-        sync_flag(&mut mirrored.win32_input, wanted.win32_input, 9001, out);
-        sync_flag(&mut mirrored.focus, wanted.focus, 1004, out);
-        sync_flag(
-            &mut mirrored.bracketed_paste,
-            wanted.bracketed_paste,
-            2004,
-            out,
-        );
-        sync_mouse(&mut mirrored.mouse_modes, &mouse, out);
+        self.mirrored.sync_flags(self.sniffer.modes(), is_alt, out);
     }
-
-    fn sync_modes_off(&mut self, out: &mut Vec<u8>) {
-        let mirrored = &mut self.mirrored;
-        sync_flag(&mut mirrored.win32_input, false, 9001, out);
-        sync_flag(&mut mirrored.focus, false, 1004, out);
-        sync_flag(&mut mirrored.bracketed_paste, false, 2004, out);
-        sync_mouse(&mut mirrored.mouse_modes, &BTreeSet::new(), out);
-        sync_kitty(&mut mirrored.kitty_flags, &[], out);
-    }
-}
-
-fn sync_flag(mirrored: &mut bool, wanted: bool, mode: u16, out: &mut Vec<u8>) {
-    if *mirrored == wanted {
-        return;
-    }
-    let suffix = if wanted { 'h' } else { 'l' };
-    out.extend_from_slice(format!("\x1b[?{mode}{suffix}").as_bytes());
-    *mirrored = wanted;
-}
-
-fn sync_mouse(mirrored: &mut BTreeSet<u16>, wanted: &BTreeSet<u16>, out: &mut Vec<u8>) {
-    for mode in mirrored.difference(wanted) {
-        out.extend_from_slice(format!("\x1b[?{mode}l").as_bytes());
-    }
-    for mode in wanted.difference(mirrored) {
-        out.extend_from_slice(format!("\x1b[?{mode}h").as_bytes());
-    }
-    *mirrored = wanted.clone();
-}
-
-fn sync_kitty(mirrored: &mut Vec<u32>, wanted: &[u32], out: &mut Vec<u8>) {
-    if mirrored.as_slice() == wanted {
-        return;
-    }
-    for _ in mirrored.iter() {
-        out.extend_from_slice(b"\x1b[<u");
-    }
-    for flags in wanted {
-        out.extend_from_slice(format!("\x1b[>{flags}u").as_bytes());
-    }
-    *mirrored = wanted.to_vec();
 }

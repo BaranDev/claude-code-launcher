@@ -1,0 +1,18 @@
+mod alerts;
+pub mod background;
+pub mod bar;
+pub mod close_box;
+pub mod front;
+pub mod home;
+pub mod host;
+pub mod keys;
+pub mod open;
+pub mod panes;
+pub mod report;
+pub mod sessions;
+pub mod tab;
+
+#[cfg(test)]
+mod keys_tests;
+#[cfg(test)]
+mod tests;

@@ -54,6 +54,23 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer. Turn it off in Ctrl+O under **Usage limits**.
 
+### Several chats in one window (experimental)
+
+Turn on **Chat tabs** with Ctrl+O. Every chat you open gets a tab in a row at the top, and keeps working while you look at another one. Home is always one key away.
+
+| Key | What it does |
+| --- | --- |
+| Alt+0 | Home |
+| Alt+1 to Alt+9 | A chat |
+| F2, then a key | `h` Home, `1` to `9` a chat, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `x` close, `q` quit |
+| F2 twice | Sends one F2 to the chat |
+
+A mark shows what each chat is doing. `●` is working, `?` needs your answer, `!` stopped with an error, `✓` is done. A hidden chat that needs you or finishes makes a sound and sends a notification, if your terminal shows them. One setting turns that off.
+
+When you quit with chats open, the launcher asks once. Keep them working in the background, stop them, or stay. Chats in the background show it in the list, and Enter opens them again. If you close the window directly, open chats stop. Their history is saved.
+
+Tabs need **Skin behind chats** on, a terminal with true color, and Claude from its own installer.
+
 ## Features
 
 - Every chat from every project, with no limit

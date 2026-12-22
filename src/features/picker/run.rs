@@ -9,6 +9,7 @@ use crate::chats::Chat;
 use crate::chats::index::{IndexProgress, load_deleted_chats};
 use crate::chats::ready::load_ready_chats;
 use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
+use crate::features::chat_tabs::host::TabHost;
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::StatusContext;
@@ -21,6 +22,7 @@ use crate::term::input::{Input, poll_input};
 
 use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
+use super::home_tabs::{TabsStep, settle_outcome, take_tab_input};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use crate::term::session::Session;
@@ -51,7 +53,7 @@ fn describe_expiring(chats: &[Chat]) -> Option<String> {
     }
 }
 
-fn refresh_expiring(picker: &mut Picker, chats: &mut [Chat], launcher_dir: &Path) {
+pub(super) fn refresh_expiring(picker: &mut Picker, chats: &mut [Chat], launcher_dir: &Path) {
     let old_notice = describe_expiring(chats);
     let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
     let keep_days = read_keep_limit(claude_dir).days;
@@ -61,7 +63,7 @@ fn refresh_expiring(picker: &mut Picker, chats: &mut [Chat], launcher_dir: &Path
     }
 }
 
-fn reload_chats(chats: &mut Vec<Chat>, launcher_dir: &Path) {
+pub(super) fn reload_chats(chats: &mut Vec<Chat>, launcher_dir: &Path) {
     let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
     let cache_dir = launcher_dir.join("cache");
     *chats = load_ready_chats(
@@ -109,6 +111,7 @@ pub fn run_picker(
     status: &StatusContext,
     updates: &mut UpdateSession,
     account: &mut AccountWatch,
+    tabs: &mut TabHost,
 ) -> Outcome {
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let home = std::env::home_dir().unwrap_or_default();
@@ -144,7 +147,31 @@ pub fn run_picker(
             limits,
         )
     };
+    let mut leaving = None;
+    tabs.follow_settings(settings, &session.caps);
+    tabs.look_up_sessions();
     loop {
+        if let Some(outcome) = leaving.take() {
+            let step = settle_outcome(
+                session,
+                &mut picker,
+                chats,
+                status.launcher_dir,
+                tabs,
+                outcome,
+            );
+            if let TabsStep::Leave(outcome) = step {
+                return outcome;
+            }
+            size = (0, 0);
+            continue;
+        }
+        tabs.draw_home_bar(session);
+        let live_notes = tabs.list_live_notes();
+        if live_notes != picker.live_notes {
+            picker.live_notes = live_notes;
+            needs_draw = true;
+        }
         let current_size = session.size();
         if current_size != size {
             size = current_size;
@@ -211,7 +238,7 @@ pub fn run_picker(
             session.clear();
             needs_draw = true;
             match exit {
-                PromptExit::Update => return Outcome::Update { latest },
+                PromptExit::Update => leaving = Some(Outcome::Update { latest }),
                 PromptExit::Closed(None) => {}
                 PromptExit::Closed(Some(message)) => picker.show_error(message),
             }
@@ -244,6 +271,25 @@ pub fn run_picker(
         if matches!(input, Input::Key(_)) {
             updates.note_key_pressed();
         }
+        match take_tab_input(
+            session,
+            &mut picker,
+            chats,
+            status.launcher_dir,
+            tabs,
+            &input,
+        ) {
+            TabsStep::NotMine => {}
+            TabsStep::Redraw => {
+                needs_draw = true;
+                continue;
+            }
+            TabsStep::Restart => {
+                size = (0, 0);
+                continue;
+            }
+            TabsStep::Leave(outcome) => return outcome,
+        }
         let action = picker.handle(input, chats, &layout, &home);
         picker.apply_saved_title(chats);
         if picker.apply_removed_chat(chats) {
@@ -251,7 +297,7 @@ pub fn run_picker(
         }
         panels::save_animations_change(&mut picker, settings, status.launcher_dir);
         match action {
-            Action::Done(outcome) => return outcome,
+            Action::Done(outcome) => leaving = Some(outcome),
             Action::Redraw => needs_draw = true,
             Action::OpenDeleted => {
                 needs_draw = true;
@@ -276,7 +322,8 @@ pub fn run_picker(
                     &painter,
                 );
                 if let Some(outcome) = end.outcome {
-                    return outcome;
+                    leaving = Some(outcome);
+                    continue;
                 }
                 if end.has_restored {
                     reload_chats(chats, status.launcher_dir);
@@ -300,11 +347,10 @@ pub fn run_picker(
                 refresh_expiring(&mut picker, chats, status.launcher_dir);
                 let search_path = std::env::var_os("PATH").unwrap_or_default();
                 account.follow_setting(status.launcher_dir, &search_path, settings.usage_limits);
+                tabs.follow_settings(settings, &session.caps);
                 session.clear();
-                needs_header = true;
-                if let Some(outcome) = switched {
-                    return outcome;
-                }
+                size = (0, 0);
+                leaving = switched;
             }
             Action::None => {}
         }

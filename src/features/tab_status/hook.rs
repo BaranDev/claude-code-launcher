@@ -5,6 +5,7 @@ use serde::Deserialize;
 
 use super::name::find_chat_name;
 use crate::app::find_launcher_dir;
+use crate::features::chat_tabs::report::{TAB_VARIABLE, build_tab_report};
 use crate::skin::{TabMarks, read_tab_marks};
 use crate::text::{self, clip};
 
@@ -101,7 +102,10 @@ fn run_hook_with_marks(input: &mut impl Read, marks: &TabMarks) -> Option<String
     let state = find_tab_state(&event, parsed.tool_name.as_deref())?;
     let transcript = parsed.transcript_path.as_deref().map(Path::new);
     let name = find_chat_name(transcript, parsed.prompt.as_deref(), parsed.cwd.as_deref());
-    let sequence = build_sequence(&state, &name, marks);
+    let sequence = match std::env::var_os(TAB_VARIABLE) {
+        Some(_) => build_tab_report(&state, &keep_printable(&name)),
+        None => build_sequence(&state, &name, marks),
+    };
     Some(serde_json::json!({ "terminalSequence": sequence }).to_string())
 }
 

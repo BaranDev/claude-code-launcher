@@ -4,11 +4,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Once, OnceLock};
 use std::time::Instant;
 
-use crossterm::cursor::Hide;
+use crossterm::cursor::{Hide, Show};
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 use crossterm::{execute, queue};
 
+use super::input::{count_bar_rows, reserve_bar_row};
 use super::{Caps, ColorMode};
 use crate::features::chat_wrap::layer::SkinLayer;
 use crate::features::chat_wrap::look::build_chat_look;
@@ -43,12 +44,15 @@ pub struct Session {
     pub caps: Caps,
     layer: Option<SkinLayer>,
     pending: Vec<u8>,
+    bar: String,
+    window_signals: String,
 }
 
 impl Session {
     pub fn open(caps: Caps) -> io::Result<Session> {
         let out = BufWriter::new(open_console_device()?);
         MOUSE_ENABLED.store(caps.mouse, Ordering::SeqCst);
+        reserve_bar_row(false);
         HOOK_INSTALLED.call_once(|| install_panic_hook(restore_device));
         enable_raw_mode()?;
         let mut session = Session {
@@ -56,6 +60,8 @@ impl Session {
             caps,
             layer: None,
             pending: Vec::new(),
+            bar: String::new(),
+            window_signals: String::new(),
         };
         if session.caps.mouse {
             execute!(session.out, EnableMouseCapture)?;
@@ -67,7 +73,66 @@ impl Session {
 
     pub fn size(&self) -> (usize, usize) {
         let (cols, rows) = crossterm::terminal::size().unwrap_or((120, 30));
-        (cols as usize, rows as usize)
+        (
+            cols as usize,
+            rows.saturating_sub(count_bar_rows()) as usize,
+        )
+    }
+
+    pub fn width(&self) -> usize {
+        self.size().0
+    }
+
+    pub fn show_bar(&mut self, bar: String) {
+        reserve_bar_row(true);
+        if bar == self.bar {
+            return;
+        }
+        self.bar = bar;
+        let bytes = self.build_bar_bytes();
+        self.send(bytes.as_bytes());
+    }
+
+    pub fn hide_bar(&mut self) {
+        reserve_bar_row(false);
+        self.bar.clear();
+    }
+
+    fn build_bar_bytes(&self) -> String {
+        match self.bar.is_empty() {
+            true => String::new(),
+            false => format!("\x1b[1;1H{}", self.bar),
+        }
+    }
+
+    pub fn write_signals(&mut self, signals: &[u8]) {
+        let _ = self.out.write_all(signals);
+        let _ = self.out.flush();
+    }
+
+    pub fn show_window_signals(&mut self, signals: String) {
+        if signals == self.window_signals {
+            return;
+        }
+        self.write_signals(signals.as_bytes());
+        self.window_signals = signals;
+    }
+
+    pub fn pause(&mut self) {
+        if self.caps.mouse {
+            let _ = execute!(self.out, DisableMouseCapture);
+        }
+        let _ = execute!(self.out, Show);
+        let _ = disable_raw_mode();
+    }
+
+    pub fn resume(&mut self) {
+        let _ = enable_raw_mode();
+        if self.caps.mouse {
+            let _ = execute!(self.out, EnableMouseCapture);
+        }
+        let _ = execute!(self.out, Hide);
+        self.window_signals.clear();
     }
 
     pub fn show_skin(&mut self, skin: &Skin) {
@@ -97,7 +162,9 @@ impl Session {
     }
 
     pub fn clear(&mut self) {
+        let bar = self.build_bar_bytes();
         self.pending.extend_from_slice(b"\x1b[2J\x1b[H");
+        self.pending.extend_from_slice(bar.as_bytes());
     }
 
     pub fn keep_edge_color(&mut self) {
@@ -132,6 +199,7 @@ impl Drop for Session {
 }
 
 fn build_rows_bytes(rows: &[String], left: usize, top: usize) -> String {
+    let top = top + usize::from(count_bar_rows());
     rows.iter()
         .enumerate()
         .map(|(offset, row)| format!("\x1b[{};{}H{}", top + offset + 1, left + 1, row))
