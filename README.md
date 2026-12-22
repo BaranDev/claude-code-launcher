@@ -65,6 +65,8 @@ Turn on **Chat tabs** with Ctrl+O. Every chat you open gets a tab in a row at th
 | F2, then a key | `h` Home, `1` to `9` a chat, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `x` close, `q` quit |
 | F2 twice | Sends one F2 to the chat |
 
+Chats side by side share one tab, such as `1+2 Fix login │ Checkout`, in the same order as on the screen. Open another chat and the pair waits in its tab until you come back.
+
 A mark shows what each chat is doing. `●` is working, `?` needs your answer, `!` stopped with an error, `✓` is done. A hidden chat that needs you or finishes makes a sound and sends a notification, if your terminal shows them. One setting turns that off.
 
 When you quit with chats open, the launcher asks once. Keep them working in the background, stop them, or stay. Chats in the background show it in the list, and Enter opens them again. If you close the window directly, open chats stop. Their history is saved.

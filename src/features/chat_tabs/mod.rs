@@ -10,6 +10,7 @@ pub mod open;
 pub mod panes;
 pub mod report;
 pub mod sessions;
+pub mod split;
 pub mod tab;
 
 #[cfg(test)]

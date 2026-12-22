@@ -3,6 +3,7 @@ use super::bar::{BarTab, BarTarget, BarView, find_bar_target, paint_bar};
 use super::panes::{has_room_for, place_panes};
 use super::report::{build_tab_report, parse_tab_report, rank_urgency};
 use super::sessions::parse_sessions;
+use super::split::{find_shown, merge_next, order_bar};
 use super::tab::{LiveChat, TabExit};
 use crate::features::chat_wrap::look::build_chat_look;
 use crate::features::tab_status::hook::TabState;
@@ -35,6 +36,7 @@ fn plain(text: &str) -> String {
 fn tab(id: u64, name: &str, state: TabState) -> BarTab {
     BarTab {
         id,
+        number: 0,
         name: name.to_string(),
         state,
         is_seen: false,
@@ -43,8 +45,14 @@ fn tab(id: u64, name: &str, state: TabState) -> BarTab {
 }
 
 fn view(tabs: Vec<BarTab>, selected: BarTarget) -> BarView {
+    let numbered = tabs.into_iter().enumerate().map(|(index, tab)| {
+        vec![BarTab {
+            number: index + 1,
+            ..tab
+        }]
+    });
     BarView {
-        tabs,
+        tabs: numbered.collect(),
         selected,
         hint: "F2 keys".to_string(),
     }
@@ -115,6 +123,48 @@ fn the_bar_shows_marks_and_every_name_can_be_clicked() {
     assert_eq!(find_bar_target(&bar.zones, 10), Some(BarTarget::Tab(4)));
     assert_eq!(find_bar_target(&bar.zones, 27), Some(BarTarget::Tab(9)));
     assert_eq!(find_bar_target(&bar.zones, 90), None);
+}
+
+#[test]
+fn merged_chats_are_one_tab_in_screen_order() {
+    let mut merged = view(
+        vec![
+            tab(4, "fix login", TabState::Quiet),
+            tab(9, "checkout", TabState::Working),
+            tab(12, "docs", TabState::Quiet),
+        ],
+        BarTarget::Tab(9),
+    );
+    let first = merged.tabs.remove(0);
+    merged.tabs[0].extend(first);
+    let bar = paint_bar(&merged, 100, &Colors::default(), &unicode_painter());
+    let text = plain(&bar.text);
+    assert!(
+        text.starts_with(" Home │ 2+1 ● checkout │ fix login │ 3 docs │"),
+        "{text}"
+    );
+    assert_eq!(find_bar_target(&bar.zones, 9), Some(BarTarget::Tab(9)));
+    assert_eq!(find_bar_target(&bar.zones, 26), Some(BarTarget::Tab(4)));
+    assert_eq!(find_bar_target(&bar.zones, 38), Some(BarTarget::Tab(12)));
+}
+
+#[test]
+fn a_split_grows_then_ends_and_survives_a_look_at_another_chat() {
+    let all = [1, 2, 3];
+    let roomy = |_: usize| true;
+    let pair = merge_next(&all, &[], 2, &roomy);
+    assert_eq!(pair, [2, 3]);
+    assert_eq!(order_bar(&all, &pair), [vec![1], vec![2, 3]]);
+    assert_eq!(order_bar(&all, &[3, 1]), [vec![3, 1], vec![2]]);
+    assert_eq!(find_shown(&pair, Some(1)), [1]);
+    assert_eq!(find_shown(&pair, Some(3)), [2, 3]);
+    assert_eq!(merge_next(&all, &pair, 1, &roomy), [2, 3, 1]);
+    let trio = merge_next(&all, &pair, 3, &roomy);
+    assert_eq!(trio, [2, 3, 1]);
+    assert!(merge_next(&all, &trio, 3, &roomy).is_empty());
+    assert!(merge_next(&all, &pair, 3, &|count| count < 3).is_empty());
+    assert!(merge_next(&all, &[], 1, &|_| false).is_empty());
+    assert!(merge_next(&[1], &[], 1, &roomy).is_empty());
 }
 
 #[test]

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::alerts::build_alert;
-use super::bar::{BarTarget, find_bar_target, paint_bar};
+use super::bar::{BarTarget, find_bar_target, paint_bar, pick_split_color};
 use super::host::{TabHost, read_terminal_size};
 use super::keys::{KeyFilter, MouseReport, Piece, TabCommand};
 use super::panes::{build_empty_frame, copy_frame, cut_backdrop, draw_rules};
@@ -342,7 +342,8 @@ impl<'a> Front<'a> {
     fn render(&mut self) -> io::Result<()> {
         let (cols, rows) = self.size;
         let bar = self.paint_bar_row();
-        let mut frame = build_empty_frame(cols, rows, &self.backdrop, self.host.colors.dim);
+        let rule = pick_split_color(&self.host.colors);
+        let mut frame = build_empty_frame(cols, rows, &self.backdrop, rule);
         copy_frame(&mut frame, bar, 0, 0);
         let panes = self.host.list_panes();
         let mut cursor = None;

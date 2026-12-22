@@ -10,9 +10,10 @@ use portable_pty::CommandBuilder;
 
 use super::bar::{BarTab, BarTarget, BarView};
 use super::front::FrontEvent;
-use super::panes::{MOST_PANES, has_room_for, place_panes};
+use super::panes::{has_room_for, place_panes};
 use super::report::{needs_answer, rank_urgency};
 use super::sessions::SessionLookup;
+use super::split::find_shown;
 use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
 use crate::chats::Chat;
 use crate::features::chat_wrap::look::{ChatLook, build_chat_look};
@@ -25,7 +26,7 @@ use crate::ui::Rect;
 pub struct TabHost {
     pub tabs: Vec<ChatTab>,
     pub selected: Option<u64>,
-    pub shown: Vec<u64>,
+    pub merged: Vec<u64>,
     pub look: ChatLook,
     pub colors: Colors,
     pub marks: TabMarks,
@@ -65,7 +66,7 @@ impl TabHost {
         TabHost {
             tabs: Vec::new(),
             selected: None,
-            shown: Vec::new(),
+            merged: Vec::new(),
             look: build_chat_look(skin),
             colors: skin.colors.clone(),
             marks: skin.tab.clone(),
@@ -121,33 +122,16 @@ impl TabHost {
     }
 
     pub fn select(&mut self, id: u64) {
-        if self.find(id).is_none() {
-            return;
-        }
-        if !self.shown.contains(&id) {
-            self.swap_shown(id);
-        }
-        self.selected = Some(id);
-    }
-
-    fn swap_shown(&mut self, id: u64) {
-        let place = self
-            .selected
-            .and_then(|selected| self.shown.iter().position(|shown| *shown == selected));
-        match place {
-            Some(index) => self.shown[index] = id,
-            None => self.shown = vec![id],
+        if self.find(id).is_some() {
+            self.selected = Some(id);
         }
     }
 
     pub fn find_neighbor(&self, step: isize) -> Option<u64> {
-        let count = self.tabs.len() as isize;
-        let current = self
-            .tabs
-            .iter()
-            .position(|tab| Some(tab.id) == self.selected)? as isize;
-        let next = (current + step).rem_euclid(count.max(1)) as usize;
-        Some(self.tabs[next].id)
+        let order = self.list_bar_order().concat();
+        let current = order.iter().position(|id| Some(*id) == self.selected)? as isize;
+        let next = (current + step).rem_euclid(order.len() as isize) as usize;
+        order.get(next).copied()
     }
 
     pub fn find_most_urgent(&self) -> Option<u64> {
@@ -164,50 +148,13 @@ impl TabHost {
             .map(|(_, id)| id)
     }
 
-    pub fn toggle_split(&mut self) -> bool {
-        let area = find_chat_area(read_terminal_size());
-        let wanted = self.shown.len() + 1;
-        let next = self
-            .tabs
-            .iter()
-            .map(|tab| tab.id)
-            .find(|id| !self.shown.contains(id))
-            .filter(|_| wanted <= MOST_PANES && has_room_for(wanted, area));
-        match (next, self.selected) {
-            (Some(id), Some(_)) => {
-                self.shown.push(id);
-                true
-            }
-            (None, Some(selected)) if self.shown.len() > 1 => {
-                self.shown = vec![selected];
-                true
-            }
-            _ => false,
-        }
-    }
-
-    pub fn focus_next_pane(&mut self) {
-        let place = self
-            .shown
-            .iter()
-            .position(|shown| Some(*shown) == self.selected);
-        let Some(index) = place else {
-            return;
-        };
-        self.selected = Some(self.shown[(index + 1) % self.shown.len()]);
-    }
-
     pub fn list_panes(&self) -> Vec<(u64, Rect)> {
         let area = find_chat_area(read_terminal_size());
-        let count = match has_room_for(self.shown.len(), area) {
-            true => self.shown.len(),
-            false => 1,
-        };
-        let shown = match count {
-            1 => self.selected.into_iter().collect(),
-            _ => self.shown.clone(),
-        };
-        shown.into_iter().zip(place_panes(count, area)).collect()
+        let shown = Some(find_shown(&self.merged, self.selected))
+            .filter(|shown| has_room_for(shown.len(), area))
+            .unwrap_or_else(|| self.selected.into_iter().collect());
+        let places = place_panes(shown.len(), area);
+        shown.into_iter().zip(places).collect()
     }
 
     pub fn fit_tabs(&mut self) {
@@ -225,17 +172,12 @@ impl TabHost {
     pub fn remove(&mut self, id: u64) {
         let index = self.tabs.iter().position(|tab| tab.id == id);
         self.tabs.retain(|tab| tab.id != id);
-        self.shown.retain(|shown| *shown != id);
+        let partner = self.leave_split(id);
         if self.selected != Some(id) {
             return;
         }
-        self.selected = self.shown.first().copied();
-        if self.selected.is_some() {
-            return;
-        }
         let neighbor = index.and_then(|index| self.tabs.get(index).or(self.tabs.last()));
-        self.selected = neighbor.map(|tab| tab.id);
-        self.shown = self.selected.into_iter().collect();
+        self.selected = partner.or(neighbor.map(|tab| tab.id));
     }
 
     pub fn note_exits(&mut self) -> Vec<u64> {
@@ -349,20 +291,29 @@ impl TabHost {
         pick_face(companion, mood, self.started.elapsed().as_millis()).to_string()
     }
 
+    fn build_bar_tab(&self, id: u64) -> Option<BarTab> {
+        let index = self.tabs.iter().position(|tab| tab.id == id)?;
+        let tab = &self.tabs[index];
+        let name = tab.find_name();
+        let live = tab.live();
+        Some(BarTab {
+            id,
+            number: index + 1,
+            name,
+            state: live.state.clone(),
+            is_seen: live.is_seen,
+            has_ended: tab.exit.is_some(),
+        })
+    }
+
     pub fn view_bar(&self, is_home: bool, hint: &str) -> BarView {
         let tabs = self
-            .tabs
+            .list_bar_order()
             .iter()
-            .map(|tab| {
-                let name = tab.find_name();
-                let live = tab.live();
-                BarTab {
-                    id: tab.id,
-                    name,
-                    state: live.state.clone(),
-                    is_seen: live.is_seen,
-                    has_ended: tab.exit.is_some(),
-                }
+            .map(|ids| {
+                ids.iter()
+                    .filter_map(|id| self.build_bar_tab(*id))
+                    .collect()
             })
             .collect();
         let selected = match (is_home, self.selected) {
