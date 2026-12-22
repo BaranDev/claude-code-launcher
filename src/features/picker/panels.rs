@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::Outcome;
 use super::{Action, Picker};
+use crate::features::chat_tabs::host::TabHost;
 use crate::features::panel::StatusContext;
 use crate::features::settings_panel::{SettingsResult, run_settings};
 use crate::features::status::{StatusExit, run_status};
@@ -47,10 +48,17 @@ fn run_status_first(
     }
 }
 
-fn show_whats_new(session: &mut Session, skin: &Skin) -> Option<Outcome> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum PanelsEnd {
+    Closed,
+    Leave(Outcome),
+    LeaveNewView,
+}
+
+fn show_whats_new(session: &mut Session, skin: &Skin) -> PanelsEnd {
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     show_current_whats_new(session, &skin.colors, &painter);
-    None
+    PanelsEnd::Closed
 }
 
 pub(super) fn run_panels(
@@ -60,18 +68,42 @@ pub(super) fn run_panels(
     context: &StatusContext,
     settings: &mut Settings,
     updates: &mut UpdateSession,
-    first: Panel,
-) -> Option<Outcome> {
+    (first, open_chats): (Panel, usize),
+) -> PanelsEnd {
     let exit = run_status_first(session, backdrop, skin, context.launcher_dir, first);
     match exit {
-        StatusExit::Closed => return None,
+        StatusExit::Closed => return PanelsEnd::Closed,
         StatusExit::OpenWhatsNew => return show_whats_new(session, skin),
         StatusExit::OpenSettings => {}
     }
-    match run_settings(session, backdrop, skin, context, settings, updates) {
-        SettingsResult::Closed => None,
-        SettingsResult::SwitchSkin(name) => Some(Outcome::SwitchSkin(name)),
-        SettingsResult::StartSkinChat => Some(Outcome::SkinChat),
+    let input = (settings, open_chats);
+    match run_settings(session, backdrop, skin, context, input, updates) {
+        SettingsResult::Closed => PanelsEnd::Closed,
+        SettingsResult::LeaveNewView => PanelsEnd::LeaveNewView,
+        SettingsResult::SwitchSkin(name) => PanelsEnd::Leave(Outcome::SwitchSkin(name)),
+        SettingsResult::StartSkinChat => PanelsEnd::Leave(Outcome::SkinChat),
+    }
+}
+
+pub(super) fn switch_to_old_view(
+    session: &mut Session,
+    picker: &mut Picker,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+    tabs: &mut TabHost,
+) {
+    session.clear();
+    if !tabs.leave_new_view(session) {
+        if let Some(notice) = tabs.notice.take() {
+            picker.show_error(notice);
+        }
+        return;
+    }
+    settings.new_view = false;
+    log_event(launcher_dir, "settings new_view=off");
+    match settings.save(launcher_dir) {
+        Ok(()) => picker.show_notice("The old view is back. Ctrl+O switches again."),
+        Err(error) => picker.show_error(describe_save_failure(launcher_dir, &error)),
     }
 }
 

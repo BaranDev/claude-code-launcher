@@ -262,11 +262,17 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
     if picker.is_selecting() {
         return selection_actions(picker);
     }
-    match (has_chats, picker.rows.get(picker.selected)) {
+    let mut groups = match (has_chats, picker.rows.get(picker.selected)) {
         (false, _) | (true, None) => start_actions(picker.has_animations),
         (true, Some(row)) if picker.is_directory_view() => directory_actions(picker, row),
         (true, Some(row)) => chats_actions(picker, row),
+    };
+    for group in &mut groups {
+        group
+            .items
+            .retain(|item| picker.has_tools || item.key != "ctrl+e");
     }
+    groups
 }
 
 pub(super) fn bar_items(picker: &Picker, has_chats: bool) -> Vec<ActionItem> {

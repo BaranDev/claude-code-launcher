@@ -119,6 +119,11 @@ impl SessionLookup {
             .collect()
     }
 
+    pub fn may_be_in_background(&self, chat_ids: &[&String]) -> bool {
+        let is_unknown = self.known.lock().is_ok_and(|known| known.is_none());
+        is_unknown || self.find_background(chat_ids).is_some()
+    }
+
     pub fn find_background(&self, chat_ids: &[&String]) -> Option<ClaudeSession> {
         self.find(|session| session.is_in_background() && chat_ids.contains(&&session.session_id))
     }

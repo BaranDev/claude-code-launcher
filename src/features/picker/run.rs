@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 
 use super::layout::compute_layout;
 use super::organize_keys::load_organization;
-use super::{Action, Outcome, Picker, header_lines_with_limits, panels, render_picker};
+use super::panels::{self, PanelsEnd, switch_to_old_view};
+use super::{Action, Outcome, Picker, header_lines_with_limits, render_picker};
 use crate::account::{AccountNews, AccountWatch};
 use crate::chats::Chat;
 use crate::chats::index::{IndexProgress, load_deleted_chats};
@@ -163,6 +164,7 @@ pub fn run_picker(
     let mut leaving = None;
     let mut companion = None;
     let mut last_key = Instant::now();
+    picker.has_tools = settings.new_view;
     tabs.follow_settings(settings, &session.caps, skin);
     tabs.look_up_sessions();
     loop {
@@ -387,8 +389,13 @@ pub fn run_picker(
                 let Some(first) = panels::Panel::from_action(&action) else {
                     continue;
                 };
-                let switched =
-                    panels::run_panels(session, &rows, skin, status, settings, updates, first);
+                let opening = (first, tabs.count_open());
+                let end =
+                    panels::run_panels(session, &rows, skin, status, settings, updates, opening);
+                if end == PanelsEnd::LeaveNewView {
+                    switch_to_old_view(session, &mut picker, settings, status.launcher_dir, tabs);
+                }
+                picker.has_tools = settings.new_view;
                 picker.has_animations = settings.animations;
                 refresh_expiring(&mut picker, chats, status.launcher_dir);
                 let search_path = std::env::var_os("PATH").unwrap_or_default();
@@ -396,7 +403,10 @@ pub fn run_picker(
                 tabs.follow_settings(settings, &session.caps, skin);
                 session.clear();
                 size = (0, 0);
-                leaving = switched;
+                leaving = match end {
+                    PanelsEnd::Leave(outcome) => Some(outcome),
+                    PanelsEnd::Closed | PanelsEnd::LeaveNewView => None,
+                };
             }
             Action::None => {}
         }

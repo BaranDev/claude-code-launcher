@@ -46,13 +46,13 @@ impl<'a> PanelBuilder<'a> {
             page_size: self.input.settings.page_size,
             keep_days: read_keep_limit(&self.input.model.env.claude_dir).days,
             has_usage_limits: self.input.settings.usage_limits,
-            has_chat_tabs: self.input.settings.chat_tabs,
+            has_new_view: self.input.settings.new_view,
             has_chat_alerts: self.input.settings.chat_alerts,
             has_companion: self.input.settings.companion,
             missing_for_tabs: self
                 .input
                 .settings
-                .chat_tabs
+                .new_view
                 .then(|| find_missing_part(self.input.settings.chat_skin))
                 .flatten(),
             skin: self.input.active_skin,

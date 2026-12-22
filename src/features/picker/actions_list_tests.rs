@@ -184,6 +184,19 @@ fn folder_mode_bar_is_its_short_list_plus_actions() {
 }
 
 #[test]
+fn the_old_view_has_no_tools() {
+    let mut picker = Picker::new();
+    picker.has_tools = false;
+    let groups = list_picker_actions(&picker, false);
+    assert!(
+        groups
+            .iter()
+            .flat_map(|group| &group.items)
+            .all(|item| item.key != "ctrl+e")
+    );
+}
+
+#[test]
 fn no_chats_bar_offers_new_chat_settings_actions_shell() {
     let picker = Picker::new();
     assert_eq!(

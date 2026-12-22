@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::setup_rows::Direction;
+use super::setup_rows::{Direction, SetupModel};
 use super::{SettingsState, SettingsStep, save_after_change};
 use crate::chats::retention::{KeepSource, find_longer_keep, raise_keep_days, read_keep_limit};
 use crate::settings::{PAGE_SIZES, Settings};
@@ -35,13 +35,17 @@ pub(super) fn flip_usage_limits(
     SettingsStep::Redraw
 }
 
-pub(super) fn flip_chat_tabs(
+pub(super) fn flip_new_view(
     state: &mut SettingsState,
     settings: &mut Settings,
-    launcher_dir: &Path,
+    model: &mut SetupModel,
 ) -> SettingsStep {
-    settings.chat_tabs = !settings.chat_tabs;
-    save_after_change(state, settings, launcher_dir);
+    if settings.new_view && state.open_chats > 0 {
+        return SettingsStep::LeaveNewView;
+    }
+    settings.new_view = !settings.new_view;
+    model.has_new_view = settings.new_view;
+    save_after_change(state, settings, &model.env.launcher_dir);
     SettingsStep::Redraw
 }
 

@@ -241,15 +241,12 @@ impl TabHost {
     }
 
     pub fn look_up_sessions(&self) {
-        if self.is_on {
+        if self.is_on || self.was_ever_on() {
             self.lookup.refresh();
         }
     }
 
     pub fn list_live_notes(&self) -> BTreeMap<String, String> {
-        if !self.is_on {
-            return BTreeMap::new();
-        }
         let mut notes: BTreeMap<String, String> = self
             .lookup
             .list_background_chats()

@@ -6,6 +6,7 @@ pub mod front;
 pub mod home;
 pub mod host;
 pub mod keys;
+pub mod old_view;
 pub mod open;
 pub mod panes;
 pub mod report;

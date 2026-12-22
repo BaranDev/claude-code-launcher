@@ -112,6 +112,7 @@ fn find_start(
     launcher_dir: Option<&Path>,
 ) -> Option<Result<(String, Option<String>), String>> {
     match outcome {
+        Outcome::Attach { dir, .. } => Some(Ok((dir.clone(), None))),
         Outcome::Resume { dir, id } | Outcome::Fork { dir, id } => {
             Some(Ok((dir.clone(), Some(id.clone()))))
         }
@@ -154,6 +155,9 @@ pub fn prepare_chat(
     let mut args = build_claude_args(resume_id.as_deref(), hooks_file);
     match outcome {
         Outcome::SkinChat => args.extend(build_skin_chat_args()),
+        Outcome::Attach { background_id, .. } => {
+            args = vec![OsString::from("attach"), OsString::from(background_id)];
+        }
         Outcome::Fork { .. } => args.push(OsString::from("--fork-session")),
         Outcome::Worktree { .. } => args.push(OsString::from("--worktree")),
         _ => {}
@@ -164,7 +168,8 @@ pub fn prepare_chat(
 fn find_undo_hooks(launcher_dir: &Path, outcome: &Outcome) -> Option<PathBuf> {
     let (dir, _) = find_start(outcome, Some(launcher_dir))?.ok()?;
     let is_global = app::read_tab_status(launcher_dir) == TabStatus::Everywhere;
-    let is_on = UndoSettings::load(launcher_dir).is_on_for(Path::new(&dir));
+    let is_on = app::uses_new_view(launcher_dir)
+        && UndoSettings::load(launcher_dir).is_on_for(Path::new(&dir));
     (is_on && !is_global)
         .then(|| write_undo_hooks(launcher_dir).ok())
         .flatten()

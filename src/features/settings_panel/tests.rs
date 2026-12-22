@@ -174,14 +174,37 @@ fn enter_on_skin_behind_chats_flips_and_saves() {
 }
 
 #[test]
-fn chat_tabs_start_off_and_the_choice_is_saved() {
+fn the_new_view_starts_off_and_the_choice_is_saved() {
     let mut rig = Rig::new();
-    rig.select(SetupRow::ChatTabs);
+    rig.select(SetupRow::NewView);
     assert!(pointer_row(&rig).contains("off"));
     rig.press(key(KeyCode::Enter));
     let claude = tempfile::tempdir().unwrap();
-    assert!(Settings::load(&rig.launcher_dir(), claude.path()).chat_tabs);
+    assert!(Settings::load(&rig.launcher_dir(), claude.path()).new_view);
     assert!(pointer_row(&rig).contains("on"));
+}
+
+#[test]
+fn rows_of_the_new_view_show_only_while_it_is_on() {
+    let mut rig = Rig::new();
+    assert!(!rig.model.list_panel_rows().contains(&SetupRow::Companion));
+    rig.select(SetupRow::NewView);
+    rig.press(key(KeyCode::Enter));
+    assert!(rig.model.list_panel_rows().contains(&SetupRow::Companion));
+    assert!(rig.model.list_panel_rows().contains(&SetupRow::ChatAlerts));
+}
+
+#[test]
+fn the_new_view_stays_on_while_chats_are_open() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::NewView);
+    rig.press(key(KeyCode::Enter));
+    rig.state.open_chats = 2;
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::LeaveNewView);
+    assert!(rig.settings.new_view);
+    rig.state.open_chats = 0;
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
+    assert!(!rig.settings.new_view);
 }
 
 #[test]
@@ -218,7 +241,7 @@ fn keep_chats_only_ever_gets_longer() {
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 14);
+    assert_eq!(row_count, 12);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -233,11 +256,7 @@ fn up_down_skip_headings() {
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));
     }
-    assert!(pointer_row(&rig).contains("Companion"));
-    rig.press(key(KeyCode::Up));
-    assert!(pointer_row(&rig).contains("Tell me when a chat needs me"));
-    rig.press(key(KeyCode::Up));
-    assert!(pointer_row(&rig).contains("Chat tabs (experimental)"));
+    assert!(pointer_row(&rig).contains("New view (experimental)"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Usage limits"));
     rig.press(key(KeyCode::Up));

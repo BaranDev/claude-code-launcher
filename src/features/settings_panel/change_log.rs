@@ -24,7 +24,7 @@ fn describe_setting_change(
             read_keep_limit(&model.env.claude_dir).days.to_string(),
         ),
         SetupRow::UsageLimits => ("usage_limits", switch_word(settings.usage_limits)),
-        SetupRow::ChatTabs => ("chat_tabs", switch_word(settings.chat_tabs)),
+        SetupRow::NewView => ("new_view", switch_word(settings.new_view)),
         SetupRow::Companion => ("companion", switch_word(settings.companion)),
         SetupRow::ChatAlerts => ("chat_alerts", switch_word(settings.chat_alerts)),
         SetupRow::AutoUpdate => ("update_checks", switch_word(settings.update_check)),

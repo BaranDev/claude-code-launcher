@@ -54,9 +54,15 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer. Turn it off in Ctrl+O under **Usage limits**.
 
-### Several chats in one window (experimental)
+### Pick your view
 
-Turn on **Chat tabs** with Ctrl+O. Every chat you open gets a tab in a row at the top, and keeps working while you look at another one. Home is always one key away.
+The launcher has two views. The old view shows one chat at a time, the way it always did. The **New view** (experimental) keeps chats open in tabs and adds undo, search, packing, profiles and Vex. Switch any time with Ctrl+O. With chats open, switching back asks if they should go on in the background or stop.
+
+Everything from here to Vex needs the new view.
+
+### Several chats in one window
+
+Every chat you open gets a tab in a row at the top, and keeps working while you look at another one. Home is always one key away.
 
 | Key | What it does |
 | --- | --- |
@@ -230,7 +236,7 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
 | Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
 | Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
-| Ctrl+E | Chat tools. Read, undo file changes, fork, export, search inside every chat, pack |
+| Ctrl+E | Chat tools, in the new view. Read, undo file changes, fork, export, search inside every chat, pack |
 | Ctrl+T | Show deleted chats. Enter brings one back |
 | Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |

@@ -39,7 +39,7 @@ fn read_home_key(key: &KeyEvent) -> TabKey {
     }
 }
 
-fn describe_open_chats(open: usize, working: usize) -> String {
+pub(super) fn describe_open_chats(open: usize, working: usize) -> String {
     if (open, working) == (1, 1) {
         return "1 chat is open and still working.".to_string();
     }
@@ -155,7 +155,7 @@ impl TabHost {
             .collect()
     }
 
-    fn move_or_close(&mut self, session: &mut Session, id: u64) -> bool {
+    pub(super) fn move_or_close(&mut self, session: &mut Session, id: u64) -> bool {
         let is_empty = self.find(id).is_none_or(|tab| tab.has_nothing_to_keep());
         if is_empty {
             self.remove(id);
@@ -181,7 +181,12 @@ impl TabHost {
         }
     }
 
-    fn ask(&self, session: &mut Session, question: CloseQuestion, lines: &[String]) -> CloseAnswer {
+    pub(super) fn ask(
+        &self,
+        session: &mut Session,
+        question: CloseQuestion,
+        lines: &[String],
+    ) -> CloseAnswer {
         ask_about_chats(session, &self.colors, &self.painter, question, lines)
     }
 
@@ -190,7 +195,6 @@ impl TabHost {
             return;
         };
         let name = tab.find_name();
-        let background_id = tab.start.background_id.clone();
         let state = match tab.live().state {
             TabState::Working => "is working in the background.",
             _ => "is open in the background.",
@@ -202,17 +206,24 @@ impl TabHost {
         match self.ask(session, CloseQuestion::BackgroundChat, &lines) {
             CloseAnswer::Cancel => {}
             CloseAnswer::Background => self.remove(id),
-            CloseAnswer::Stop => {
-                let line = format!("Stopping {name}...");
-                show_progress(session, &self.colors, &self.painter, line);
-                self.remove(id);
-                let is_stopped = background_id.is_some_and(|id| stop_background_chat(&id));
-                if !is_stopped {
-                    self.notice = Some(format!("{name} could not be stopped, it still runs."));
-                }
-                self.lookup.refresh();
-            }
+            CloseAnswer::Stop => self.stop_attached(session, id),
         }
+    }
+
+    pub(super) fn stop_attached(&mut self, session: &mut Session, id: u64) {
+        let Some(tab) = self.find(id) else {
+            return;
+        };
+        let name = tab.find_name();
+        let background_id = tab.start.background_id.clone();
+        let line = format!("Stopping {name}...");
+        show_progress(session, &self.colors, &self.painter, line);
+        self.remove(id);
+        let is_stopped = background_id.is_some_and(|id| stop_background_chat(&id));
+        if !is_stopped {
+            self.notice = Some(format!("{name} could not be stopped, it still runs."));
+        }
+        self.lookup.refresh();
     }
 
     pub fn close_with_question(&mut self, session: &mut Session, id: u64) {

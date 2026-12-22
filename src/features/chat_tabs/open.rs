@@ -87,25 +87,30 @@ fn is_same_folder(left: &Path, right: &Path) -> bool {
     normal(left) == normal(right)
 }
 
+pub(super) fn list_chat_ids(chat: &Chat) -> Vec<&String> {
+    std::iter::once(&chat.id)
+        .chain(&chat.previous_ids)
+        .chain(&chat.continued_in)
+        .collect()
+}
+
 impl TabHost {
     pub fn follow_settings(&mut self, settings: &Settings, caps: &Caps, skin: &Skin) {
-        self.companion = settings.companion.then(|| skin.companion.clone());
+        self.companion = (settings.new_view && settings.companion).then(|| skin.companion.clone());
         self.has_alerts = settings.chat_alerts;
         self.has_window_titles = settings.tab_status != TabStatus::Off;
-        let can_run = settings.chat_tabs
+        let can_run = settings.new_view
             && caps.colors == ColorMode::TrueColor
             && find_missing_part(settings.chat_skin).is_none();
         self.is_on = can_run || !self.tabs.is_empty();
     }
 
-    fn find_attach_id(&self, chat: &Chat) -> Option<String> {
+    pub(super) fn find_attach_id(&self, chat: &Chat) -> Option<String> {
         let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
         self.lookup.remember(sessions);
-        let ids: Vec<&String> = std::iter::once(&chat.id)
-            .chain(&chat.previous_ids)
-            .chain(&chat.continued_in)
-            .collect();
-        self.lookup.find_background(&ids)?.background_id
+        self.lookup
+            .find_background(&list_chat_ids(chat))?
+            .background_id
     }
 
     pub fn find_busy_chat_in(&self, folder: &Path) -> Option<String> {

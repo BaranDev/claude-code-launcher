@@ -24,7 +24,7 @@ pub enum SetupRow {
     ChatsPerPage,
     KeepChats,
     UsageLimits,
-    ChatTabs,
+    NewView,
     ChatAlerts,
     Companion,
     Skin,
@@ -86,7 +86,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::ChatsPerPage => "Chats per page",
         SetupRow::KeepChats => "Keep chats for",
         SetupRow::UsageLimits => "Usage limits",
-        SetupRow::ChatTabs => "Chat tabs (experimental)",
+        SetupRow::NewView => "New view (experimental)",
         SetupRow::ChatAlerts => "Tell me when a chat needs me",
         SetupRow::Companion => "Companion",
         SetupRow::Skin => "Skin",
@@ -109,7 +109,10 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
         SetupRow::ChatSkin => &["the skin shows behind the chat"],
         SetupRow::KeepChats => &["Claude deletes chats you have not used for this long"],
         SetupRow::UsageLimits => &["your 5 hour and 7 day limits at the top"],
-        SetupRow::ChatTabs => &["several chats open in this window, with Home one key away"],
+        SetupRow::NewView => &[
+            "chats in tabs, side by side, undo, search and more",
+            "off is the view with one chat at a time",
+        ],
         SetupRow::ChatAlerts => &["a sound and a notification from chats in other tabs"],
         SetupRow::Companion => &["a small creature that shows what your chats are doing"],
         SetupRow::ChatsPerPage
@@ -139,6 +142,7 @@ pub struct SetupModel {
     pub env: SetupEnv,
     pub wanted: SetupChoices,
     pub actual: SetupChoices,
+    pub has_new_view: bool,
     ccl_lock: Option<PathBuf>,
     ccl_home: CclHome,
     is_ccl_full_install: bool,
@@ -163,6 +167,7 @@ impl SetupModel {
             env,
             wanted: actual.clone(),
             actual,
+            has_new_view: settings.new_view,
             ccl_lock,
             is_ccl_full_install: ccl_home == CclHome::Full,
             ccl_home,
@@ -199,11 +204,14 @@ impl SetupModel {
                     SetupRow::ChatsPerPage,
                     SetupRow::KeepChats,
                     SetupRow::UsageLimits,
-                    SetupRow::ChatTabs,
+                    SetupRow::NewView,
                     SetupRow::ChatAlerts,
                     SetupRow::Companion,
                 ],
                 _ => vec![row],
+            })
+            .filter(|row| {
+                self.has_new_view || !matches!(row, SetupRow::ChatAlerts | SetupRow::Companion)
             })
             .chain([
                 SetupRow::AutoUpdate,
@@ -227,7 +235,7 @@ impl SetupModel {
             | SetupRow::ChatsPerPage
             | SetupRow::KeepChats
             | SetupRow::UsageLimits
-            | SetupRow::ChatTabs
+            | SetupRow::NewView
             | SetupRow::ChatAlerts
             | SetupRow::Companion
             | SetupRow::Skin
@@ -274,7 +282,7 @@ impl SetupModel {
             | SetupRow::ChatsPerPage
             | SetupRow::KeepChats
             | SetupRow::UsageLimits
-            | SetupRow::ChatTabs
+            | SetupRow::NewView
             | SetupRow::ChatAlerts
             | SetupRow::Companion
             | SetupRow::Skin

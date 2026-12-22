@@ -147,7 +147,9 @@ fn drain_pending_input() {
 
 fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, String)> {
     match outcome {
-        Outcome::Resume { dir, id } | Outcome::Fork { dir, id } => {
+        Outcome::Resume { dir, id }
+        | Outcome::Fork { dir, id }
+        | Outcome::Attach { dir, id, .. } => {
             let title = chats
                 .iter()
                 .find(|chat| &chat.id == id)
@@ -166,7 +168,9 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
 
 fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
     let raw = match outcome {
-        Outcome::Resume { id, dir } | Outcome::Fork { id, dir } => {
+        Outcome::Resume { id, dir }
+        | Outcome::Fork { id, dir }
+        | Outcome::Attach { id, dir, .. } => {
             let transcript = chats
                 .iter()
                 .find(|chat| &chat.id == id)
@@ -382,6 +386,11 @@ fn announce_tab_start(
         write(build_sequence(&TabState::Quiet, &name, &TabMarks::default()).as_bytes());
     }
     warning
+}
+
+pub fn uses_new_view(launcher_dir: &Path) -> bool {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    Settings::load(launcher_dir, claude_dir).new_view
 }
 
 pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {

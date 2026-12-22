@@ -952,7 +952,7 @@ fn the_header_shows_the_limits_claude_reports() {
 #[test]
 fn a_chat_tab_keeps_running_while_home_is_shown() {
     let fixture = Fixture::new();
-    fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nchat_tabs = true\n");
+    fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n");
     fixture
         .write_stub_claude_running("echo 'TAB READY'\nread answer\necho \"GOT-$answer\"\nsleep 60");
     let (text, result) = fixture.run(
@@ -977,7 +977,7 @@ fn a_chat_tab_keeps_running_while_home_is_shown() {
 
 fn close_a_background_chat(answer: &'static [u8]) -> (String, Option<String>) {
     let fixture = Fixture::new();
-    fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nchat_tabs = true\n");
+    fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n");
     fixture.write_stub_claude_running("echo 'ATTACHED'\nsleep 60");
     let session = format!(r#"[{{"id":"bg123","sessionId":"{SESSION_ID}","state":"working"}}]"#);
     fs::write(fixture.root.join("sessions"), session).unwrap();
@@ -1006,6 +1006,65 @@ fn closing_a_background_chat_stops_it_only_when_asked() {
     assert_eq!(stopped.as_deref().map(str::trim), Some("bg123"));
 }
 
+const NEW_VIEW_SETTINGS: &str = "welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n";
+const TO_NEW_VIEW_ROW: &[u8] = b"\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B";
+
+fn is_new_view_on(fixture: &Fixture) -> bool {
+    fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml"))
+        .unwrap()
+        .contains("new_view = true")
+}
+
+fn leave_the_new_view(answer: &'static [u8]) -> Fixture {
+    let fixture = Fixture::new();
+    fixture.write_settings(NEW_VIEW_SETTINGS);
+    fixture.write_stub_claude_running("echo 'TABREADY'\nsleep 60");
+    fixture.run(
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, ENTER),
+            (Wait::Text("TABREADY"), b"\x1b0"),
+            (Wait::Secs(1.0), CTRL_O),
+            (Wait::Text("New view"), TO_NEW_VIEW_ROW),
+            (Wait::Secs(0.5), ENTER),
+            (Wait::Text("one chat at a time, so"), answer),
+            (Wait::Secs(1.0), b"\x11"),
+            (Wait::Secs(1.0), b"s"),
+        ],
+        &[],
+    );
+    fixture
+}
+
+#[test]
+fn the_new_view_turns_off_only_after_its_chats_are_closed() {
+    assert!(is_new_view_on(&leave_the_new_view(ESC)));
+    assert!(!is_new_view_on(&leave_the_new_view(b"s")));
+}
+
+#[test]
+fn the_old_view_opens_a_background_chat_where_it_runs() {
+    let fixture = Fixture::new();
+    fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\n");
+    fs::write(
+        fixture.home().join(".claude/launcher/chat-tab-hooks.json"),
+        "{}",
+    )
+    .unwrap();
+    let session = format!(r#"[{{"id":"bg123","sessionId":"{SESSION_ID}","state":"working"}}]"#);
+    fs::write(fixture.root.join("sessions"), session).unwrap();
+    let (_, result) = fixture.run(
+        &[
+            INTRO_KEY,
+            (Wait::Text("in the background"), ENTER),
+            (Wait::Returned, ESC),
+        ],
+        &[],
+    );
+    let result = result.unwrap();
+    assert!(result.contains("args=attach bg123"), "{result}");
+}
+
 #[test]
 fn a_tab_reports_its_state_in_the_fixed_form() {
     let fixture = Fixture::new();
@@ -1028,6 +1087,7 @@ fn undo_copies_a_folder_before_each_message_only_when_it_is_on() {
         fixture.project().display()
     );
     let undo = fixture.home().join(".claude/launcher/undo");
+    fixture.write_settings("new_view = true\n");
     run_hook_with(&fixture, &message, &[]);
     assert!(!undo.exists());
     fs::create_dir_all(&undo).unwrap();

@@ -84,6 +84,11 @@ pub enum Outcome {
     Worktree {
         dir: String,
     },
+    Attach {
+        dir: String,
+        id: String,
+        background_id: String,
+    },
     SwitchSkin(String),
     SkinChat,
     Update {
@@ -120,6 +125,7 @@ pub struct Picker {
     pub message_ends_at: Option<Instant>,
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
+    pub has_tools: bool,
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
@@ -193,6 +199,7 @@ impl Picker {
             message_ends_at: None,
             last_click: None,
             has_animations: true,
+            has_tools: true,
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
@@ -321,7 +328,7 @@ impl Picker {
             't' => Action::OpenDeleted,
             _ if self.is_deleted_view => Action::None,
             'o' => Action::OpenSettings,
-            'e' => Action::OpenTools,
+            'e' if self.has_tools => Action::OpenTools,
             'l' => self.request_intro_replay(),
             'n' => self.toggle_folder_view(chats),
             'r' if is_popup_open => Action::None,

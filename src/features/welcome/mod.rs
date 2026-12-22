@@ -96,7 +96,7 @@ impl WelcomeScreen {
             | SetupRow::ChatsPerPage
             | SetupRow::KeepChats
             | SetupRow::UsageLimits
-            | SetupRow::ChatTabs
+            | SetupRow::NewView
             | SetupRow::ChatAlerts
             | SetupRow::Companion
             | SetupRow::AutoUpdate
@@ -160,7 +160,7 @@ pub fn place_welcome_box(
         page_size: PAGE_SIZES[0],
         keep_days: DEFAULT_KEEP_DAYS,
         has_usage_limits: true,
-        has_chat_tabs: false,
+        has_new_view: false,
         has_chat_alerts: true,
         has_companion: true,
         missing_for_tabs: None,

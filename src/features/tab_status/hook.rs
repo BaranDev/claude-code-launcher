@@ -4,7 +4,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::name::find_chat_name;
-use crate::app::find_launcher_dir;
+use crate::app::{find_launcher_dir, uses_new_view};
 use crate::features::chat_tabs::report::{TAB_VARIABLE, build_tab_report};
 use crate::skin::{TabMarks, read_tab_marks};
 use crate::text::{self, clip};
@@ -101,6 +101,9 @@ fn save_undo_copy(launcher_dir: &Path, input: &HookInput) {
     else {
         return;
     };
+    if !uses_new_view(launcher_dir) {
+        return;
+    }
     run_undo_hook(
         launcher_dir,
         event,

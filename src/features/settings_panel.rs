@@ -13,7 +13,7 @@ use self::skin_editor_rows::{
     start_new_skin,
 };
 use self::switch_rows::{
-    cycle_page_size, flip_chat_alerts, flip_chat_skin, flip_chat_tabs, flip_companion,
+    cycle_page_size, flip_chat_alerts, flip_chat_skin, flip_companion, flip_new_view,
     flip_update_check, flip_usage_limits, lengthen_keep_limit,
 };
 use self::updates_rows::{begin_check, finish_check};
@@ -62,6 +62,7 @@ pub struct SettingsInput<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SettingsState {
     pub selected: usize,
+    pub open_chats: usize,
     pub message: Option<String>,
     pub found_update: Option<String>,
     pub skin_chat_prompt: Option<String>,
@@ -98,6 +99,7 @@ pub enum SettingsStep {
     OpenEditor,
     UseNewSkin,
     OpenIssues,
+    LeaveNewView,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,6 +107,7 @@ pub enum SettingsResult {
     Closed,
     SwitchSkin(String),
     StartSkinChat,
+    LeaveNewView,
 }
 
 fn list_menu_skins(context: &StatusContext) -> Vec<SkinEntry> {
@@ -199,7 +202,7 @@ fn change_selected_row(
         }
         SetupRow::KeepChats => lengthen_keep_limit(state, &model.env.claude_dir, direction),
         SetupRow::UsageLimits => flip_usage_limits(state, settings, &model.env.launcher_dir),
-        SetupRow::ChatTabs => flip_chat_tabs(state, settings, &model.env.launcher_dir),
+        SetupRow::NewView => flip_new_view(state, settings, model),
         SetupRow::Companion => flip_companion(state, settings, &model.env.launcher_dir),
         SetupRow::ChatAlerts => flip_chat_alerts(state, settings, &model.env.launcher_dir),
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
@@ -278,14 +281,17 @@ pub fn run_settings(
     backdrop: &[String],
     skin: &Skin,
     context: &StatusContext,
-    settings: &mut Settings,
+    (settings, open_chats): (&mut Settings, usize),
     updates: &mut UpdateSession,
 ) -> SettingsResult {
     let mut skins = list_menu_skins(context);
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let opened_size = session.size();
     let mut model = SetupModel::open(SetupEnv::detect(context.launcher_dir), settings, false);
-    let mut state = SettingsState::default();
+    let mut state = SettingsState {
+        open_chats,
+        ..SettingsState::default()
+    };
     let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     let mut pending: Option<Receiver<Result<String, String>>> = None;
@@ -348,6 +354,7 @@ pub fn run_settings(
             SettingsStep::Stay => {}
             SettingsStep::Redraw => needs_draw = true,
             SettingsStep::Close => return SettingsResult::Closed,
+            SettingsStep::LeaveNewView => return SettingsResult::LeaveNewView,
             SettingsStep::CheckUpdates => {
                 if pending.is_none() {
                     let kind = updates.kind;
