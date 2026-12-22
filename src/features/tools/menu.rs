@@ -14,6 +14,7 @@ use crate::features::chat_tabs::host::TabHost;
 use crate::features::picker::Outcome;
 use crate::log::log_event;
 use crate::transcript::cost::{count_usage, describe_usage};
+use crate::transcript::skill::install_search_skill;
 
 pub struct ToolScene<'a> {
     pub chats: &'a [Chat],
@@ -42,6 +43,7 @@ enum Tool {
     Cost,
     PackChat,
     Search,
+    SearchSkill,
     PackAll,
     Unpack,
     Profiles,
@@ -62,6 +64,7 @@ fn describe_tool(tool: Tool) -> ListEntry {
         Tool::Cost => ("Tokens and cost", "an estimate"),
         Tool::PackChat => ("Pack this chat", "one file for a teammate"),
         Tool::Search => ("Search inside every chat", "answers and changed files too"),
+        Tool::SearchSkill => ("Let Claude search them too", "adds a small skill"),
         Tool::PackAll => ("Pack my setup", "one file to move to another computer"),
         Tool::Unpack => ("Unpack a file", "bring a setup or a chat here"),
         Tool::Profiles => ("Profiles", "several accounts, each with its own chats"),
@@ -95,6 +98,7 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
     log_event(scene.launcher_dir, &format!("tool {tool:?}"));
     match (tool, chat) {
         (Tool::Search, _) => search_every_chat(stage, scene),
+        (Tool::SearchSkill, _) => add_search_skill(scene.launcher_dir),
         (Tool::PackAll, _) => pack_everything(stage, scene),
         (Tool::Unpack, _) => unpack_file(stage, scene),
         (Tool::Profiles, chat) => {
@@ -121,6 +125,20 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
     }
 }
 
+fn add_search_skill(launcher_dir: &Path) -> ToolsEnd {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    let added = std::env::current_exe()
+        .map_err(|error| error.to_string())
+        .and_then(|exe| install_search_skill(claude_dir, &exe));
+    match added {
+        Ok(file) => ToolsEnd::Notice(format!(
+            "New chats can search your old ones now. The skill is in {}",
+            file.display()
+        )),
+        Err(problem) => ToolsEnd::Problem(problem),
+    }
+}
+
 fn run_menu(
     stage: &mut Stage,
     scene: &ToolScene,
@@ -129,7 +147,13 @@ fn run_menu(
     intro: Vec<String>,
 ) -> ToolsEnd {
     let chat_tools = chat.map_or_else(Vec::new, |chat| list_chat_tools(chat, scene.tabs));
-    let every_chat_tools = [Tool::Search, Tool::PackAll, Tool::Unpack, Tool::Profiles];
+    let every_chat_tools = [
+        Tool::Search,
+        Tool::SearchSkill,
+        Tool::PackAll,
+        Tool::Unpack,
+        Tool::Profiles,
+    ];
     let mut entries: Vec<ListEntry> = chat_tools.iter().copied().map(describe_tool).collect();
     entries.push(ListEntry::heading("Every chat"));
     entries.extend(every_chat_tools.into_iter().map(describe_tool));

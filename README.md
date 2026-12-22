@@ -81,6 +81,8 @@ Copies stay on your computer for 14 days, up to 2 GB. Your own git history is ne
 
 Ctrl+E also opens a chat to read, with the part Claude summed up. Jump between your messages, find words, or save it as a Markdown file. **Search inside every chat** looks through your messages, Claude's answers and the files a chat changed.
 
+**Let Claude search them too** adds a small skill, so you can ask Claude what you decided in an older chat.
+
 The same menu forks a chat, starts one in its own worktree, shows what changed since your last commit, and estimates tokens and cost.
 
 ### Move to another computer with one file
@@ -132,6 +134,8 @@ The launcher is a small program that runs on your computer. Here is what it read
 **Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks and to see how long Claude Code keeps your chats.
 
 **Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check, your last known limits, the folders you moved and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A pack goes to the file you see on the screen. Unpacking adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/`. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 

@@ -9,6 +9,7 @@ use crate::setup::aside::{is_present, list_aside_copies};
 use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::profile::{find_fragment_path, remove_profile};
 use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
+use crate::transcript::skill::remove_search_skill;
 
 pub struct Targets {
     pub is_windows: bool,
@@ -61,7 +62,8 @@ fn remove_dir_if_present(path: &Path) -> io::Result<()> {
 
 fn should_reset_entry(name: &OsStr, should_keep_skins: bool) -> bool {
     let is_kept_skins = should_keep_skins && name == "skins";
-    name != "assets" && name != "trash" && !is_kept_skins
+    let kept_names = ["assets", "trash", "undo", "backup", "profiles.toml"];
+    !is_kept_skins && !kept_names.iter().any(|kept| name == *kept)
 }
 
 fn describe_failure(path: &Path, error: io::Error) -> String {
@@ -134,6 +136,10 @@ impl Targets {
             let folder = self.launcher_dir.display();
             lines.push(format!("{folder} (settings, skins, cache)"));
         }
+        let undo_dir = self.launcher_dir.join("undo");
+        if fs::read_dir(&undo_dir).is_ok_and(|mut entries| entries.next().is_some()) {
+            lines.push("the copies that Undo file changes keeps".to_string());
+        }
         match list_trashed_chats(&self.launcher_dir).len() {
             0 => {}
             1 => lines.push("1 deleted chat you could still bring back".to_string()),
@@ -194,6 +200,7 @@ impl Targets {
         let mut errors = Vec::new();
         self.remove_settings_changes(&mut errors);
         errors.extend(remove_skill(&self.claude_dir).err());
+        errors.extend(remove_search_skill(&self.claude_dir).err());
         let Ok(entries) = fs::read_dir(&self.launcher_dir) else {
             return errors;
         };
@@ -218,6 +225,9 @@ impl Targets {
         };
         self.remove_settings_changes(&mut removal.errors);
         removal.errors.extend(remove_skill(&self.claude_dir).err());
+        removal
+            .errors
+            .extend(remove_search_skill(&self.claude_dir).err());
         let removed = remove_dir_if_present(&self.launcher_dir);
         let failure = removed
             .err()
