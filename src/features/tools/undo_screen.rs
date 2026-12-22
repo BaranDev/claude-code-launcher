@@ -5,7 +5,7 @@ use super::menu::{ToolScene, ToolsEnd};
 use super::text_input::draw_wait;
 use crate::chats::{Chat, find_leaf, format_age_phrase};
 use crate::undo::{
-    ChangeKind, FileChange, Snapshot, UndoSettings, is_git_installed, list_snapshots,
+    ChangeKind, FileChange, Snapshot, UNDO_LABEL, UndoSettings, is_git_installed, list_snapshots,
     preview_restore, restore,
 };
 
@@ -98,12 +98,19 @@ fn describe_change(change: &FileChange) -> ListEntry {
     ListEntry::new(change.path.clone(), word)
 }
 
+pub fn ask_to_go_back(label: &str) -> String {
+    match label == UNDO_LABEL {
+        true => format!("Go back to before {label}?"),
+        false => format!("Go back to before \"{label}\"?"),
+    }
+}
+
 fn confirm_restore(stage: &mut Stage, snapshot: &Snapshot, changes: &[FileChange]) -> bool {
     let shown = changes.iter().take(200).map(describe_change);
     let screen = ListScreen {
         title: TITLE,
         intro: vec![
-            format!("Go back to before \"{}\"?", snapshot.label),
+            ask_to_go_back(&snapshot.label),
             format!(
                 "{} will change. The files you have now are saved first, so you can undo this too.",
                 count_files(changes.len())

@@ -15,7 +15,7 @@ mod tests;
 
 pub use git::is_git_installed;
 pub use hook::run_undo_hook;
-pub use restore::{preview_restore, restore};
+pub use restore::{UNDO_LABEL, preview_restore, restore};
 pub use settings::UndoSettings;
 pub use snapshot::{list_snapshots, take_snapshot};
 pub use trim::trim_store;

@@ -1,10 +1,11 @@
 use std::ffi::OsStr;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::account::claude_cli::ask_claude_quickly;
+use crate::account::claude_cli::{ask_claude_quickly, ask_claude_within};
 use crate::features::tab_status::hook::TabState;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,6 +62,13 @@ pub fn list_sessions(search_path: &OsStr) -> Option<Vec<ClaudeSession>> {
     let output = ask_claude_quickly(search_path, &["agents", "--json", "--all"])?;
     output.status.success().then_some(())?;
     parse_sessions(&output.stdout)
+}
+
+pub fn stop_background_chat(background_id: &str) -> bool {
+    let search_path = std::env::var_os("PATH").unwrap_or_default();
+    let limit = Duration::from_secs(15);
+    ask_claude_within(limit, &search_path, &["stop", background_id])
+        .is_some_and(|output| output.status.success())
 }
 
 #[derive(Clone, Default)]

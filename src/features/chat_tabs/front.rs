@@ -82,7 +82,7 @@ pub fn run_front(host: &mut TabHost) -> io::Result<FrontEnd> {
 
 fn needs_close_question(host: &TabHost, id: u64) -> bool {
     host.find(id).is_some_and(|tab| {
-        tab.exit.is_none() && tab.start.kind == TabKind::Own && !tab.live().is_at_rest()
+        tab.exit.is_none() && (tab.start.kind == TabKind::Attached || !tab.live().is_at_rest())
     })
 }
 

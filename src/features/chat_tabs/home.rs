@@ -2,11 +2,11 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::background::move_to_background;
 use super::bar::{BarTarget, find_bar_target, paint_bar};
-use super::close_box::{CloseAnswer, ask_about_chats, show_progress};
+use super::close_box::{CloseAnswer, CloseQuestion, ask_about_chats, show_progress};
 use super::front::{FrontEnd, run_front};
 use super::host::TabHost;
 use super::keys::{TabCommand, TabKey, pick_command_after_starter, pick_direct_command};
-use super::sessions::list_sessions;
+use super::sessions::{list_sessions, stop_background_chat};
 use super::tab::TabKind;
 use crate::features::tab_status::hook::TabState;
 use crate::term::input::{BAR_ROW, Input};
@@ -181,12 +181,49 @@ impl TabHost {
         }
     }
 
+    fn ask(&self, session: &mut Session, question: CloseQuestion, lines: &[String]) -> CloseAnswer {
+        ask_about_chats(session, &self.colors, &self.painter, question, lines)
+    }
+
+    fn close_attached(&mut self, session: &mut Session, id: u64) {
+        let Some(tab) = self.find(id) else {
+            return;
+        };
+        let name = tab.find_name();
+        let background_id = tab.start.background_id.clone();
+        let state = match tab.live().state {
+            TabState::Working => "is working in the background.",
+            _ => "is open in the background.",
+        };
+        let lines = [
+            format!("{name} {state}"),
+            "If you stop it, the chat stays in your list.".to_string(),
+        ];
+        match self.ask(session, CloseQuestion::BackgroundChat, &lines) {
+            CloseAnswer::Cancel => {}
+            CloseAnswer::Background => self.remove(id),
+            CloseAnswer::Stop => {
+                let line = format!("Stopping {name}...");
+                show_progress(session, &self.colors, &self.painter, line);
+                self.remove(id);
+                let is_stopped = background_id.is_some_and(|id| stop_background_chat(&id));
+                if !is_stopped {
+                    self.notice = Some(format!("{name} could not be stopped, it still runs."));
+                }
+                self.lookup.refresh();
+            }
+        }
+    }
+
     pub fn close_with_question(&mut self, session: &mut Session, id: u64) {
         let Some(tab) = self.find(id) else {
             return;
         };
-        let is_safe =
-            tab.exit.is_some() || tab.start.kind == TabKind::Attached || tab.live().is_at_rest();
+        if tab.exit.is_none() && tab.start.kind == TabKind::Attached {
+            self.close_attached(session, id);
+            return;
+        }
+        let is_safe = tab.exit.is_some() || tab.live().is_at_rest();
         if is_safe {
             self.remove(id);
             return;
@@ -197,7 +234,7 @@ impl TabHost {
             _ => "waits for your answer",
         };
         let line = format!("{} {state}.", tab.find_name());
-        match ask_about_chats(session, &self.colors, &self.painter, &[line]) {
+        match self.ask(session, CloseQuestion::OwnChats, &[line]) {
             CloseAnswer::Cancel => {}
             CloseAnswer::Stop => self.remove(id),
             CloseAnswer::Background => {
@@ -212,7 +249,7 @@ impl TabHost {
             return true;
         }
         let line = describe_open_chats(open.len(), self.count_working());
-        match ask_about_chats(session, &self.colors, &self.painter, &[line]) {
+        match self.ask(session, CloseQuestion::OwnChats, &[line]) {
             CloseAnswer::Cancel => false,
             CloseAnswer::Stop => {
                 self.tabs.clear();

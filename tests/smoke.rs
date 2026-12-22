@@ -149,7 +149,7 @@ impl Fixture {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.355 (Claude Code)'; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nagents) echo '[]'; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
+            "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.355 (Claude Code)'; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nagents) cat {root}/sessions 2>/dev/null || echo '[]'; exit 0;;\nstop) echo \"$2\" > {root}/stopped; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
             self.result_path().display(),
             self.env_result_path().display(),
             root = self.root.display()
@@ -973,6 +973,37 @@ fn a_chat_tab_keeps_running_while_home_is_shown() {
         result.contains(&format!("--resume {SESSION_ID}")),
         "{result}"
     );
+}
+
+fn close_a_background_chat(answer: &'static [u8]) -> (String, Option<String>) {
+    let fixture = Fixture::new();
+    fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nchat_tabs = true\n");
+    fixture.write_stub_claude_running("echo 'ATTACHED'\nsleep 60");
+    let session = format!(r#"[{{"id":"bg123","sessionId":"{SESSION_ID}","state":"working"}}]"#);
+    fs::write(fixture.root.join("sessions"), session).unwrap();
+    let (text, result) = fixture.run(
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, ENTER),
+            (Wait::Text("ATTACHED"), b"\x1bOQ"),
+            (Wait::Secs(0.5), b"x"),
+            (Wait::Text("leave it running"), answer),
+            (Wait::Secs(1.5), b"\x11"),
+        ],
+        &[],
+    );
+    assert!(text.contains("STATUS=10"), "{}", strip_escapes(&text));
+    let stopped = fs::read_to_string(fixture.root.join("stopped")).ok();
+    (result.unwrap(), stopped)
+}
+
+#[test]
+fn closing_a_background_chat_stops_it_only_when_asked() {
+    let (args, stopped) = close_a_background_chat(b"b");
+    assert!(args.contains("attach bg123"), "{args}");
+    assert_eq!(stopped, None);
+    let (_, stopped) = close_a_background_chat(b"s");
+    assert_eq!(stopped.as_deref().map(str::trim), Some("bg123"));
 }
 
 #[test]

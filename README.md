@@ -69,7 +69,7 @@ Chats side by side share one tab, such as `1+2 Fix login │ Checkout`, in the s
 
 A mark shows what each chat is doing. `●` is working, `?` needs your answer, `!` stopped with an error, `✓` is done. A hidden chat that needs you or finishes makes a sound and sends a notification, if your terminal shows them. One setting turns that off.
 
-When you quit with chats open, the launcher asks once. Keep them working in the background, stop them, or stay. Chats in the background show it in the list, and Enter opens them again. If you close the window directly, open chats stop. Their history is saved.
+When you quit with chats open, the launcher asks once. Keep them working in the background, stop them, or stay. Chats in the background show it in the list, and Enter opens them again. Closing one asks if it should go on in the background or stop. If you close the window directly, open chats stop. Their history is saved.
 
 Tabs need **Skin behind chats** on, a terminal with true color, and Claude from its own installer.
 

@@ -107,6 +107,7 @@ pub struct ChatStart {
     pub folder: String,
     pub is_resumed: bool,
     pub kind: TabKind,
+    pub background_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

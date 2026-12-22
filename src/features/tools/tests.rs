@@ -7,7 +7,7 @@ use super::list_screen::{ListEntry, ListScreen, place_list, step_selection};
 use super::pack_screen::build_pack_name;
 use super::reader_screen::build_chat_lines;
 use super::text_view::{LineKind, find_next_line, wrap_into};
-use super::undo_screen::list_snapshot_entries;
+use super::undo_screen::{ask_to_go_back, list_snapshot_entries};
 use super::unpack_screen::{describe_choice, group_choices, guess_folder};
 use crate::pack::{Change, PackWhat, UnpackItem};
 use crate::skin::Colors;
@@ -187,6 +187,8 @@ fn undo_rows_show_what_changed_after_each_message() {
     assert!(entries[1].note.starts_with("no copy"));
     assert_eq!(entries[0].label, "newest");
     assert!(!entries[0].note.contains("changed"));
+    assert_eq!(ask_to_go_back("fix it"), "Go back to before \"fix it\"?");
+    assert_eq!(ask_to_go_back("your undo"), "Go back to before your undo?");
 }
 
 #[test]

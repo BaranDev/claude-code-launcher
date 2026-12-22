@@ -78,6 +78,7 @@ fn describe_start(outcome: &Outcome, chat: Option<&Chat>, folder: &str) -> ChatS
         chat_id,
         folder: folder.to_string(),
         kind: TabKind::Own,
+        background_id: None,
     }
 }
 
@@ -143,8 +144,9 @@ impl TabHost {
             .map_err(|problem| problem.message)?;
         let mut start = describe_start(outcome, chat, &command.dir);
         if let Some(short_id) = chat.and_then(|chat| self.find_attach_id(chat)) {
-            command.args = vec![OsString::from("attach"), OsString::from(short_id)];
+            command.args = vec![OsString::from("attach"), OsString::from(&short_id)];
             start.kind = TabKind::Attached;
+            start.background_id = Some(short_id);
         }
         let kind = match start.kind {
             TabKind::Own => "own",

@@ -16,13 +16,23 @@ pub enum CloseAnswer {
     Cancel,
 }
 
-fn list_close_actions() -> Vec<ActionGroup> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CloseQuestion {
+    OwnChats,
+    BackgroundChat,
+}
+
+fn list_close_actions(question: CloseQuestion) -> Vec<ActionGroup> {
+    let (keep, stop) = match question {
+        CloseQuestion::OwnChats => ("keep working in background", "stop"),
+        CloseQuestion::BackgroundChat => ("leave it running", "stop it"),
+    };
     vec![
         ActionGroup::new(
             "Open chats",
             vec![
-                ActionItem::on_bar("b", "keep working in background"),
-                ActionItem::on_bar("s", "stop"),
+                ActionItem::on_bar("b", keep),
+                ActionItem::on_bar("s", stop),
                 ActionItem::on_bar("esc", "cancel"),
             ],
         ),
@@ -73,9 +83,10 @@ pub fn ask_about_chats(
     session: &mut Session,
     colors: &Colors,
     painter: &Painter,
+    question: CloseQuestion,
     lines: &[String],
 ) -> CloseAnswer {
-    let groups = list_close_actions();
+    let groups = list_close_actions(question);
     let bar = describe_bar(&list_bar_items(&groups));
     ask_in_box(
         session,

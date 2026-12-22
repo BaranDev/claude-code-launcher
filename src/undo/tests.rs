@@ -102,7 +102,7 @@ fn restores_changed_new_deleted_and_binary_files_and_undoes_the_undo() {
     assert!(sandbox.has("new dir/yeni ş.txt"));
 
     let before = sandbox.undo_to(&first);
-    assert_eq!(before.label, "Before undo");
+    assert_eq!(before.label, "your undo");
     assert_eq!(before.changed_files, 4);
     assert_eq!(sandbox.read("changed.txt"), b"one\r\ntwo\r\n");
     assert_eq!(sandbox.read("deleted file ğ.txt"), b"keep me");

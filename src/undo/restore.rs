@@ -10,6 +10,8 @@ use super::stage::{is_off_limits, stage_folder};
 use super::store::{Store, StoreLock};
 use super::{ChangeKind, FileChange, Snapshot};
 
+pub const UNDO_LABEL: &str = "your undo";
+
 struct Session {
     store: Store,
     folder: std::path::PathBuf,
@@ -40,7 +42,7 @@ pub fn restore(launcher_dir: &Path, folder: &Path, id: &str) -> Result<Snapshot,
     let request = Request {
         folder: &session.folder,
         chat_id: "",
-        label: "Before undo",
+        label: UNDO_LABEL,
     };
     let before = record_snapshot(&session.store, &request, session.deadline)
         .map_err(|error| format!("Nothing was changed. {}", error.describe()))?;
@@ -51,7 +53,7 @@ pub fn restore(launcher_dir: &Path, folder: &Path, id: &str) -> Result<Snapshot,
         .and_then(|changes| apply_changes(&session, &changes))
         .map_err(|error| {
             format!(
-                "Undo stopped half way. Restore \"Before undo\" to go back. {}",
+                "Undo stopped half way. Pick \"{UNDO_LABEL}\" in the list to go back. {}",
                 error.describe()
             )
         })?;
