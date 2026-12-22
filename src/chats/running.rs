@@ -1,12 +1,9 @@
 use std::ffi::OsStr;
-use std::sync::mpsc;
-use std::thread;
-use std::time::Duration;
 
 use serde_json::Value;
 
 use super::Chat;
-use crate::account::claude_cli::ask_claude;
+use crate::account::claude_cli::ask_claude_quickly;
 
 fn parse_open_ids(json: &[u8]) -> Option<Vec<String>> {
     let sessions: Vec<Value> = serde_json::from_slice(json).ok()?;
@@ -20,12 +17,7 @@ fn parse_open_ids(json: &[u8]) -> Option<Vec<String>> {
 }
 
 fn list_open_ids(search_path: &OsStr) -> Option<Vec<String>> {
-    let (sender, receiver) = mpsc::channel();
-    let search_path = search_path.to_owned();
-    thread::spawn(move || {
-        let _ = sender.send(ask_claude(&search_path, &["agents", "--json"]));
-    });
-    let output = receiver.recv_timeout(Duration::from_secs(4)).ok()??;
+    let output = ask_claude_quickly(search_path, &["agents", "--json"])?;
     output.status.success().then_some(())?;
     parse_open_ids(&output.stdout)
 }

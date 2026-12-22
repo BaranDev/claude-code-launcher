@@ -2,6 +2,7 @@ pub mod actions;
 pub mod ask_box;
 pub mod chat_tabs;
 pub mod chat_wrap;
+pub mod companion;
 pub mod details;
 pub mod intro;
 pub mod issues;

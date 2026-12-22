@@ -55,6 +55,16 @@ pub(super) fn flip_chat_alerts(
     SettingsStep::Redraw
 }
 
+pub(super) fn flip_companion(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+) -> SettingsStep {
+    settings.companion = !settings.companion;
+    save_after_change(state, settings, launcher_dir);
+    SettingsStep::Redraw
+}
+
 pub fn step_page_size(current: usize, direction: Direction) -> usize {
     let count = PAGE_SIZES.len();
     let index = PAGE_SIZES

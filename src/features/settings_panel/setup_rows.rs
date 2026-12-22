@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 use crate::setup::env::SetupEnv;
 
-const ROW_COUNT: usize = 15;
+const ROW_COUNT: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -26,6 +26,7 @@ pub enum SetupRow {
     UsageLimits,
     ChatTabs,
     ChatAlerts,
+    Companion,
     Skin,
     AutoUpdate,
     CheckNow,
@@ -87,6 +88,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::UsageLimits => "Usage limits",
         SetupRow::ChatTabs => "Chat tabs (experimental)",
         SetupRow::ChatAlerts => "Tell me when a chat needs me",
+        SetupRow::Companion => "Companion",
         SetupRow::Skin => "Skin",
         SetupRow::AutoUpdate => "Update checks",
         SetupRow::CheckNow => "Check now",
@@ -109,6 +111,7 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
         SetupRow::UsageLimits => &["your 5 hour and 7 day limits at the top"],
         SetupRow::ChatTabs => &["several chats open in this window, with Home one key away"],
         SetupRow::ChatAlerts => &["a sound and a notification from chats in other tabs"],
+        SetupRow::Companion => &["a small creature that shows what your chats are doing"],
         SetupRow::ChatsPerPage
         | SetupRow::Skin
         | SetupRow::CheckNow
@@ -198,6 +201,7 @@ impl SetupModel {
                     SetupRow::UsageLimits,
                     SetupRow::ChatTabs,
                     SetupRow::ChatAlerts,
+                    SetupRow::Companion,
                 ],
                 _ => vec![row],
             })
@@ -225,6 +229,7 @@ impl SetupModel {
             | SetupRow::UsageLimits
             | SetupRow::ChatTabs
             | SetupRow::ChatAlerts
+            | SetupRow::Companion
             | SetupRow::Skin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
@@ -271,6 +276,7 @@ impl SetupModel {
             | SetupRow::UsageLimits
             | SetupRow::ChatTabs
             | SetupRow::ChatAlerts
+            | SetupRow::Companion
             | SetupRow::Skin
             | SetupRow::AutoUpdate => RowValue::Switch(false),
         }

@@ -12,6 +12,7 @@ type Parts = Vec<(String, String)>;
 pub struct LimitsView {
     pub limits: UsageLimits,
     pub spinner: Option<String>,
+    pub companion: Option<(String, String)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,6 +140,7 @@ mod tests {
 
     fn limits_text(limits: UsageLimits, cells: usize, is_unicode: bool) -> String {
         let view = LimitsView {
+            companion: None,
             limits,
             spinner: None,
         };
@@ -188,6 +190,7 @@ mod tests {
     #[test]
     fn a_loader_shows_until_the_limits_arrive() {
         let waiting = |limits| LimitsView {
+            companion: None,
             limits,
             spinner: Some("*".to_string()),
         };
@@ -230,6 +233,7 @@ mod tests {
                 10,
                 today,
                 &LimitsView {
+                    companion: None,
                     limits,
                     spinner: Some("*".to_string()),
                 },

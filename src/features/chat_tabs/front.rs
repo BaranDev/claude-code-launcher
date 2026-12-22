@@ -62,6 +62,7 @@ struct Front<'a> {
     previous: Option<Frame>,
     zones: Vec<(Range<usize>, BarTarget)>,
     window_signals: String,
+    face: String,
     is_dirty: bool,
     last_frame: Option<Instant>,
 }
@@ -103,6 +104,7 @@ impl<'a> Front<'a> {
             previous: None,
             zones: Vec::new(),
             window_signals: String::new(),
+            face: String::new(),
             is_dirty: true,
             last_frame: None,
         }
@@ -252,7 +254,9 @@ impl<'a> Front<'a> {
         let selected = self.host.selected;
         let ended = self.host.note_exits();
         let is_selected_gone = ended.iter().any(|id| Some(*id) == selected);
-        self.is_dirty |= !ended.is_empty();
+        let face = self.host.build_companion_face();
+        self.is_dirty |= !ended.is_empty() || face != self.face;
+        self.face = face;
         for id in ended {
             self.host.remove(id);
         }
@@ -319,10 +323,12 @@ impl<'a> Front<'a> {
     fn paint_bar_row(&mut self) -> Frame {
         let cols = self.size.0;
         let hint = match self.filter.is_after_starter() {
-            true => "h home  1-9 chat  n waiting  s split  o next side  x close  q quit",
-            false => "F2 keys",
+            true => {
+                "h home  1-9 chat  n waiting  s split  o next side  x close  q quit".to_string()
+            }
+            false => format!("{}  F2 keys", self.face),
         };
-        let view = self.host.view_bar(false, hint);
+        let view = self.host.view_bar(false, hint.trim_start());
         let painter = &self.host.painter;
         let bar = paint_bar(&view, usize::from(cols), &self.host.colors, painter);
         self.zones = bar.zones;

@@ -47,7 +47,9 @@ pub use model::{
     Anchor, Colors, Header, ImageLayer, Layer, Logo, Scale, SceneSettings, Skin, SkinIssue, Texts,
     Tint,
 };
-pub use sections_model::{Glyphs, IntroColors, Motion, TabMarks, TerminalLook, TerminalScheme};
+pub use sections_model::{
+    Companion, Glyphs, IntroColors, Motion, TabMarks, TerminalLook, TerminalScheme,
+};
 
 pub use active::{load_skin, try_load_skin};
 pub use base64::{decode_base64, encode_base64};
@@ -118,8 +120,22 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
         &table,
         "",
         &[
-            "name", "author", "format", "colors", "text", "logo", "header", "scene", "layer",
-            "images", "tab", "glyphs", "intro", "outro", "terminal",
+            "name",
+            "author",
+            "format",
+            "colors",
+            "text",
+            "logo",
+            "header",
+            "scene",
+            "layer",
+            "images",
+            "tab",
+            "companion",
+            "glyphs",
+            "intro",
+            "outro",
+            "terminal",
         ],
         &mut issues,
     );
@@ -178,6 +194,7 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
         ),
         layers: read_layers(&table, &mut issues),
         tab: sections::read_tab(&table, &mut issues),
+        companion: sections::read_companion(&table, &mut issues),
         glyphs: sections::read_glyphs(&table, &mut issues),
         intro: sections::read_motion(
             &table,

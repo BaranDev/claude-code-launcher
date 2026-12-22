@@ -117,6 +117,20 @@ separator = " "
 progress = true
 ```
 
+### `[companion]` for the creature on Home
+
+A small creature that shows what your chats are doing. `name` is up to 16 cells. `awake`, `asleep` and `happy` are one face each, `working` and `needs_you` are lists of up to 8 faces that play one after the other. A face is up to 12 cells. Give every face the same width so nothing moves around it.
+
+```toml
+[companion]
+name = "Dot"
+awake = "(o.o) "
+asleep = "(-.-)z"
+happy = "(^.^) "
+working = ["(o.o)_", "(o.o)-"]
+needs_you = ["(O.O)!", "(O.O) "]
+```
+
 ### `[glyphs]` for the characters the picker draws
 
 Single characters such as `pointer`, `bar`, `scrollbar`, `prompt`, `detail`, `marker`, `separator`, `ok`, `fail`, `error`, `rule`, `fill`, `empty`, `next`, `success`, `up`, `down`, `star` and `folder`. `star` marks a favorite and `folder` marks a folder row in the directory view. `shade_light`, `shade_medium` and `shade_dark` are the three shades before a details heading, and `switch_on`, `switch_off` and `switch_half` draw the settings switches. `spinner` is a list of one-character frames for the sync spinner in the intro. ASCII mode keeps its own glyphs.

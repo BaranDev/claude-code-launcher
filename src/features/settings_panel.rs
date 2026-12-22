@@ -13,8 +13,8 @@ use self::skin_editor_rows::{
     start_new_skin,
 };
 use self::switch_rows::{
-    cycle_page_size, flip_chat_alerts, flip_chat_skin, flip_chat_tabs, flip_update_check,
-    flip_usage_limits, lengthen_keep_limit,
+    cycle_page_size, flip_chat_alerts, flip_chat_skin, flip_chat_tabs, flip_companion,
+    flip_update_check, flip_usage_limits, lengthen_keep_limit,
 };
 use self::updates_rows::{begin_check, finish_check};
 use super::panel::{StatusContext, draw_over_backdrop};
@@ -200,6 +200,7 @@ fn change_selected_row(
         SetupRow::KeepChats => lengthen_keep_limit(state, &model.env.claude_dir, direction),
         SetupRow::UsageLimits => flip_usage_limits(state, settings, &model.env.launcher_dir),
         SetupRow::ChatTabs => flip_chat_tabs(state, settings, &model.env.launcher_dir),
+        SetupRow::Companion => flip_companion(state, settings, &model.env.launcher_dir),
         SetupRow::ChatAlerts => flip_chat_alerts(state, settings, &model.env.launcher_dir),
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
         SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => SettingsStep::Stay,

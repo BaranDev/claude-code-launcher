@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
-use super::sections_model::{Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
+use super::sections_model::{Companion, Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
 use crate::color::Rgb;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -17,6 +17,7 @@ pub struct Skin {
     pub scene: SceneSettings,
     pub layers: Vec<Layer>,
     pub tab: TabMarks,
+    pub companion: Companion,
     pub glyphs: Glyphs,
     pub intro: Motion,
     pub intro_colors: IntroColors,

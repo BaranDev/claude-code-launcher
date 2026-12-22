@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::layout::compute_layout;
 use super::organize_keys::load_organization;
@@ -10,6 +10,7 @@ use crate::chats::index::{IndexProgress, load_deleted_chats};
 use crate::chats::ready::load_ready_chats;
 use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
 use crate::features::chat_tabs::host::TabHost;
+use crate::features::companion::{describe_mood, find_mood, pick_face};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::StatusContext;
@@ -90,6 +91,7 @@ fn view_limits(
     skin: &Skin,
     painter: &Painter,
     settings: &Settings,
+    companion: Option<(String, String)>,
 ) -> LimitsView {
     let frame = match settings.animations {
         true => account.started.elapsed().as_millis() as usize / 150,
@@ -100,7 +102,15 @@ fn view_limits(
         spinner: account
             .is_reading_limits()
             .then(|| pick_spinner_frame(skin, painter.is_unicode(), frame)),
+        companion,
     }
+}
+
+fn describe_companion(tabs: &TabHost, is_away: bool) -> Option<(String, String)> {
+    let companion = tabs.companion.as_ref()?;
+    let mood = find_mood(tabs, is_away);
+    let face = pick_face(companion, mood, tabs.started.elapsed().as_millis());
+    Some((face.to_string(), describe_mood(companion, mood, tabs)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -151,7 +161,9 @@ pub fn run_picker(
         )
     };
     let mut leaving = None;
-    tabs.follow_settings(settings, &session.caps);
+    let mut companion = None;
+    let mut last_key = Instant::now();
+    tabs.follow_settings(settings, &session.caps, skin);
     tabs.look_up_sessions();
     loop {
         if let Some(outcome) = leaving.take() {
@@ -187,6 +199,11 @@ pub fn run_picker(
             picker.live_notes = live_notes;
             needs_draw = true;
         }
+        let seen = describe_companion(tabs, last_key.elapsed() > Duration::from_secs(120));
+        if seen != companion {
+            companion = seen;
+            needs_header = true;
+        }
         let current_size = session.size();
         if current_size != size {
             size = current_size;
@@ -196,7 +213,7 @@ pub fn run_picker(
         if needs_header {
             header = build_header(
                 chats,
-                &view_limits(account, skin, &painter, settings),
+                &view_limits(account, skin, &painter, settings, companion.clone()),
                 size.0,
             );
             needs_header = false;
@@ -275,7 +292,7 @@ pub fn run_picker(
             );
         }
         if input.is_none() && is_loading && !picker.is_actions_open() {
-            let limits = view_limits(account, skin, &painter, settings);
+            let limits = view_limits(account, skin, &painter, settings, companion.clone());
             header = build_header(chats, &limits, size.0);
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.draw_rows(rows.get(7..=7).unwrap_or_default(), 7);
@@ -283,6 +300,7 @@ pub fn run_picker(
         let Some(input) = input else {
             continue;
         };
+        last_key = Instant::now();
         if matches!(input, Input::Key(_)) {
             updates.note_key_pressed();
         }
@@ -327,6 +345,7 @@ pub fn run_picker(
                 let known_limits = LimitsView {
                     limits: account.limits,
                     spinner: None,
+                    companion: companion.clone(),
                 };
                 let end = run_deleted_view(
                     session,
@@ -373,7 +392,7 @@ pub fn run_picker(
                 refresh_expiring(&mut picker, chats, status.launcher_dir);
                 let search_path = std::env::var_os("PATH").unwrap_or_default();
                 account.follow_setting(status.launcher_dir, &search_path, settings.usage_limits);
-                tabs.follow_settings(settings, &session.caps);
+                tabs.follow_settings(settings, &session.caps, skin);
                 session.clear();
                 size = (0, 0);
                 leaving = switched;

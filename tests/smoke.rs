@@ -149,7 +149,7 @@ impl Fixture {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.355 (Claude Code)'; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
+            "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.355 (Claude Code)'; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nagents) echo '[]'; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
             self.result_path().display(),
             self.env_result_path().display(),
             root = self.root.display()
@@ -947,4 +947,97 @@ fn the_header_shows_the_limits_claude_reports() {
     );
     let (text, _) = fixture.run(&[INTRO_KEY, (Wait::Text("86%"), ESC)], &[]);
     assert!(strip_escapes(&text).contains("19% used"));
+}
+
+#[test]
+fn a_chat_tab_keeps_running_while_home_is_shown() {
+    let fixture = Fixture::new();
+    fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nchat_tabs = true\n");
+    fixture
+        .write_stub_claude_running("echo 'TAB READY'\nread answer\necho \"GOT-$answer\"\nsleep 60");
+    let (text, result) = fixture.run(
+        &[
+            INTRO_KEY,
+            (PICKER_DRAWN, ENTER),
+            (Wait::Text("TAB READY"), b"hello\r"),
+            (Wait::Text("GOT-hello"), b"\x1b0"),
+            (Wait::Secs(1.5), b"\x11"),
+            (Wait::Text("background"), b"s"),
+        ],
+        &[],
+    );
+    assert!(text.contains("STATUS=10"), "{}", strip_escapes(&text));
+    let result = result.unwrap();
+    assert!(result.contains("chat-tab-hooks.json"), "{result}");
+    assert!(
+        result.contains(&format!("--resume {SESSION_ID}")),
+        "{result}"
+    );
+}
+
+#[test]
+fn a_tab_reports_its_state_in_the_fixed_form() {
+    let fixture = Fixture::new();
+    let output = run_hook_with(
+        &fixture,
+        &format!(
+            r#"{{"hook_event_name":"PermissionRequest","tool_name":"Bash","cwd":"{}"}}"#,
+            fixture.project().display()
+        ),
+        &[("CLAUDE_LAUNCHER_TAB", "1")],
+    );
+    assert!(output.contains("ccl-tab|approval|Bash|"), "{output}");
+}
+
+#[test]
+fn undo_copies_a_folder_before_each_message_only_when_it_is_on() {
+    let fixture = Fixture::new();
+    let message = format!(
+        r#"{{"hook_event_name":"UserPromptSubmit","prompt":"add a page","session_id":"a","cwd":"{}"}}"#,
+        fixture.project().display()
+    );
+    let undo = fixture.home().join(".claude/launcher/undo");
+    run_hook_with(&fixture, &message, &[]);
+    assert!(!undo.exists());
+    fs::create_dir_all(&undo).unwrap();
+    fs::write(
+        undo.join("folders.toml"),
+        "all_folders = true\nfolders = []\n",
+    )
+    .unwrap();
+    fs::write(fixture.project().join("page.txt"), "one").unwrap();
+    run_hook_with(&fixture, &message, &[]);
+    let stores: Vec<PathBuf> = fs::read_dir(&undo)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    assert_eq!(stores.len(), 1);
+    let list = fs::read_to_string(stores[0].join("snapshots.jsonl")).unwrap();
+    assert!(list.contains("add a page"), "{list}");
+    assert!(!fixture.project().join(".git").exists());
+}
+
+fn run_hook_with(fixture: &Fixture, input: &str, env: Env) -> String {
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_claude-launcher"));
+    command
+        .arg("hook")
+        .env_clear()
+        .env("HOME", fixture.home())
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped());
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    let mut child = command.spawn().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    String::from_utf8_lossy(&output.stdout).into_owned()
 }

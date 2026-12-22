@@ -168,6 +168,21 @@ pub fn header_lines(
     )
 }
 
+fn push_companion(
+    line: &mut Line,
+    cells: usize,
+    view: &LimitsView,
+    colors: &Colors,
+    painter: &Painter,
+) {
+    let Some((face, words)) = &view.companion else {
+        return;
+    };
+    let words_w = cells.saturating_sub(text::width(face) + 1);
+    line.push_within(&painter.fg(colors.accent), face, cells);
+    line.push_within(&painter.fg(colors.dim), &format!(" {words}"), words_w + 1);
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn header_lines_with_limits(
     chats: &[Chat],
@@ -218,6 +233,7 @@ pub fn header_lines_with_limits(
                 4 => line.push(&painter.fg(colors.text), &greet),
                 5 => push_stats(&mut line, painter, colors, &stats, top),
                 6 => push_limits(&mut line, limits_w, limits, &now, colors, painter),
+                7 => push_companion(&mut line, limits_w, limits, colors, painter),
                 _ => {}
             }
             if has_brand {

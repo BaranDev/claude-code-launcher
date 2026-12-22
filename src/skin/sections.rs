@@ -4,13 +4,15 @@ use serde::Deserialize;
 use toml::{Table, Value};
 
 use super::model::Texts;
-use super::sections_model::{Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
+use super::sections_model::{Companion, Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
 use super::{SkinIssue, cap_list, fix_number, issue, join_path, read_section, report_unknown_keys};
 use crate::color::Rgb;
 use crate::text;
 
 const LINE_MAX: usize = 60;
 
+pub(super) const COMPANION_KEYS: &[&str] =
+    &["name", "awake", "asleep", "happy", "working", "needs_you"];
 pub(super) const TAB_KEYS: &[&str] = &[
     "working",
     "your_turn",
@@ -241,6 +243,30 @@ pub(super) fn read_tab(table: &Table, issues: &mut Vec<SkinIssue>) -> TabMarks {
         issues,
     );
     marks
+}
+
+pub(super) fn read_companion(table: &Table, issues: &mut Vec<SkinIssue>) -> Companion {
+    let mut companion: Companion = read_section(table, "companion", COMPANION_KEYS, issues);
+    fix_text(&mut companion.name, 16, "companion.name", issues);
+    let singles = [
+        ("companion.awake", &mut companion.awake),
+        ("companion.asleep", &mut companion.asleep),
+        ("companion.happy", &mut companion.happy),
+    ];
+    for (path, face) in singles {
+        fix_text(face, 12, path, issues);
+    }
+    let lists = [
+        ("companion.working", &mut companion.working),
+        ("companion.needs_you", &mut companion.needs_you),
+    ];
+    for (path, faces) in lists {
+        faces.truncate(8);
+        for face in faces {
+            fix_text(face, 12, path, issues);
+        }
+    }
+    companion
 }
 
 pub(super) fn read_glyphs(table: &Table, issues: &mut Vec<SkinIssue>) -> Glyphs {

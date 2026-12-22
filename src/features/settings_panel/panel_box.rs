@@ -48,6 +48,7 @@ impl<'a> PanelBuilder<'a> {
             has_usage_limits: self.input.settings.usage_limits,
             has_chat_tabs: self.input.settings.chat_tabs,
             has_chat_alerts: self.input.settings.chat_alerts,
+            has_companion: self.input.settings.companion,
             missing_for_tabs: self
                 .input
                 .settings

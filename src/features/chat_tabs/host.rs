@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Instant;
 
 use portable_pty::CommandBuilder;
 
@@ -15,8 +16,9 @@ use super::sessions::SessionLookup;
 use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
 use crate::chats::Chat;
 use crate::features::chat_wrap::look::{ChatLook, build_chat_look};
+use crate::features::companion::{find_mood, pick_face};
 use crate::features::tab_status::hook::TabState;
-use crate::skin::{Colors, Skin, TabMarks};
+use crate::skin::{Colors, Companion, Skin, TabMarks};
 use crate::term::Painter;
 use crate::ui::Rect;
 
@@ -33,6 +35,8 @@ pub struct TabHost {
     pub has_alerts: bool,
     pub is_after_starter: bool,
     pub is_on: bool,
+    pub companion: Option<Companion>,
+    pub started: Instant,
     pub notice: Option<String>,
     pub home_zones: Vec<(Range<usize>, BarTarget)>,
     pub lookup: SessionLookup,
@@ -71,6 +75,8 @@ impl TabHost {
             has_alerts: true,
             is_after_starter: false,
             is_on: false,
+            companion: None,
+            started: Instant::now(),
             notice: None,
             home_zones: Vec::new(),
             lookup: SessionLookup::default(),
@@ -333,6 +339,14 @@ impl TabHost {
             .iter()
             .filter(|tab| tab.exit.is_none() && tab.live().state == TabState::Working)
             .count()
+    }
+
+    pub fn build_companion_face(&self) -> String {
+        let Some(companion) = &self.companion else {
+            return String::new();
+        };
+        let mood = find_mood(self, false);
+        pick_face(companion, mood, self.started.elapsed().as_millis()).to_string()
     }
 
     pub fn view_bar(&self, is_home: bool, hint: &str) -> BarView {

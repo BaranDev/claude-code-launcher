@@ -98,6 +98,7 @@ impl WelcomeScreen {
             | SetupRow::UsageLimits
             | SetupRow::ChatTabs
             | SetupRow::ChatAlerts
+            | SetupRow::Companion
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
             | SetupRow::WhatsNew
@@ -161,6 +162,7 @@ pub fn place_welcome_box(
         has_usage_limits: true,
         has_chat_tabs: false,
         has_chat_alerts: true,
+        has_companion: true,
         missing_for_tabs: None,
         skin: &screen.skins[screen.skin_index],
     };

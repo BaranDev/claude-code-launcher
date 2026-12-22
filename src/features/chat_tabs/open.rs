@@ -15,6 +15,7 @@ use crate::features::tab_status::write_chat_tab_hooks;
 use crate::launch::{ChatCommand, find_claude, prepare_chat};
 use crate::log::log_event;
 use crate::settings::{Settings, TabStatus};
+use crate::skin::Skin;
 use crate::term::{Caps, ColorMode};
 
 pub fn find_missing_part(is_chat_skin_on: bool) -> Option<&'static str> {
@@ -86,7 +87,8 @@ fn is_same_folder(left: &Path, right: &Path) -> bool {
 }
 
 impl TabHost {
-    pub fn follow_settings(&mut self, settings: &Settings, caps: &Caps) {
+    pub fn follow_settings(&mut self, settings: &Settings, caps: &Caps, skin: &Skin) {
+        self.companion = settings.companion.then(|| skin.companion.clone());
         self.has_alerts = settings.chat_alerts;
         self.has_window_titles = settings.tab_status != TabStatus::Off;
         let can_run = settings.chat_tabs

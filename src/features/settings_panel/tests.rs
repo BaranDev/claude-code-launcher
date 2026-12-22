@@ -218,7 +218,7 @@ fn keep_chats_only_ever_gets_longer() {
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 13);
+    assert_eq!(row_count, 14);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -233,6 +233,8 @@ fn up_down_skip_headings() {
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));
     }
+    assert!(pointer_row(&rig).contains("Companion"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Tell me when a chat needs me"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Chat tabs (experimental)"));
@@ -306,6 +308,7 @@ fn switch_rows_show_state_and_hint() {
     settings.chat_skin = false;
     settings.usage_limits = false;
     settings.chat_alerts = false;
+    settings.companion = false;
     settings.update_check = false;
     let off = panel_text(&settings, true, None, (100, 50), 0);
     assert!(!off.contains("● on"), "{off}");

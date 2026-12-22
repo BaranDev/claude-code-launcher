@@ -97,6 +97,10 @@ There is an experimental choice for when an account reaches its usage limit. The
 
 The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.
 
+### Vex, your companion
+
+A small creature lives on Home and in the tab row. It naps when nothing runs, types along while a chat works, and waves when a chat needs you. It costs no tokens and sends nothing anywhere. A skin can bring its own creature, see [SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md). Turn it off in Ctrl+O under **Companion**.
+
 ## Features
 
 - Every chat from every project, with no limit
