@@ -27,6 +27,8 @@ use crate::features::tab_status::refresh_tab_hooks;
 use crate::features::welcome::run_welcome;
 use crate::features::whats_new::once::show_whats_new_once;
 use crate::log::log_event;
+use crate::profiles::choose::describe_active;
+use crate::profiles::{Profiles, find_chosen_dir};
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
@@ -62,8 +64,12 @@ fn choose_claude_dir(config_dir: Option<String>, home: Option<PathBuf>) -> Optio
         .or_else(|| home.map(|home| home.join(".claude")))
 }
 
+pub fn find_main_claude_dir() -> Option<PathBuf> {
+    choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())
+}
+
 fn find_folders() -> Option<Folders> {
-    let claude = choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())?;
+    let claude = find_chosen_dir().or_else(find_main_claude_dir)?;
     let launcher = claude.join("launcher");
     let cache = launcher.join("cache");
     Some(Folders {
@@ -78,6 +84,18 @@ fn find_display_name() -> String {
     read_env("CLAUDE_LAUNCHER_NAME")
         .or_else(|| read_env(variable))
         .unwrap_or_else(|| "there".to_string())
+}
+
+fn build_greeting_name(folders: &Folders) -> String {
+    let name = find_display_name();
+    let profile = find_main_claude_dir().and_then(|main| {
+        let profiles = Profiles::load(&main.join("launcher"));
+        describe_active(&profiles.find_name_of(&folders.claude))
+    });
+    match profile {
+        Some(profile) => format!("{name} ({profile})"),
+        None => name,
+    }
 }
 
 fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiver<Vec<Chat>> {
@@ -138,6 +156,7 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
         }
         Outcome::NewChat { dir } | Outcome::Worktree { dir } => Some(("new_chat", dir.clone())),
         Outcome::SwitchSkin(_)
+        | Outcome::InProfile { .. }
         | Outcome::SkinChat
         | Outcome::Update { .. }
         | Outcome::Leave
@@ -156,7 +175,11 @@ fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
         }
         Outcome::NewChat { dir } | Outcome::Worktree { dir } => find_leaf(dir),
         Outcome::SkinChat => "CCL Skin Creation".to_string(),
-        Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave | Outcome::Quit => {
+        Outcome::SwitchSkin(_)
+        | Outcome::InProfile { .. }
+        | Outcome::Update { .. }
+        | Outcome::Leave
+        | Outcome::Quit => {
             return None;
         }
     };
@@ -270,7 +293,7 @@ fn run_session(
 ) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     session.show_skin(&first_skin.0);
-    let name = find_display_name();
+    let name = build_greeting_name(folders);
     let progress = Arc::new(IndexProgress::default());
     let receiver = start_chat_loading(folders, Arc::clone(&progress));
     let early_account =

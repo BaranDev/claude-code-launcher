@@ -7,13 +7,14 @@ use super::text_input::draw_wait;
 use crate::app::find_home_dir;
 use crate::chats::{Chat, format_size};
 use crate::pack::{PackSource, PackWhat, plan_pack, write_pack};
+use crate::profiles::has_own_config_dir;
 
 const TITLE: &str = "PACK";
 
 pub fn find_pack_source(scene: &ToolScene) -> Result<PackSource, String> {
     let home = find_home_dir().ok_or_else(|| "could not find your home folder".to_string())?;
     let claude_dir = scene.launcher_dir.parent().unwrap_or(scene.launcher_dir);
-    let has_config_dir = std::env::var_os("CLAUDE_CONFIG_DIR").is_some();
+    let has_config_dir = has_own_config_dir();
     Ok(PackSource::find(
         claude_dir,
         scene.launcher_dir,

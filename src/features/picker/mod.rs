@@ -69,13 +69,29 @@ const FOLDER_TOKEN: &str = "@folder ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    Resume { dir: String, id: String },
-    NewChat { dir: String },
-    Fork { dir: String, id: String },
-    Worktree { dir: String },
+    Resume {
+        dir: String,
+        id: String,
+    },
+    NewChat {
+        dir: String,
+    },
+    Fork {
+        dir: String,
+        id: String,
+    },
+    Worktree {
+        dir: String,
+    },
     SwitchSkin(String),
     SkinChat,
-    Update { latest: String },
+    Update {
+        latest: String,
+    },
+    InProfile {
+        dir: PathBuf,
+        next: Option<Box<Outcome>>,
+    },
     Leave,
     Quit,
 }

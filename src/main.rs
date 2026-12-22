@@ -25,6 +25,7 @@ fn run_launcher() -> i32 {
                     should_play_intro = false;
                 }
             },
+            LaunchEnd::ProfileChanged => should_play_intro = false,
             LaunchEnd::ClaudeExited => {
                 should_play_intro = false;
                 check_again_after_chat(&mut updates);

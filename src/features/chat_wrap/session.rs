@@ -13,6 +13,7 @@ use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system}
 use super::compositor::Compositor;
 use super::look::{ChatLook, EDGE_REPEAT, is_due};
 use super::raw_input::{InputForwarder, SharedWriter, enter_raw_input, restore_saved_input_mode};
+use crate::profiles::find_chosen_dir;
 use crate::term::ColorMode;
 use crate::term::session::{open_console_device, write_to_console};
 
@@ -56,6 +57,9 @@ pub fn build_wrapped_command(
     }
     if has_hooks {
         command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
+    }
+    if let Some(dir) = find_chosen_dir() {
+        command.env("CLAUDE_CONFIG_DIR", dir);
     }
     command.env("COLORTERM", "truecolor");
     command

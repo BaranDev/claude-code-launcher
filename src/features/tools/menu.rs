@@ -4,6 +4,7 @@ use super::answer::{can_answer, send_answer};
 use super::changes::show_changes;
 use super::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use super::pack_screen::{pack_everything, pack_one_chat};
+use super::profile_screen::show_profiles;
 use super::reader_screen::{export_chat, read_chat_on_screen};
 use super::search_screen::search_every_chat;
 use super::undo_screen::run_undo;
@@ -43,6 +44,7 @@ enum Tool {
     Search,
     PackAll,
     Unpack,
+    Profiles,
 }
 
 fn describe_tool(tool: Tool) -> ListEntry {
@@ -62,6 +64,7 @@ fn describe_tool(tool: Tool) -> ListEntry {
         Tool::Search => ("Search inside every chat", "answers and changed files too"),
         Tool::PackAll => ("Pack my setup", "one file to move to another computer"),
         Tool::Unpack => ("Unpack a file", "bring a setup or a chat here"),
+        Tool::Profiles => ("Profiles", "several accounts, each with its own chats"),
     };
     ListEntry::new(label, note)
 }
@@ -94,6 +97,9 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
         (Tool::Search, _) => search_every_chat(stage, scene),
         (Tool::PackAll, _) => pack_everything(stage, scene),
         (Tool::Unpack, _) => unpack_file(stage, scene),
+        (Tool::Profiles, chat) => {
+            show_profiles(stage, scene.launcher_dir, chat).unwrap_or_else(ToolsEnd::Problem)
+        }
         (_, None) => ToolsEnd::Closed,
         (Tool::Read, Some(chat)) => read_chat_on_screen(stage, chat, None, None),
         (Tool::Answer, Some(chat)) => send_answer(stage, scene.tabs, chat),
@@ -123,7 +129,7 @@ fn run_menu(
     intro: Vec<String>,
 ) -> ToolsEnd {
     let chat_tools = chat.map_or_else(Vec::new, |chat| list_chat_tools(chat, scene.tabs));
-    let every_chat_tools = [Tool::Search, Tool::PackAll, Tool::Unpack];
+    let every_chat_tools = [Tool::Search, Tool::PackAll, Tool::Unpack, Tool::Profiles];
     let mut entries: Vec<ListEntry> = chat_tools.iter().copied().map(describe_tool).collect();
     entries.push(ListEntry::heading("Every chat"));
     entries.extend(every_chat_tools.into_iter().map(describe_tool));

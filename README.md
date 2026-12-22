@@ -89,6 +89,14 @@ The same menu forks a chat, starts one in its own worktree, shows what changed s
 
 Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so share a pack only with people you trust. Unpacking keeps what is already there, copies everything it replaces, and asks before it takes anything that runs a program.
 
+### Several accounts, side by side
+
+**Profiles** in Ctrl+E gives each account its own login, settings and chats, for work and home. Add one, sign in once through Claude, and switch in two keys. Press `f` to make new chats in a folder always use one profile.
+
+There is an experimental choice for when an account reaches its usage limit. The launcher can ask to continue with your next profile, or do it by itself. It is off until you turn it on, and it shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms. A folder with its own profile never moves.
+
+The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.
+
 ## Features
 
 - Every chat from every project, with no limit

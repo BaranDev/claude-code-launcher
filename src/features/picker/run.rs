@@ -13,6 +13,8 @@ use crate::features::chat_tabs::host::TabHost;
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::StatusContext;
+use crate::features::tools::choose_profile;
+use crate::features::tools::list_screen::Stage;
 use crate::features::update_prompt::PromptState;
 use crate::features::update_prompt::run::{PromptExit, PromptScene, run_update_prompt};
 use crate::scene::ImageSet;
@@ -153,6 +155,18 @@ pub fn run_picker(
     tabs.look_up_sessions();
     loop {
         if let Some(outcome) = leaving.take() {
+            let mut stage = Stage {
+                session,
+                colors: &skin.colors,
+                painter: &painter,
+            };
+            let outcome = choose_profile(
+                &mut stage,
+                chats,
+                status.launcher_dir,
+                &account.limits,
+                outcome,
+            );
             let step = settle_outcome(
                 session,
                 &mut picker,

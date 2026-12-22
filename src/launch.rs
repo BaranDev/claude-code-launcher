@@ -10,6 +10,7 @@ use crate::features::chat_wrap::session::WrapEnd;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::{find_hooks_file, write_undo_hooks};
 use crate::log::log_event;
+use crate::profiles::{find_chosen_dir, use_config_dir};
 use crate::settings::TabStatus;
 use crate::skin::skill::build_skin_chat_args;
 use crate::term::session::write_to_console;
@@ -55,6 +56,7 @@ pub enum LaunchEnd {
     Quit,
     Update(String),
     ClaudeExited,
+    ProfileChanged,
     Failed(i32),
 }
 
@@ -77,6 +79,9 @@ fn run_plain_chat(claude: &Path, args: &[OsString], dir: &str, has_hooks: bool) 
     command.args(args).current_dir(dir);
     if cfg!(unix) {
         command.env("PWD", dir);
+    }
+    if let Some(dir) = find_chosen_dir() {
+        command.env("CLAUDE_CONFIG_DIR", dir);
     }
     if has_hooks {
         command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
@@ -166,6 +171,11 @@ fn find_undo_hooks(launcher_dir: &Path, outcome: &Outcome) -> Option<PathBuf> {
 }
 
 pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
+    if let Outcome::InProfile { dir, next } = outcome {
+        let is_main = app::find_main_claude_dir().as_ref() == Some(&dir);
+        use_config_dir((!is_main).then_some(dir));
+        return next.map_or(LaunchEnd::ProfileChanged, |next| start_picked_chat(*next));
+    }
     let launcher_dir = app::find_launcher_dir();
     let hooks_file = launcher_dir
         .as_deref()

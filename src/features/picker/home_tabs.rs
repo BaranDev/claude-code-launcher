@@ -73,7 +73,7 @@ pub(super) fn settle_outcome(
     outcome: Outcome,
 ) -> TabsStep {
     match outcome {
-        Outcome::Leave | Outcome::Quit | Outcome::Update { .. } => {
+        Outcome::Leave | Outcome::Quit | Outcome::Update { .. } | Outcome::InProfile { .. } => {
             if tabs.may_quit(session) {
                 return TabsStep::Leave(outcome);
             }

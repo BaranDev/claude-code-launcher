@@ -43,6 +43,12 @@ fn read_cache(launcher_dir: &Path) -> UsageCache {
         .unwrap_or_default()
 }
 
+pub fn read_known_limits(launcher_dir: &Path) -> UsageLimits {
+    read_cache(launcher_dir)
+        .limits
+        .drop_finished(Timestamp::now().as_millisecond())
+}
+
 fn write_cache(launcher_dir: &Path, cache: &UsageCache) {
     let Ok(text) = serde_json::to_string(cache) else {
         return;

@@ -11,6 +11,7 @@ use crate::pack::{
     PackSource, PackWhat, apply_unpack, build_checklist, plan_pack, plan_unpack, read_manifest,
     write_pack,
 };
+use crate::profiles::has_own_config_dir;
 use crate::transcript::reader::Role;
 use crate::transcript::search::{build_search_json, search_chats};
 
@@ -27,7 +28,7 @@ fn load_chats(launcher_dir: &Path) -> Vec<Chat> {
 fn find_source(launcher_dir: &Path) -> Result<PackSource, String> {
     let home = find_home_dir().ok_or_else(|| "could not find your home folder".to_string())?;
     let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
-    let has_config_dir = std::env::var_os("CLAUDE_CONFIG_DIR").is_some();
+    let has_config_dir = has_own_config_dir();
     Ok(PackSource::find(
         claude_dir,
         launcher_dir,

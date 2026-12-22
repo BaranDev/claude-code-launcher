@@ -12,6 +12,7 @@ pub mod maintenance;
 pub mod open_url;
 pub mod organize;
 pub mod pack;
+pub mod profiles;
 pub mod scene;
 pub mod search;
 pub mod settings;
