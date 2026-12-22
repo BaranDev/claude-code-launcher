@@ -209,6 +209,14 @@ fn draw_overlay(
     }
 }
 
+pub fn pick_spinner_frame(skin: &Skin, is_unicode: bool, frame: usize) -> String {
+    let spinner: Vec<String> = match is_unicode {
+        true => skin.glyphs.spinner.clone(),
+        false => "|/-\\".chars().map(String::from).collect(),
+    };
+    spinner[frame % spinner.len()].clone()
+}
+
 fn describe_status(
     skin: &Skin,
     is_loading: bool,
@@ -219,15 +227,12 @@ fn describe_status(
 ) -> String {
     let texts = &skin.intro;
     if is_loading {
-        let spinner: Vec<String> = match is_unicode {
-            true => skin.glyphs.spinner.clone(),
-            false => "|/-\\".chars().map(String::from).collect(),
-        };
+        let spinner = pick_spinner_frame(skin, is_unicode, (t * 12.0) as usize);
         let label = match progress.1 {
             0 => texts.find_text("loading").to_string(),
             total => describe_progress(progress.0, total),
         };
-        return format!("{} {label}", spinner[(t * 12.0) as usize % spinner.len()]);
+        return format!("{spinner} {label}");
     }
     let marker = &skin.glyphs.marker;
     if chat_count > 0 {

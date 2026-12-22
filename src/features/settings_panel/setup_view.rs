@@ -15,6 +15,7 @@ pub struct SetupSource<'a> {
     pub is_update_check: bool,
     pub page_size: usize,
     pub keep_days: i64,
+    pub has_usage_limits: bool,
     pub skin: &'a str,
 }
 
@@ -101,6 +102,11 @@ fn read_summary_for(
             list_default_hints(row),
             None,
         ),
+        SetupRow::UsageLimits => (
+            RowValue::Switch(source.has_usage_limits),
+            list_default_hints(row),
+            None,
+        ),
         SetupRow::Skin => (RowValue::Choice(source.skin.to_string()), Vec::new(), None),
         SetupRow::AutoUpdate => (
             RowValue::Switch(source.is_update_check),
@@ -162,6 +168,7 @@ fn push_group_heading(rows: &mut Rows, row: SetupRow) {
         | SetupRow::ChatSkin
         | SetupRow::ChatsPerPage
         | SetupRow::KeepChats
+        | SetupRow::UsageLimits
         | SetupRow::Skin
         | SetupRow::CheckNow
         | SetupRow::WhatsNew => return,

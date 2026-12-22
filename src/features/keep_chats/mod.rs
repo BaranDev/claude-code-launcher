@@ -126,6 +126,11 @@ fn ask_to_keep(
     )
 }
 
+pub fn is_question_ahead(settings: &Settings, launcher_dir: &Path) -> bool {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    !settings.keep_prompt_done && read_keep_limit(claude_dir).source == KeepSource::Default
+}
+
 pub fn should_ask(settings: &Settings, source: KeepSource) -> bool {
     settings.welcome_done && !settings.keep_prompt_done && source == KeepSource::Default
 }

@@ -44,6 +44,7 @@ impl<'a> PanelBuilder<'a> {
             is_update_check: self.input.settings.update_check,
             page_size: self.input.settings.page_size,
             keep_days: read_keep_limit(&self.input.model.env.claude_dir).days,
+            has_usage_limits: self.input.settings.usage_limits,
             skin: self.input.active_skin,
         };
         push_setup_rows(

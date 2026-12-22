@@ -41,7 +41,16 @@ impl FakeClaude {
     }
 
     fn check(&self, launcher_dir: &Path, now: &Zoned) -> Option<AccountNews> {
-        check_account(launcher_dir, now, &|args| {
+        self.check_wanted(launcher_dir, now, true)
+    }
+
+    fn check_wanted(
+        &self,
+        launcher_dir: &Path,
+        now: &Zoned,
+        is_usage_wanted: bool,
+    ) -> Option<AccountNews> {
+        check_account(launcher_dir, is_usage_wanted, now, &|args| {
             self.asked.borrow_mut().push(args[0].to_string());
             match args[0] {
                 "--version" => Some(self.version.as_bytes().to_vec()),
@@ -190,11 +199,68 @@ fn an_older_claude_is_left_alone() {
     assert!(parse_supported_version(b"2.1.317 (Claude Code)").is_some());
 }
 
+fn wait_for_news(watch: &mut AccountWatch) -> AccountNews {
+    for _ in 0..200 {
+        if let Some(news) = watch.poll() {
+            return news;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("no answer");
+}
+
 #[test]
-fn no_claude_on_the_path_gives_no_news() {
+fn the_loader_stops_when_there_is_no_claude_to_ask() {
     let root = tempfile::tempdir().unwrap();
-    let mut watch = AccountWatch::start(root.path(), OsStr::new("/nowhere/at/all"));
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    assert_eq!(watch.poll(), None);
+    let mut watch = AccountWatch::start(root.path(), OsStr::new("/nowhere/at/all"), true);
+    assert!(watch.is_reading_limits());
+    assert_eq!(wait_for_news(&mut watch), AccountNews::Unchanged);
+    assert!(!watch.is_reading_limits());
     assert!(watch.limits.is_empty());
+    assert_eq!(watch.poll(), None);
+}
+
+#[test]
+fn turned_off_limits_are_neither_asked_nor_shown() {
+    let root = tempfile::tempdir().unwrap();
+    let claude = FakeClaude::new("2.1.355", LOGGED_IN, answer(0, USAGE));
+    assert_eq!(claude.check_wanted(root.path(), &morning(), false), None);
+    assert_eq!(*claude.asked.borrow(), ["--version", "auth"]);
+
+    let known = UsageCache {
+        checked_ms: 1,
+        limits: UsageLimits {
+            seven_day: Some(LimitWindow {
+                used_percent: 86,
+                resets_ms: None,
+            }),
+            ..UsageLimits::default()
+        },
+        ..UsageCache::default()
+    };
+    write_cache(root.path(), &known);
+    let nowhere = OsStr::new("/nowhere/at/all");
+    let mut watch = AccountWatch::start(root.path(), nowhere, false);
+    assert!(watch.limits.is_empty());
+    assert!(!watch.is_reading_limits());
+    watch.follow_setting(root.path(), nowhere, true);
+    assert_eq!(watch.limits, known.limits);
+    assert!(watch.is_reading_limits());
+    watch.follow_setting(root.path(), nowhere, false);
+    assert!(watch.limits.is_empty());
+}
+
+#[test]
+fn the_loader_shows_only_when_limits_are_likely_to_come() {
+    let now_ms = 10_000_000;
+    let checked = |checked_ms, limits| UsageCache {
+        checked_ms,
+        limits,
+        ..UsageCache::default()
+    };
+    let known = parse_usage_text(USAGE, &morning());
+    assert!(expects_limits(&UsageCache::default(), now_ms));
+    assert!(expects_limits(&checked(1, known), now_ms));
+    assert!(!expects_limits(&checked(now_ms - 1000, known), now_ms));
+    assert!(!expects_limits(&checked(1, UsageLimits::default()), now_ms));
 }

@@ -25,6 +25,16 @@ pub(super) fn flip_chat_skin(
     SettingsStep::Redraw
 }
 
+pub(super) fn flip_usage_limits(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+) -> SettingsStep {
+    settings.usage_limits = !settings.usage_limits;
+    save_after_change(state, settings, launcher_dir);
+    SettingsStep::Redraw
+}
+
 pub fn step_page_size(current: usize, direction: Direction) -> usize {
     let count = PAGE_SIZES.len();
     let index = PAGE_SIZES

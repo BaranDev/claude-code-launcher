@@ -100,6 +100,18 @@ impl Session {
         self.pending.extend_from_slice(b"\x1b[2J\x1b[H");
     }
 
+    pub fn keep_edge_color(&mut self) {
+        let Some(layer) = self.layer.as_mut() else {
+            return;
+        };
+        let edge = layer.take_due_edge_color();
+        if edge.is_empty() {
+            return;
+        }
+        let _ = self.out.write_all(edge.as_bytes());
+        let _ = self.out.flush();
+    }
+
     fn send(&mut self, fresh: &[u8]) {
         let size = crossterm::terminal::size().unwrap_or((120, 30));
         let mut bytes = std::mem::take(&mut self.pending);

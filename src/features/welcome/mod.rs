@@ -95,6 +95,7 @@ impl WelcomeScreen {
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
             | SetupRow::KeepChats
+            | SetupRow::UsageLimits
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
             | SetupRow::WhatsNew
@@ -155,6 +156,7 @@ pub fn place_welcome_box(
         is_update_check: false,
         page_size: PAGE_SIZES[0],
         keep_days: DEFAULT_KEEP_DAYS,
+        has_usage_limits: true,
         skin: &screen.skins[screen.skin_index],
     };
     push_setup_rows(

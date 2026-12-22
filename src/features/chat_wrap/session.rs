@@ -11,7 +11,7 @@ use crossterm::terminal::{disable_raw_mode, size};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 use super::compositor::Compositor;
-use super::look::ChatLook;
+use super::look::{ChatLook, EDGE_REPEAT, is_due};
 use super::raw_input::{InputForwarder, SharedWriter, enter_raw_input, restore_saved_input_mode};
 use crate::term::ColorMode;
 use crate::term::session::{open_console_device, write_to_console};
@@ -155,14 +155,6 @@ fn is_frame_due(last_frame: Option<Instant>) -> bool {
     last_frame.is_none_or(|last| last.elapsed() >= FRAME_INTERVAL)
 }
 
-fn is_due(deadline: &mut Instant, interval: Duration) -> bool {
-    if Instant::now() < *deadline {
-        return false;
-    }
-    *deadline = Instant::now() + interval;
-    true
-}
-
 impl Host {
     fn answer_child(&self, bytes: &[u8]) -> io::Result<()> {
         if bytes.is_empty() {
@@ -240,7 +232,13 @@ impl Host {
         self.compositor.resize(cols, rows);
         self.size = current;
         self.is_dirty = true;
-        Ok(())
+        self.color_edge()
+    }
+
+    fn color_edge(&mut self) -> io::Result<()> {
+        self.out
+            .write_all(self.compositor.build_edge_color().as_bytes())?;
+        self.out.flush()
     }
 
     fn drain_after_exit(&mut self) -> io::Result<()> {
@@ -257,6 +255,7 @@ impl Host {
     fn run(&mut self, child: &mut (dyn Child + Send + Sync)) -> io::Result<()> {
         let mut resize_at = Instant::now() + RESIZE_POLL;
         let mut exit_check_at = Instant::now();
+        let mut edge_at = Instant::now() + EDGE_REPEAT;
         loop {
             let wait = match self.is_dirty {
                 true => PUMP_WAIT,
@@ -266,6 +265,9 @@ impl Host {
             self.render_if_due()?;
             if is_due(&mut resize_at, RESIZE_POLL) {
                 self.follow_resize()?;
+            }
+            if is_due(&mut edge_at, EDGE_REPEAT) {
+                self.color_edge()?;
             }
             if is_due(&mut exit_check_at, EXIT_POLL) && child.try_wait()?.is_some() {
                 return self.drain_after_exit();

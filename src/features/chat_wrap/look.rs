@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use crate::color::{Rgb, mix};
 use crate::setup::profile::derive_scheme;
 use crate::skin::image::load_sprite_bytes;
@@ -94,6 +96,16 @@ pub fn find_edge_color(backdrop: &[Rgb], cols: u16, rows: u16) -> Rgb {
         average_channel(|color| color.1),
         average_channel(|color| color.2),
     )
+}
+
+pub const EDGE_REPEAT: Duration = Duration::from_secs(5);
+
+pub fn is_due(deadline: &mut Instant, interval: Duration) -> bool {
+    if Instant::now() < *deadline {
+        return false;
+    }
+    *deadline = Instant::now() + interval;
+    true
 }
 
 pub fn build_padding_sequence(backdrop: &[Rgb], cols: u16, rows: u16) -> String {

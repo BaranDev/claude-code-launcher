@@ -1,10 +1,11 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
+use std::time::{Duration, Instant};
 
-use jiff::Zoned;
+use jiff::{Timestamp, Zoned};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -20,6 +21,7 @@ pub mod limits;
 pub enum AccountNews {
     LoggedOut,
     Limits(UsageLimits),
+    Unchanged,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,8 +88,14 @@ fn read_usage_answer(answer: &[u8], version: &str, now: &Zoned) -> UsageCache {
     }
 }
 
+fn expects_limits(cache: &UsageCache, now_ms: i64) -> bool {
+    let has_no_plan = cache.checked_ms > 0 && cache.limits.is_empty();
+    !has_no_plan && !is_fresh(cache, now_ms)
+}
+
 fn check_account(
     launcher_dir: &Path,
+    is_usage_wanted: bool,
     now: &Zoned,
     ask: &dyn Fn(&[&str]) -> Option<Vec<u8>>,
 ) -> Option<AccountNews> {
@@ -96,7 +104,9 @@ fn check_account(
         return Some(AccountNews::LoggedOut);
     }
     let cache = read_cache(launcher_dir);
-    if is_fresh(&cache, now.timestamp().as_millisecond()) || cache.unusable_version == version {
+    let is_settled =
+        is_fresh(&cache, now.timestamp().as_millisecond()) || cache.unusable_version == version;
+    if is_settled || !is_usage_wanted {
         return None;
     }
     let answer = ask(&[
@@ -114,41 +124,69 @@ fn check_account(
 
 pub struct AccountWatch {
     pub limits: UsageLimits,
-    receiver: Option<Receiver<AccountNews>>,
+    pub started: Instant,
+    is_usage_wanted: bool,
+    expects_limits: bool,
+    receiver: Option<Receiver<Option<AccountNews>>>,
 }
 
 impl AccountWatch {
-    pub fn start(launcher_dir: &Path, search_path: &OsStr) -> AccountWatch {
-        let now = Zoned::now();
-        let limits = read_cache(launcher_dir)
-            .limits
-            .drop_finished(now.timestamp().as_millisecond());
+    pub fn start(launcher_dir: &Path, search_path: &OsStr, is_usage_wanted: bool) -> AccountWatch {
+        let now_ms = Timestamp::now().as_millisecond();
+        let cache = read_cache(launcher_dir);
+        let limits = match is_usage_wanted {
+            true => cache.limits.drop_finished(now_ms),
+            false => UsageLimits::default(),
+        };
         let (sender, receiver) = mpsc::channel();
         let (launcher_dir, search_path) = (launcher_dir.to_path_buf(), search_path.to_owned());
         thread::spawn(move || {
             let ask = |args: &[&str]| ask_claude(&search_path, args).map(|output| output.stdout);
-            let Some(news) = check_account(&launcher_dir, &now, &ask) else {
-                return;
-            };
+            let news = check_account(&launcher_dir, is_usage_wanted, &Zoned::now(), &ask);
             let event = match news {
-                AccountNews::LoggedOut => "account logged out",
-                AccountNews::Limits(_) => "account limits read",
+                Some(AccountNews::LoggedOut) => "account logged out",
+                Some(AccountNews::Limits(_)) => "account limits read",
+                Some(AccountNews::Unchanged) | None => "account checked",
             };
             log_event(&launcher_dir, event);
             let _ = sender.send(news);
         });
         AccountWatch {
             limits,
+            started: Instant::now(),
+            is_usage_wanted,
+            expects_limits: is_usage_wanted && expects_limits(&cache, now_ms),
             receiver: Some(receiver),
         }
     }
 
+    pub fn is_reading_limits(&self) -> bool {
+        let is_patient = self.started.elapsed() < Duration::from_secs(60);
+        self.receiver.is_some() && self.expects_limits && is_patient
+    }
+
+    pub fn follow_setting(
+        &mut self,
+        launcher_dir: &Path,
+        search_path: &OsStr,
+        is_usage_wanted: bool,
+    ) {
+        if self.is_usage_wanted != is_usage_wanted {
+            *self = AccountWatch::start(launcher_dir, search_path, is_usage_wanted);
+        }
+    }
+
     pub fn poll(&mut self) -> Option<AccountNews> {
-        let news = self.receiver.as_ref()?.try_recv().ok()?;
+        let answer = match self.receiver.as_ref()?.try_recv() {
+            Err(TryRecvError::Empty) => return None,
+            answer => answer.ok().flatten(),
+        };
         self.receiver = None;
+        let news = answer.unwrap_or(AccountNews::Unchanged);
         self.limits = match news {
             AccountNews::Limits(limits) => limits,
             AccountNews::LoggedOut => UsageLimits::default(),
+            AccountNews::Unchanged => self.limits,
         };
         Some(news)
     }

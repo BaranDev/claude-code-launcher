@@ -4,12 +4,12 @@ use std::time::Duration;
 use super::layout::compute_layout;
 use super::organize_keys::load_organization;
 use super::{Action, Outcome, Picker, header_lines_with_limits, panels, render_picker};
-use crate::account::limits::UsageLimits;
 use crate::account::{AccountNews, AccountWatch};
 use crate::chats::Chat;
 use crate::chats::index::{IndexProgress, load_deleted_chats};
 use crate::chats::ready::load_ready_chats;
 use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
+use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::StatusContext;
 use crate::features::update_prompt::PromptState;
@@ -22,6 +22,7 @@ use crate::term::input::{Input, poll_input};
 use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
 use super::intro_replay::replay_intro;
+use super::limits_line::LimitsView;
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 use crate::updates::offer::UpdateSession;
@@ -79,6 +80,24 @@ pub fn load_header_images(
     ImageSet::load_for_header(skin, mode, 34, 8, cache_dir)
 }
 
+fn view_limits(
+    account: &AccountWatch,
+    skin: &Skin,
+    painter: &Painter,
+    settings: &Settings,
+) -> LimitsView {
+    let frame = match settings.animations {
+        true => account.started.elapsed().as_millis() as usize / 150,
+        false => 0,
+    };
+    LimitsView {
+        limits: account.limits,
+        spinner: account
+            .is_reading_limits()
+            .then(|| pick_spinner_frame(skin, painter.is_unicode(), frame)),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn run_picker(
     session: &mut Session,
@@ -112,7 +131,7 @@ pub fn run_picker(
     let mut header = Vec::new();
     let mut needs_header = true;
     let mut needs_draw = true;
-    let build_header = |chats: &[Chat], limits: UsageLimits, screen_width: usize| {
+    let build_header = |chats: &[Chat], limits: &LimitsView, screen_width: usize| {
         header_lines_with_limits(
             chats,
             skin,
@@ -133,7 +152,11 @@ pub fn run_picker(
             needs_header = true;
         }
         if needs_header {
-            header = build_header(chats, account.limits, size.0);
+            header = build_header(
+                chats,
+                &view_limits(account, skin, &painter, settings),
+                size.0,
+            );
             needs_header = false;
             needs_draw = true;
         }
@@ -149,8 +172,9 @@ pub fn run_picker(
             draw_picker_actions(session, &picker, has_chats, size, skin, &painter);
             needs_draw = false;
         }
+        session.keep_edge_color();
         match account.poll() {
-            Some(AccountNews::Limits(_)) => {
+            Some(AccountNews::Limits(_) | AccountNews::Unchanged) => {
                 needs_header = true;
                 continue;
             }
@@ -195,7 +219,8 @@ pub fn run_picker(
         }
         let hints_row = layout.find_hints_row();
         let is_sliding = is_footer_sliding(&picker, has_chats, &skin.colors, &painter, hints_row.w);
-        let wait_ms = match is_sliding {
+        let is_loading = account.is_reading_limits() && settings.animations;
+        let wait_ms = match is_sliding || is_loading {
             true => 150,
             false => 500,
         };
@@ -206,6 +231,12 @@ pub fn run_picker(
                 rows.get(hints_row.y..=hints_row.y).unwrap_or_default(),
                 hints_row.y,
             );
+        }
+        if input.is_none() && is_loading && !picker.is_actions_open() {
+            let limits = view_limits(account, skin, &painter, settings);
+            header = build_header(chats, &limits, size.0);
+            let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
+            session.draw_rows(rows.get(7..=7).unwrap_or_default(), 7);
         }
         let Some(input) = input else {
             continue;
@@ -232,11 +263,15 @@ pub fn run_picker(
                     picker.show_notice("No deleted chats.");
                     continue;
                 }
+                let known_limits = LimitsView {
+                    limits: account.limits,
+                    spinner: None,
+                };
                 let end = run_deleted_view(
                     session,
                     &mut deleted,
                     skin,
-                    &|width| build_header(chats, account.limits, width),
+                    &|width| build_header(chats, &known_limits, width),
                     status.launcher_dir,
                     &painter,
                 );
@@ -263,8 +298,10 @@ pub fn run_picker(
                     panels::run_panels(session, &rows, skin, status, settings, updates, first);
                 picker.has_animations = settings.animations;
                 refresh_expiring(&mut picker, chats, status.launcher_dir);
+                let search_path = std::env::var_os("PATH").unwrap_or_default();
+                account.follow_setting(status.launcher_dir, &search_path, settings.usage_limits);
                 session.clear();
-                needs_draw = true;
+                needs_header = true;
                 if let Some(outcome) = switched {
                     return outcome;
                 }

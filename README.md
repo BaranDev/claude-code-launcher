@@ -52,7 +52,7 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 ### Your limits at the top
 
-The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer.
+The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer. Turn it off in Ctrl+O under **Usage limits**.
 
 ## Features
 
@@ -91,7 +91,7 @@ The launcher is a small program that runs on your computer. Here is what it read
 - The update check, on by default. It asks GitHub for the newest release, or the npm registry for npm installs, at most every 3 hours. It sends no personal data.
 - Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
 
-It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token.
+It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Usage limits** in Ctrl+O stops the `/usage` command.
 
 Things you start yourself also use the network, such as Check now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Update checks**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
 

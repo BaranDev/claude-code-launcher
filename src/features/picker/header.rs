@@ -2,7 +2,6 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
-use crate::account::limits::UsageLimits;
 use crate::chats::Chat;
 use crate::color::Rgb;
 use crate::features::intro::greeting;
@@ -12,7 +11,7 @@ use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::Line;
 
-use super::limits_line::push_limits;
+use super::limits_line::{LimitsView, push_limits};
 use super::render::pick_bar_color;
 
 fn find_most_active(chats: &[Chat]) -> Option<&str> {
@@ -156,9 +155,16 @@ pub fn header_lines(
     hour: u8,
     today: Date,
 ) -> Vec<String> {
-    let no_limits = UsageLimits::default();
     header_lines_with_limits(
-        chats, skin, images, painter, width, name, hour, today, no_limits,
+        chats,
+        skin,
+        images,
+        painter,
+        width,
+        name,
+        hour,
+        today,
+        &LimitsView::default(),
     )
 }
 
@@ -172,7 +178,7 @@ pub fn header_lines_with_limits(
     name: &str,
     hour: u8,
     today: Date,
-    limits: UsageLimits,
+    limits: &LimitsView,
 ) -> Vec<String> {
     let colors = &skin.colors;
     let title = space_title_letters(&skin.text.title_joined());

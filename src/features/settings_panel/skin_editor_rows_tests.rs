@@ -21,7 +21,7 @@ impl Rig {
 }
 
 fn panel_with_flow(flow: &NewSkinFlow) -> String {
-    panel_with_flow_at(flow, (100, 40), 0)
+    panel_with_flow_at(flow, (100, 50), 0)
 }
 
 fn panel_with_flow_at(flow: &NewSkinFlow, size: (usize, usize), selected: usize) -> String {

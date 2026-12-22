@@ -6,6 +6,14 @@ use crate::term::{Mark, Painter};
 use crate::text;
 use crate::ui::Line;
 
+type Parts = Vec<(String, String)>;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LimitsView {
+    pub limits: UsageLimits,
+    pub spinner: Option<String>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Detail {
     Bars,
@@ -29,7 +37,7 @@ fn list_window_parts(
     now: &Zoned,
     colors: &Colors,
     painter: &Painter,
-) -> Vec<(String, String)> {
+) -> Parts {
     let dim = painter.fg(colors.dim);
     let strong = match window.used_percent >= 80 {
         true => painter.fg(colors.accent),
@@ -59,7 +67,7 @@ fn list_parts(
     now: &Zoned,
     colors: &Colors,
     painter: &Painter,
-) -> Vec<(String, String)> {
+) -> Parts {
     let windows = [("5h", limits.five_hour), ("7d", limits.seven_day)];
     let shown: Vec<_> = windows
         .into_iter()
@@ -73,24 +81,41 @@ fn list_parts(
     shown.join(&gap)
 }
 
+fn list_spinner_parts(view: &LimitsView, colors: &Colors, painter: &Painter) -> Parts {
+    let Some(spinner) = &view.spinner else {
+        return Vec::new();
+    };
+    let accent = painter.fg(colors.accent);
+    match view.limits.is_empty() {
+        true => vec![
+            (accent, format!("{spinner} ")),
+            (painter.fg(colors.dim), "reading your limits".to_string()),
+        ],
+        false => vec![(accent, format!("  {spinner}"))],
+    }
+}
+
+fn measure_parts(parts: &Parts) -> usize {
+    parts.iter().map(|(_, part)| text::width(part)).sum()
+}
+
 pub fn push_limits(
     line: &mut Line,
     cells: usize,
-    limits: UsageLimits,
+    view: &LimitsView,
     now: &Zoned,
     colors: &Colors,
     painter: &Painter,
 ) {
+    let spinner = list_spinner_parts(view, colors, painter);
     let fitting = [Detail::Bars, Detail::Resets, Detail::Percents]
         .into_iter()
-        .map(|detail| list_parts(limits, detail, now, colors, painter))
-        .find(|parts| {
+        .map(|detail| {
+            let mut parts = list_parts(view.limits, detail, now, colors, painter);
+            parts.extend(spinner.clone());
             parts
-                .iter()
-                .map(|(_, part)| text::width(part))
-                .sum::<usize>()
-                <= cells
-        });
+        })
+        .find(|parts| measure_parts(parts) <= cells);
     for (style, part) in fitting.unwrap_or_default() {
         line.push(&style, &part);
     }
@@ -113,13 +138,21 @@ mod tests {
     }
 
     fn limits_text(limits: UsageLimits, cells: usize, is_unicode: bool) -> String {
+        let view = LimitsView {
+            limits,
+            spinner: None,
+        };
+        view_text(&view, cells, is_unicode)
+    }
+
+    fn view_text(view: &LimitsView, cells: usize, is_unicode: bool) -> String {
         let painter = Painter::new(ColorMode::TrueColor, is_unicode);
         let now: Zoned = "2026-12-22T10:30[UTC]".parse().unwrap();
         let mut line = Line::new(&painter, cells);
         push_limits(
             &mut line,
             cells,
-            limits,
+            view,
             &now,
             &builtin_skin().colors,
             &painter,
@@ -153,6 +186,21 @@ mod tests {
     }
 
     #[test]
+    fn a_loader_shows_until_the_limits_arrive() {
+        let waiting = |limits| LimitsView {
+            limits,
+            spinner: Some("*".to_string()),
+        };
+        let nothing_yet = waiting(UsageLimits::default());
+        assert_eq!(view_text(&nothing_yet, 60, true), "* reading your limits");
+        assert_eq!(view_text(&nothing_yet, 10, true), "");
+        assert_eq!(
+            view_text(&waiting(both()), 30, true),
+            "5h 19% used  ·  7d 86% used  *"
+        );
+    }
+
+    #[test]
     fn plain_terminals_get_plain_bars_and_missing_limits_are_left_out() {
         let only_week = UsageLimits {
             five_hour: None,
@@ -181,7 +229,10 @@ mod tests {
                 "Sam",
                 10,
                 today,
-                limits,
+                &LimitsView {
+                    limits,
+                    spinner: Some("*".to_string()),
+                },
             );
             assert_eq!(lines.len(), 8);
             assert!(
@@ -190,7 +241,7 @@ mod tests {
                     .all(|line| text::width(&visible_text(line)) <= width)
             );
             let has_limits = visible_text(&lines[6]).contains("86% used");
-            assert!(has_limits || width < 64, "{width}");
+            assert!(has_limits || width < 70, "{width}");
         }
     }
 }

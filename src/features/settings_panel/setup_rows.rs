@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 use crate::setup::env::SetupEnv;
 
-const ROW_COUNT: usize = 12;
+const ROW_COUNT: usize = 13;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -23,6 +23,7 @@ pub enum SetupRow {
     ChatSkin,
     ChatsPerPage,
     KeepChats,
+    UsageLimits,
     Skin,
     AutoUpdate,
     CheckNow,
@@ -81,6 +82,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::ChatSkin => "Skin behind chats",
         SetupRow::ChatsPerPage => "Chats per page",
         SetupRow::KeepChats => "Keep chats for",
+        SetupRow::UsageLimits => "Usage limits",
         SetupRow::Skin => "Skin",
         SetupRow::AutoUpdate => "Update checks",
         SetupRow::CheckNow => "Check now",
@@ -100,6 +102,7 @@ pub fn list_default_hints(row: SetupRow) -> Vec<String> {
         SetupRow::Animations => &["intro, outro and the sun"],
         SetupRow::ChatSkin => &["the skin shows behind the chat"],
         SetupRow::KeepChats => &["Claude deletes chats you have not used for this long"],
+        SetupRow::UsageLimits => &["your 5 hour and 7 day limits at the top"],
         SetupRow::ChatsPerPage
         | SetupRow::Skin
         | SetupRow::CheckNow
@@ -186,6 +189,7 @@ impl SetupModel {
                     SetupRow::ChatSkin,
                     SetupRow::ChatsPerPage,
                     SetupRow::KeepChats,
+                    SetupRow::UsageLimits,
                 ],
                 _ => vec![row],
             })
@@ -210,6 +214,7 @@ impl SetupModel {
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
             | SetupRow::KeepChats
+            | SetupRow::UsageLimits
             | SetupRow::Skin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
@@ -253,6 +258,7 @@ impl SetupModel {
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
             | SetupRow::KeepChats
+            | SetupRow::UsageLimits
             | SetupRow::Skin
             | SetupRow::AutoUpdate => RowValue::Switch(false),
         }

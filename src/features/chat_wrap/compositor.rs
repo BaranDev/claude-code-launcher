@@ -49,9 +49,14 @@ impl Compositor {
         }
     }
 
-    pub fn start(&mut self) -> Vec<u8> {
+    pub fn build_edge_color(&self) -> String {
         let (cols, rows) = self.screen.size();
-        let padding = build_padding_sequence(&self.backdrop, cols, rows);
+        build_padding_sequence(&self.backdrop, cols, rows)
+    }
+
+    pub fn start(&mut self) -> Vec<u8> {
+        let (_, rows) = self.screen.size();
+        let padding = self.build_edge_color();
         let mut out = format!("{padding}\x1b[{rows};1H").into_bytes();
         out.extend(std::iter::repeat_n(b'\n', usize::from(rows)));
         out.extend_from_slice(b"\x1b[1;1H");

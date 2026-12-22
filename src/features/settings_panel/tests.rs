@@ -174,6 +174,17 @@ fn enter_on_skin_behind_chats_flips_and_saves() {
 }
 
 #[test]
+fn usage_limits_can_be_turned_off_and_the_choice_is_saved() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::UsageLimits);
+    assert!(pointer_row(&rig).contains("on"));
+    rig.press(key(KeyCode::Enter));
+    let claude = tempfile::tempdir().unwrap();
+    assert!(!Settings::load(&rig.launcher_dir(), claude.path()).usage_limits);
+    assert!(pointer_row(&rig).contains("off"));
+}
+
+#[test]
 fn keep_chats_only_ever_gets_longer() {
     let mut rig = Rig::new();
     rig.select(SetupRow::KeepChats);
@@ -196,7 +207,7 @@ fn keep_chats_only_ever_gets_longer() {
 fn up_down_skip_headings() {
     let mut rig = Rig::new();
     let row_count = rig.model.list_panel_rows().len();
-    assert_eq!(row_count, 10);
+    assert_eq!(row_count, 11);
     for _ in 0..row_count {
         rig.press(key(KeyCode::Down));
     }
@@ -211,6 +222,8 @@ fn up_down_skip_headings() {
     for _ in 0..3 {
         rig.press(key(KeyCode::Up));
     }
+    assert!(pointer_row(&rig).contains("Usage limits"));
+    rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Keep chats for"));
     rig.press(key(KeyCode::Up));
     assert!(pointer_row(&rig).contains("Chats per page"));
@@ -269,15 +282,16 @@ fn ctrl_a_still_flips_animations() {
 #[test]
 fn switch_rows_show_state_and_hint() {
     let mut settings = Settings::default();
-    let on = panel_text(&settings, true, None, (100, 30), 0);
+    let on = panel_text(&settings, true, None, (100, 40), 0);
     assert!(on.contains("● on"), "{on}");
     assert!(on.contains("intro, outro and the sun"), "{on}");
     assert!(on.contains("Skins"), "{on}");
     assert!(on.contains("○ off"), "{on}");
     settings.animations = false;
     settings.chat_skin = false;
+    settings.usage_limits = false;
     settings.update_check = false;
-    let off = panel_text(&settings, true, None, (100, 30), 0);
+    let off = panel_text(&settings, true, None, (100, 40), 0);
     assert!(!off.contains("● on"), "{off}");
 }
 

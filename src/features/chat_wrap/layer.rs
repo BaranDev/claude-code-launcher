@@ -1,4 +1,6 @@
-use super::look::{ChatLook, build_backdrop, build_padding_sequence};
+use std::time::Instant;
+
+use super::look::{ChatLook, EDGE_REPEAT, build_backdrop, build_padding_sequence, is_due};
 use super::render::{Frame, paint_frame, write_frame_diff};
 use super::screen::{CellText, ChatScreen};
 use crate::color::Rgb;
@@ -8,6 +10,7 @@ pub struct SkinLayer {
     screen: ChatScreen,
     backdrop: Vec<Rgb>,
     previous: Option<Frame>,
+    edge_at: Instant,
 }
 
 impl SkinLayer {
@@ -21,6 +24,7 @@ impl SkinLayer {
             screen,
             backdrop,
             previous: None,
+            edge_at: Instant::now(),
         }
     }
 
@@ -34,11 +38,7 @@ impl SkinLayer {
         self.screen.feed(bytes);
         let _ = self.screen.take_scrolled_out();
         let _ = self.screen.take_replies();
-        let (cols, rows) = self.screen.size();
-        let mut out = match self.previous {
-            Some(_) => Vec::new(),
-            None => build_padding_sequence(&self.backdrop, cols, rows).into_bytes(),
-        };
+        let mut out = self.take_due_edge_color().into_bytes();
         let frame = paint_frame(&self.screen, &self.look, &self.backdrop);
         let cursor = self
             .screen
@@ -48,6 +48,14 @@ impl SkinLayer {
         out.extend(write_frame_diff(baseline.as_ref(), &frame, cursor));
         self.previous = Some(frame);
         out
+    }
+
+    pub fn take_due_edge_color(&mut self) -> String {
+        if !is_due(&mut self.edge_at, EDGE_REPEAT) {
+            return String::new();
+        }
+        let (cols, rows) = self.screen.size();
+        build_padding_sequence(&self.backdrop, cols, rows)
     }
 
     fn follow_size(&mut self, (cols, rows): (u16, u16)) {
@@ -63,6 +71,7 @@ impl SkinLayer {
         let (cols, rows) = self.screen.size();
         self.backdrop = build_backdrop(&self.look, cols, rows);
         self.previous = None;
+        self.edge_at = Instant::now();
     }
 }
 
@@ -81,4 +90,26 @@ fn forget_changed_rows(previous: Option<Frame>, next: &Frame) -> Option<Frame> {
                 .for_each(|cell| cell.text = CellText::One('\0'))
         });
     Some(baseline)
+}
+
+#[cfg(test)]
+mod edge_tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::features::chat_wrap::look::build_chat_look;
+    use crate::skin::builtin_skin;
+
+    #[test]
+    fn the_edge_color_is_sent_again_after_a_while_and_after_a_resize() {
+        let mut layer = SkinLayer::new(build_chat_look(&builtin_skin()), 20, 5);
+        let has_edge = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).contains("\x1b]11;rgb:");
+        assert!(has_edge(layer.paint(b"a", (20, 5))));
+        assert!(!has_edge(layer.paint(b"b", (20, 5))));
+        assert!(has_edge(layer.paint(b"c", (30, 5))));
+        assert!(layer.take_due_edge_color().is_empty());
+        layer.edge_at = Instant::now() - Duration::from_millis(1);
+        assert!(layer.take_due_edge_color().starts_with("\x1b]11;rgb:"));
+        assert!(layer.take_due_edge_color().is_empty());
+    }
 }

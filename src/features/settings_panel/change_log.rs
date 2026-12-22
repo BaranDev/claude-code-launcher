@@ -23,6 +23,7 @@ fn describe_setting_change(
             "keep_chats_days",
             read_keep_limit(&model.env.claude_dir).days.to_string(),
         ),
+        SetupRow::UsageLimits => ("usage_limits", switch_word(settings.usage_limits)),
         SetupRow::AutoUpdate => ("update_checks", switch_word(settings.update_check)),
         SetupRow::Ccl => ("ccl", switch_word(model.wanted.ccl_on)),
         SetupRow::Profile => ("profile", switch_word(model.wanted.profile_on)),

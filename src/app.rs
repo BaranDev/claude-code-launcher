@@ -14,7 +14,7 @@ use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
 use crate::features::intro::{ChatLoad, play_intro};
-use crate::features::keep_chats::show_keep_prompt_once;
+use crate::features::keep_chats::{is_question_ahead, show_keep_prompt_once};
 use crate::features::loading::wait_for_chats;
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
@@ -197,12 +197,11 @@ fn run_picker_until_done(
     first_skin: (Skin, Vec<SkinIssue>),
     first_warning: Option<String>,
     updates: &mut UpdateSession,
+    account: &mut AccountWatch,
 ) -> PickerEnd {
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
     let mut warning = first_warning;
-    let search_path = std::env::var_os("PATH").unwrap_or_default();
-    let mut account = AccountWatch::start(&folders.launcher, &search_path);
     loop {
         session.show_skin(&skin);
         let (images, _image_issues) =
@@ -213,15 +212,7 @@ fn run_picker_until_done(
             skin_issues: &skin_issues,
         };
         let outcome = run_picker(
-            session,
-            chats,
-            &skin,
-            &images,
-            settings,
-            name,
-            &status,
-            updates,
-            &mut account,
+            session, chats, &skin, &images, settings, name, &status, updates, account,
         );
         updates.finish_picker(matches!(outcome, Outcome::SwitchSkin(_)));
         let Outcome::SwitchSkin(chosen) = outcome else {
@@ -257,6 +248,11 @@ fn show_welcome_once(
     (load_skin(&skin_name(settings), &folders.launcher), warning)
 }
 
+fn start_account(settings: &Settings, folders: &Folders) -> AccountWatch {
+    let search_path = std::env::var_os("PATH").unwrap_or_default();
+    AccountWatch::start(&folders.launcher, &search_path, settings.usage_limits)
+}
+
 fn run_session(
     mut session: Session,
     settings: &mut Settings,
@@ -269,6 +265,8 @@ fn run_session(
     let name = find_display_name();
     let progress = Arc::new(IndexProgress::default());
     let receiver = start_chat_loading(folders, Arc::clone(&progress));
+    let early_account =
+        (!is_question_ahead(settings, &folders.launcher)).then(|| start_account(settings, folders));
     let should_play_intro =
         should_play_intro_for(should_play_intro, &first_skin.0, settings.animations);
     let mut chats = play_intro_when_enabled(
@@ -297,6 +295,7 @@ fn run_session(
         .or(keep_warning)
         .or(whats_new_warning)
         .or(star_warning);
+    let mut account = early_account.unwrap_or_else(|| start_account(settings, folders));
     let end = run_picker_until_done(
         &mut session,
         settings,
@@ -306,6 +305,7 @@ fn run_session(
         first_skin,
         welcome_warning,
         updates,
+        &mut account,
     );
     let outro =
         describe_outro(&end.outcome, &chats).filter(|_| end.skin.outro.plays(end.animations));
