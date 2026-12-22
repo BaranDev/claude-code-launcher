@@ -8,6 +8,7 @@ publish = false
 jiff = { version = "0.2.38", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 crossterm = { version = "0.29.0", features = ["use-dev-tty"] }
 png = "0.18.1"
+flate2 = "1.1.11"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 toml = "1.2.3"
