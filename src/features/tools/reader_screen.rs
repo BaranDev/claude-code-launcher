@@ -99,6 +99,7 @@ pub fn read_chat_on_screen(
     let start = count_lines_before(&messages, at_ms, width);
     let view = TextView {
         title: chat.title.clone(),
+        jump_name: "message",
         source: &|width| build_chat_lines(&messages, width),
         start_word: word,
         start_line: &|_| start,

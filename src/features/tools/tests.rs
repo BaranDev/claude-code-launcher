@@ -87,7 +87,13 @@ fn short_code_lines_keep_their_indent() {
 
 #[test]
 fn a_diff_colors_added_and_removed_lines() {
-    let diff = "diff --git a/x b/x\nindex 1..2\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new\n same";
+    let diff = "diff --git a/my page.txt b/my page.txt\nindex 1..2\n--- a/x\n+++ b/x\n@@ -1 +7,2 @@ fn x\n--- old\n+new\n\\ No newline at end of file\n same";
+    let lines = build_change_lines("", diff, 80);
+    let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        ["my page.txt", "around line 7", "--- old", "+new", " same"]
+    );
     let kinds: Vec<LineKind> = build_change_lines("notes.txt\n", diff, 80)
         .iter()
         .map(|line| line.kind)

@@ -29,6 +29,7 @@ pub struct ViewLine {
 
 pub struct TextView<'a> {
     pub title: String,
+    pub jump_name: &'a str,
     pub source: &'a dyn Fn(usize) -> Vec<ViewLine>,
     pub start_word: Option<String>,
     pub start_line: &'a dyn Fn(&[ViewLine]) -> usize,
@@ -116,7 +117,10 @@ fn draw_view(stage: &mut Stage, view: &TextView, lines: &[ViewLine], top: usize,
         .collect();
     foot.push(
         &painter.fg(colors.dim),
-        &format!(" up down move   n p next message   / find{keys}   esc back"),
+        &format!(
+            " up down move   n p next {}   / find{keys}   esc back",
+            view.jump_name
+        ),
     );
     rows.push(foot.finish());
     stage.session.draw_rows(&rows, 0);

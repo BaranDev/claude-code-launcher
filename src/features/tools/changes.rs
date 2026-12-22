@@ -9,7 +9,7 @@ use crate::chats::Chat;
 fn run_git(dir: &Path, args: &[&str]) -> Option<String> {
     let mut command = Command::new("git");
     command
-        .arg("-C")
+        .args(["-c", "core.quotePath=false", "-C"])
         .arg(dir)
         .args(args)
         .env("GIT_OPTIONAL_LOCKS", "0")
@@ -27,17 +27,30 @@ fn run_git(dir: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn pick_kind(line: &str) -> LineKind {
-    match line.as_bytes() {
-        [b'd', b'i', b'f', b'f', b' ', ..] => LineKind::You,
-        [b'+', b'+', b'+', ..] | [b'-', b'-', b'-', ..] | [b'i', b'n', b'd', b'e', b'x', ..] => {
-            LineKind::Note
-        }
-        [b'@', b'@', ..] => LineKind::Claude,
-        [b'+', ..] => LineKind::Added,
-        [b'-', ..] => LineKind::Removed,
-        _ => LineKind::Text,
-    }
+fn name_diffed_file(header: &str) -> &str {
+    header
+        .rsplit_once(" b/")
+        .map_or(header, |(_, name)| name.trim_end_matches('"'))
+}
+
+fn describe_place(hunk: &str) -> String {
+    let line = hunk
+        .split_once('+')
+        .and_then(|(_, rest)| rest.split([',', ' ']).next())
+        .unwrap_or("1");
+    format!("around line {line}")
+}
+
+fn describe_file_header(line: &str) -> Option<&'static str> {
+    [
+        ("deleted file", "this file was deleted"),
+        ("new file", "this file is new"),
+        ("rename from", "this file has a new name"),
+        ("Binary files", "not a text file"),
+    ]
+    .iter()
+    .find(|(start, _)| line.starts_with(start))
+    .map(|(_, note)| *note)
 }
 
 pub fn build_change_lines(new_files: &str, diff: &str, width: usize) -> Vec<ViewLine> {
@@ -49,8 +62,32 @@ pub fn build_change_lines(new_files: &str, diff: &str, width: usize) -> Vec<View
         }
         wrap_into(&mut lines, LineKind::Text, " ", width);
     }
+    let mut is_in_header = true;
     for line in diff.lines() {
-        wrap_into(&mut lines, pick_kind(line), line, width);
+        if let Some(header) = line.strip_prefix("diff ") {
+            is_in_header = true;
+            let gap = if lines.is_empty() { "" } else { " " };
+            wrap_into(&mut lines, LineKind::Text, gap, width);
+            wrap_into(&mut lines, LineKind::You, name_diffed_file(header), width);
+            continue;
+        }
+        if line.starts_with("@@") {
+            is_in_header = false;
+            wrap_into(&mut lines, LineKind::Note, &describe_place(line), width);
+            continue;
+        }
+        if is_in_header {
+            let note = describe_file_header(line).unwrap_or_default();
+            wrap_into(&mut lines, LineKind::Note, note, width);
+            continue;
+        }
+        let kind = match line.as_bytes().first() {
+            Some(b'+') => LineKind::Added,
+            Some(b'-') => LineKind::Removed,
+            Some(b'\\') => continue,
+            _ => LineKind::Text,
+        };
+        wrap_into(&mut lines, kind, line, width);
     }
     lines
 }
@@ -67,7 +104,8 @@ pub fn show_changes(stage: &mut Stage, chat: &Chat) -> ToolsEnd {
         return ToolsEnd::Notice("Nothing changed since the last commit.".to_string());
     }
     let view = TextView {
-        title: format!("Changes in {}", chat.leaf),
+        title: format!("Changes in {} since the last commit", chat.leaf),
+        jump_name: "file",
         source: &|width| build_change_lines(&new_files, &diff, width),
         start_word: None,
         start_line: &|_| 0,
