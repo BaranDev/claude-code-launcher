@@ -287,7 +287,7 @@ mod tests {
                 hooks.into(),
                 "-n".into(),
                 "CCL Skin Creation".into(),
-                "/ccl-skin".into()
+                "/ccl:create-ccl-skin".into()
             ]
         );
     }

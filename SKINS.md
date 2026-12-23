@@ -25,7 +25,7 @@ After a save the launcher asks if you want to use the skin now. The file lands i
 
 ## The easy way, with Claude
 
-Start `claude-launcher`, press Ctrl+O, go to **Skins** and pick **Have Claude create a Claude Launcher skin for you**. The launcher installs the `ccl-skin` skill into your Claude folder and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. It only asks for pictures you already have (a path) and never makes pictures itself. Without one it builds the backdrop from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is never overwritten.
+Start `claude-launcher`, press Ctrl+O, open **Skin** and pick **Have Claude make a skin for you**. The launcher adds the skill `ccl:create-ccl-skin` to Claude and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. It only asks for pictures you already have (a path) and never makes pictures itself. Without one it builds the backdrop from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is only replaced when you say so.
 
 ## By hand
 
@@ -158,7 +158,7 @@ The Windows Terminal profile uses every key here, on Windows only and only when 
 
 The `background` picture and the scheme colors also show behind every chat the launcher starts, in any terminal and tab, on any system. `background_opacity` sets how strong the picture is. The `Skin behind chats` switch in Ctrl+O turns this off. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
 
-Every key of every section, with its range, is listed in the `reference.md` that the `ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
+Every key of every section, with its range, is listed in the `reference.md` that the `ccl:create-ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
 
 ## Check the skin
 

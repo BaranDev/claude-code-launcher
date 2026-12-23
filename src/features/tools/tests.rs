@@ -8,6 +8,7 @@ use super::menu::ToolsEnd;
 use super::pack_screen::build_pack_name;
 use super::reader_screen::build_chat_lines;
 use super::saved_menu::{SavedStep, build_saved_menu, describe_saved_step};
+use super::skills_screen::{build_shelf_screen, list_shelves};
 use super::text_view::{LineKind, find_next_line, wrap_into};
 use super::undo_screen::{ask_to_go_back, list_snapshot_entries};
 use super::unpack_screen::{describe_choice, find_newest_pack, group_choices, guess_folder};
@@ -329,4 +330,28 @@ fn unpack_offers_the_newest_pack_and_skips_other_files() {
     write(&newest, 100);
     write(&documents.join("photos.tar.gz"), 1);
     assert_eq!(find_newest_pack(&folders), Some(newest));
+}
+
+#[test]
+fn the_skill_page_shows_ours_first_and_finds_by_any_word() {
+    let claude = tempfile::tempdir().unwrap();
+    let folder = claude.path().join("skills").join("deploy");
+    std::fs::create_dir_all(&folder).unwrap();
+    let text = "---\ndescription: Puts the site online\n---\n";
+    std::fs::write(folder.join("SKILL.md"), text).unwrap();
+    let labels = |words: &str| -> Vec<String> {
+        let shelves = list_shelves(claude.path(), None, words);
+        let entries = build_shelf_screen(&shelves, words).entries;
+        entries.into_iter().map(|entry| entry.label).collect()
+    };
+    let all = [
+        "FROM CLAUDE LAUNCHER",
+        "ccl:create-ccl-skin",
+        "ccl:search-chats",
+        "YOURS",
+        "deploy",
+    ];
+    assert_eq!(labels(""), all);
+    assert_eq!(labels("ONLINE site"), ["YOURS", "deploy"]);
+    assert!(labels("nothing like it").is_empty());
 }

@@ -8,8 +8,10 @@ use crate::features::tab_status::global::{has_launcher_changes, remove_global_ho
 use crate::setup::aside::{is_present, list_aside_copies};
 use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::profile::{find_fragment_path, remove_profile};
-use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
-use crate::transcript::skill::remove_search_skill;
+use crate::skills::search_chats::{find_search_skill, remove_search_skill};
+use crate::skin::skill::{
+    SkillState, find_skill_dir, list_our_skill_folders, read_skill_state, remove_skill,
+};
 
 pub struct Targets {
     pub is_windows: bool,
@@ -145,10 +147,10 @@ impl Targets {
             1 => lines.push("1 deleted chat you could still bring back".to_string()),
             count => lines.push(format!("{count} deleted chats you could still bring back")),
         }
-        if matches!(read_skill_state(&self.claude_dir), SkillState::Ours(_)) {
-            let folder = find_skill_dir(&self.claude_dir);
-            lines.push(format!("ccl-skin skill {}", folder.display()));
-        }
+        let mut skill_folders = list_our_skill_folders(&self.claude_dir);
+        skill_folders.extend(find_search_skill(&self.claude_dir));
+        let skills = skill_folders.iter();
+        lines.extend(skills.map(|folder| format!("skill in {}", folder.display())));
         if is_present(&self.find_fragment()) {
             let fragment = self.find_fragment();
             lines.push(format!("Windows Terminal profile {}", fragment.display()));

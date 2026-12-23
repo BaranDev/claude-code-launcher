@@ -656,11 +656,10 @@ fn enter_on_the_skin_chat_row_installs_the_skill_then_asks_twice() {
     assert!(skill.join("SKILL.md").is_file());
     assert_eq!(
         rig.state.message,
-        Some(format!(
-            "Installed version {} of the ccl-skin skill to {}. Open a new chat named CCL Skin Creation now? Enter is yes, Esc is no.",
-            crate::skin::skill::SKILL_VERSION,
-            skill.display()
-        ))
+        Some(
+            "Claude learned how to make skins. Start a chat for it now? Enter is yes, Esc is no."
+                .to_string()
+        )
     );
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
 }
@@ -674,13 +673,7 @@ fn an_up_to_date_skill_is_kept_and_the_prompt_says_so() {
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
     assert_eq!(
         rig.state.message.as_deref(),
-        Some(
-            format!(
-                "The ccl-skin skill is up to date at version {}. Open a new chat named CCL Skin Creation now? Enter is yes, Esc is no.",
-                crate::skin::skill::SKILL_VERSION
-            )
-            .as_str()
-        )
+        Some("Claude knows how to make skins. Start a chat for it now? Enter is yes, Esc is no.")
     );
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
 }
@@ -744,9 +737,8 @@ fn a_skill_that_is_not_ours_asks_before_it_is_replaced() {
     assert_eq!(
         rig.state.message,
         Some(format!(
-            "A ccl-skin skill that claude-launcher did not write is in {}. Replace it with version {}? Enter is yes, Esc is no.",
-            folder.display(),
-            crate::skin::skill::SKILL_VERSION
+            "{} has a skill that claude-launcher did not write. Replace it? Enter is yes, Esc is no.",
+            folder.display()
         ))
     );
     assert_eq!(rig.press(key(KeyCode::Esc)), SettingsStep::Redraw);
@@ -760,7 +752,7 @@ fn a_skill_that_is_not_ours_asks_before_it_is_replaced() {
 #[test]
 fn replacing_a_foreign_skill_writes_ours_then_offers_the_chat() {
     let mut rig = Rig::new();
-    let folder = write_foreign_skill(&rig);
+    write_foreign_skill(&rig);
     rig.select_skin_chat_row();
     rig.press(key(KeyCode::Enter));
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
@@ -770,16 +762,10 @@ fn replacing_a_foreign_skill_writes_ours_then_offers_the_chat() {
     ));
     let message = rig.state.message.clone().unwrap();
     assert!(
-        message.starts_with(&format!(
-            "Updated the ccl-skin skill in {}",
-            folder.display()
-        )),
+        message.starts_with("Claude has the newest way"),
         "{message}"
     );
-    assert!(
-        message.ends_with("Open a new chat named CCL Skin Creation now? Enter is yes, Esc is no."),
-        "{message}"
-    );
+    assert!(message.ends_with("Enter is yes, Esc is no."), "{message}");
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
 }
 

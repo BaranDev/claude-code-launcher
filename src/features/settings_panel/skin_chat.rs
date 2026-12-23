@@ -5,8 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 use super::setup_rows::SetupModel;
 use super::{SettingsState, SettingsStep};
 use crate::skin::skill::{
-    SKILL_VERSION, SkillInstall, SkillState, find_skill_dir, install_skill, read_skill_state,
-    replace_skill,
+    SkillInstall, SkillState, find_skill_dir, install_skill, read_skill_state, replace_skill,
 };
 
 fn find_launcher_exe(model: &SetupModel) -> &Path {
@@ -27,7 +26,7 @@ pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> 
     if read_skill_state(&model.env.claude_dir) == SkillState::Theirs {
         let folder = find_skill_dir(&model.env.claude_dir);
         let prompt = format!(
-            "A ccl-skin skill that claude-launcher did not write is in {}. Replace it with version {SKILL_VERSION}? Enter is yes, Esc is no.",
+            "{} has a skill that claude-launcher did not write. Replace it? Enter is yes, Esc is no.",
             folder.display()
         );
         ask(state, prompt, true);
@@ -42,10 +41,10 @@ fn offer_skin_chat(
     installed: Result<(PathBuf, SkillInstall), String>,
 ) -> SettingsStep {
     match installed {
-        Ok((folder, outcome)) => {
+        Ok((_, outcome)) => {
             let prompt = format!(
-                "{} Open a new chat named CCL Skin Creation now? Enter is yes, Esc is no.",
-                describe_skill_install(outcome, &folder)
+                "{} Start a chat for it now? Enter is yes, Esc is no.",
+                describe_skill_install(outcome)
             );
             ask(state, prompt, false);
         }
@@ -54,19 +53,11 @@ fn offer_skin_chat(
     SettingsStep::Redraw
 }
 
-fn describe_skill_install(outcome: SkillInstall, folder: &Path) -> String {
+fn describe_skill_install(outcome: SkillInstall) -> &'static str {
     match outcome {
-        SkillInstall::Installed => format!(
-            "Installed version {SKILL_VERSION} of the ccl-skin skill to {}.",
-            folder.display()
-        ),
-        SkillInstall::Updated => format!(
-            "Updated the ccl-skin skill in {} to version {SKILL_VERSION}.",
-            folder.display()
-        ),
-        SkillInstall::Current => {
-            format!("The ccl-skin skill is up to date at version {SKILL_VERSION}.")
-        }
+        SkillInstall::Installed => "Claude learned how to make skins.",
+        SkillInstall::Updated => "Claude has the newest way to make skins.",
+        SkillInstall::Current => "Claude knows how to make skins.",
     }
 }
 

@@ -10,6 +10,7 @@ use super::names;
 use super::secrets::{Strictness, blank_keys};
 use super::{PackContent, PackFile, PackPlan, PackSource, PackWhat};
 use crate::chats::Chat;
+use crate::skills::plugin::{PLUGIN, is_our_plugin};
 
 fn add_file(plan: &mut PackPlan, name: String, path: &Path) {
     let Ok(metadata) = fs::metadata(path) else {
@@ -188,6 +189,10 @@ fn add_setup(plan: &mut PackPlan, source: &PackSource) {
     }
     for tree in ["rules", "skills", "agents", "commands", "output-styles"] {
         add_tree(plan, &format!("claude/{tree}"), &claude.join(tree), 0);
+    }
+    if is_our_plugin(claude) {
+        let ours = format!("claude/skills/{PLUGIN}/");
+        plan.files.retain(|file| !file.name.starts_with(&ours));
     }
     add_memories(plan, source);
     add_plugin_lists(plan, claude);

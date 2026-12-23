@@ -93,9 +93,20 @@ Copies stay on your computer for 14 days, up to 2 GB. Your own git history is ne
 
 **Read it** in Ctrl+E opens the whole chat as a page. Jump between your messages, find words, see the files Claude changed, or press Enter to go on with it. **Save or share** makes a document you can open anywhere, copies the chat, or packs it for a teammate.
 
-**Search all chats** looks through your messages, Claude's answers and the files a chat changed. Typing a word on Home that no chat is named after offers the same search. **Let Claude search too** adds a small skill, so you can ask Claude what you decided in an older chat.
+**Search all chats** looks through your messages, Claude's answers and the files a chat changed. Typing a word on Home that no chat is named after offers the same search.
 
 **Try another idea** copies the chat, or the whole project, so the original stays as it is. **See what changed** shows every file since your last commit. **What did it cost?** estimates tokens and cost, and **Show details** has the folder, branch and model.
+
+### See everything Claude knows how to do
+
+A skill teaches Claude one job. **Skills** in Ctrl+E lists every skill you have, from your own folder, the current project and your plugins, with what each one does. Copy a name, paste it into a chat, done.
+
+Two skills come with the launcher. Add or remove them in the same list.
+
+| Skill | What it does |
+| --- | --- |
+| `ccl:create-ccl-skin` | Makes a launcher skin with you, in a short chat |
+| `ccl:search-chats` | Lets you ask Claude what you said or decided in an older chat |
 
 ### Move to another computer with one file
 

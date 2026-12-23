@@ -7,6 +7,7 @@ use super::pack_screen::{pack_everything, pack_one_chat};
 use super::profile_screen::show_profiles;
 use super::reader_screen::{copy_chat, export_chat, read_chat_on_screen};
 use super::search_screen::search_every_chat;
+use super::skills_screen::show_skills;
 use super::undo_screen::run_undo;
 use super::unpack_screen::unpack_file;
 use crate::chats::{Chat, format_size};
@@ -16,7 +17,6 @@ use crate::features::details::format_local_time;
 use crate::features::picker::Outcome;
 use crate::log::log_event;
 use crate::transcript::cost::{count_usage, describe_usage};
-use crate::transcript::skill::install_search_skill;
 
 pub struct ToolScene<'a> {
     pub chats: &'a [Chat],
@@ -53,7 +53,7 @@ enum Tool {
     Unpack,
     Cost,
     Details,
-    SearchSkill,
+    Skills,
 }
 
 fn describe_tool(tool: Tool) -> (&'static str, &'static str) {
@@ -82,19 +82,14 @@ fn describe_tool(tool: Tool) -> (&'static str, &'static str) {
         Tool::Unpack => ("Unpack a file", "bring a setup or a chat here"),
         Tool::Cost => ("What did it cost?", "an estimate for this chat"),
         Tool::Details => ("Show details", "folder, branch, model, size"),
-        Tool::SearchSkill => ("Let Claude search too", "new chats can look into old ones"),
+        Tool::Skills => ("Skills", "what Claude can do, and how to add more"),
     }
 }
 
 fn is_about_chat(tool: Tool) -> bool {
     !matches!(
         tool,
-        Tool::Search
-            | Tool::SearchSkill
-            | Tool::Accounts
-            | Tool::Move
-            | Tool::PackAll
-            | Tool::Unpack
+        Tool::Search | Tool::Skills | Tool::Accounts | Tool::Move | Tool::PackAll | Tool::Unpack
     )
 }
 
@@ -113,14 +108,17 @@ fn list_chat_tools(chat: &Chat, tabs: &TabHost) -> Vec<Tool> {
 }
 
 fn list_groups(chat: Option<&Chat>, tabs: &TabHost) -> Vec<ToolGroup> {
-    let everything = ("EVERYTHING", vec![Tool::Search, Tool::Accounts, Tool::Move]);
+    let everything = (
+        "EVERYTHING",
+        vec![Tool::Search, Tool::Skills, Tool::Accounts, Tool::Move],
+    );
     match chat {
         Some(chat) => vec![
             ("THIS CHAT", list_chat_tools(chat, tabs)),
             everything,
-            ("MORE", vec![Tool::Cost, Tool::Details, Tool::SearchSkill]),
+            ("MORE", vec![Tool::Cost, Tool::Details]),
         ],
-        None => vec![everything, ("MORE", vec![Tool::SearchSkill])],
+        None => vec![everything],
     }
 }
 
@@ -137,7 +135,10 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
     log_event(scene.launcher_dir, &format!("tool {tool:?}"));
     match (tool, chat) {
         (Tool::Search, _) => search_every_chat(stage, scene, ""),
-        (Tool::SearchSkill, _) => add_search_skill(scene.launcher_dir),
+        (Tool::Skills, chat) => {
+            let claude_dir = scene.launcher_dir.parent().unwrap_or(scene.launcher_dir);
+            show_skills(stage, claude_dir, chat)
+        }
         (Tool::Move, _) => run_menu(
             stage,
             scene,
@@ -218,20 +219,6 @@ fn show_details(stage: &mut Stage, chat: &Chat) -> ToolsEnd {
     let fact = &screen.entries[index];
     match copy_text(&fact.note) {
         Ok(()) => ToolsEnd::Notice(format!("{} copied, paste it anywhere", fact.label)),
-        Err(problem) => ToolsEnd::Problem(problem),
-    }
-}
-
-fn add_search_skill(launcher_dir: &Path) -> ToolsEnd {
-    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
-    let added = std::env::current_exe()
-        .map_err(|error| error.to_string())
-        .and_then(|exe| install_search_skill(claude_dir, &exe));
-    match added {
-        Ok(file) => ToolsEnd::Notice(format!(
-            "New chats can search your old ones now. The skill is in {}",
-            file.display()
-        )),
         Err(problem) => ToolsEnd::Problem(problem),
     }
 }

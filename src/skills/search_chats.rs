@@ -1,13 +1,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const MARK: &str = "<!-- ccl-search skill written by claude-launcher -->";
+use super::plugin::{drop_empty_plugin, find_our_skill_dir, prepare_plugin, write_our_file};
+
+const MARK: &str = "<!-- search-chats skill written by claude-launcher -->";
 
 fn find_skill_file(claude_dir: &Path) -> PathBuf {
-    claude_dir
-        .join("skills")
-        .join("ccl-search")
-        .join("SKILL.md")
+    find_our_skill_dir(claude_dir, "search-chats").join("SKILL.md")
 }
 
 fn is_ours(file: &Path) -> bool {
@@ -18,7 +17,7 @@ fn build_skill(launcher_exe: &Path) -> String {
     let exe = launcher_exe.to_string_lossy().replace('\\', "/");
     format!(
         "---
-name: ccl-search
+name: search-chats
 description: Search every past Claude Code chat on this computer. Use when the user asks what was said, decided or changed in an earlier chat.
 ---
 {MARK}
@@ -36,16 +35,19 @@ Answer with what you found, name the chat and its date, and give `claude --resum
     )
 }
 
-pub fn install_search_skill(claude_dir: &Path, launcher_exe: &Path) -> Result<PathBuf, String> {
+pub fn install_search_skill(claude_dir: &Path, launcher_exe: &Path) -> Result<(), String> {
     let file = find_skill_file(claude_dir);
     if file.exists() && !is_ours(&file) {
         return Err(format!("{} is not ours, so it stays", file.display()));
     }
-    let folder = file.parent().unwrap_or(claude_dir);
-    fs::create_dir_all(folder)
-        .and_then(|()| fs::write(&file, build_skill(launcher_exe)))
-        .map_err(|error| format!("could not write {}, {error}", file.display()))?;
-    Ok(file)
+    prepare_plugin(claude_dir)?;
+    write_our_file(&file, &build_skill(launcher_exe))
+}
+
+pub fn find_search_skill(claude_dir: &Path) -> Option<PathBuf> {
+    let file = find_skill_file(claude_dir);
+    let folder = file.parent()?.to_path_buf();
+    is_ours(&file).then_some(folder)
 }
 
 pub fn remove_search_skill(claude_dir: &Path) -> Result<(), String> {
@@ -56,6 +58,7 @@ pub fn remove_search_skill(claude_dir: &Path) -> Result<(), String> {
     fs::remove_file(&file)
         .map_err(|error| format!("could not remove {}, {error}", file.display()))?;
     let _ = fs::remove_dir(file.parent().unwrap_or(claude_dir));
+    drop_empty_plugin(claude_dir);
     Ok(())
 }
 
@@ -66,9 +69,10 @@ mod tests {
     #[test]
     fn the_skill_is_written_once_and_removed_only_when_it_is_ours() {
         let claude = tempfile::tempdir().unwrap();
-        let file = install_search_skill(claude.path(), Path::new("C:\\a b\\ccl.exe")).unwrap();
+        let file = find_skill_file(claude.path());
+        install_search_skill(claude.path(), Path::new("C:\\a b\\ccl.exe")).unwrap();
         let text = fs::read_to_string(&file).unwrap();
-        assert!(text.starts_with("---\nname: ccl-search\n"));
+        assert!(text.starts_with("---\nname: search-chats\n"));
         assert!(text.contains("\"C:/a b/ccl.exe\" search <words> --json"));
         remove_search_skill(claude.path()).unwrap();
         assert!(!file.exists());

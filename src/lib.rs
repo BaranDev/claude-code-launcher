@@ -18,6 +18,7 @@ pub mod scene;
 pub mod search;
 pub mod settings;
 pub mod setup;
+pub mod skills;
 pub mod skin;
 pub mod term;
 pub mod text;
