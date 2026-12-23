@@ -11,6 +11,7 @@ use crate::ui::{Line, Rect, Screen};
 use super::folder_rows::{build_folder_line, format_chat_count};
 use super::footer::count_slide_steps;
 use super::layout::find_first_visible_row;
+use super::manager_rows::draw_manager_rows;
 use super::render::{View, pick_age_color, pick_bar_color};
 use super::row_notes::{TitleRoom, share_title_room, slide_notes};
 use super::rows::ListRow;
@@ -31,7 +32,7 @@ struct TitlePlan {
     room: TitleRoom,
 }
 
-fn find_leaf_width(chats: &[Chat]) -> usize {
+pub(super) fn find_leaf_width(chats: &[Chat]) -> usize {
     chats
         .iter()
         .map(|chat| text::width(&chat.leaf))
@@ -65,6 +66,9 @@ pub(super) fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
         return;
     }
     let picker = view.picker;
+    if picker.is_manager {
+        return draw_manager_rows(screen, view, area);
+    }
     let first =
         find_first_visible_row(picker.scroll, picker.selected, area.h, picker.shown_count());
     let leaf_w = find_leaf_width(view.chats);
@@ -86,7 +90,12 @@ pub(super) fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
     }
 }
 
-fn build_scrollbar_cell<'a>(view: &View<'a>, row: usize, first: usize, rows: usize) -> Line<'a> {
+pub(super) fn build_scrollbar_cell<'a>(
+    view: &View<'a>,
+    row: usize,
+    first: usize,
+    rows: usize,
+) -> Line<'a> {
     let mut cell = Line::new(view.painter, 1);
     let total = view.picker.shown_count();
     if total <= rows {
@@ -140,7 +149,7 @@ fn build_list_line<'a>(
     }
 }
 
-fn find_chat_row<'b>(
+pub(super) fn find_chat_row<'b>(
     view: &'b View,
     position: usize,
     depth: usize,
@@ -181,7 +190,7 @@ fn build_hit_line<'a>(
     build_chat_row(view, chat, &letters, is_selected, width, leaf_w, &flags)
 }
 
-fn find_row_letters(
+pub(super) fn find_row_letters(
     letter_finder: &mut Option<Searcher>,
     via: Via,
     chat: &Chat,
@@ -423,7 +432,7 @@ fn build_branch_line<'a>(
     line
 }
 
-fn list_member_times(group: &Group, chats: &[Chat]) -> Vec<i64> {
+pub(super) fn list_member_times(group: &Group, chats: &[Chat]) -> Vec<i64> {
     let member_ids: HashSet<&str> = group.members.iter().map(String::as_str).collect();
     chats
         .iter()

@@ -54,7 +54,8 @@ fn view(tabs: Vec<BarTab>, selected: BarTarget) -> BarView {
     BarView {
         tabs: numbered.collect(),
         selected,
-        hint: "F2 keys".to_string(),
+        face: String::new(),
+        keys: "F2 menu".to_string(),
     }
 }
 
@@ -113,16 +114,18 @@ fn the_bar_shows_marks_and_every_name_can_be_clicked() {
     );
     let text = plain(&bar.text);
     assert!(
-        text.starts_with(" Home │ ● 1 marketing │ ? 2 fix login │"),
+        text.starts_with(" Home   ● 1 marketing   ? 2 fix login "),
         "{text}"
     );
-    assert!(text.trim_end().ends_with("F2 keys"), "{text}");
+    assert!(text.trim_end().ends_with(" F2  menu"), "{text}");
     assert_eq!(find_bar_target(&bar.zones, 2), Some(BarTarget::Home));
     let col = text.chars().position(|letter| letter == 'l').unwrap();
     assert!(col > 0);
     assert_eq!(find_bar_target(&bar.zones, 10), Some(BarTarget::Tab(4)));
     assert_eq!(find_bar_target(&bar.zones, 27), Some(BarTarget::Tab(9)));
-    assert_eq!(find_bar_target(&bar.zones, 90), None);
+    let (cells, menu) = bar.zones.last().unwrap();
+    assert_eq!((cells.len(), *menu), (9, BarTarget::Key('F')));
+    assert_eq!(find_bar_target(&bar.zones, 60), None);
 }
 
 #[test]
@@ -140,7 +143,7 @@ fn merged_chats_are_one_tab_in_screen_order() {
     let bar = paint_bar(&merged, 100, &Colors::default(), &unicode_painter());
     let text = plain(&bar.text);
     assert!(
-        text.starts_with(" Home │ 2+1 ● checkout │ fix login │ 3 docs │"),
+        text.starts_with(" Home   2+1 ● checkout │ fix login   3 docs "),
         "{text}"
     );
     assert_eq!(find_bar_target(&bar.zones, 9), Some(BarTarget::Tab(9)));

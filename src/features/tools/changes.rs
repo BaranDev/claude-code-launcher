@@ -56,7 +56,7 @@ fn describe_file_header(line: &str) -> Option<&'static str> {
 pub fn build_change_lines(new_files: &str, diff: &str, width: usize) -> Vec<ViewLine> {
     let mut lines = Vec::new();
     if !new_files.trim().is_empty() {
-        wrap_into(&mut lines, LineKind::You, "New files", width);
+        wrap_into(&mut lines, LineKind::File, "New files", width);
         for file in new_files.lines() {
             wrap_into(&mut lines, LineKind::Added, &format!("+ {file}"), width);
         }
@@ -68,7 +68,7 @@ pub fn build_change_lines(new_files: &str, diff: &str, width: usize) -> Vec<View
             is_in_header = true;
             let gap = if lines.is_empty() { "" } else { " " };
             wrap_into(&mut lines, LineKind::Text, gap, width);
-            wrap_into(&mut lines, LineKind::You, name_diffed_file(header), width);
+            wrap_into(&mut lines, LineKind::File, name_diffed_file(header), width);
             continue;
         }
         if line.starts_with("@@") {
@@ -104,11 +104,18 @@ pub fn show_changes(stage: &mut Stage, chat: &Chat) -> ToolsEnd {
         return ToolsEnd::Notice("Nothing changed since the last commit.".to_string());
     }
     let view = TextView {
-        title: format!("Changes in {} since the last commit", chat.leaf),
+        title: format!("{} › What changed", chat.title),
+        about: format!(
+            "{} since the last commit. Lines with + are new, - are gone.",
+            chat.leaf
+        ),
         jump_name: "file",
-        source: &|width| build_change_lines(&new_files, &diff, width),
+        widest: 120,
+        source: &|width, _| build_change_lines(&new_files, &diff, width),
+        has_files: false,
         start_word: None,
         start_line: &|_| 0,
+        enter_label: "",
         keys: Vec::new(),
     };
     run_text_view(stage, &view);

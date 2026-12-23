@@ -321,12 +321,13 @@ const CTRL_A: &[u8] = b"\x01";
 const CTRL_K: &[u8] = b"\x0b";
 const CTRL_O: &[u8] = b"\x0f";
 const CTRL_R: &[u8] = b"\x12";
-const DOWN_DOWN_ENTER: &[u8] = b"\x1b[B\x1b[B\r";
+const DOWN_ENTER: &[u8] = b"\x1b[B\r";
 const INTRO_KEY: (Wait, &[u8]) = (Wait::Text("press any key"), KEY_X);
 const BACK_AND_LEAVE: (Wait, &[u8]) = (Wait::Returned, ESC);
 const PICKER_DRAWN: Wait = Wait::Text("RECENT CHATS");
+const MANAGER_DRAWN: Wait = Wait::Text("Your chats");
 const STATUS_DRAWN: Wait = Wait::Text("Platform");
-const SETTINGS_DRAWN: Wait = Wait::Text("  built-in");
+const SETTINGS_DRAWN: Wait = Wait::Text("Changes are saved right away");
 
 #[test]
 fn intro_is_drawn() {
@@ -482,13 +483,13 @@ fn ctrl_o_toggles_animations_and_it_persists() {
         &[
             INTRO_KEY,
             (PICKER_DRAWN, CTRL_O),
-            (SETTINGS_DRAWN, DOWN_DOWN_ENTER),
+            (SETTINGS_DRAWN, DOWN_ENTER),
             (Wait::Secs(1.0), ESC),
             (Wait::Secs(1.0), ESC),
         ],
         &[],
     );
-    assert!(text.contains("Skins"));
+    assert!(strip_escapes(&text).contains("Settings"));
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     assert!(settings.contains("animations = false"), "{settings}");
@@ -505,13 +506,13 @@ fn ctrl_o_in_status_opens_settings() {
             INTRO_KEY,
             (PICKER_DRAWN, b"\x1bOP"),
             (Wait::Secs(1.0), CTRL_O),
-            (Wait::Secs(1.0), DOWN_DOWN_ENTER),
+            (Wait::Secs(1.0), DOWN_ENTER),
             (Wait::Secs(1.0), ESC),
             (Wait::Secs(1.0), ESC),
         ],
         &[],
     );
-    assert!(text.rfind("Skins").unwrap() > text.rfind("Platform").unwrap());
+    assert!(text.rfind("Changes are saved").unwrap() > text.rfind("Platform").unwrap());
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     assert!(settings.contains("animations = false"), "{settings}");
@@ -650,6 +651,7 @@ fn esc_on_the_create_offer_creates_nothing() {
             INTRO_KEY,
             (PICKER_DRAWN, typed.as_bytes()),
             (Wait::Secs(0.6), ENTER),
+            (Wait::Secs(0.6), ESC),
             (Wait::Secs(0.6), ESC),
             (Wait::Secs(0.6), ESC),
         ],
@@ -842,7 +844,7 @@ fn the_list_is_reloaded_after_claude_exits() {
     assert!(strip_escapes(after_stub).contains("Fresh Chat Title"));
 }
 
-const WELCOME_DRAWN: Wait = Wait::Text("Welcome to claude-launcher");
+const WELCOME_DRAWN: Wait = Wait::Text("Welcome to Claude Launcher");
 
 #[test]
 fn welcome_shows_on_first_run() {
@@ -850,10 +852,10 @@ fn welcome_shows_on_first_run() {
     fixture.require_welcome();
     let (text, _) = fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
     let plain = strip_escapes(&text);
-    assert!(plain.contains("Welcome to claude-launcher"), "{plain}");
-    assert!(plain.contains("ccl and claude-launcher commands"));
-    assert!(plain.contains("Tab status"));
-    assert!(!plain.contains("Terminal profile"));
+    assert!(plain.contains("Welcome to Claude Launcher"), "{plain}");
+    assert!(plain.contains("Open with ccl"));
+    assert!(plain.contains("Mark the tab when Claude waits"));
+    assert!(!plain.contains("Entry in Windows Terminal"));
 }
 
 #[test]
@@ -863,7 +865,7 @@ fn esc_skips_the_welcome_for_good() {
     fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
     let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
     assert!(text.contains("RECENT CHATS"));
-    assert!(!strip_escapes(&text).contains("Welcome to claude-launcher"));
+    assert!(!strip_escapes(&text).contains("Welcome to Claude Launcher"));
     assert!(!fixture.home().join(".local/bin/claude-launcher").exists());
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
@@ -903,12 +905,12 @@ fn ctrl_o_lists_the_setup_rows() {
         &[],
     );
     let plain = strip_escapes(&text);
-    assert!(plain.contains("ON THIS COMPUTER"), "{plain}");
-    assert!(plain.contains("ccl and claude-launcher commands"));
-    assert!(plain.contains("Tab status"));
+    assert!(plain.contains("THIS COMPUTER"), "{plain}");
+    assert!(plain.contains("Open with ccl"));
+    assert!(plain.contains("Mark the tab when Claude waits"));
 }
 
-const KEEP_DRAWN: Wait = Wait::Text("KEEP YOUR CHATS");
+const KEEP_DRAWN: Wait = Wait::Text("Keep your chats");
 
 #[test]
 fn keeping_chats_is_asked_once_and_raises_the_limit() {
@@ -920,7 +922,7 @@ fn keeping_chats_is_asked_once_and_raises_the_limit() {
     assert_eq!(parsed["cleanupPeriodDays"], 3650);
     assert_eq!(parsed["theme"], "dark");
     let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
-    assert!(!text.contains("KEEP YOUR CHATS"));
+    assert!(!text.contains("Keep your chats"));
 }
 
 #[test]
@@ -930,7 +932,7 @@ fn a_logged_out_user_is_told_how_to_log_in() {
     let (text, _) = fixture.run(
         &[
             INTRO_KEY,
-            (Wait::Text("NOT LOGGED IN"), ENTER),
+            (Wait::Text("You are not logged in"), ENTER),
             (Wait::Secs(1.0), ESC),
         ],
         &[],
@@ -958,7 +960,7 @@ fn a_chat_tab_keeps_running_while_home_is_shown() {
     let (text, result) = fixture.run(
         &[
             INTRO_KEY,
-            (PICKER_DRAWN, ENTER),
+            (MANAGER_DRAWN, ENTER),
             (Wait::Text("TAB-READY"), b"hello\r"),
             (Wait::Text("GOT-hello"), b"\x1b0"),
             (Wait::Secs(1.5), b"\x11"),
@@ -984,10 +986,10 @@ fn close_a_background_chat(answer: &'static [u8]) -> (String, Option<String>) {
     let (text, result) = fixture.run(
         &[
             INTRO_KEY,
-            (PICKER_DRAWN, ENTER),
+            (MANAGER_DRAWN, ENTER),
             (Wait::Text("ATTACHED"), b"\x1bOQ"),
             (Wait::Secs(0.5), b"x"),
-            (Wait::Text("leave it running"), answer),
+            (Wait::Text("Leave it running"), answer),
             (Wait::Secs(1.5), b"\x11"),
         ],
         &[],
@@ -1022,10 +1024,10 @@ fn leave_the_new_view(answer: &'static [u8]) -> Fixture {
     fixture.run(
         &[
             INTRO_KEY,
-            (PICKER_DRAWN, ENTER),
+            (MANAGER_DRAWN, ENTER),
             (Wait::Text("TABREADY"), b"\x1b0"),
             (Wait::Secs(1.0), CTRL_O),
-            (Wait::Text("New view"), TO_NEW_VIEW_ROW),
+            (Wait::Text("Agent manager mode"), TO_NEW_VIEW_ROW),
             (Wait::Secs(0.5), ENTER),
             (Wait::Text("one chat at a time, so"), answer),
             (Wait::Secs(1.0), b"\x11"),

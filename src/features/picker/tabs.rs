@@ -11,6 +11,15 @@ const TABS: [(&str, PickerView); 2] = [
     ("All Chats", PickerView::Chats),
     ("Folder View", PickerView::Directory),
 ];
+pub(super) const MANAGER_TABS: [(&str, PickerView); 2] = [
+    ("Your chats", PickerView::Chats),
+    ("By project", PickerView::Directory),
+];
+
+pub(super) fn find_manager_tab_rects(x: usize, y: usize) -> [Rect; 2] {
+    let w = text::width(MANAGER_TABS[0].0);
+    [x, x + w + 3].map(|x| Rect { x, y, w, h: 2 })
+}
 
 struct TabGlyphs {
     top_left: &'static str,

@@ -42,7 +42,7 @@ fn read_changelog_choice(
         rows: render_fetching_prompt(state, kind, scene.colors, scene.painter),
         left: area.x,
         top: area.y,
-        start: 0,
+        ..PlacedBox::default()
     };
     draw_over_backdrop(session, &fetching);
     let page = build_changelog_page(
@@ -79,7 +79,7 @@ pub fn run_update_prompt(
                 rows: render_update_prompt(&state, kind, scene.colors, scene.painter),
                 left: area.x,
                 top: area.y,
-                start: 0,
+                ..PlacedBox::default()
             };
             draw_over_backdrop(session, &placed);
             let groups = list_update_prompt_actions(&state);

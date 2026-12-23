@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use super::report::needs_answer;
 use crate::color::{Rgb, mix};
+use crate::features::panel::{measure_keys, push_keys};
 use crate::features::tab_status::hook::TabState;
 use crate::skin::Colors;
 use crate::term::{BOLD, Mark, Painter};
@@ -22,13 +23,15 @@ pub struct BarTab {
 pub enum BarTarget {
     Home,
     Tab(u64),
+    Key(char),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BarView {
     pub tabs: Vec<Vec<BarTab>>,
     pub selected: BarTarget,
-    pub hint: String,
+    pub face: String,
+    pub keys: String,
 }
 
 pub struct PaintedBar {
@@ -161,6 +164,13 @@ struct BarPainter<'a> {
 }
 
 impl BarPainter<'_> {
+    fn pick_background(&self, is_selected: bool) -> String {
+        match is_selected {
+            true => self.painter.bg(self.colors.background),
+            false => String::new(),
+        }
+    }
+
     fn pick_rule(&self) -> &'static str {
         match self.painter.is_unicode() {
             true => "│",
@@ -171,7 +181,7 @@ impl BarPainter<'_> {
     fn paint_part(&mut self, part: &Part, background: &str) {
         let name_style = match part.target == self.selected {
             true => format!("{background}{}{BOLD}", self.painter.fg(self.colors.accent)),
-            false => format!("{background}{}", self.painter.fg(self.colors.text)),
+            false => format!("{background}{}", self.painter.fg(self.colors.dim)),
         };
         if let Some((style, glyph)) = &part.mark {
             self.line
@@ -182,10 +192,7 @@ impl BarPainter<'_> {
     }
 
     fn paint_label(&mut self, label: &Label) {
-        let background = match label.contains(self.selected) {
-            true => self.painter.bg(self.colors.highlight_bg),
-            false => String::new(),
-        };
+        let background = self.pick_background(label.contains(self.selected));
         let soft = format!(
             "{background}{}",
             self.painter.fg(pick_split_color(self.colors))
@@ -204,20 +211,37 @@ impl BarPainter<'_> {
             self.zones
                 .push((start..self.line.count_used_cells(), part.target));
         }
-        let rule = self.pick_rule();
-        self.line.push(&self.painter.fg(self.colors.dim), rule);
+        self.line.push("", " ");
     }
 }
 
+fn list_key_zones(keys: &str, first: usize, painter: &Painter) -> Vec<(Range<usize>, BarTarget)> {
+    let mut start = first;
+    let mut zones = Vec::new();
+    for part in keys.split("   ") {
+        let end = start + measure_keys(painter, part);
+        let key = part.chars().next().map(BarTarget::Key);
+        zones.extend(key.map(|key| (start..end, key)));
+        start = end + 3;
+    }
+    zones
+}
+
 pub fn paint_bar(view: &BarView, width: usize, colors: &Colors, painter: &Painter) -> PaintedBar {
-    let hint_cells = text::width(&view.hint) + 2;
-    let has_hint = !view.hint.is_empty() && width >= hint_cells + 20;
-    let cells = match has_hint {
-        true => width - hint_cells,
+    let gap = if view.keys.is_empty() || view.face.is_empty() {
+        1
+    } else {
+        4
+    };
+    let side_cells = text::width(&view.face) + gap + measure_keys(painter, &view.keys);
+    let has_side = side_cells > 1 && width >= side_cells + 20;
+    let cells = match has_side {
+        true => width - side_cells - 1,
         false => width,
     };
+    let strip = mix(colors.highlight_bg, colors.background, 0.5);
     let mut bar = BarPainter {
-        line: Line::new(painter, width),
+        line: Line::new(painter, width).on_background(strip),
         zones: Vec::new(),
         selected: view.selected,
         colors,
@@ -226,10 +250,13 @@ pub fn paint_bar(view: &BarView, width: usize, colors: &Colors, painter: &Painte
     for label in fit_labels(view, cells, colors, painter) {
         bar.paint_label(&label);
     }
-    if has_hint {
-        bar.line.pad_to(width - hint_cells);
-        bar.line
-            .push(&painter.fg(colors.dim), &format!(" {} ", view.hint));
+    if has_side {
+        bar.line.pad_to(width - side_cells);
+        bar.line.push(&painter.fg(colors.accent), &view.face);
+        bar.line.push("", &" ".repeat(gap - 1));
+        let first = bar.line.count_used_cells();
+        push_keys(&mut bar.line, painter, colors, &view.keys);
+        bar.zones.extend(list_key_zones(&view.keys, first, painter));
     }
     PaintedBar {
         text: bar.line.finish(),

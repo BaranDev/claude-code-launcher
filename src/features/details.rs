@@ -43,7 +43,7 @@ fn pick_rule_stops(colors: &Colors) -> Vec<Rgb> {
     colors.neon.iter().rev().copied().collect()
 }
 
-fn format_local_time(ts_ms: i64) -> String {
+pub fn format_local_time(ts_ms: i64) -> String {
     let Ok(stamp) = Timestamp::from_millisecond(ts_ms) else {
         return String::new();
     };
@@ -53,7 +53,7 @@ fn format_local_time(ts_ms: i64) -> String {
         .to_string()
 }
 
-fn find_matched_letters(line: &str, words: &[String]) -> Vec<usize> {
+pub fn find_matched_letters(line: &str, words: &[String]) -> Vec<usize> {
     let glyphs: Vec<char> = line.chars().collect();
     let mut lowered = String::with_capacity(line.len());
     let mut owners = Vec::with_capacity(line.len());
@@ -364,6 +364,19 @@ pub fn details_lines(
     pane.add_summary(chat, now_ms);
     pane.add_status_note(chat);
     pane.add_recent_prompts(chat);
+    pane.lines
+}
+
+pub fn matched_prompt_lines(
+    chat: &Chat,
+    via: &Via,
+    words: &[String],
+    width: usize,
+    skin: &Skin,
+    painter: &Painter,
+) -> Vec<String> {
+    let mut pane = Pane::new(skin, painter, width);
+    pane.add_matched_prompt(chat, via, words);
     pane.lines
 }
 

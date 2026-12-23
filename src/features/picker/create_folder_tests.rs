@@ -223,6 +223,11 @@ fn renders_every_size_with_the_confirm_line() {
     let typed = missing_path(&root, "日本語 folder/ğüş");
     let images = ImageSet::default();
     let today = jiff::civil::date(2026, 12, 19);
+    let layout = layout_for(120, 40, true);
+    let mut picker = open_picker(&chats);
+    type_text(&mut picker, &typed, &chats, &layout);
+    picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
+    assert!(picker.is_confirming_create());
     for (painter, step) in [
         (truecolor(), 1),
         (Painter::new(ColorMode::Palette16, false), 3),
@@ -230,12 +235,7 @@ fn renders_every_size_with_the_confirm_line() {
         for w in (1..=220).step_by(step) {
             let header = header_lines(&chats, &skin, &images, &painter, w, "Baran", 14, today);
             for h in 1..=60 {
-                let layout = layout_for(w, h, true);
-                let mut picker = open_picker(&chats);
-                type_text(&mut picker, &typed, &chats, &layout);
-                picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
-                assert!(picker.is_confirming_create());
-                let layout = layout.with_message_row();
+                let layout = layout_for(w, h, true).with_message_row();
                 let rows = render_picker(&picker, &chats, &skin, &header, &layout, &painter);
                 assert_eq!(rows.len(), h, "rows at {w}x{h}");
                 for row in &rows {

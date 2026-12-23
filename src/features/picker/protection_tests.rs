@@ -125,17 +125,15 @@ fn a_moved_folder_is_asked_once_and_remembered() {
     let mut chats = vec![chat("Moved", &old, &["hi"])];
     let layout = layout_for(120, 40, true);
     let mut picker = picker_in(&launcher, &chats);
-    picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
-    assert_eq!(picker.rename_label(), Some(" NEW FOLDER "));
-    assert_eq!(picker.edited_text().0, old);
+    let action = picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
+    assert_eq!(action, Action::AskNewFolder(0));
 
-    let wrong = picker.open_in_new_folder(0, &old, &chats);
-    assert_eq!(wrong, Action::Redraw);
-    assert!(picker.is_renaming());
+    let wrong = picker.open_in_new_folder(&chats[0], &old).unwrap_err();
+    assert!(wrong.contains("no folder at"), "{wrong}");
 
-    let action = picker.open_in_new_folder(0, &new.to_string_lossy(), &chats);
-    let Action::Done(Outcome::Resume { dir, id }) = action else {
-        panic!("{action:?}");
+    let opened = picker.open_in_new_folder(&chats[0], &new.to_string_lossy());
+    let Ok(Outcome::Resume { dir, id }) = opened else {
+        panic!("{opened:?}");
     };
     assert_eq!(id, chats[0].id);
     assert!(Path::new(&dir).is_dir());

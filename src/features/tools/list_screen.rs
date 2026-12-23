@@ -190,7 +190,22 @@ fn find_first_entry(entries: &[ListEntry], wanted: usize) -> usize {
     }
 }
 
-fn draw_list(stage: &mut Stage, screen: &ListScreen, selected: usize, actions: &ActionsBox) {
+fn find_clicked_entry(entries: &[ListEntry], placed: &PlacedBox, click: Input) -> Option<usize> {
+    let Input::Click { col, row } = click else {
+        return None;
+    };
+    let choice = placed.find_choice(col, row)?;
+    let choices = entries.iter().enumerate();
+    let mut choices = choices.filter(|(_, entry)| !entry.is_heading);
+    choices.nth(choice).map(|(index, _)| index)
+}
+
+fn draw_list(
+    stage: &mut Stage,
+    screen: &ListScreen,
+    selected: usize,
+    actions: &ActionsBox,
+) -> PlacedBox {
     let size = stage.session.size();
     let title = stage.name_screen(screen.title);
     let placed = place_list(screen, &title, selected, size, stage.colors, stage.painter);
@@ -204,6 +219,7 @@ fn draw_list(stage: &mut Stage, screen: &ListScreen, selected: usize, actions: &
         stage.colors,
         stage.painter,
     );
+    placed
 }
 
 pub fn run_list(stage: &mut Stage, screen: &ListScreen, first: usize) -> ListEnd {
@@ -212,9 +228,10 @@ pub fn run_list(stage: &mut Stage, screen: &ListScreen, first: usize) -> ListEnd
     let mut needs_draw = true;
     let groups = list_screen_actions(screen);
     let has_entries = screen.entries.iter().any(|entry| !entry.is_heading);
+    let mut placed = PlacedBox::default();
     loop {
         if needs_draw {
-            draw_list(stage, screen, selected, &actions);
+            placed = draw_list(stage, screen, selected, &actions);
         }
         needs_draw = true;
         let Some(received) = poll_input(Duration::from_millis(500)) else {
@@ -231,7 +248,11 @@ pub fn run_list(stage: &mut Stage, screen: &ListScreen, first: usize) -> ListEnd
                 selected = step_selection(&screen.entries, selected, isize::from(step));
                 continue;
             }
-            Input::Resize(..) | Input::Click { .. } => continue,
+            Input::Click { .. } => match find_clicked_entry(&screen.entries, &placed, received) {
+                Some(index) => return ListEnd::Picked(index),
+                None => continue,
+            },
+            Input::Resize(..) => continue,
         };
         match key.code {
             KeyCode::Up => selected = step_selection(&screen.entries, selected, -1),

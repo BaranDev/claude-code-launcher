@@ -1,10 +1,14 @@
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crossterm::event::{self, Event, KeyEvent, KeyEventKind, MouseButton, MouseEventKind};
 
+use super::clicks::find_key_at;
+
 pub const BAR_ROW: u16 = u16::MAX;
 static HAS_BAR: AtomicBool = AtomicBool::new(false);
+static NEXT_KEY: Mutex<Option<KeyEvent>> = Mutex::new(None);
 
 pub fn reserve_bar_row(is_reserved: bool) {
     HAS_BAR.store(is_reserved, Ordering::SeqCst);
@@ -47,11 +51,31 @@ fn map_mouse(kind: MouseEventKind, col: u16, row: u16) -> Option<Input> {
     }
 }
 
+pub fn press_next(key: KeyEvent) {
+    if let Ok(mut next) = NEXT_KEY.lock() {
+        *next = Some(key);
+    }
+}
+
+fn take_next_key() -> Option<KeyEvent> {
+    NEXT_KEY.lock().ok()?.take()
+}
+
+fn press_clicked_key(input: Input) -> Input {
+    let Input::Click { col, row } = input else {
+        return input;
+    };
+    find_key_at(col, row).map_or(input, Input::Key)
+}
+
 pub fn poll_input(timeout: Duration) -> Option<Input> {
+    if let Some(key) = take_next_key() {
+        return Some(Input::Key(key));
+    }
     if !event::poll(timeout).ok()? {
         return None;
     }
-    map_event(event::read().ok()?)
+    map_event(event::read().ok()?).map(press_clicked_key)
 }
 
 #[cfg(test)]

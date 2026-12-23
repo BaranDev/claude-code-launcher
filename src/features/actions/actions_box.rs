@@ -6,6 +6,7 @@ use crate::features::panel::{
 use crate::features::whats_new::flow::pad_cells;
 use crate::skin::Colors;
 use crate::term::Painter;
+use crate::term::clicks::remember_key;
 use crate::term::session::Session;
 use crate::text;
 
@@ -28,11 +29,11 @@ fn push_group(
     rows.push_heading(&group.title);
     for item in &group.items {
         let mut line = rows.start_line();
-        line.push(
-            &style_key_cap(painter, colors),
-            &pad_cells(&build_key_cap(painter, &item.key), cap),
-        );
-        line.push(&painter.fg(colors.text), &format!("  {}", item.label));
+        let key = pad_cells(&build_key_cap(painter, &item.key), cap);
+        let label = format!("  {}", item.label);
+        remember_key(&format!("{key}{label}"), &item.key);
+        line.push(&style_key_cap(painter, colors), &key);
+        line.push(&painter.fg(colors.text), &label);
         rows.push_line(line);
     }
 }
@@ -45,7 +46,7 @@ fn build_rows<'a>(
 ) -> Rows<'a> {
     let mut rows = Rows::new(painter, colors, columns);
     let cap = cap_width(groups, painter);
-    rows.push_about("Everything you can press here.");
+    rows.push_about("Press a key, or click one.");
     for (index, group) in groups.iter().enumerate() {
         if index > 0 {
             rows.push_blank();

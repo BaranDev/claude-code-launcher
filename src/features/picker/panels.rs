@@ -30,6 +30,8 @@ impl Panel {
             | Action::Done(_)
             | Action::OpenDeleted
             | Action::OpenTools
+            | Action::AskNewFolder(_)
+            | Action::SearchInside(_)
             | Action::ReplayIntro => None,
         }
     }

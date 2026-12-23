@@ -90,7 +90,7 @@ pub fn find_popup_area(suggestions: &Suggestions, query: &str, layout: &Layout) 
     }
     let width = width.min(layout.w);
     let search = match layout.mode {
-        Mode::Framed => layout.search.inner(),
+        Mode::Framed | Mode::Open => layout.search.inner(),
         _ => layout.search,
     };
     let anchor = (search.x + 3 + text::width(&query[..suggestions.start])).saturating_sub(2);

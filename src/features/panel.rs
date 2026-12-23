@@ -3,6 +3,7 @@ use std::path::Path;
 use crate::color::Rgb;
 use crate::features::whats_new::flow::key_cap_text;
 use crate::skin::{Colors, SkinIssue};
+use crate::term::clicks::{forget_rows, remember_key};
 use crate::term::session::Session;
 use crate::term::{BOLD, Mark, Painter, RESET};
 use crate::text;
@@ -16,11 +17,22 @@ pub struct StatusContext<'a> {
     pub skin_issues: &'a [SkinIssue],
 }
 
+#[derive(Default)]
 pub struct PlacedBox {
     pub rows: Vec<String>,
     pub left: usize,
     pub top: usize,
     pub start: usize,
+    pub width: usize,
+    pub choice_rows: Vec<Option<usize>>,
+}
+
+impl PlacedBox {
+    pub fn find_choice(&self, col: u16, row: u16) -> Option<usize> {
+        let (col, row) = (usize::from(col), Some(usize::from(row)));
+        let choice = self.choice_rows.iter().position(|shown| *shown == row);
+        choice.filter(|_| (self.left..self.left + self.width).contains(&col))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +59,7 @@ pub struct Rows<'a> {
     pub width: usize,
     lines: Vec<String>,
     focus_line: usize,
+    choices: Vec<usize>,
 }
 
 impl Rows<'_> {
@@ -96,9 +109,7 @@ pub fn place_too_small_message(
 ) -> PlacedBox {
     PlacedBox {
         rows: vec![build_too_small_line(painter, colors, columns, subject)],
-        left: 0,
-        top: 0,
-        start: 0,
+        ..PlacedBox::default()
     }
 }
 
@@ -166,6 +177,7 @@ pub fn push_keys(line: &mut Line, painter: &Painter, colors: &Colors, keys: &str
         if text::width(gap) + text::width(&cap) + text::width(&label) > line.count_free_cells() {
             continue;
         }
+        remember_key(&format!("{cap}{label}"), key);
         line.push("", gap);
         line.push(&style_key_cap(painter, colors), &cap);
         line.push(&painter.fg(colors.dim), &label);
@@ -173,7 +185,16 @@ pub fn push_keys(line: &mut Line, painter: &Painter, colors: &Colors, keys: &str
     }
 }
 
-fn build_title(painter: &Painter, colors: &Colors, width: usize, title: &str) -> String {
+pub fn measure_keys(painter: &Painter, keys: &str) -> usize {
+    let cells = |part: &str| {
+        let (key, label) = part.split_once(' ').unwrap_or((part, ""));
+        text::width(&build_key_cap(painter, key)) + 1 + text::width(label) + 3
+    };
+    let parts = keys.split("   ").filter(|part| !part.is_empty());
+    parts.map(cells).sum::<usize>().saturating_sub(3)
+}
+
+pub fn build_title(painter: &Painter, colors: &Colors, width: usize, title: &str) -> String {
     let mut line = Line::new(painter, width);
     let accent = format!("{}{BOLD}", painter.fg(colors.accent));
     match title.rsplit_once(" › ") {
@@ -186,7 +207,7 @@ fn build_title(painter: &Painter, colors: &Colors, width: usize, title: &str) ->
     line.finish()
 }
 
-fn build_rule(painter: &Painter, colors: &Colors, width: usize, hidden_rows: usize) -> String {
+pub fn build_rule(painter: &Painter, colors: &Colors, width: usize, hidden_rows: usize) -> String {
     let rule = match painter.is_unicode() {
         true => "─",
         false => "-",
@@ -295,11 +316,18 @@ pub fn place_box(
         (box_w, box_h, pad),
         hidden_rows,
     );
+    let top = (size.1 - box_h) / 2;
+    let find_shown_row = |line: &usize| {
+        let offset = line.checked_sub(start)?;
+        (offset < window_height).then_some(top + above + offset)
+    };
     PlacedBox {
         rows: screen.into_lines(),
         left: (size.0 - box_w) / 2,
-        top: (size.1 - box_h) / 2,
+        top,
         start,
+        width: box_w,
+        choice_rows: rows.choices.iter().map(find_shown_row).collect(),
     }
 }
 
@@ -315,6 +343,7 @@ pub fn draw_over_backdrop(session: &mut Session, placed: &PlacedBox) {
         true => session.queue_rows(&dim_rows(&session.backdrop), 0),
         false => session.clear(),
     }
+    forget_rows();
     session.draw_block(&placed.rows, placed.left, placed.top);
 }
 
@@ -326,6 +355,7 @@ impl<'a> Rows<'a> {
             width: inner_width(columns),
             lines: Vec::new(),
             focus_line: 0,
+            choices: Vec::new(),
         }
     }
 
@@ -367,6 +397,7 @@ impl<'a> Rows<'a> {
     }
 
     pub fn start_choice(&mut self, is_selected: bool) -> Line<'a> {
+        self.choices.push(self.lines.len());
         let mut line = self.start_line();
         if is_selected {
             self.mark_focus();

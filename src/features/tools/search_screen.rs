@@ -49,7 +49,16 @@ fn describe_found(found: &Found, chats: &[Chat]) -> ListEntry {
     ListEntry::new(clip(title, 24), note)
 }
 
-pub fn search_every_chat(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
+fn search_and_show(stage: &mut Stage, scene: &ToolScene, typed: &str) -> Option<ToolsEnd> {
+    let words: Vec<String> = typed.split_whitespace().map(str::to_string).collect();
+    let found = search_with_a_way_out(stage, scene.chats, &words);
+    show_found(stage, scene, &found, typed)
+}
+
+pub fn search_every_chat(stage: &mut Stage, scene: &ToolScene, first: &str) -> ToolsEnd {
+    if !first.is_empty() {
+        return search_and_show(stage, scene, first).unwrap_or(ToolsEnd::Closed);
+    }
     let mut typed = String::new();
     loop {
         let question = [
@@ -60,9 +69,7 @@ pub fn search_every_chat(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
             return ToolsEnd::Closed;
         };
         typed = words;
-        let words: Vec<String> = typed.split_whitespace().map(str::to_string).collect();
-        let found = search_with_a_way_out(stage, scene.chats, &words);
-        if let Some(end) = show_found(stage, scene, &found, &typed) {
+        if let Some(end) = search_and_show(stage, scene, &typed) {
             return end;
         }
     }

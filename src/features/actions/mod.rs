@@ -3,7 +3,8 @@ pub mod actions_box;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::features::panel::count_window_rows;
-use crate::term::input::Input;
+use crate::term::clicks::parse_key;
+use crate::term::input::{Input, press_next};
 
 const PAGE_STEP: isize = 10;
 
@@ -88,6 +89,19 @@ pub fn count_action_lines(groups: &[ActionGroup]) -> usize {
     items + titles + gaps
 }
 
+fn is_listed(key: &KeyEvent, groups: &[ActionGroup]) -> bool {
+    let is_same = |known: KeyEvent| {
+        let control = KeyModifiers::CONTROL;
+        let has_same_letter = match (known.code, key.code) {
+            (KeyCode::Char(known), KeyCode::Char(typed)) => known.eq_ignore_ascii_case(&typed),
+            (known, typed) => known == typed,
+        };
+        has_same_letter && known.modifiers.contains(control) == key.modifiers.contains(control)
+    };
+    let mut items = groups.iter().flat_map(|group| &group.items);
+    items.any(|item| parse_key(&item.key).is_some_and(is_same))
+}
+
 fn max_scroll_for(groups: &[ActionGroup], screen_rows: usize) -> usize {
     let about_rows = 2;
     (count_action_lines(groups) + about_rows).saturating_sub(count_window_rows(screen_rows))
@@ -149,6 +163,10 @@ impl ActionsBox {
             KeyCode::Down => self.scroll_by(1, groups, screen_rows),
             KeyCode::PageUp => self.scroll_by(-PAGE_STEP, groups, screen_rows),
             KeyCode::PageDown => self.scroll_by(PAGE_STEP, groups, screen_rows),
+            _ if is_listed(key, groups) => {
+                press_next(*key);
+                self.close_box()
+            }
             _ => ActionsStep::Stay,
         }
     }

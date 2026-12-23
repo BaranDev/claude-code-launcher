@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::time::Duration;
 
-use super::layout::compute_layout;
 use super::render::is_list_sliding;
 use super::run::{draw_picker_actions, queue_area};
 use super::{Action, Outcome, Picker, render_picker};
@@ -82,6 +81,7 @@ pub(super) fn run_deleted_view(
 ) -> DeletedEnd {
     let mut picker = Picker::new();
     launcher_dir.clone_into(&mut picker.launcher_dir);
+    picker.is_manager = settings.new_view;
     picker.show_deleted(chats);
     let mut size = (0, 0);
     let mut header = Vec::new();
@@ -101,7 +101,7 @@ pub(super) fn run_deleted_view(
         }
         let popup_change = popups.update_on_home(size, settings, (&skin.colors, painter));
         needs_draw |= popup_change == PopupChange::Places;
-        let layout = compute_layout(picker.message.is_some(), size, true, true);
+        let layout = picker.find_layout(size, true);
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, painter);
             session.queue_rows(&rows, 0);

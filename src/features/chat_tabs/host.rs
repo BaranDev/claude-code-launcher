@@ -272,6 +272,13 @@ impl TabHost {
         notes
     }
 
+    pub fn find_waiting_name(&self) -> Option<String> {
+        self.tabs
+            .iter()
+            .find(|tab| tab.exit.is_none() && needs_answer(&tab.live().state))
+            .map(|tab| tab.find_name())
+    }
+
     pub fn count_open(&self) -> usize {
         self.tabs.iter().filter(|tab| tab.exit.is_none()).count()
     }
@@ -283,11 +290,11 @@ impl TabHost {
             .count()
     }
 
-    pub fn build_companion_face(&self) -> String {
+    pub fn build_companion_face(&self, is_away: bool) -> String {
         let Some(companion) = &self.companion else {
             return String::new();
         };
-        let mood = find_mood(self, false);
+        let mood = find_mood(self, is_away);
         pick_face(companion, mood, self.started.elapsed().as_millis()).to_string()
     }
 
@@ -306,7 +313,7 @@ impl TabHost {
         })
     }
 
-    pub fn view_bar(&self, is_home: bool, hint: &str) -> BarView {
+    pub fn view_bar(&self, is_home: bool, face: &str, keys: &str) -> BarView {
         let tabs = self
             .list_bar_order()
             .iter()
@@ -323,7 +330,8 @@ impl TabHost {
         BarView {
             tabs,
             selected,
-            hint: hint.to_string(),
+            face: face.to_string(),
+            keys: keys.to_string(),
         }
     }
 }

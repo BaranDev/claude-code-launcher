@@ -12,6 +12,7 @@ use super::complete::find_popup_area;
 use super::folder_rows::{draw_folder_details, pick_ghost_text, pick_list_labels};
 use super::footer::build_footer_line;
 use super::layout::{Layout, Mode};
+use super::manager_view::{draw_manager, draw_manager_keys};
 use super::query_window::find_query_window;
 use super::render_rows::{draw_list_rows, is_any_notice_sliding};
 use super::tabs::draw_tabs;
@@ -75,7 +76,9 @@ pub(super) fn is_list_sliding(
     painter: &Painter,
 ) -> bool {
     let view = look_at(p, chats, skin, layout, painter);
-    layout.mode != Mode::TooSmall && is_any_notice_sliding(&view, layout.list_area())
+    layout.mode != Mode::TooSmall
+        && !p.is_manager
+        && is_any_notice_sliding(&view, layout.list_area())
 }
 
 pub fn render_picker(
@@ -92,6 +95,7 @@ pub fn render_picker(
         Mode::TooSmall => draw_too_small(&mut screen, &view, layout),
         Mode::Plain => draw_plain(&mut screen, &view, layout),
         Mode::Framed => draw_framed(&mut screen, &view, layout, header),
+        Mode::Open => draw_manager(&mut screen, &view, layout, header),
     }
     draw_suggestions(&mut screen, &view);
     screen.into_lines()
@@ -181,6 +185,9 @@ fn make_unlabeled_box(border: Rgb) -> BoxStyle<'static> {
 
 fn draw_hints(screen: &mut Screen, view: &View, layout: &Layout) {
     let row = layout.find_hints_row();
+    if view.picker.is_manager {
+        return draw_manager_keys(screen, view, row);
+    }
     screen.put_line(
         row.x,
         row.y,
@@ -354,7 +361,7 @@ fn draw_details(screen: &mut Screen, view: &View, area: Rect) {
     }
 }
 
-fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
+pub(super) fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     let (Some(rect), Some(message)) = (layout.message, &view.picker.message) else {
         return;
     };

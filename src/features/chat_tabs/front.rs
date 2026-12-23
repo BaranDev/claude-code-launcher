@@ -208,6 +208,15 @@ impl<'a> Front<'a> {
         match target {
             BarTarget::Home => Some(FrontEnd::Home),
             BarTarget::Tab(id) => self.show_tab(Some(id)),
+            BarTarget::Key(letter) => {
+                let bytes = match letter {
+                    'F' => "\x1bOQ".to_string(),
+                    letter => letter.to_string(),
+                };
+                let pieces = self.filter.feed(bytes.as_bytes());
+                self.is_dirty = true;
+                pieces.into_iter().find_map(|piece| self.take_piece(piece))
+            }
         }
     }
 
@@ -256,7 +265,7 @@ impl<'a> Front<'a> {
         let selected = self.host.selected;
         let ended = self.host.note_exits();
         let is_selected_gone = ended.iter().any(|id| Some(*id) == selected);
-        let face = self.host.build_companion_face();
+        let face = self.host.build_companion_face(false);
         self.is_dirty |= !ended.is_empty() || face != self.face;
         self.face = face;
         for id in ended {
@@ -322,12 +331,10 @@ impl<'a> Front<'a> {
     fn paint_bar_row(&mut self) -> Frame {
         let cols = self.size.0;
         let hint = match self.filter.is_after_starter() {
-            true => {
-                "h home  1-9 chat  n waiting  s split  o next side  x close  q quit".to_string()
-            }
-            false => format!("{}  F2 keys", self.face),
+            true => "h home   1-9 chat   n waiting   s split   o other side   x close   q quit",
+            false => "F2 menu",
         };
-        let view = self.host.view_bar(false, hint.trim_start());
+        let view = self.host.view_bar(false, &self.face, hint);
         let painter = &self.host.painter;
         let bar = paint_bar(&view, usize::from(cols), &self.host.colors, painter);
         self.zones = bar.zones;

@@ -14,6 +14,10 @@ mod home_tools;
 mod intro_replay;
 mod layout;
 mod limits_line;
+mod manager_details;
+mod manager_header;
+mod manager_rows;
+mod manager_view;
 mod message;
 mod moved_folder;
 mod organize_keys;
@@ -54,7 +58,7 @@ pub use crate::ui::Rect;
 pub use complete::Suggestions;
 use complete::find_byte_at;
 pub use create_folder::create_folder;
-use folders::FolderList;
+use folders::{FolderList, starts_like_path};
 pub use header::{header_lines, header_lines_with_limits};
 use layout::find_first_visible_row;
 pub use paths::{FolderTarget, find_folder_target, resolve_folder};
@@ -113,6 +117,8 @@ pub enum Action {
     OpenSettings,
     OpenDeleted,
     OpenTools,
+    SearchInside(String),
+    AskNewFolder(usize),
     ReplayIntro,
 }
 
@@ -132,6 +138,7 @@ pub struct Picker {
     pub folders: FolderList,
     pub is_folder_view: bool,
     pub is_deleted_view: bool,
+    pub is_manager: bool,
     pub opened_at: Instant,
     pub launcher_dir: PathBuf,
     pub organization: Organization,
@@ -171,7 +178,7 @@ impl Feature for Picker {
         match layout_for(size.0, size.1, true).mode {
             Mode::TooSmall => Support::Unavailable("terminal too small".to_string()),
             Mode::Plain => Support::Fallback("plain list in a small terminal".to_string()),
-            Mode::Framed => Support::Full,
+            Mode::Framed | Mode::Open => Support::Full,
         }
     }
 }
@@ -206,6 +213,7 @@ impl Picker {
             folders: FolderList::new(),
             is_folder_view: false,
             is_deleted_view: false,
+            is_manager: false,
             opened_at: Instant::now(),
             launcher_dir: PathBuf::new(),
             organization: Organization::default(),
@@ -233,8 +241,9 @@ impl Picker {
 
     pub fn update_hits(&mut self, chats: &[Chat]) {
         let query = parse_query(&self.query);
-        self.is_folder_view = query.folders;
-        self.hits = match query.folders {
+        let is_path = starts_like_path(&strip_scope_tokens(&self.query));
+        self.is_folder_view = query.folders || is_path && !self.is_deleted_view;
+        self.hits = match self.is_folder_view {
             true => self.search_folders(chats),
             false => self.searcher.search(chats, &query),
         };
@@ -353,7 +362,7 @@ impl Picker {
     }
 
     fn delete_before_cursor(&mut self, chats: &[Chat]) -> Action {
-        if self.cursor == 0 {
+        if self.cursor <= self.count_hidden_letters() {
             return Action::None;
         }
         self.cursor -= 1;
@@ -370,7 +379,8 @@ impl Picker {
     }
 
     fn move_cursor_to(&mut self, position: usize) -> Action {
-        self.cursor = position.min(self.query.chars().count());
+        let first = self.count_hidden_letters();
+        self.cursor = position.clamp(first, self.query.chars().count());
         self.refresh_suggestions();
         Action::Redraw
     }
@@ -415,6 +425,9 @@ impl Picker {
                 Some(index) => self.resume_chat(index, chats),
                 None => Action::None,
             },
+            None if self.is_manager && self.has_typed_words() => {
+                Action::SearchInside(strip_scope_tokens(&self.query))
+            }
             None => self.start_new_chat(home),
         }
     }
@@ -436,8 +449,7 @@ impl Picker {
                 id: chat.id.clone(),
             });
         }
-        let reason = format!("folder is gone: {}", chat.dir);
-        self.ask_new_folder(index, chat.dir.clone(), reason)
+        Action::AskNewFolder(index)
     }
 
     fn start_new_chat(&mut self, home: &Path) -> Action {
@@ -504,6 +516,8 @@ mod folder_tests;
 mod footer_tests;
 #[cfg(test)]
 mod intro_replay_tests;
+#[cfg(test)]
+mod manager_tests;
 #[cfg(test)]
 mod organize_keys_tests;
 #[cfg(test)]

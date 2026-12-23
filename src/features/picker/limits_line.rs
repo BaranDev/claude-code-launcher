@@ -12,7 +12,8 @@ type Parts = Vec<(String, String)>;
 pub struct LimitsView {
     pub limits: UsageLimits,
     pub spinner: Option<String>,
-    pub companion: Option<(String, String)>,
+    pub waiting: Option<String>,
+    pub is_manager: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,7 +23,7 @@ enum Detail {
     Percents,
 }
 
-fn build_bar(used_percent: u8, painter: &Painter) -> (String, String) {
+pub(super) fn build_bar(used_percent: u8, painter: &Painter) -> (String, String) {
     let filled = usize::from(used_percent).div_ceil(10).min(10);
     let (full, empty) = match painter.is_unicode() {
         true => ("━", "─"),
@@ -137,9 +138,8 @@ mod tests {
 
     fn limits_text(limits: UsageLimits, cells: usize, is_unicode: bool) -> String {
         let view = LimitsView {
-            companion: None,
             limits,
-            spinner: None,
+            ..LimitsView::default()
         };
         view_text(&view, cells, is_unicode)
     }
@@ -187,9 +187,9 @@ mod tests {
     #[test]
     fn only_a_waiting_line_shows_until_the_limits_arrive() {
         let waiting = |limits| LimitsView {
-            companion: None,
             limits,
             spinner: Some("*".to_string()),
+            ..LimitsView::default()
         };
         for limits in [UsageLimits::default(), both()] {
             let view = waiting(limits);
@@ -236,9 +236,8 @@ mod tests {
                 10,
                 today,
                 &LimitsView {
-                    companion: None,
                     limits,
-                    spinner: None,
+                    ..LimitsView::default()
                 },
             );
             assert_eq!(lines.len(), 8);

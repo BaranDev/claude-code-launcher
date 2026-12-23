@@ -36,9 +36,9 @@ Search covers every chat, even the ones inside a closed group. Each match shows 
 
 The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
 
-![The settings panel with chats per page, skins and the Issues row](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/settings.webp)
+![The settings panel with chats per page and skins](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/settings.webp)
 
-Ctrl+O sets how many chats a page shows and picks a skin. The Issues row opens a GitHub form for a bug or a feature request, with the form filled in for you.
+Ctrl+O sets how many chats a page shows and picks a skin. **Report a bug or ask for a feature** opens a GitHub form with the details filled in for you.
 
 Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 
@@ -52,13 +52,17 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 ### Your limits at the top
 
-The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer. Turn it off in Ctrl+O under **Usage limits**.
+The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer. Turn it off in Ctrl+O with **Show usage limits**.
 
-### Pick your view
+### Agent manager mode
 
-The launcher has two views. The old view shows one chat at a time, the way it always did. The **New view** (experimental) keeps chats open in tabs and adds undo, search, packing, profiles and Vex. Switch any time with Ctrl+O. With chats open, switching back asks if they should go on in the background or stop.
+Run many chats at once, without thinking about terminals. **Agent manager mode** (experimental) is a second look for the launcher. It keeps chats open in tabs, shows which one needs you, and adds undo, search, accounts, moving to another computer and Vex.
 
-Everything from here to Vex needs the new view.
+Turn it on in Ctrl+O, and off again any time. The classic look stays exactly as it was. With chats open, switching back asks if they should keep working or stop.
+
+You can do everything with the mouse. Every key you see on the screen is also a button, and every row in a menu can be clicked.
+
+Everything from here to Vex needs Agent manager mode.
 
 ### Several chats in one window
 
@@ -81,35 +85,35 @@ Tabs need **Skin behind chats** on, a terminal with true color, and Claude from 
 
 ### Undo what a chat did to your files
 
-Press Ctrl+E on a chat, pick **Undo file changes**, and turn it on for the folder. From then on the launcher saves your project before each message you send. Pick a message to see which files would change, and go back to before it. Your current files are saved first, so you can undo the undo.
+Press Ctrl+E on a chat, pick **Undo changes**, and turn it on for the folder. From then on the launcher saves your project before each message you send. Pick a message to see which files would change, and go back to before it. Your current files are saved first, so you can undo the undo.
 
 Copies stay on your computer for 14 days, up to 2 GB. Your own git history is never touched. You need git installed. Not covered are files your `.gitignore` skips, files over 50 MB, folders with their own git, databases and websites.
 
 ### Read and search every chat
 
-Ctrl+E also opens a chat to read, with the part Claude summed up. Jump between your messages, find words, or save it as a Markdown file, then open it, copy it or show it in its folder. **Search inside every chat** looks through your messages, Claude's answers and the files a chat changed.
+**Read it** in Ctrl+E opens the whole chat as a page. Jump between your messages, find words, see the files Claude changed, or press Enter to go on with it. **Save or share** makes a document you can open anywhere, copies the chat, or packs it for a teammate.
 
-**Let Claude search them too** adds a small skill, so you can ask Claude what you decided in an older chat.
+**Search all chats** looks through your messages, Claude's answers and the files a chat changed. Typing a word on Home that no chat is named after offers the same search. **Let Claude search too** adds a small skill, so you can ask Claude what you decided in an older chat.
 
-The same menu forks a chat, starts one in its own worktree, shows what changed since your last commit, and estimates tokens and cost.
+**Try another idea** copies the chat, or the whole project, so the original stays as it is. **See what changed** shows every file since your last commit. **What did it cost?** estimates tokens and cost, and **Show details** has the folder, branch and model.
 
 ### Move to another computer with one file
 
-**Pack my setup** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins and groups in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Unpack a file**.
+**Move to another computer** in Ctrl+E has two choices. **Pack this computer** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins and groups in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Unpack a file**.
 
 Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so share a pack only with people you trust. Unpacking keeps what is already there, copies everything it replaces, and asks before it takes anything that can run a program or tell Claude what to do, such as skills, hooks and MCP servers.
 
 ### Several accounts, side by side
 
-**Profiles** in Ctrl+E gives each account its own login, settings and chats, for work and home. Add one, sign in once through Claude, and switch in two keys. Press `f` to make new chats in a folder always use one profile.
+**Accounts** in Ctrl+E gives each account its own login, settings and chats, for work and home. Add one, sign in once through Claude, and switch in two keys. Press `f` to make new chats in a folder always use one account.
 
-There is an experimental choice for when an account reaches its usage limit. The launcher can ask to continue with your next profile, or do it by itself. It is off until you turn it on, and it shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms. A folder with its own profile never moves.
+There is an experimental choice for when an account reaches its usage limit. The launcher can ask to continue with your next account, or do it by itself. It is off until you turn it on, and it shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms. A folder with its own account never moves.
 
 The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.
 
 ### Vex, your companion
 
-A small creature lives on Home and in the tab row. It naps when nothing runs, types along while a chat works, and waves when a chat needs you. It costs no tokens and sends nothing anywhere. A skin can bring its own creature, see [SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md). Turn it off in Ctrl+O under **Companion**.
+A small creature lives on Home and in the tab row. It naps when nothing runs, types along while a chat works, and waves when a chat needs you. It costs no tokens and sends nothing anywhere. A skin can bring its own creature, see [SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md). Turn it off in Ctrl+O with **Show the companion**.
 
 ## Features
 
@@ -150,7 +154,7 @@ Features you turn on or start write more. Undo keeps copies of the folders you t
 - The update check, on by default. It asks GitHub for the newest release, or the npm registry for npm installs, at most every 3 hours. It sends no personal data.
 - Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
 
-It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Usage limits** in Ctrl+O stops the `/usage` command.
+It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
 
 Things you start yourself also use the network, such as Check now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Update checks**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
 
@@ -213,9 +217,9 @@ The first start shows a welcome screen after the intro. Turn on what you want an
 
 | Row | What it does |
 | --- | --- |
-| ccl command | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
-| Terminal profile | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
-| Tab status | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
+| Open with ccl | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
+| Entry in Windows Terminal | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
+| Mark the tab when Claude waits | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
 | Skin | Left and Right pick a skin |
 
@@ -236,17 +240,17 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
 | Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
 | Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
-| Ctrl+E | Chat tools, in the new view. Read, undo file changes, fork, export, search inside every chat, pack |
+| Ctrl+E | The chat menu, in Agent manager mode. Read, undo changes, try another idea, save or share, search all chats |
 | Ctrl+T | Show deleted chats. Enter brings one back |
 | Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | Settings, skins, chats per page, how long chats are kept, and a bug report or feature request under Issues |
+| Ctrl+O | Settings, skins, chats per page, how long chats are kept, and a bug report or feature request |
 | Ctrl+A | Animations on or off |
 | Ctrl+L | Play the intro again |
-| Esc or Ctrl+C | Leave to the shell |
+| Esc or Ctrl+C | Leave to the shell. In Agent manager mode Esc clears the search first |
 | Ctrl+Q | Leave and close the tab, when the launcher is the tab's start command |
-| Ctrl+K | Show every action you can take on this screen. The bottom bar lists the main ones |
+| Ctrl+K | Show every action you can take on this screen, then press or click one. The bottom bar lists the main ones |
 
 ### Search
 

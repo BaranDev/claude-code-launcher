@@ -275,6 +275,52 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
     groups
 }
 
+fn name_plainly(item: ActionItem) -> ActionItem {
+    let label = match (item.key.as_str(), item.label.as_str()) {
+        ("enter", "resume") => "open the chat",
+        ("ctrl+f", _) => "mark as favorite, or take the mark off",
+        ("ctrl+g", "group") => "put chats together in a group",
+        ("ctrl+r", _) => "give it another name",
+        ("ctrl+e", "tools") => "search all chats, accounts, move to another computer",
+        ("ctrl+e", _) => "read, undo, share and more",
+        ("ctrl+x", "delete") => "delete it, you can bring it back for 30 days",
+        ("ctrl+x", _) => "take the group apart, the chats stay",
+        ("ctrl+d", "folder view") => "show the chats by project",
+        ("ctrl+d", _) => "show the newest chats first",
+        ("ctrl+a", _) => "turn animations on or off",
+        ("ctrl+t", _) => "see deleted chats",
+        ("ctrl+l", _) => "play the intro again",
+        ("ctrl+n", _) => "start a new chat",
+        ("ctrl+o", _) => "open settings",
+        ("ctrl+q", _) => "close the launcher and its tab",
+        ("ctrl+k", _) => "open or close this list",
+        ("F1", _) => "see what works on this computer",
+        ("esc", "shell") => "close the launcher",
+        ("type", _) => "find a chat by its name",
+        ("@name", _) => "find in names and projects",
+        ("@prompt", _) => "find in what you wrote",
+        ("@folder", _) => "find a folder for a new chat",
+        _ => return item,
+    };
+    ActionItem {
+        label: label.to_string(),
+        ..item
+    }
+}
+
+fn name_groups_plainly(groups: &mut [ActionGroup]) {
+    for group in groups {
+        let title = match group.title.as_str() {
+            "Selected" => "The selected one",
+            "Screen" => "Everything else",
+            other => other,
+        };
+        group.title = title.to_string();
+        let items = std::mem::take(&mut group.items);
+        group.items = items.into_iter().map(name_plainly).collect();
+    }
+}
+
 pub(super) fn bar_items(picker: &Picker, has_chats: bool) -> Vec<ActionItem> {
     list_bar_items(&list_picker_actions(picker, has_chats))
 }
@@ -308,7 +354,10 @@ impl Picker {
         if !self.actions.is_open() {
             return None;
         }
-        let groups = list_picker_actions(self, has_chats);
+        let mut groups = list_picker_actions(self, has_chats);
+        if self.is_manager {
+            name_groups_plainly(&mut groups);
+        }
         Some(place_actions_box(
             &groups,
             self.actions.scroll(),

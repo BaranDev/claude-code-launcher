@@ -9,8 +9,10 @@ use super::reader_screen::{copy_chat, export_chat, read_chat_on_screen};
 use super::search_screen::search_every_chat;
 use super::undo_screen::run_undo;
 use super::unpack_screen::unpack_file;
-use crate::chats::Chat;
+use crate::chats::{Chat, format_size};
+use crate::clipboard::copy_text;
 use crate::features::chat_tabs::host::TabHost;
+use crate::features::details::format_local_time;
 use crate::features::picker::Outcome;
 use crate::log::log_event;
 use crate::transcript::cost::{count_usage, describe_usage};
@@ -50,6 +52,7 @@ enum Tool {
     PackAll,
     Unpack,
     Cost,
+    Details,
     SearchSkill,
 }
 
@@ -78,6 +81,7 @@ fn describe_tool(tool: Tool) -> (&'static str, &'static str) {
         Tool::PackAll => ("Pack this computer", "your setup and chats in one file"),
         Tool::Unpack => ("Unpack a file", "bring a setup or a chat here"),
         Tool::Cost => ("What did it cost?", "an estimate for this chat"),
+        Tool::Details => ("Show details", "folder, branch, model, size"),
         Tool::SearchSkill => ("Let Claude search too", "new chats can look into old ones"),
     }
 }
@@ -114,7 +118,7 @@ fn list_groups(chat: Option<&Chat>, tabs: &TabHost) -> Vec<ToolGroup> {
         Some(chat) => vec![
             ("THIS CHAT", list_chat_tools(chat, tabs)),
             everything,
-            ("MORE", vec![Tool::Cost, Tool::SearchSkill]),
+            ("MORE", vec![Tool::Cost, Tool::Details, Tool::SearchSkill]),
         ],
         None => vec![everything, ("MORE", vec![Tool::SearchSkill])],
     }
@@ -132,7 +136,7 @@ pub fn list_parts(chat: &Chat) -> Vec<&Path> {
 fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Tool) -> ToolsEnd {
     log_event(scene.launcher_dir, &format!("tool {tool:?}"));
     match (tool, chat) {
-        (Tool::Search, _) => search_every_chat(stage, scene),
+        (Tool::Search, _) => search_every_chat(stage, scene, ""),
         (Tool::SearchSkill, _) => add_search_skill(scene.launcher_dir),
         (Tool::Move, _) => run_menu(
             stage,
@@ -181,7 +185,40 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
             let usage = count_usage(&list_parts(chat));
             ToolsEnd::Notice(format!("{} used {}.", chat.title, describe_usage(&usage)))
         }
+        (Tool::Details, Some(chat)) => show_details(stage, chat),
         (Tool::PackChat, Some(chat)) => pack_one_chat(stage, scene, chat),
+    }
+}
+
+fn list_details(chat: &Chat) -> Vec<ListEntry> {
+    let unknown = || "unknown".to_string();
+    let facts = [
+        ("Folder", chat.dir.clone()),
+        ("Branch", chat.branch.clone().unwrap_or_else(unknown)),
+        ("Model", chat.model.clone().unwrap_or_else(unknown)),
+        ("Last used", format_local_time(chat.ts_ms)),
+        ("Messages", chat.count.to_string()),
+        ("Size", format_size(chat.size)),
+        ("Session", chat.id.clone()),
+    ];
+    facts
+        .map(|(name, value)| ListEntry::new(name, value))
+        .into()
+}
+
+fn show_details(stage: &mut Stage, chat: &Chat) -> ToolsEnd {
+    let intro = vec!["You never need these to use the chat.".to_string()];
+    let screen = ListScreen {
+        enter_label: "copy",
+        ..ListScreen::new("Details", intro, list_details(chat))
+    };
+    let ListEnd::Picked(index) = run_list(stage, &screen, 0) else {
+        return ToolsEnd::Closed;
+    };
+    let fact = &screen.entries[index];
+    match copy_text(&fact.note) {
+        Ok(()) => ToolsEnd::Notice(format!("{} copied, paste it anywhere", fact.label)),
+        Err(problem) => ToolsEnd::Problem(problem),
     }
 }
 

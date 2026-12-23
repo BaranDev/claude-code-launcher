@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use super::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use super::menu::{ToolScene, ToolsEnd};
 use super::pack_screen::find_pack_source;
-use super::text_input::{ask_text, draw_wait, show_message};
+use super::text_input::{ask_path, draw_wait, show_message};
 use crate::app::find_home_dir;
 use crate::features::chat_tabs::sessions::list_sessions;
+use crate::features::picker::folders::FolderList;
 use crate::pack::{
     Change, Manifest, PackSource, UnpackItem, UnpackPlan, apply_unpack, build_checklist, name_item,
     plan_unpack, read_manifest,
@@ -70,7 +71,10 @@ fn ask_folders(
             format!("Chats in this file belong to {folder}."),
             "Where is that project on this computer? Keep the suggestion if you will copy it there later.".to_string(),
         ];
-        pairs.push((folder.clone(), ask_text(stage, TITLE, &lines, &guess)?));
+        pairs.push((
+            folder.clone(),
+            ask_path(stage, TITLE, &lines, &guess, FolderList::new())?,
+        ));
     }
     Some(pairs)
 }
@@ -212,7 +216,13 @@ pub fn unpack_file(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
         None => "Where is the file? Type or paste its path.",
     };
     let first = found.map_or_else(String::new, |file| file.display().to_string());
-    let Some(typed) = ask_text(stage, TITLE, &[question.to_string()], &first) else {
+    let Some(typed) = ask_path(
+        stage,
+        TITLE,
+        &[question.to_string()],
+        &first,
+        FolderList::new().with_packs(true),
+    ) else {
         return ToolsEnd::Closed;
     };
     let source = match find_pack_source(scene) {

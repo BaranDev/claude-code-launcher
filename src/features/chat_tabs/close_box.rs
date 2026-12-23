@@ -23,7 +23,7 @@ pub fn build_close_screen<'a>(
     lines: &[String],
 ) -> ListScreen<'a> {
     let (keep, keep_note) = match question {
-        CloseQuestion::OwnChats => ("Keep it working", "in the background, come back any time"),
+        CloseQuestion::OwnChats => ("Keep working", "in the background, come back any time"),
         CloseQuestion::BackgroundChat => ("Leave it running", "only the tab closes"),
     };
     ListScreen {
@@ -35,7 +35,7 @@ pub fn build_close_screen<'a>(
             lines.to_vec(),
             vec![
                 ListEntry::new(keep, keep_note),
-                ListEntry::new("Stop it", "the chat stays in your list"),
+                ListEntry::new("Stop", "nothing is lost, you can open it again"),
                 ListEntry::new("Stay here", "nothing changes"),
             ],
         )

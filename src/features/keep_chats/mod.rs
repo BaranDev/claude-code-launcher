@@ -84,7 +84,7 @@ pub fn place_keep_box(
     rows.push_wrapped(
         colors.dim,
         "",
-        "This sets cleanupPeriodDays in Claude's settings.json. You can see the limit later in Ctrl+O.",
+        "This changes one number in Claude's own settings. Nothing else is touched.",
     );
     let bar = describe_bar(&list_bar_items(&list_keep_actions()));
     place_box(

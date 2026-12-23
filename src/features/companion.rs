@@ -46,20 +46,6 @@ pub fn find_mood(tabs: &TabHost, is_away: bool) -> Mood {
     mood
 }
 
-pub fn describe_mood(companion: &Companion, mood: Mood, tabs: &TabHost) -> String {
-    let name = &companion.name;
-    match mood {
-        Mood::Asleep => format!("{name} is asleep"),
-        Mood::Awake => format!("{name} is here"),
-        Mood::Happy => format!("{name} has news, a chat is done"),
-        Mood::NeedsYou => format!("{name} waves, a chat needs you"),
-        Mood::Working => match tabs.count_working() {
-            1 => format!("{name} watches 1 chat work"),
-            count => format!("{name} watches {count} chats work"),
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +89,5 @@ mod tests {
         let tabs = TabHost::new(Path::new(""), &skin, painter);
         assert_eq!(find_mood(&tabs, false), Mood::Awake);
         assert_eq!(find_mood(&tabs, true), Mood::Asleep);
-        assert!(describe_mood(&skin.companion, Mood::Asleep, &tabs).ends_with("is asleep"));
     }
 }

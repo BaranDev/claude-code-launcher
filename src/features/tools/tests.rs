@@ -74,20 +74,61 @@ fn a_list_shows_its_keys_and_keeps_the_selection_in_view() {
 }
 
 #[test]
-fn a_chat_reads_as_names_text_and_tools() {
+fn a_chat_reads_as_names_text_and_folded_steps() {
     let mut answer = message(Role::Claude, "a long answer that needs two lines");
-    answer.tools.push(ToolUse {
-        name: "Edit".to_string(),
-        target: Some("src/login.rs".to_string()),
-    });
-    let lines = build_chat_lines(&[message(Role::You, "hi"), answer], 20);
-    let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
-    assert_eq!(texts[0], "You");
-    assert_eq!(texts[1], "hi");
-    assert_eq!(texts[3], "Claude");
-    assert!(texts.iter().any(|text| text.contains("Edit")));
-    assert!(texts.iter().all(|text| crate::text::width(text) <= 20));
-    assert_eq!(lines[0].kind, LineKind::You);
+    let tool = |name: &str, target: &str| ToolUse {
+        name: name.to_string(),
+        target: Some(target.to_string()),
+    };
+    answer.tools = vec![tool("Edit", "src/login.rs"), tool("Bash", "npm test")];
+    let mut quiet = message(Role::Claude, "");
+    quiet.tools = vec![tool("Edit", "src/login.rs"), tool("Write", "a.md")];
+    let messages = [message(Role::You, "hi"), answer, quiet];
+    let read = |shows_files| -> Vec<String> {
+        let lines = build_chat_lines(&messages, 40, shows_files);
+        lines.into_iter().map(|line| line.text).collect()
+    };
+    let folded = [
+        "You",
+        "hi",
+        "",
+        "Claude",
+        "a long answer that needs two lines",
+        "› changed 2 files, 1 other step",
+        "",
+    ];
+    assert_eq!(read(false), folded);
+    let open = read(true);
+    assert_eq!(open.len(), folded.len() + 4);
+    assert!(open.contains(&"  Bash npm test".to_string()), "{open:?}");
+    let narrow = build_chat_lines(&messages, 20, true);
+    assert!(
+        narrow
+            .iter()
+            .all(|line| crate::text::width(&line.text) <= 20)
+    );
+}
+
+#[test]
+fn answers_lose_their_markup() {
+    let answer = "## Plan\n**Two** steps\n\n```ts\nlet a = 1;\n```\n#1 is done";
+    let lines = build_chat_lines(&[message(Role::Claude, answer)], 40, false);
+    let shown: Vec<(LineKind, &str)> = lines
+        .iter()
+        .map(|line| (line.kind, line.text.as_str()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (LineKind::Claude, "Claude"),
+            (LineKind::Heading, "Plan"),
+            (LineKind::Text, "Two steps"),
+            (LineKind::Text, ""),
+            (LineKind::Code, "  let a = 1;"),
+            (LineKind::Text, "#1 is done"),
+            (LineKind::Text, ""),
+        ]
+    );
 }
 
 #[test]
@@ -97,7 +138,7 @@ fn jumping_between_messages_stops_at_both_ends() {
         message(Role::Claude, "answer"),
         message(Role::You, "second"),
     ];
-    let lines = build_chat_lines(&messages, 80);
+    let lines = build_chat_lines(&messages, 80, false);
     let jump = |from, step| find_next_line(&lines, from, step, |line| line.kind == LineKind::You);
     assert_eq!(jump(0, 1), Some(6));
     assert_eq!(jump(6, -1), Some(0));
@@ -126,7 +167,7 @@ fn a_diff_colors_added_and_removed_lines() {
         .iter()
         .map(|line| line.kind)
         .collect();
-    assert_eq!(kinds[..2], [LineKind::You, LineKind::Added]);
+    assert_eq!(kinds[..2], [LineKind::File, LineKind::Added]);
     assert_eq!(
         kinds[kinds.len() - 3..],
         [LineKind::Removed, LineKind::Added, LineKind::Text]

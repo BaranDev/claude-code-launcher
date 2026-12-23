@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::layout::compute_layout;
 use super::organize_keys::load_organization;
 use super::panels::{self, PanelsEnd, switch_to_old_view};
 use super::{Action, Outcome, Picker, header_lines_with_limits, render_picker};
@@ -11,7 +10,6 @@ use crate::chats::index::{IndexProgress, load_deleted_chats};
 use crate::chats::ready::load_ready_chats;
 use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
 use crate::features::chat_tabs::host::TabHost;
-use crate::features::companion::{describe_mood, find_mood, pick_face};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::{StatusContext, draw_over_backdrop};
@@ -28,7 +26,7 @@ use crate::term::input::{Input, poll_input};
 use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
 use super::home_tabs::{TabsStep, settle_outcome, take_tab_input};
-use super::home_tools::open_tools;
+use super::home_tools::{ask_new_folder, open_tools};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use super::render::is_list_sliding;
@@ -98,7 +96,7 @@ fn view_limits(
     skin: &Skin,
     painter: &Painter,
     settings: &Settings,
-    companion: Option<(String, String)>,
+    waiting: Option<String>,
 ) -> LimitsView {
     let frame = match settings.animations {
         true => account.started.elapsed().as_millis() as usize / 150,
@@ -109,15 +107,17 @@ fn view_limits(
         spinner: account
             .is_reading_limits()
             .then(|| pick_spinner_frame(skin, painter.is_unicode(), frame)),
-        companion,
+        waiting,
+        is_manager: settings.new_view,
     }
 }
 
-fn describe_companion(tabs: &TabHost, is_away: bool) -> Option<(String, String)> {
-    let companion = tabs.companion.as_ref()?;
-    let mood = find_mood(tabs, is_away);
-    let face = pick_face(companion, mood, tabs.started.elapsed().as_millis());
-    Some((face.to_string(), describe_mood(companion, mood, tabs)))
+fn find_header_margin(limits: &LimitsView, screen_width: usize) -> usize {
+    match (limits.is_manager, screen_width >= 80) {
+        (true, true) => 6,
+        (true, false) => 2,
+        (false, _) => 4,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -161,7 +161,7 @@ pub fn run_picker(
             skin,
             images,
             &painter,
-            screen_width.saturating_sub(4),
+            screen_width.saturating_sub(find_header_margin(limits, screen_width)),
             name,
             now.hour() as u8,
             now.date(),
@@ -169,9 +169,9 @@ pub fn run_picker(
         )
     };
     let mut leaving = None;
-    let mut companion = None;
     let mut last_key = Instant::now();
     picker.has_tools = settings.new_view;
+    picker.is_manager = settings.new_view;
     tabs.follow_settings(settings, &session.caps, skin);
     tabs.look_up_sessions();
     loop {
@@ -203,15 +203,10 @@ pub fn run_picker(
             size = (0, 0);
             continue;
         }
-        tabs.draw_home_bar(session);
+        tabs.draw_home_bar(session, last_key.elapsed() > Duration::from_secs(120));
         let live_notes = tabs.list_live_notes();
         if live_notes != picker.live_notes {
             picker.live_notes = live_notes;
-            needs_draw = true;
-        }
-        let seen = describe_companion(tabs, last_key.elapsed() > Duration::from_secs(120));
-        if seen != companion {
-            companion = seen;
             needs_header = true;
         }
         let current_size = session.size();
@@ -223,7 +218,7 @@ pub fn run_picker(
         if needs_header {
             header = build_header(
                 chats,
-                &view_limits(account, skin, &painter, settings, companion.clone()),
+                &view_limits(account, skin, &painter, settings, tabs.find_waiting_name()),
                 size.0,
             );
             needs_header = false;
@@ -236,12 +231,7 @@ pub fn run_picker(
             .popups
             .update_on_home(size, settings, (&skin.colors, &painter));
         needs_draw |= popup_change == PopupChange::Places;
-        let layout = compute_layout(
-            picker.message.is_some(),
-            size,
-            has_chats,
-            picker.is_folder_view,
-        );
+        let layout = picker.find_layout(size, has_chats);
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.queue_rows(&rows, 0);
@@ -298,7 +288,8 @@ pub fn run_picker(
         }
         let hints_row = layout.find_hints_row();
         let is_sliding = is_notice_sliding
-            || is_footer_sliding(&picker, has_chats, &skin.colors, &painter, hints_row.w);
+            || !picker.is_manager
+                && is_footer_sliding(&picker, has_chats, &skin.colors, &painter, hints_row.w);
         let is_loading = account.is_reading_limits() && settings.animations;
         let wait = Duration::from_millis(match is_sliding || is_loading {
             true => 150,
@@ -314,10 +305,10 @@ pub fn run_picker(
             tabs.popups.draw_over(session);
         }
         if input.is_none() && is_loading && !picker.is_actions_open() {
-            let limits = view_limits(account, skin, &painter, settings, companion.clone());
+            let limits = view_limits(account, skin, &painter, settings, tabs.find_waiting_name());
             header = build_header(chats, &limits, size.0);
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-            session.queue_rows(rows.get(7..=7).unwrap_or_default(), 7);
+            session.queue_rows(rows.get(6..=7).unwrap_or_default(), 6);
             tabs.popups.draw_over(session);
         }
         let Some(input) = input else {
@@ -368,7 +359,8 @@ pub fn run_picker(
                 let known_limits = LimitsView {
                     limits: account.limits,
                     spinner: None,
-                    companion: companion.clone(),
+                    waiting: None,
+                    is_manager: settings.new_view,
                 };
                 let end = run_deleted_view(
                     session,
@@ -389,8 +381,12 @@ pub fn run_picker(
                 }
                 size = (0, 0);
             }
-            Action::OpenTools => {
+            action @ (Action::OpenTools | Action::SearchInside(_)) => {
                 size = (0, 0);
+                let words = match action {
+                    Action::SearchInside(words) => Some(words),
+                    _ => None,
+                };
                 leaving = open_tools(
                     session,
                     &mut picker,
@@ -398,7 +394,15 @@ pub fn run_picker(
                     status.launcher_dir,
                     tabs,
                     (&skin.colors, &painter),
+                    words,
                 );
+            }
+            Action::AskNewFolder(index) => {
+                size = (0, 0);
+                let look = (&skin.colors, &painter);
+                leaving = chats
+                    .get(index)
+                    .and_then(|chat| ask_new_folder(session, &picker, chat, look));
             }
             Action::ReplayIntro => {
                 replay_intro(session, skin, name, status.launcher_dir, chats);
@@ -416,6 +420,7 @@ pub fn run_picker(
                     switch_to_old_view(session, &mut picker, settings, status.launcher_dir, tabs);
                 }
                 picker.has_tools = settings.new_view;
+                picker.is_manager = settings.new_view;
                 picker.has_animations = settings.animations;
                 refresh_expiring(chats, status.launcher_dir);
                 let search_path = std::env::var_os("PATH").unwrap_or_default();

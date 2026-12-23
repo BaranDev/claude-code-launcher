@@ -17,7 +17,7 @@ use self::switch_rows::{
     flip_update_check, flip_usage_limits, lengthen_keep_limit,
 };
 use self::updates_rows::{begin_check, finish_check};
-use super::panel::{StatusContext, draw_over_backdrop};
+use super::panel::{PlacedBox, StatusContext, draw_over_backdrop};
 use crate::features::actions::actions_box::draw_actions_box;
 use crate::features::actions::{ActionsBox, ActionsStep};
 use crate::features::issues::form::build_issue_opening;
@@ -329,6 +329,7 @@ pub fn run_settings(
     let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     let mut pending: Option<Receiver<Result<String, String>>> = None;
+    let mut placed = PlacedBox::default();
     loop {
         if session.size() != opened_size {
             return SettingsResult::Closed;
@@ -348,7 +349,7 @@ pub fn run_settings(
                 new_skin: state.new_skin.as_ref(),
                 is_in_skins: state.is_in_skins,
             };
-            let placed = place_settings_box(&input, opened_size, state.selected);
+            placed = place_settings_box(&input, opened_size, state.selected);
             draw_over_backdrop(session, &placed);
             draw_actions_box(
                 session,
@@ -380,10 +381,18 @@ pub fn run_settings(
                 move_selection(&mut state, isize::from(step), row_count)
             }
             Input::Resize(..) => SettingsStep::Close,
-            Input::Click { .. } => {
-                state.drop_skin_chat_prompt();
-                SettingsStep::Redraw
-            }
+            Input::Click { .. } if state.new_skin.is_some() => SettingsStep::Stay,
+            Input::Click { col, row } => match placed.find_choice(col, row) {
+                Some(choice) => {
+                    state.selected = choice;
+                    let enter = KeyEvent::from(KeyCode::Enter);
+                    handle_settings_key(&mut state, settings, &mut model, enter, skins.len())
+                }
+                None => {
+                    state.drop_skin_chat_prompt();
+                    SettingsStep::Redraw
+                }
+            },
         };
         match step {
             SettingsStep::Stay => {}

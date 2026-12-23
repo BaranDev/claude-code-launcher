@@ -203,7 +203,7 @@ fn unknown_text_shows_message_and_keeps_query() {
 }
 
 #[test]
-fn gone_folder_shows_message() {
+fn a_chat_without_its_folder_asks_where_it_is_now() {
     let root = tempfile::tempdir().unwrap();
     let gone = root.path().join("gone");
     let chats = vec![chat("Gone Chat", &gone.to_string_lossy(), &["hi"])];
@@ -211,14 +211,8 @@ fn gone_folder_shows_message() {
     let mut picker = open_picker(&chats);
     type_text(&mut picker, "Gone", &chats, &layout);
     let action = picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
-    assert_eq!(action, Action::Redraw);
-    assert_eq!(
-        picker.message,
-        Some(format!("folder is gone: {}", gone.to_string_lossy()))
-    );
+    assert_eq!(action, Action::AskNewFolder(0));
     assert_eq!(picker.query, "@name Gone");
-    assert_eq!(picker.rename_label(), Some(" NEW FOLDER "));
-    assert_eq!(picker.hits.len(), 1);
 }
 
 #[test]

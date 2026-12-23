@@ -7,7 +7,7 @@ mod profile_offer;
 mod profile_screen;
 mod reader_screen;
 mod saved_menu;
-mod search_screen;
+pub mod search_screen;
 pub mod text_input;
 pub mod text_view;
 mod undo_screen;

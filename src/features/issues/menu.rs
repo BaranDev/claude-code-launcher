@@ -106,9 +106,10 @@ pub fn run_issues_menu(
     let mut menu = IssuesMenu::default();
     let mut actions = ActionsBox::default();
     let mut needs_draw = true;
+    let mut placed = PlacedBox::default();
     loop {
         if needs_draw {
-            let placed = place_issues_box(&menu, session.size(), colors, painter);
+            placed = place_issues_box(&menu, session.size(), colors, painter);
             draw_over_backdrop(session, &placed);
             let groups = list_issues_actions();
             draw_actions_box(session, &actions, &groups, session.size(), colors, painter);
@@ -125,7 +126,14 @@ pub fn run_issues_menu(
         let step = match received {
             Input::Key(key) => handle_issues_key(&mut menu, key),
             Input::Resize(..) => IssuesStep::Redraw,
-            Input::Wheel(_) | Input::Click { .. } => IssuesStep::Stay,
+            Input::Click { col, row } => match placed.find_choice(col, row) {
+                Some(choice) => {
+                    menu.selected = choice;
+                    handle_issues_key(&mut menu, KeyEvent::from(KeyCode::Enter))
+                }
+                None => IssuesStep::Stay,
+            },
+            Input::Wheel(_) => IssuesStep::Stay,
         };
         match step {
             IssuesStep::Stay => {}

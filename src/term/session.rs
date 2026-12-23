@@ -9,6 +9,7 @@ use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 use crossterm::{execute, queue};
 
+use super::clicks::{forget_rows, remember_rows};
 use super::input::{count_bar_rows, reserve_bar_row};
 use super::{Caps, ColorMode};
 use crate::canvas::Canvas;
@@ -151,7 +152,7 @@ impl Session {
     }
 
     pub fn draw_rows(&mut self, rows: &[String], top: usize) {
-        self.send(build_rows_bytes(rows, 0, top).as_bytes());
+        self.draw_block(rows, 0, top);
         report_first_frame();
     }
 
@@ -160,6 +161,7 @@ impl Session {
     }
 
     pub fn queue_block(&mut self, rows: &[String], left: usize, top: usize) {
+        remember_rows(rows, left, top);
         self.pending
             .extend_from_slice(build_rows_bytes(rows, left, top).as_bytes());
     }
@@ -170,10 +172,12 @@ impl Session {
     }
 
     pub fn draw_block(&mut self, rows: &[String], left: usize, top: usize) {
-        self.send(build_rows_bytes(rows, left, top).as_bytes());
+        self.queue_block(rows, left, top);
+        self.send(&[]);
     }
 
     pub fn clear(&mut self) {
+        forget_rows();
         let bar = self.build_bar_bytes();
         self.pending.extend_from_slice(b"\x1b[2J\x1b[H");
         self.pending.extend_from_slice(bar.as_bytes());

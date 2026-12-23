@@ -8,7 +8,7 @@ use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::{Line, Rect, Screen};
 
-fn split_leaf(dir: &str) -> (&str, &str) {
+pub(super) fn split_leaf(dir: &str) -> (&str, &str) {
     let trimmed = dir.trim_end_matches(['/', '\\']);
     let leaf_start = trimmed.rfind(['/', '\\']).map_or(0, |at| at + 1);
     (&trimmed[..leaf_start], &trimmed[leaf_start..])
