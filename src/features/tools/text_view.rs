@@ -71,9 +71,9 @@ pub fn find_next_line(
     step: isize,
     is_wanted: impl Fn(&ViewLine) -> bool,
 ) -> Option<usize> {
-    let count = lines.len() as isize;
-    (1..=count)
-        .map(|distance| (from as isize + step * distance).rem_euclid(count.max(1)) as usize)
+    (1..=lines.len() as isize)
+        .map_while(|distance| from.checked_add_signed(step * distance))
+        .take_while(|index| *index < lines.len())
         .find(|index| is_wanted(&lines[*index]))
 }
 
@@ -178,7 +178,7 @@ pub fn run_text_view(stage: &mut Stage, view: &TextView) -> ViewEnd {
             }
             KeyCode::Char('p') => {
                 let previous = find_next_line(&lines, top, -1, |line| line.kind == LineKind::You);
-                top = previous.unwrap_or(top);
+                top = previous.unwrap_or(0);
             }
             KeyCode::Char('/') => {
                 let typed = ask_text(
@@ -188,7 +188,9 @@ pub fn run_text_view(stage: &mut Stage, view: &TextView) -> ViewEnd {
                     "",
                 );
                 word = fold_case(&typed.unwrap_or_default());
-                top = find_next_line(&lines, top, 1, |line| has_word(line, &word)).unwrap_or(top);
+                top = find_next_line(&lines, top, 1, |line| has_word(line, &word))
+                    .or_else(|| lines.iter().position(|line| has_word(line, &word)))
+                    .unwrap_or(top);
                 stage.session.clear();
             }
             KeyCode::Enter => {

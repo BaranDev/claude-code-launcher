@@ -74,8 +74,23 @@ fn a_chat_reads_as_names_text_and_tools() {
     assert_eq!(texts[3], "Claude");
     assert!(texts.iter().any(|text| text.contains("Edit")));
     assert!(texts.iter().all(|text| crate::text::width(text) <= 20));
-    let next = find_next_line(&lines, 1, 1, |line| line.kind == LineKind::You);
-    assert_eq!(next, Some(0));
+    assert_eq!(lines[0].kind, LineKind::You);
+}
+
+#[test]
+fn jumping_between_messages_stops_at_both_ends() {
+    let messages = [
+        message(Role::You, "first"),
+        message(Role::Claude, "answer"),
+        message(Role::You, "second"),
+    ];
+    let lines = build_chat_lines(&messages, 80);
+    let jump = |from, step| find_next_line(&lines, from, step, |line| line.kind == LineKind::You);
+    assert_eq!(jump(0, 1), Some(6));
+    assert_eq!(jump(6, -1), Some(0));
+    assert_eq!(jump(0, -1), None);
+    assert_eq!(jump(6, 1), None);
+    assert_eq!(find_next_line(&[], 0, 1, |_| true), None);
 }
 
 #[test]
