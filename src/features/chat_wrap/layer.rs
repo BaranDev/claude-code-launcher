@@ -1,9 +1,9 @@
 use std::time::Instant;
 
-use super::look::{ChatLook, EDGE_REPEAT, build_backdrop, build_padding_sequence, is_due};
+use super::look::{ChatLook, EDGE_REPEAT, build_backdrop, build_edge_sequence, is_due};
 use super::render::{Frame, paint_frame, write_frame_diff};
 use super::screen::{CellText, ChatScreen};
-use crate::color::Rgb;
+use crate::color::{Rgb, average_edges};
 
 pub struct SkinLayer {
     look: ChatLook,
@@ -50,12 +50,16 @@ impl SkinLayer {
         out
     }
 
+    pub fn read_edge_color(&self) -> Rgb {
+        let (cols, _) = self.screen.size();
+        average_edges(&self.backdrop, usize::from(cols))
+    }
+
     pub fn take_due_edge_color(&mut self) -> String {
         if !is_due(&mut self.edge_at, EDGE_REPEAT) {
             return String::new();
         }
-        let (cols, rows) = self.screen.size();
-        build_padding_sequence(&self.backdrop, cols, rows)
+        build_edge_sequence(self.read_edge_color())
     }
 
     fn follow_size(&mut self, (cols, rows): (u16, u16)) {

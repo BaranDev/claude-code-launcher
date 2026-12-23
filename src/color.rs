@@ -123,9 +123,74 @@ pub fn ease_out(x: f32) -> f32 {
     1.0 - remaining * remaining * remaining
 }
 
+pub fn average_edges(pixels: &[Rgb], cols: usize) -> Rgb {
+    let rows = pixels.len() / cols.max(1);
+    let is_edge =
+        |col: usize, row: usize| col == 0 || row == 0 || col + 1 == cols || row + 1 == rows;
+    let mut sums = [0u64; 3];
+    let mut count = 0;
+    for (index, Rgb(r, g, b)) in pixels.iter().enumerate() {
+        if !is_edge(index % cols, index / cols) {
+            continue;
+        }
+        sums[0] += u64::from(*r);
+        sums[1] += u64::from(*g);
+        sums[2] += u64::from(*b);
+        count += 1;
+    }
+    let [r, g, b] = sums.map(|sum| (sum / count.max(1)) as u8);
+    Rgb(r, g, b)
+}
+
+fn find_melt_share(distance: usize, reach: usize) -> f32 {
+    let share = (distance as f32 / reach as f32).min(1.0);
+    share * share * (3.0 - 2.0 * share)
+}
+
+pub fn melt_edges(
+    pixels: &mut [Rgb],
+    edge: Rgb,
+    cols: usize,
+    pixel_height: usize,
+    longest_reach: usize,
+) {
+    let rows = pixels.len() / cols.max(1);
+    let reach = (cols / 8)
+        .min(rows * pixel_height / 6)
+        .clamp(1, longest_reach);
+    for (index, color) in pixels.iter_mut().enumerate() {
+        let (col, row) = (index % cols, index / cols);
+        let across = col.min(cols - 1 - col);
+        let down = row.min(rows - 1 - row) * pixel_height;
+        let share = find_melt_share(across, reach) * find_melt_share(down, reach);
+        *color = mix(edge, *color, share);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edges_take_the_edge_color_and_the_middle_stays() {
+        let (edge, inside) = (Rgb(10, 20, 30), Rgb(200, 100, 50));
+        let mut pixels = vec![inside; 80 * 40];
+        melt_edges(&mut pixels, edge, 80, 1, 5);
+        for index in [0, 79, 80 * 20, 80 * 20 + 79, 80 * 39, 80 * 39 + 79, 40] {
+            assert_eq!(pixels[index], edge, "{index}");
+        }
+        assert_eq!(pixels[80 * 20 + 40], inside);
+        assert_eq!(average_edges(&pixels, 80), edge);
+        melt_edges(&mut [], edge, 0, 1, 5);
+    }
+
+    #[test]
+    fn only_the_border_counts_for_the_edge_color() {
+        let mut pixels = vec![Rgb(40, 80, 120); 9];
+        pixels[4] = Rgb(255, 255, 255);
+        assert_eq!(average_edges(&pixels, 3), Rgb(40, 80, 120));
+        assert_eq!(average_edges(&[], 0), Rgb(0, 0, 0));
+    }
 
     struct XorShift(u64);
 

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use crate::color::{Rgb, mix, ramp};
+use crate::color::{self, Rgb, mix, ramp};
 use crate::term::{Painter, RESET};
 use crate::text;
 
@@ -44,6 +44,10 @@ impl Canvas {
         }
         let blended = mix(self.get(x, y), c, alpha);
         self.set(x, y, blended);
+    }
+
+    pub fn melt_edges(&mut self, edge: Rgb) {
+        color::melt_edges(&mut self.px, edge, self.w, 1, 5);
     }
 
     pub fn put_text(&mut self, row: usize, col: usize, text: &str, stops: &[Rgb]) {

@@ -251,10 +251,9 @@ struct Stage {
 }
 
 fn build_stage(session: &Session, skin: &Skin, size: (usize, usize), cache_dir: &Path) -> Stage {
-    let rows = size.1 - 1;
-    let (images, _issues) = ImageSet::load(skin, session.caps.colors, size.0, rows, cache_dir);
+    let (images, _issues) = ImageSet::load(skin, session.caps.colors, size.0, size.1, cache_dir);
     Stage {
-        scene: Scene::new(skin, size.0, rows),
+        scene: Scene::new(skin, size.0, size.1),
         images,
         size,
     }
@@ -396,7 +395,7 @@ pub fn play_intro(
             session.caps.unicode,
             counts,
         );
-        let canvas = intro_frame(
+        let mut canvas = intro_frame(
             &stage.scene,
             skin,
             &stage.images,
@@ -406,6 +405,7 @@ pub fn play_intro(
             &status,
             stage.size.0,
         );
+        session.melt_edges(&mut canvas);
         let lines: Vec<String> = canvas
             .to_lines(&painter)
             .iter()

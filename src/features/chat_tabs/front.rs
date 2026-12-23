@@ -11,10 +11,8 @@ use super::host::{TabHost, read_terminal_size};
 use super::keys::{KeyFilter, MouseReport, Piece, TabCommand};
 use super::panes::{build_empty_frame, copy_frame, cut_backdrop, draw_rules};
 use super::tab::TabKind;
-use crate::color::Rgb;
-use crate::features::chat_wrap::look::{
-    EDGE_REPEAT, build_backdrop, build_padding_sequence, is_due,
-};
+use crate::color::{Rgb, average_edges};
+use crate::features::chat_wrap::look::{EDGE_REPEAT, build_backdrop, build_edge_sequence, is_due};
 use crate::features::chat_wrap::modes::MirroredModes;
 use crate::features::chat_wrap::raw_input::{InputForwarder, enter_raw_input};
 use crate::features::chat_wrap::render::{Frame, paint_frame, write_frame_diff};
@@ -306,9 +304,8 @@ impl<'a> Front<'a> {
     }
 
     fn color_edge(&mut self) -> io::Result<()> {
-        let (cols, rows) = self.size;
-        self.out
-            .write_all(build_padding_sequence(&self.backdrop, cols, rows).as_bytes())?;
+        let edge = average_edges(&self.backdrop, usize::from(self.size.0));
+        self.out.write_all(build_edge_sequence(edge).as_bytes())?;
         self.out.flush()
     }
 

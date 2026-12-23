@@ -247,9 +247,9 @@ fn build_backdrop(
     let (width, rows) = session.size();
     let (images, _issues) = ImageSet::load(skin, session.caps.colors, width, rows, cache_dir);
     let scene = Scene::new(skin, width, rows);
-    scene
-        .render(skin, &images, &Frame::at(2.0))
-        .to_lines(painter)
+    let mut canvas = scene.render(skin, &images, &Frame::at(2.0));
+    session.melt_edges(&mut canvas);
+    canvas.to_lines(painter)
 }
 
 fn draw_welcome(

@@ -1,5 +1,5 @@
-use super::look::{ChatLook, build_backdrop, build_chat_look, find_edge_color};
-use crate::color::{Rgb, mix};
+use super::look::{ChatLook, build_backdrop, build_chat_look};
+use crate::color::{Rgb, average_edges, mix};
 use crate::setup::profile::derive_scheme;
 use crate::skin::test_png::{encode_rgba, encode_solid};
 use crate::skin::{Skin, builtin_skin};
@@ -52,10 +52,11 @@ fn backdrop_blends_picture_over_base_at_skin_opacity() {
 #[test]
 fn backdrop_cover_crops_wide_picture() {
     let look = black_look(split_picture(), 1.0);
-    let grid = build_backdrop(&look, 4, 2);
-    assert_eq!(grid.len(), 8);
-    assert!(grid[0].0 > grid[3].0);
-    assert!(grid[4].0 > grid[7].0);
+    let grid = build_backdrop(&look, 40, 20);
+    assert_eq!(grid.len(), 800);
+    let middle = 10 * 40;
+    assert_eq!(grid[middle + 10], Rgb(255, 255, 255));
+    assert_eq!(grid[middle + 30], Rgb(0, 0, 0));
 }
 
 #[test]
@@ -82,13 +83,24 @@ fn palette_follows_skin_scheme() {
 }
 
 #[test]
-fn edge_color_averages_only_the_border_cells() {
-    let mut grid = vec![Rgb(40, 80, 120); 9];
-    grid[4] = Rgb(255, 255, 255);
-    assert_eq!(find_edge_color(&grid, 3, 3), Rgb(40, 80, 120));
+fn the_picture_melts_into_one_color_at_every_edge() {
+    let look = black_look(split_picture(), 1.0);
+    for (cols, rows) in [(1, 1), (2, 1), (4, 2), (20, 5), (80, 24), (209, 51)] {
+        let grid = build_backdrop(&look, cols, rows);
+        let edge = grid[0];
+        let (wide, tall) = (usize::from(cols), usize::from(rows));
+        assert_eq!(average_edges(&grid, wide), edge);
+        for (index, color) in grid.iter().enumerate() {
+            let (col, row) = (index % wide, index / wide);
+            let is_edge = col == 0 || row == 0 || col + 1 == wide || row + 1 == tall;
+            assert!(!is_edge || *color == edge, "{cols}x{rows} {col},{row}");
+        }
+    }
 }
 
 #[test]
-fn edge_color_of_an_empty_grid_is_black() {
-    assert_eq!(find_edge_color(&[], 0, 0), Rgb(0, 0, 0));
+fn an_empty_window_has_no_backdrop() {
+    let look = black_look(split_picture(), 1.0);
+    assert!(build_backdrop(&look, 0, 0).is_empty());
+    assert!(build_backdrop(&look, 5, 0).is_empty());
 }

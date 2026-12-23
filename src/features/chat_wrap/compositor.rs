@@ -1,9 +1,9 @@
-use super::look::{ChatLook, build_backdrop, build_padding_sequence};
+use super::look::{ChatLook, build_backdrop, build_edge_sequence};
 use super::modes::{MirroredModes, sync_kitty};
 use super::render::{Frame, paint_frame, write_frame_diff, write_plain_line};
 use super::screen::{ChatScreen, ScreenCell};
 use super::sniff::OutputSniffer;
-use crate::color::Rgb;
+use crate::color::{Rgb, average_edges};
 
 const CLEAR_SCROLLBACK: &[u8] = b"\x1b[3J";
 
@@ -38,8 +38,8 @@ impl Compositor {
     }
 
     pub fn build_edge_color(&self) -> String {
-        let (cols, rows) = self.screen.size();
-        build_padding_sequence(&self.backdrop, cols, rows)
+        let (cols, _) = self.screen.size();
+        build_edge_sequence(average_edges(&self.backdrop, usize::from(cols)))
     }
 
     pub fn start(&mut self) -> Vec<u8> {

@@ -11,6 +11,7 @@ use crossterm::{execute, queue};
 
 use super::input::{count_bar_rows, reserve_bar_row};
 use super::{Caps, ColorMode};
+use crate::canvas::Canvas;
 use crate::features::chat_wrap::layer::SkinLayer;
 use crate::features::chat_wrap::look::build_chat_look;
 use crate::skin::Skin;
@@ -174,6 +175,12 @@ impl Session {
         let bar = self.build_bar_bytes();
         self.pending.extend_from_slice(b"\x1b[2J\x1b[H");
         self.pending.extend_from_slice(bar.as_bytes());
+    }
+
+    pub fn melt_edges(&self, canvas: &mut Canvas) {
+        if let Some(layer) = &self.layer {
+            canvas.melt_edges(layer.read_edge_color());
+        }
     }
 
     pub fn keep_edge_color(&mut self) {
