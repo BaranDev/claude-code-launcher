@@ -954,12 +954,12 @@ fn a_chat_tab_keeps_running_while_home_is_shown() {
     let fixture = Fixture::new();
     fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n");
     fixture
-        .write_stub_claude_running("echo 'TAB READY'\nread answer\necho \"GOT-$answer\"\nsleep 60");
+        .write_stub_claude_running("echo 'TAB-READY'\nread answer\necho \"GOT-$answer\"\nsleep 60");
     let (text, result) = fixture.run(
         &[
             INTRO_KEY,
             (PICKER_DRAWN, ENTER),
-            (Wait::Text("TAB READY"), b"hello\r"),
+            (Wait::Text("TAB-READY"), b"hello\r"),
             (Wait::Text("GOT-hello"), b"\x1b0"),
             (Wait::Secs(1.5), b"\x11"),
             (Wait::Text("background"), b"s"),
