@@ -89,18 +89,19 @@ pub(super) fn count_slide_steps(elapsed: Duration) -> usize {
     (elapsed.as_millis().saturating_sub(1500) / 150) as usize
 }
 
-pub(super) fn slide_cells(mut cells: Vec<Cell>, width: usize, step: usize) -> Vec<Cell> {
+pub(super) fn slide_items<T: Clone>(items: &[T], blank: T, step: usize) -> impl Iterator<Item = T> {
+    let mut looped = items.to_vec();
+    looped.extend(std::iter::repeat_n(blank, 6));
+    let start = step % looped.len();
+    looped.into_iter().cycle().skip(start)
+}
+
+pub(super) fn slide_cells(cells: Vec<Cell>, width: usize, step: usize) -> Vec<Cell> {
     if cells.len() <= width {
         return cells;
     }
-    cells.extend(std::iter::repeat_n((String::new(), ' '), 6));
-    let start = step % cells.len();
-    cells
-        .iter()
-        .cycle()
-        .skip(start)
+    slide_items(&cells, (String::new(), ' '), step)
         .take(width)
-        .cloned()
         .collect()
 }
 

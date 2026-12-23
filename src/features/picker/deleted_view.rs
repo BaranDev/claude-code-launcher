@@ -2,7 +2,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::layout::compute_layout;
-use super::run::draw_picker_actions;
+use super::render::is_list_sliding;
+use super::run::{draw_picker_actions, queue_area};
 use super::{Action, Outcome, Picker, render_picker};
 use crate::chats::Chat;
 use crate::chats::trash::restore_from_trash;
@@ -85,6 +86,7 @@ pub(super) fn run_deleted_view(
     let mut size = (0, 0);
     let mut header = Vec::new();
     let mut needs_draw = true;
+    let mut is_sliding = false;
     let mut has_restored = false;
     loop {
         let current_size = session.size();
@@ -104,13 +106,23 @@ pub(super) fn run_deleted_view(
             let rows = render_picker(&picker, chats, skin, &header, &layout, painter);
             session.queue_rows(&rows, 0);
             draw_picker_actions(session, &picker, true, size, skin, painter);
+            is_sliding = is_list_sliding(&picker, chats, skin, &layout, painter);
         }
         if needs_draw || popup_change == PopupChange::Cards {
             popups.draw_over(session);
         }
         needs_draw = false;
-        let wait = popups.find_wait(Duration::from_millis(500));
-        let Some(input) = poll_input(wait) else {
+        let wait = Duration::from_millis(match is_sliding {
+            true => 150,
+            false => 500,
+        });
+        let input = poll_input(popups.find_wait(wait));
+        if input.is_none() && is_sliding && !picker.is_actions_open() {
+            let rows = render_picker(&picker, chats, skin, &header, &layout, painter);
+            queue_area(session, &rows, layout.list_area());
+            popups.draw_over(session);
+        }
+        let Some(input) = input else {
             continue;
         };
         let action = picker.handle(input, chats, &layout, Path::new(""));

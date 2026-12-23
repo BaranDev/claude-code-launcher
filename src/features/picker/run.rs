@@ -31,8 +31,10 @@ use super::home_tabs::{TabsStep, settle_outcome, take_tab_input};
 use super::home_tools::open_tools;
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
+use super::render::is_list_sliding;
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
+use crate::ui::Rect;
 use crate::updates::offer::UpdateSession;
 
 pub(super) fn draw_picker_actions(
@@ -47,6 +49,13 @@ pub(super) fn draw_picker_actions(
         return;
     };
     session.queue_block(&placed.rows, placed.left, placed.top);
+}
+
+pub(super) fn queue_area(session: &mut Session, rows: &[String], area: Rect) {
+    session.queue_rows(
+        rows.get(area.y..area.y + area.h).unwrap_or_default(),
+        area.y,
+    );
 }
 
 fn describe_expiring(chats: &[Chat]) -> Option<String> {
@@ -145,6 +154,7 @@ pub fn run_picker(
     let mut header = Vec::new();
     let mut needs_header = true;
     let mut needs_draw = true;
+    let mut is_notice_sliding = false;
     let build_header = |chats: &[Chat], limits: &LimitsView, screen_width: usize| {
         header_lines_with_limits(
             chats,
@@ -235,6 +245,7 @@ pub fn run_picker(
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.queue_rows(&rows, 0);
             draw_picker_actions(session, &picker, has_chats, size, skin, &painter);
+            is_notice_sliding = is_list_sliding(&picker, chats, skin, &layout, &painter);
         }
         if needs_draw || popup_change == PopupChange::Cards {
             tabs.popups.draw_over(session);
@@ -286,7 +297,8 @@ pub fn run_picker(
             continue;
         }
         let hints_row = layout.find_hints_row();
-        let is_sliding = is_footer_sliding(&picker, has_chats, &skin.colors, &painter, hints_row.w);
+        let is_sliding = is_notice_sliding
+            || is_footer_sliding(&picker, has_chats, &skin.colors, &painter, hints_row.w);
         let is_loading = account.is_reading_limits() && settings.animations;
         let wait = Duration::from_millis(match is_sliding || is_loading {
             true => 150,
@@ -295,10 +307,10 @@ pub fn run_picker(
         let input = poll_input(tabs.popups.find_wait(wait));
         if input.is_none() && is_sliding && !picker.is_actions_open() {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-            session.queue_rows(
-                rows.get(hints_row.y..=hints_row.y).unwrap_or_default(),
-                hints_row.y,
-            );
+            queue_area(session, &rows, hints_row);
+            if is_notice_sliding {
+                queue_area(session, &rows, layout.list_area());
+            }
             tabs.popups.draw_over(session);
         }
         if input.is_none() && is_loading && !picker.is_actions_open() {

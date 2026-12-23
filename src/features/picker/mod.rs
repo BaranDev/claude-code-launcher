@@ -24,6 +24,7 @@ mod query_window;
 mod rename;
 mod render;
 mod render_rows;
+mod row_notes;
 mod row_state;
 mod rows;
 mod run;

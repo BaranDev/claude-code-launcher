@@ -1,15 +1,18 @@
 use std::fs;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use crossterm::event::KeyCode;
 
 use super::organize_keys::load_organization;
-use super::tests::{chat, chats_in, ctrl, key, open_picker, screen_text, type_text};
+use super::render::is_list_sliding;
+use super::tests::{chat, chats_in, ctrl, key, open_picker, screen_text, truecolor, type_text};
 use super::{Action, Outcome, Picker, layout_for};
 use crate::chats::Chat;
 use crate::chats::index::load_deleted_chats;
 use crate::chats::moved::follow_moved_folders;
 use crate::organize::Organization;
+use crate::skin::builtin_skin;
 
 fn stored_chat(claude_dir: &Path, title: &str, folder: &Path) -> Chat {
     let project = claude_dir.join("projects").join("demo");
@@ -204,4 +207,57 @@ fn a_deleted_chat_keeps_its_star_and_group_until_it_is_restored() {
     reopened.update_hits(&chats);
     let text = screen_text(&reopened, &chats, 140, 40);
     assert!(text.contains("auth  1 chat"), "{text}");
+}
+
+fn expiring_chats() -> Vec<Chat> {
+    let mut chats = vec![
+        chat("Garden planner idea", "/code/ideas", &["hello"]),
+        chat("Weather widget", "/code/home-dashboard", &["hello"]),
+    ];
+    chats[0].days_left = Some(5);
+    chats
+}
+
+fn is_sliding_at(picker: &Picker, chats: &[Chat], width: usize) -> bool {
+    let layout = layout_for(width, 40, true);
+    is_list_sliding(picker, chats, &builtin_skin(), &layout, &truecolor())
+}
+
+#[test]
+fn a_narrow_list_keeps_the_chat_name_and_slides_the_notice() {
+    let chats = expiring_chats();
+    let mut picker = open_picker(&chats);
+    let width = (60..200)
+        .rev()
+        .find(|&width| is_sliding_at(&picker, &chats, width))
+        .unwrap();
+    let still = screen_text(&picker, &chats, width, 40);
+    assert!(still.contains("Garden planner idea  "), "{still}");
+    assert!(!still.contains("Garden planner idea  \u{b7} Gets auto-deleted in 5 days"));
+    picker.opened_at = Instant::now()
+        .checked_sub(Duration::from_millis(1500 + 150 * 7 + 75))
+        .unwrap();
+    let moved = screen_text(&picker, &chats, width, 40);
+    assert!(moved.contains("Garden planner idea  auto-del"), "{moved}");
+}
+
+#[test]
+fn a_list_with_room_or_without_a_notice_stays_still() {
+    let mut chats = expiring_chats();
+    let picker = open_picker(&chats);
+    assert!(!is_sliding_at(&picker, &chats, 200));
+    let wide = screen_text(&picker, &chats, 200, 40);
+    assert!(wide.contains("Garden planner idea  \u{b7} Gets auto-deleted in 5 days"));
+    chats[0].days_left = None;
+    assert!((20..200).all(|width| !is_sliding_at(&picker, &chats, width)));
+}
+
+#[test]
+fn every_window_size_shows_the_start_of_the_name() {
+    let chats = expiring_chats();
+    let picker = open_picker(&chats);
+    for width in 40..200 {
+        let text = screen_text(&picker, &chats, width, 40);
+        assert!(text.contains("Garden pla"), "{width}\n{text}");
+    }
 }

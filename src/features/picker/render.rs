@@ -13,7 +13,7 @@ use super::folder_rows::{draw_folder_details, pick_ghost_text, pick_list_labels}
 use super::footer::build_footer_line;
 use super::layout::{Layout, Mode};
 use super::query_window::find_query_window;
-use super::render_rows::draw_list_rows;
+use super::render_rows::{draw_list_rows, is_any_notice_sliding};
 use super::tabs::draw_tabs;
 
 pub(super) struct View<'a> {
@@ -45,15 +45,14 @@ fn read_now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
-pub fn render_picker(
-    p: &Picker,
-    chats: &[Chat],
-    skin: &Skin,
-    header: &[String],
+fn look_at<'a>(
+    p: &'a Picker,
+    chats: &'a [Chat],
+    skin: &'a Skin,
     layout: &Layout,
-    painter: &Painter,
-) -> Vec<String> {
-    let view = View {
+    painter: &'a Painter,
+) -> View<'a> {
+    View {
         picker: p,
         chats,
         colors: &skin.colors,
@@ -65,7 +64,29 @@ pub fn render_picker(
             .as_ref()
             .and_then(|suggestions| find_popup_area(suggestions, &p.query, layout)),
         now_ms: read_now_ms(),
-    };
+    }
+}
+
+pub(super) fn is_list_sliding(
+    p: &Picker,
+    chats: &[Chat],
+    skin: &Skin,
+    layout: &Layout,
+    painter: &Painter,
+) -> bool {
+    let view = look_at(p, chats, skin, layout, painter);
+    layout.mode != Mode::TooSmall && is_any_notice_sliding(&view, layout.list_area())
+}
+
+pub fn render_picker(
+    p: &Picker,
+    chats: &[Chat],
+    skin: &Skin,
+    header: &[String],
+    layout: &Layout,
+    painter: &Painter,
+) -> Vec<String> {
+    let view = look_at(p, chats, skin, layout, painter);
     let mut screen = Screen::new(layout.w, layout.h);
     match layout.mode {
         Mode::TooSmall => draw_too_small(&mut screen, &view, layout),
