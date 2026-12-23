@@ -12,31 +12,19 @@ You run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in a dozen
 npx @barandev/claude-launcher
 ```
 
-![Launcher intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/voyage.webp)
+![Find any Claude chat, run many at once, undo what Claude changed, and more](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/demo.webp)
 
-![Every Claude Code chat from every project in one list](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp)
+Demo chats, shown in [Agent manager mode](#agent-manager-mode). Turn it on in Ctrl+O.
 
 ## What you get
 
-Every chat Claude Code still has, in one list with no limit. Star the ones you use most, group the rest and switch to a tree of folders when you think by project.
-
-![Starred chats and two groups, one open and one closed](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/chats-favorites-groups.webp)
+Every chat Claude Code still has, in one list with no limit. Type a word to find one, even inside a closed group.
 
 Ctrl+F stars a chat or a group. Ctrl+G picks chats for a group. Press Enter on each one, then Ctrl+G again to group them. Enter opens a group to show its chats.
 
-![Folder tree with two folders open](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/folder-view.webp)
+Ctrl+D shows your chats by folder. Open a folder to see the chats inside it.
 
-Ctrl+D switches to the Folder View tab. Open a folder to see the chats inside it.
-
-![A search for fix with a match in a closed group](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/search.webp)
-
-Search covers every chat, even the ones inside a closed group. Each match shows its group name.
-
-![The indexing screen with a tip](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/loading-tips.webp)
-
-The first start reads your chats once. Later starts only read the chats that changed, and tips rotate while you wait.
-
-![The settings panel with chats per page and skins](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/showcase/settings.webp)
+The first start reads your chats once. Later starts only read the chats that changed.
 
 Ctrl+O sets how many chats a page shows and picks a skin. **Report a bug or ask for a feature** opens a GitHub form with the details filled in for you.
 
@@ -321,17 +309,12 @@ Make the launcher feel like your desk. A skin changes the colors, the logo, the 
 | --- | --- | --- |
 | ![Synthwave skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-picker.webp) | ![Bubblegum skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) | ![Voyage skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp) |
 | Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
-| ![Synthwave intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/synthwave.webp) | ![Bubblegum intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/bubblegum.webp) | ![Voyage intro](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/voyage.webp) |
 
 Each skin opens with its own animated scene.
 
 ### Your skin follows you into every chat
 
 Claude Code runs inside the launcher, so the skin's picture and colors stay behind Claude's text in any terminal tab. No terminal profile and no restart needed, and a new skin shows up in your next chat.
-
-| Synthwave | Bubblegum | Voyage |
-| --- | --- | --- |
-| ![A Claude chat on synthwave](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-chat.webp) | ![A Claude chat on bubblegum](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-chat.webp) | ![A Claude chat on voyage](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-chat.webp) |
 
 ### Make your own
 
