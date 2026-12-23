@@ -244,10 +244,10 @@ fn turned_off_limits_are_neither_asked_nor_shown() {
     assert!(watch.limits.is_empty());
     assert!(!watch.is_reading_limits());
     watch.follow_setting(root.path(), nowhere, true);
-    assert_eq!(watch.limits, known.limits);
+    assert!(watch.limits.is_empty());
     assert!(watch.is_reading_limits());
     watch.follow_setting(root.path(), nowhere, false);
-    assert!(watch.limits.is_empty());
+    assert!(!watch.is_reading_limits());
 }
 
 #[test]
@@ -263,4 +263,30 @@ fn the_loader_shows_only_when_limits_are_likely_to_come() {
     assert!(expects_limits(&checked(1, known), now_ms));
     assert!(!expects_limits(&checked(now_ms - 1000, known), now_ms));
     assert!(!expects_limits(&checked(1, UsageLimits::default()), now_ms));
+}
+
+#[test]
+fn old_limits_stay_hidden_until_new_ones_arrive() {
+    let root = tempfile::tempdir().unwrap();
+    let nowhere = OsStr::new("/nowhere/at/all");
+    let now_ms = Timestamp::now().as_millisecond();
+    let saved = |minutes: i64| UsageCache {
+        checked_ms: now_ms - minutes * 60_000,
+        limits: UsageLimits {
+            five_hour: None,
+            seven_day: Some(LimitWindow {
+                used_percent: 87,
+                resets_ms: Some(now_ms + 86_400_000),
+            }),
+        },
+        unusable_version: String::new(),
+    };
+    write_cache(root.path(), &saved(6));
+    let watch = AccountWatch::start(root.path(), nowhere, true);
+    assert!(watch.limits.is_empty());
+    assert!(watch.is_reading_limits());
+    write_cache(root.path(), &saved(2));
+    let watch = AccountWatch::start(root.path(), nowhere, true);
+    assert_eq!(watch.limits, saved(2).limits);
+    assert!(!watch.is_reading_limits());
 }

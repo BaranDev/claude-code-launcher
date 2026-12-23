@@ -140,7 +140,7 @@ impl AccountWatch {
     pub fn start(launcher_dir: &Path, search_path: &OsStr, is_usage_wanted: bool) -> AccountWatch {
         let now_ms = Timestamp::now().as_millisecond();
         let cache = read_cache(launcher_dir);
-        let limits = match is_usage_wanted {
+        let limits = match is_usage_wanted && is_fresh(&cache, now_ms) {
             true => cache.limits.drop_finished(now_ms),
             false => UsageLimits::default(),
         };

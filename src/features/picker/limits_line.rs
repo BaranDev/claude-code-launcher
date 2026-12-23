@@ -82,18 +82,11 @@ fn list_parts(
     shown.join(&gap)
 }
 
-fn list_spinner_parts(view: &LimitsView, colors: &Colors, painter: &Painter) -> Parts {
-    let Some(spinner) = &view.spinner else {
-        return Vec::new();
-    };
-    let accent = painter.fg(colors.accent);
-    match view.limits.is_empty() {
-        true => vec![
-            (accent, format!("{spinner} ")),
-            (painter.fg(colors.dim), "reading your limits".to_string()),
-        ],
-        false => vec![(accent, format!("  {spinner}"))],
-    }
+fn list_waiting_parts(spinner: &str, words: &str, colors: &Colors, painter: &Painter) -> Parts {
+    vec![
+        (painter.fg(colors.accent), format!("{spinner} ")),
+        (painter.fg(colors.dim), words.to_string()),
+    ]
 }
 
 fn measure_parts(parts: &Parts) -> usize {
@@ -108,14 +101,18 @@ pub fn push_limits(
     colors: &Colors,
     painter: &Painter,
 ) {
-    let spinner = list_spinner_parts(view, colors, painter);
-    let fitting = [Detail::Bars, Detail::Resets, Detail::Percents]
+    let choices = match &view.spinner {
+        Some(spinner) => [
+            "getting your usage limits, you can turn this off in settings (Ctrl+O)",
+            "getting your usage limits (Ctrl+O turns it off)",
+            "getting your usage limits",
+        ]
+        .map(|words| list_waiting_parts(spinner, words, colors, painter)),
+        None => [Detail::Bars, Detail::Resets, Detail::Percents]
+            .map(|detail| list_parts(view.limits, detail, now, colors, painter)),
+    };
+    let fitting = choices
         .into_iter()
-        .map(|detail| {
-            let mut parts = list_parts(view.limits, detail, now, colors, painter);
-            parts.extend(spinner.clone());
-            parts
-        })
         .find(|parts| measure_parts(parts) <= cells);
     for (style, part) in fitting.unwrap_or_default() {
         line.push(&style, &part);
@@ -188,19 +185,25 @@ mod tests {
     }
 
     #[test]
-    fn a_loader_shows_until_the_limits_arrive() {
+    fn only_a_waiting_line_shows_until_the_limits_arrive() {
         let waiting = |limits| LimitsView {
             companion: None,
             limits,
             spinner: Some("*".to_string()),
         };
-        let nothing_yet = waiting(UsageLimits::default());
-        assert_eq!(view_text(&nothing_yet, 60, true), "* reading your limits");
-        assert_eq!(view_text(&nothing_yet, 10, true), "");
-        assert_eq!(
-            view_text(&waiting(both()), 30, true),
-            "5h 19% used  ·  7d 86% used  *"
-        );
+        for limits in [UsageLimits::default(), both()] {
+            let view = waiting(limits);
+            assert_eq!(
+                view_text(&view, 90, true),
+                "* getting your usage limits, you can turn this off in settings (Ctrl+O)"
+            );
+            assert_eq!(
+                view_text(&view, 60, true),
+                "* getting your usage limits (Ctrl+O turns it off)"
+            );
+            assert_eq!(view_text(&view, 30, true), "* getting your usage limits");
+            assert_eq!(view_text(&view, 10, true), "");
+        }
     }
 
     #[test]
@@ -235,7 +238,7 @@ mod tests {
                 &LimitsView {
                     companion: None,
                     limits,
-                    spinner: Some("*".to_string()),
+                    spinner: None,
                 },
             );
             assert_eq!(lines.len(), 8);
