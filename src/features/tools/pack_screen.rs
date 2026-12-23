@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use super::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use super::menu::{ToolScene, ToolsEnd};
 use super::reader_screen::find_target_dir;
+use super::saved_menu::describe_place;
 use super::text_input::draw_wait;
 use crate::app::find_home_dir;
 use crate::chats::{Chat, format_size};
@@ -110,9 +111,9 @@ fn pack(stage: &mut Stage, scene: &ToolScene, what: PackWhat) -> ToolsEnd {
     draw_wait(stage, TITLE, "Packing...".to_string());
     match write_pack(&source, &plan, &target) {
         Ok(bytes) => ToolsEnd::Notice(format!(
-            "Saved {} to {}",
-            format_size(bytes),
-            target.display()
+            "Saved as {}, {}",
+            describe_place(&target),
+            format_size(bytes)
         )),
         Err(problem) => ToolsEnd::Problem(problem),
     }

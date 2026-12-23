@@ -10,7 +10,7 @@ use super::reader_screen::build_chat_lines;
 use super::saved_menu::{SavedStep, build_saved_menu, describe_saved_step};
 use super::text_view::{LineKind, find_next_line, wrap_into};
 use super::undo_screen::{ask_to_go_back, list_snapshot_entries};
-use super::unpack_screen::{describe_choice, group_choices, guess_folder};
+use super::unpack_screen::{describe_choice, find_newest_pack, group_choices, guess_folder};
 use crate::pack::{Change, PackWhat, UnpackItem};
 use crate::skin::Colors;
 use crate::term::{ColorMode, Painter};
@@ -253,4 +253,28 @@ fn after_a_save_the_menu_names_the_file_and_every_choice_ends_in_a_popup() {
         Err("no clipboard program found".to_string()),
     ));
     assert!(failed.contains("found. The chat is saved as Recipe import.md in Documents"));
+}
+
+#[test]
+fn unpack_offers_the_newest_pack_and_skips_other_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let (documents, downloads) = (folder.path().join("a"), folder.path().join("b"));
+    let folders = [
+        documents.clone(),
+        downloads.clone(),
+        folder.path().join("missing"),
+    ];
+    std::fs::create_dir_all(&documents).unwrap();
+    std::fs::create_dir_all(downloads.join("claude-folder.tar.gz")).unwrap();
+    assert_eq!(find_newest_pack(&folders), None);
+    let write = |file: &std::path::Path, age_s: u64| {
+        let made = std::fs::File::create(file).unwrap();
+        let at = std::time::SystemTime::now() - std::time::Duration::from_secs(age_s);
+        made.set_modified(at).unwrap();
+    };
+    let newest = downloads.join("claude-setup-2026-12-23.tar.gz");
+    write(&documents.join("claude-chat-2026-12-20.tar.gz"), 500);
+    write(&newest, 100);
+    write(&documents.join("photos.tar.gz"), 1);
+    assert_eq!(find_newest_pack(&folders), Some(newest));
 }

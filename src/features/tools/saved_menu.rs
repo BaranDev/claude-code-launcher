@@ -38,10 +38,15 @@ pub fn build_saved_menu(file: &Path) -> ListScreen<'static> {
     }
 }
 
-pub fn describe_saved_step(step: SavedStep, file: &Path, result: Result<(), String>) -> ToolsEnd {
+pub fn describe_place(file: &Path) -> String {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let folder = file.parent().and_then(Path::file_name).unwrap_or_default();
-    let place = format!("{name} in {}", folder.to_string_lossy());
+    format!("{name} in {}", folder.to_string_lossy())
+}
+
+pub fn describe_saved_step(step: SavedStep, file: &Path, result: Result<(), String>) -> ToolsEnd {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let place = describe_place(file);
     match (step, result) {
         (_, Err(problem)) => ToolsEnd::Problem(format!("{problem}. The chat is saved as {place}")),
         (SavedStep::Open, Ok(())) => ToolsEnd::Notice(format!("Opening {name}")),

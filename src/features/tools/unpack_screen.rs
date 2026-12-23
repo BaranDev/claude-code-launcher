@@ -5,6 +5,7 @@ use super::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use super::menu::{ToolScene, ToolsEnd};
 use super::pack_screen::find_pack_source;
 use super::text_input::{ask_text, draw_wait, show_message};
+use crate::app::find_home_dir;
 use crate::features::chat_tabs::sessions::list_sessions;
 use crate::pack::{
     Change, Manifest, PackSource, UnpackItem, UnpackPlan, apply_unpack, build_checklist, name_item,
@@ -20,6 +21,21 @@ pub fn is_any_chat_open() -> bool {
 
 fn clean_path(typed: &str) -> PathBuf {
     PathBuf::from(typed.trim().trim_matches(['"', '\'']))
+}
+
+fn is_pack_name(file: &Path) -> bool {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    name.starts_with("claude-") && name.ends_with(".tar.gz")
+}
+
+pub fn find_newest_pack(folders: &[PathBuf]) -> Option<PathBuf> {
+    folders
+        .iter()
+        .filter_map(|folder| folder.read_dir().ok())
+        .flat_map(|entries| entries.flatten())
+        .map(|entry| entry.path())
+        .filter(|file| is_pack_name(file) && file.is_file())
+        .max_by_key(|file| file.metadata().and_then(|details| details.modified()).ok())
 }
 
 pub fn guess_folder(folder: &str, source_home: &str, home: &Path) -> String {
@@ -190,8 +206,15 @@ pub fn unpack_file(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
     if is_any_chat_open() {
         return ToolsEnd::Problem("close your open chats first, then unpack".to_string());
     }
-    let question = ["Where is the file? Type or paste its path.".to_string()];
-    let Some(typed) = ask_text(stage, TITLE, &question, "") else {
+    let found = find_home_dir().and_then(|home| {
+        find_newest_pack(&[home.join("Documents"), home.join("Downloads"), home.clone()])
+    });
+    let question = match found {
+        Some(_) => "This is your newest pack. Press Enter, or type the path of another file.",
+        None => "Where is the file? Type or paste its path.",
+    };
+    let first = found.map_or_else(String::new, |file| file.display().to_string());
+    let Some(typed) = ask_text(stage, TITLE, &[question.to_string()], &first) else {
         return ToolsEnd::Closed;
     };
     let source = match find_pack_source(scene) {
