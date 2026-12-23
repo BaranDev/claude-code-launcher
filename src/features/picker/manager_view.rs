@@ -5,7 +5,9 @@ use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
 
 use super::actions_list::bar_items;
+use super::complete::Suggestions;
 use super::folder_rows::pick_ghost_text;
+use super::folders::looks_like_path;
 use super::layout::Layout;
 use super::manager_details::{draw_manager_details, draw_manager_folder};
 use super::query_window::find_query_window;
@@ -20,6 +22,11 @@ impl Picker {
             .into_iter()
             .find(|token| self.is_manager && self.query.starts_with(token))
             .map_or(0, |token| token.chars().count())
+    }
+
+    pub(super) fn find_text_before(&self, suggestions: &Suggestions) -> &str {
+        let hidden = self.count_hidden_letters().min(suggestions.start);
+        &self.query[hidden..suggestions.start]
     }
 
     fn visible_text(&self) -> (&str, usize) {
@@ -233,22 +240,21 @@ fn draw_side(screen: &mut Screen, view: &View, layout: &Layout, area: Rect) {
 
 fn draw_nothing_found(screen: &mut Screen, view: &View, area: Rect) {
     let (typed, _) = view.picker.visible_text();
-    let (news, choices): (_, &[&str]) = match (view.picker.is_deleted_view, view.is_folder_view()) {
-        (true, _) => ("No deleted chat is called", &["Esc back to your chats"]),
+    let (news, enter) = match (view.picker.is_deleted_view, view.is_folder_view()) {
+        (true, _) => ("No deleted chat is called", None),
         (false, true) => (
             "There is no folder called",
-            &[
-                "Enter make it and start a chat there",
-                "Esc back to your chats",
-            ],
+            looks_like_path(typed).then_some("Enter make it and start a chat there"),
         ),
         (false, false) => (
             "No chat is called",
-            &[
-                "Enter look inside every chat for it",
-                "Esc clear the search",
-            ],
+            Some("Enter look inside every chat for it"),
         ),
+    };
+    let esc = match (view.picker.is_deleted_view, view.is_folder_view()) {
+        (false, false) => "Esc clear the search",
+        (false, true) if view.chats.is_empty() => "Esc close the launcher",
+        _ => "Esc back to your chats",
     };
     let mut line = Line::new(view.painter, area.w.saturating_sub(3));
     let style = view.fg(view.colors.text);
@@ -256,7 +262,8 @@ fn draw_nothing_found(screen: &mut Screen, view: &View, area: Rect) {
     let room = line.count_free_cells();
     line.push_within(&format!("{style}{BOLD}"), typed.trim(), room);
     screen.put_line(area.x + 3, area.y, line);
-    for (row, keys) in choices.iter().enumerate().take(area.h.saturating_sub(2)) {
+    let choices = enter.into_iter().chain([esc]);
+    for (row, keys) in choices.enumerate().take(area.h.saturating_sub(2)) {
         let mut line = Line::new(view.painter, area.w.saturating_sub(3));
         push_keys(&mut line, view.painter, view.colors, keys);
         screen.put_line(area.x + 3, area.y + 2 + row, line);

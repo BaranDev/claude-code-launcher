@@ -57,10 +57,8 @@ pub(super) fn describe_open_chats(open: usize, working: usize) -> String {
 
 impl TabHost {
     fn pick_home_command(&mut self, input: &Input) -> Option<TabCommand> {
-        let key = match input {
-            Input::Key(key) => key,
-            Input::Click { row, .. } if *row != BAR_ROW => return None,
-            _ => return None,
+        let Input::Key(key) = input else {
+            return None;
         };
         let tab_key = read_home_key(key);
         if std::mem::take(&mut self.is_after_starter) {

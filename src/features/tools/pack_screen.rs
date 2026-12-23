@@ -99,8 +99,13 @@ fn pack(stage: &mut Stage, scene: &ToolScene, what: PackWhat) -> ToolsEnd {
     let mut intro = describe_plan(plan.chat_count, plan.total_bytes, &plan.blanked);
     intro.push(format!("It goes to {}", target.display()));
     let screen = ListScreen::new(TITLE, intro, entries);
-    if run_list(stage, &screen, 0) == ListEnd::Closed {
-        return ToolsEnd::Closed;
+    let mut selected = 0;
+    loop {
+        match run_list(stage, &screen, selected) {
+            ListEnd::Picked(0) => break,
+            ListEnd::Picked(index) => selected = index,
+            ListEnd::Key(..) | ListEnd::Closed => return ToolsEnd::Closed,
+        }
     }
     draw_wait(stage, TITLE, "Saving the file...".to_string());
     match write_pack(&source, &plan, &target) {

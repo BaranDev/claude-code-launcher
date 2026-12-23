@@ -1,9 +1,11 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::setup_rows::{SetupModel, SetupRow};
+use super::skin_editor_rows::NewSkinFlow;
 use super::*;
 use crate::chats::retention::read_keep_limit;
 use crate::features::panel::StatusContext;
+use crate::features::skin_editor::start::StartingPoint;
 use crate::setup::env::SetupEnv;
 use crate::skin::{SkinEntry, SkinIssue, builtin_skin};
 use crate::term::{ColorMode, Painter};
@@ -145,6 +147,16 @@ impl Rig {
             &mut self.settings,
             &mut self.model,
             event,
+            2,
+        )
+    }
+
+    fn click(&mut self, choice: Option<usize>) -> SettingsStep {
+        click_row(
+            &mut self.state,
+            &mut self.settings,
+            &mut self.model,
+            choice,
             2,
         )
     }
@@ -725,6 +737,7 @@ fn a_long_prompt_message_is_wrapped_into_the_panel() {
 }
 
 fn write_foreign_skill(rig: &Rig) -> std::path::PathBuf {
+    crate::skills::plugin::prepare_plugin(&rig.model.env.claude_dir).unwrap();
     let folder = crate::skin::skill::find_skill_dir(&rig.model.env.claude_dir);
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("SKILL.md"), "---\nname: ccl-skin\n---\nmine\n").unwrap();
@@ -750,6 +763,65 @@ fn a_skill_that_is_not_ours_asks_before_it_is_replaced() {
         std::fs::read_to_string(folder.join("SKILL.md")).unwrap(),
         "---\nname: ccl-skin\n---\nmine\n"
     );
+}
+
+#[test]
+fn the_skill_of_an_older_launcher_is_only_replaced_after_a_yes() {
+    for (answer, news, has_old) in [
+        (KeyCode::Enter, "Claude has the newest way", false),
+        (KeyCode::Esc, "Your skill stays as it is.", true),
+    ] {
+        let mut rig = Rig::new();
+        let claude = rig.model.env.claude_dir.clone();
+        let old = claude.join("skills").join("ccl-skin");
+        std::fs::create_dir_all(&old).unwrap();
+        let text = "---\nname: ccl-skin\nmetadata:\n  version: \"3\"\n---\n<!-- ccl-skin skill written by claude-launcher 1.1.5 -->\n";
+        std::fs::write(old.join("SKILL.md"), text).unwrap();
+        rig.select_skin_chat_row();
+        rig.press(key(KeyCode::Enter));
+        let question = rig.state.message.clone().unwrap();
+        assert!(question.contains("has an update"), "{question}");
+        assert!(old.join("SKILL.md").is_file());
+        rig.press(key(answer));
+        let offer = rig.state.message.clone().unwrap();
+        assert!(offer.starts_with(news), "{offer}");
+        assert_eq!(old.join("SKILL.md").is_file(), has_old);
+        assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::StartSkinChat);
+    }
+}
+
+#[test]
+fn a_click_on_a_row_never_answers_a_question() {
+    let mut rig = Rig::new();
+    let folder = write_foreign_skill(&rig);
+    rig.select_skin_chat_row();
+    rig.press(key(KeyCode::Enter));
+    assert!(rig.state.is_asking_skin_chat());
+    assert_eq!(rig.click(Some(1)), SettingsStep::Apply(1));
+    assert!(!rig.state.is_asking_skin_chat());
+    assert_eq!(
+        std::fs::read_to_string(folder.join("SKILL.md")).unwrap(),
+        "---\nname: ccl-skin\n---\nmine\n"
+    );
+}
+
+#[test]
+fn a_click_picks_where_a_new_skin_starts() {
+    let mut rig = Rig::new();
+    rig.state.is_in_skins = true;
+    rig.click(Some(2));
+    assert_eq!(rig.state.new_skin, Some(NewSkinFlow::Start(0)));
+    for outside in [None, Some(0), Some(2), Some(99)] {
+        assert_eq!(rig.click(outside), SettingsStep::Stay);
+    }
+    rig.click(Some(4));
+    assert!(matches!(
+        &rig.state.new_skin,
+        Some(NewSkinFlow::Name {
+            start: StartingPoint::Builtin(_),
+            ..
+        })
+    ));
 }
 
 #[test]

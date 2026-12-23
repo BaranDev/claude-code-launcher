@@ -187,8 +187,8 @@ pub fn run_command(command: Command) -> i32 {
   claude-launcher --version          print the version
   claude-launcher skin check [name|folder|file]  check a skin (default: the active skin)
   claude-launcher search <words>     search inside every chat, --json for scripts
-  claude-launcher pack <file>        save your setup in one file, --chats before the file adds every chat
-  claude-launcher unpack <file>      bring a packed setup here, --trust before the file takes skills and hooks too
+  claude-launcher pack <file>        save your Claude setup in a transfer file, --chats before the file adds every chat
+  claude-launcher unpack <file>      open a transfer file, --trust before the file takes skills and hooks too
   claude-launcher skin new <name>    create a skin to edit
   claude-launcher skin pack <folder> [--force]  pack a skin folder into one file
   claude-launcher skin unpack <name> [--force]  unpack a skin file into a folder

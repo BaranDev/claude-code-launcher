@@ -25,11 +25,11 @@ impl Picker {
 
     fn ask_to_delete(&mut self) -> Action {
         self.last_click = None;
-        self.delete_target = self.find_selected_chat();
         self.show_error(
             "Delete this chat? Enter deletes it, Esc keeps it. You can restore it for 30 days."
                 .to_string(),
         );
+        self.delete_target = self.find_selected_chat();
         Action::Redraw
     }
 

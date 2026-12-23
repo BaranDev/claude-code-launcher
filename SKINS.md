@@ -6,7 +6,7 @@ Your skins live in `~/.claude/launcher/skins/` (on Windows, `%USERPROFILE%\.clau
 
 ## Edit in the launcher
 
-Press Ctrl+O, go to **Skins** and pick **Create new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
+Press Ctrl+O, go to **Skin** and pick **Make a new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
 
 | Key | What it does |
 | --- | --- |
@@ -170,7 +170,7 @@ The report lists each image with its size and frames, shows a small preview in t
 
 ## Pick it in the settings panel
 
-Start `claude-launcher` and press Ctrl+O. Under **Skins**, move to `my-skin` and press Enter. The skin is applied live and saved to `~/.claude/launcher/settings.toml`. To try a skin for one run only, set `CLAUDE_LAUNCHER_SKIN=my-skin`.
+Start `claude-launcher` and press Ctrl+O. Under **Skin**, move to `my-skin` and press Enter. The skin is applied live and saved to `~/.claude/launcher/settings.toml`. To try a skin for one run only, set `CLAUDE_LAUNCHER_SKIN=my-skin`.
 
 If a skin is broken, the panel lists it with the reason, and the launcher falls back to the built-in default.
 

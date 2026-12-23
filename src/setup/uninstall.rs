@@ -140,7 +140,7 @@ impl Targets {
         }
         let undo_dir = self.launcher_dir.join("undo");
         if fs::read_dir(&undo_dir).is_ok_and(|mut entries| entries.next().is_some()) {
-            lines.push("the copies that Undo file changes keeps".to_string());
+            lines.push("the copies that Undo changes keeps".to_string());
         }
         match list_trashed_chats(&self.launcher_dir).len() {
             0 => {}

@@ -13,13 +13,6 @@ pub enum SavedStep {
     Leave,
 }
 
-const STEPS: [SavedStep; 4] = [
-    SavedStep::Open,
-    SavedStep::Copy,
-    SavedStep::ShowFolder,
-    SavedStep::Leave,
-];
-
 pub fn build_saved_menu(file: &Path) -> ListScreen<'static> {
     ListScreen::new(
         "Your chat is saved",
@@ -60,8 +53,10 @@ pub fn describe_saved_step(step: SavedStep, file: &Path, result: Result<(), Stri
 
 pub fn ask_after_save(stage: &mut Stage, file: &Path, text: &str) -> ToolsEnd {
     let step = match run_list(stage, &build_saved_menu(file), 0) {
-        ListEnd::Picked(index) => STEPS.get(index).copied().unwrap_or(SavedStep::Leave),
-        ListEnd::Key(..) | ListEnd::Closed => SavedStep::Leave,
+        ListEnd::Picked(0) => SavedStep::Open,
+        ListEnd::Picked(1) => SavedStep::Copy,
+        ListEnd::Picked(2) => SavedStep::ShowFolder,
+        ListEnd::Picked(_) | ListEnd::Key(..) | ListEnd::Closed => SavedStep::Leave,
     };
     let result = match step {
         SavedStep::Open => open_in_text_editor(file),

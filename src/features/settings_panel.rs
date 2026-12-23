@@ -7,10 +7,10 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use self::actions_list::list_settings_actions;
 use self::change_log::{log_row_change, switch_word};
 use self::setup_rows::{Direction, SetupModel, SetupRow};
-use self::skin_chat::{answer_skin_chat_prompt, start_skin_chat_prompt};
+use self::skin_chat::{SkinQuestion, answer_skin_chat_prompt, start_skin_chat_prompt};
 use self::skin_editor_rows::{
-    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, run_new_skin_editor,
-    start_new_skin,
+    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, point_at_start,
+    run_new_skin_editor, start_new_skin,
 };
 use self::switch_rows::{
     cycle_page_size, flip_chat_alerts, flip_chat_skin, flip_companion, flip_new_view,
@@ -68,7 +68,7 @@ pub struct SettingsState {
     pub message: Option<String>,
     pub found_update: Option<String>,
     pub skin_chat_prompt: Option<String>,
-    pub is_replacing_skill: bool,
+    pub skin_question: SkinQuestion,
     pub use_prompt: Option<String>,
     pub new_skin: Option<NewSkinFlow>,
 }
@@ -83,7 +83,7 @@ impl SettingsState {
             self.message = None;
         }
         self.skin_chat_prompt = None;
-        self.is_replacing_skill = false;
+        self.skin_question = SkinQuestion::StartChat;
         self.drop_use_prompt();
     }
 }
@@ -281,6 +281,30 @@ fn choose_row(
     }
 }
 
+pub fn click_row(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    model: &mut SetupModel,
+    choice: Option<usize>,
+    skin_count: usize,
+) -> SettingsStep {
+    if state.new_skin.is_some() {
+        let start = choice.and_then(|choice| choice.checked_sub(skin_count + 1));
+        if !point_at_start(state, start) {
+            return SettingsStep::Stay;
+        }
+        let enter = KeyEvent::from(KeyCode::Enter);
+        return handle_settings_key(state, settings, model, enter, skin_count);
+    }
+    state.drop_skin_chat_prompt();
+    let Some(choice) = choice else {
+        return SettingsStep::Redraw;
+    };
+    state.selected = choice;
+    let enter = KeyEvent::from(KeyCode::Enter);
+    handle_settings_key(state, settings, model, enter, skin_count)
+}
+
 pub fn handle_settings_key(
     state: &mut SettingsState,
     settings: &mut Settings,
@@ -381,18 +405,10 @@ pub fn run_settings(
                 move_selection(&mut state, isize::from(step), row_count)
             }
             Input::Resize(..) => SettingsStep::Close,
-            Input::Click { .. } if state.new_skin.is_some() => SettingsStep::Stay,
-            Input::Click { col, row } => match placed.find_choice(col, row) {
-                Some(choice) => {
-                    state.selected = choice;
-                    let enter = KeyEvent::from(KeyCode::Enter);
-                    handle_settings_key(&mut state, settings, &mut model, enter, skins.len())
-                }
-                None => {
-                    state.drop_skin_chat_prompt();
-                    SettingsStep::Redraw
-                }
-            },
+            Input::Click { col, row } => {
+                let choice = placed.find_choice(col, row);
+                click_row(&mut state, settings, &mut model, choice, skins.len())
+            }
         };
         match step {
             SettingsStep::Stay => {}

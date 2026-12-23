@@ -10,6 +10,7 @@ use super::names;
 use super::secrets::{Strictness, blank_keys};
 use super::{PackContent, PackFile, PackPlan, PackSource, PackWhat};
 use crate::chats::Chat;
+use crate::skills::OUR_SKILLS;
 use crate::skills::plugin::{PLUGIN, is_our_plugin};
 
 fn add_file(plan: &mut PackPlan, name: String, path: &Path) {
@@ -181,6 +182,18 @@ fn add_memories(plan: &mut PackPlan, source: &PackSource) {
     }
 }
 
+fn leave_out_our_skills(plan: &mut PackPlan) {
+    let root = format!("claude/skills/{PLUGIN}/");
+    let ours = OUR_SKILLS.map(|skill| format!("{root}skills/{}/", skill.name));
+    let is_ours = |name: &str| ours.iter().any(|folder| name.starts_with(folder));
+    plan.files.retain(|file| !is_ours(&file.name));
+    let manifest = format!("{root}.claude-plugin/plugin.json");
+    let mut others = plan.files.iter().filter(|file| file.name != manifest);
+    if !others.any(|file| file.name.starts_with(&root)) {
+        plan.files.retain(|file| file.name != manifest);
+    }
+}
+
 fn add_setup(plan: &mut PackPlan, source: &PackSource) {
     let claude = &source.claude_dir;
     add_settings(plan, claude);
@@ -191,8 +204,7 @@ fn add_setup(plan: &mut PackPlan, source: &PackSource) {
         add_tree(plan, &format!("claude/{tree}"), &claude.join(tree), 0);
     }
     if is_our_plugin(claude) {
-        let ours = format!("claude/skills/{PLUGIN}/");
-        plan.files.retain(|file| !file.name.starts_with(&ours));
+        leave_out_our_skills(plan);
     }
     add_memories(plan, source);
     add_plugin_lists(plan, claude);

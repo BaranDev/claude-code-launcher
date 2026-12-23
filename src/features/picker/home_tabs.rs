@@ -51,7 +51,11 @@ pub(super) fn take_tab_input(
     tabs: &mut TabHost,
     input: &Input,
 ) -> TabsStep {
-    match tabs.take_home_input(input) {
+    let step = tabs.take_home_input(input);
+    if !matches!(step, HomeStep::NotMine | HomeStep::Redraw) {
+        picker.drop_questions();
+    }
+    match step {
         HomeStep::NotMine => TabsStep::NotMine,
         HomeStep::Redraw => TabsStep::Redraw,
         HomeStep::ShowChats => visit(session, picker, chats, launcher_dir, tabs),

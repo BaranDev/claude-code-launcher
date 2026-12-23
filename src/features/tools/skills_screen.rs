@@ -7,14 +7,14 @@ use crate::chats::Chat;
 use crate::clipboard::copy_text;
 use crate::open_url::open_in_text_editor;
 use crate::skills::library::{SkillInfo, list_own_skills, list_plugin_skills};
-use crate::skills::plugin::{PLUGIN, find_our_skill_dir};
-use crate::skills::{OUR_SKILLS, OurSkill};
+use crate::skills::plugin::PLUGIN;
+use crate::skills::{OUR_SKILLS, OurSkill, OurSkillState};
 use crate::text::{clip, fold_case};
 
 const TITLE: &str = "Skills";
 
 pub enum ShelfItem {
-    Ours(&'static OurSkill, bool),
+    Ours(&'static OurSkill, OurSkillState),
     Theirs(SkillInfo),
 }
 
@@ -35,8 +35,9 @@ impl ShelfItem {
 
     fn describe(&self) -> ListEntry {
         let state = match self {
-            ShelfItem::Ours(_, true) => "added      ",
-            ShelfItem::Ours(_, false) => "not added  ",
+            ShelfItem::Ours(_, OurSkillState::Added) => "added      ",
+            ShelfItem::Ours(_, OurSkillState::HasUpdate) => "has update ",
+            ShelfItem::Ours(_, OurSkillState::NotAdded) => "not added  ",
             ShelfItem::Theirs(_) => "",
         };
         ListEntry::new(clip(&self.name(), 34), format!("{state}{}", self.about()))
@@ -53,10 +54,9 @@ impl ShelfItem {
 pub type Shelf = (&'static str, Vec<ShelfItem>);
 
 pub fn list_shelves(claude_dir: &Path, project: Option<&Path>, words: &str) -> Vec<Shelf> {
-    let ours = OUR_SKILLS.iter().map(|skill| {
-        let file = find_our_skill_dir(claude_dir, skill.name).join("SKILL.md");
-        ShelfItem::Ours(skill, file.is_file())
-    });
+    let ours = OUR_SKILLS
+        .iter()
+        .map(|skill| ShelfItem::Ours(skill, (skill.find_state)(claude_dir)));
     let wrap = |skills: Vec<SkillInfo>| skills.into_iter().map(ShelfItem::Theirs).collect();
     let project_skills = project.map(|folder| list_own_skills(&folder.join(".claude")));
     let mut shelves: Vec<Shelf> = vec![
@@ -109,25 +109,26 @@ fn open_our_skill(
     stage: &mut Stage,
     claude_dir: &Path,
     item: &ShelfItem,
-    (skill, is_added): (&OurSkill, bool),
+    (skill, state): (&OurSkill, OurSkillState),
 ) -> Result<Option<ToolsEnd>, String> {
-    let copy = ListEntry::new("Copy its name", format!("/{}", item.name()));
-    let entries = match is_added {
-        true => vec![
-            copy,
-            ListEntry::new("Remove it", "you can add it again any time"),
-        ],
-        false => vec![ListEntry::new("Add it", "new chats can use it")],
+    let first = match state {
+        OurSkillState::Added => ListEntry::new("Copy its name", format!("/{}", item.name())),
+        OurSkillState::HasUpdate => ListEntry::new("Update it", "replaces the one you have"),
+        OurSkillState::NotAdded => ListEntry::new("Add it", "new chats can use it"),
     };
+    let mut entries = vec![first];
+    if state != OurSkillState::NotAdded {
+        entries.push(ListEntry::new("Remove it", "you can add it again any time"));
+    }
     let name = item.name();
     let screen = ListScreen::new(&name, vec![item.about().to_string()], entries);
     let ListEnd::Picked(index) = run_list(stage, &screen, 0) else {
         return Ok(None);
     };
-    match (is_added, index) {
-        (true, 0) => return copy_name(item),
-        (true, _) => (skill.remove)(claude_dir)?,
-        (false, _) => {
+    match (state, index) {
+        (OurSkillState::Added, 0) => return copy_name(item),
+        (_, 1) => (skill.remove)(claude_dir)?,
+        _ => {
             let exe = std::env::current_exe().map_err(|error| error.to_string())?;
             (skill.install)(claude_dir, &exe)?;
         }
@@ -141,8 +142,8 @@ fn open_item(
     item: &ShelfItem,
 ) -> Result<Option<ToolsEnd>, String> {
     let info = match item {
-        ShelfItem::Ours(skill, is_added) => {
-            return open_our_skill(stage, claude_dir, item, (skill, *is_added));
+        ShelfItem::Ours(skill, state) => {
+            return open_our_skill(stage, claude_dir, item, (skill, *state));
         }
         ShelfItem::Theirs(info) => info,
     };

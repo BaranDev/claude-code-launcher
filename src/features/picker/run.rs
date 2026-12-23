@@ -136,7 +136,6 @@ pub fn run_picker(
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let home = std::env::home_dir().unwrap_or_default();
     let now = jiff::Zoned::now();
-    let has_chats = !chats.is_empty();
     let mut picker = Picker::new();
     picker.has_animations = settings.animations;
     picker.page_size = settings.page_size;
@@ -231,6 +230,7 @@ pub fn run_picker(
             .popups
             .update_on_home(size, settings, (&skin.colors, &painter));
         needs_draw |= popup_change == PopupChange::Places;
+        let has_chats = !chats.is_empty();
         let layout = picker.find_layout(size, has_chats);
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);

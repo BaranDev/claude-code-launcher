@@ -8,6 +8,7 @@ use super::text_input::{ask_path, draw_wait, show_message};
 use crate::app::find_home_dir;
 use crate::features::chat_tabs::sessions::list_sessions;
 use crate::features::picker::folders::FolderList;
+use crate::features::popups::{Popup, PopupKind};
 use crate::pack::{
     Change, Manifest, PackSource, UnpackItem, UnpackPlan, apply_unpack, build_checklist, name_item,
     plan_unpack, read_manifest,
@@ -235,6 +236,10 @@ pub fn unpack_file(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
             show_message(stage, TITLE, lines);
             ToolsEnd::Reload("Done, it is all here.".to_string())
         }
-        Err(problem) => ToolsEnd::Problem(problem),
+        Err(problem) => {
+            let problem = Popup::new(PopupKind::Problem, &problem).text;
+            show_message(stage, TITLE, vec![problem]);
+            ToolsEnd::Closed
+        }
     }
 }

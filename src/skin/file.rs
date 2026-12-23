@@ -162,8 +162,8 @@ pub fn write_package_text(path: &Path, text: &str) -> Result<(), String> {
     temp_name.push(".tmp");
     let temp = Path::new(&temp_name);
     let unwritable = |error: std::io::Error| format!("could not write {}: {error}", path.display());
-    fs::write(temp, text).map_err(unwritable)?;
-    fs::rename(temp, path).map_err(|error| {
+    let written = fs::write(temp, text).and_then(|()| fs::rename(temp, path));
+    written.map_err(|error| {
         let _ = fs::remove_file(temp);
         unwritable(error)
     })

@@ -173,6 +173,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn settings_from_1_1_5_keep_every_choice_and_get_the_new_defaults() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        let text = "skin = \"voyage\"\nanimations = false\nchat_skin = false\ntab_status = \"off\"\nccl_wanted = false\nadded_title_env = false\nwelcome_done = true\nupdate_check = false\nskip_version = \"1.1.4\"\nlast_run_version = \"1.1.5\"\npage_size = 50\nboot_count = 3\nstar_prompt_done = true\n";
+        fs::write(launcher.path().join(FILE_NAME), text).unwrap();
+        let expected = Settings {
+            skin: "voyage".to_string(),
+            animations: false,
+            chat_skin: false,
+            tab_status: TabStatus::Off,
+            ccl_wanted: false,
+            welcome_done: true,
+            update_check: false,
+            skip_version: "1.1.4".to_string(),
+            last_run_version: "1.1.5".to_string(),
+            page_size: 50,
+            boot_count: 3,
+            star_prompt_done: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::load(launcher.path(), claude.path()), expected);
+        assert!(!expected.new_view);
+    }
+
+    #[test]
     fn settings_default_and_roundtrip() {
         let launcher = tempfile::tempdir().unwrap();
         let claude = tempfile::tempdir().unwrap();

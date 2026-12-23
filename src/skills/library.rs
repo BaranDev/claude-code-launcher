@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use super::OUR_SKILLS;
 use super::plugin::{PLUGIN, is_our_plugin, read_manifest};
 use crate::text::remove_control_chars;
 
@@ -96,13 +97,14 @@ fn sort_by_name(mut skills: Vec<SkillInfo>) -> Vec<SkillInfo> {
 
 pub fn list_own_skills(claude_dir: &Path) -> Vec<SkillInfo> {
     let has_ours = is_our_plugin(claude_dir);
+    let ours = OUR_SKILLS.map(|skill| format!("{PLUGIN}:{}", skill.name));
     let folders = list_subfolders(&claude_dir.join("skills"));
-    let others = folders
+    let skills = folders
         .iter()
-        .filter(|folder| !(has_ours && folder.ends_with(PLUGIN)));
+        .flat_map(|folder| list_folder_or_plugin(folder));
     sort_by_name(
-        others
-            .flat_map(|folder| list_folder_or_plugin(folder))
+        skills
+            .filter(|skill| !(has_ours && ours.contains(&skill.name)))
             .collect(),
     )
 }
@@ -171,6 +173,8 @@ mod tests {
         let skills = list_own_skills(claude);
         assert_eq!(names(&skills), ["anthropic-skills:docs", "kit:fix", "zeta"]);
         assert_eq!(skills[2].about, "Z");
+        put(claude, "skills/ccl/skills/mine/SKILL.md", "");
+        assert!(names(&list_own_skills(claude)).contains(&"ccl:mine"));
     }
 
     #[test]

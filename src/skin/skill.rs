@@ -90,8 +90,8 @@ fn write_skill_files(claude_dir: &Path, launcher_exe: &Path) -> Result<PathBuf, 
     prepare_plugin(claude_dir)?;
     let folder = find_skill_dir(claude_dir);
     let files = [
-        ("SKILL.md", render_skill(launcher_exe)),
         ("reference.md", render_reference()),
+        ("SKILL.md", render_skill(launcher_exe)),
     ];
     for (name, text) in files {
         write_our_file(&folder.join(name), &text)?;
@@ -109,18 +109,32 @@ fn read_skill_version(folder: &Path) -> Option<String> {
     Some(value.trim().trim_matches('"').to_string())
 }
 
+fn has_only_old_skill(claude_dir: &Path) -> bool {
+    let old = read_state_of(&find_old_skill_dir(claude_dir));
+    read_skill_state(claude_dir) == SkillState::Missing && matches!(old, SkillState::Ours(_))
+}
+
+pub fn has_skill_update(claude_dir: &Path) -> bool {
+    let version = read_skill_version(&find_skill_dir(claude_dir));
+    match read_skill_state(claude_dir) {
+        SkillState::Missing => has_only_old_skill(claude_dir),
+        SkillState::Ours(_) => version.as_deref() != Some(SKILL_VERSION),
+        SkillState::Theirs => false,
+    }
+}
+
 pub fn install_skill(
     claude_dir: &Path,
     launcher_exe: &Path,
 ) -> Result<(PathBuf, SkillInstall), String> {
     let folder = find_skill_dir(claude_dir);
     let outcome = match read_skill_state(claude_dir) {
-        SkillState::Missing => SkillInstall::Installed,
+        SkillState::Missing if !has_skill_update(claude_dir) => SkillInstall::Installed,
         SkillState::Theirs => return Ok((folder, SkillInstall::Current)),
-        SkillState::Ours(_) if read_skill_version(&folder).as_deref() == Some(SKILL_VERSION) => {
+        SkillState::Ours(_) if !has_skill_update(claude_dir) => {
             return Ok((folder, SkillInstall::Current));
         }
-        SkillState::Ours(_) => SkillInstall::Updated,
+        SkillState::Missing | SkillState::Ours(_) => SkillInstall::Updated,
     };
     let folder = write_skill_files(claude_dir, launcher_exe)?;
     Ok((folder, outcome))
@@ -137,7 +151,7 @@ pub fn replace_skill(
 fn remove_file_if_present(path: &Path) -> Result<(), String> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            Err(format!("could not remove {}: {error}", path.display()))
+            Err(format!("could not remove {}, {error}", path.display()))
         }
         _ => Ok(()),
     }
@@ -166,8 +180,12 @@ pub fn list_our_skill_folders(claude_dir: &Path) -> Vec<PathBuf> {
     folders
 }
 
-pub fn build_skin_chat_args() -> Vec<OsString> {
-    ["-n", "CCL Skin Creation", "/ccl:create-ccl-skin"]
+pub fn build_skin_chat_args(claude_dir: &Path) -> Vec<OsString> {
+    let command = match has_only_old_skill(claude_dir) {
+        true => "/ccl-skin",
+        false => "/ccl:create-ccl-skin",
+    };
+    ["-n", "CCL Skin Creation", command]
         .into_iter()
         .map(OsString::from)
         .collect()

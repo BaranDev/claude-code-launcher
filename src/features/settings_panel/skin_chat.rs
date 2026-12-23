@@ -5,8 +5,17 @@ use crossterm::event::{KeyCode, KeyEvent};
 use super::setup_rows::SetupModel;
 use super::{SettingsState, SettingsStep};
 use crate::skin::skill::{
-    SkillInstall, SkillState, find_skill_dir, install_skill, read_skill_state, replace_skill,
+    SkillInstall, SkillState, find_skill_dir, has_skill_update, install_skill, read_skill_state,
+    replace_skill,
 };
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SkinQuestion {
+    #[default]
+    StartChat,
+    ReplaceSkill,
+    UpdateSkill,
+}
 
 fn find_launcher_exe(model: &SetupModel) -> &Path {
     model
@@ -16,10 +25,10 @@ fn find_launcher_exe(model: &SetupModel) -> &Path {
         .unwrap_or(Path::new("claude-launcher"))
 }
 
-fn ask(state: &mut SettingsState, prompt: String, is_replacing_skill: bool) {
+fn ask(state: &mut SettingsState, prompt: String, question: SkinQuestion) {
     state.message = Some(prompt.clone());
     state.skin_chat_prompt = Some(prompt);
-    state.is_replacing_skill = is_replacing_skill;
+    state.skin_question = question;
 }
 
 pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> SettingsStep {
@@ -29,7 +38,12 @@ pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> 
             "{} has a skill that claude-launcher did not write. Replace it? Enter is yes, Esc is no.",
             folder.display()
         );
-        ask(state, prompt, true);
+        ask(state, prompt, SkinQuestion::ReplaceSkill);
+        return SettingsStep::Redraw;
+    }
+    if has_skill_update(&model.env.claude_dir) {
+        let prompt = "The skill that makes skins has an update. It replaces the one you have, and in a chat it is called /ccl:create-ccl-skin. Get it? Enter is yes, Esc keeps yours.";
+        ask(state, prompt.to_string(), SkinQuestion::UpdateSkill);
         return SettingsStep::Redraw;
     }
     let installed = install_skill(&model.env.claude_dir, find_launcher_exe(model));
@@ -41,16 +55,15 @@ fn offer_skin_chat(
     installed: Result<(PathBuf, SkillInstall), String>,
 ) -> SettingsStep {
     match installed {
-        Ok((_, outcome)) => {
-            let prompt = format!(
-                "{} Start a chat for it now? Enter is yes, Esc is no.",
-                describe_skill_install(outcome)
-            );
-            ask(state, prompt, false);
-        }
+        Ok((_, outcome)) => offer_chat(state, describe_skill_install(outcome)),
         Err(error) => state.message = Some(error),
     }
     SettingsStep::Redraw
+}
+
+fn offer_chat(state: &mut SettingsState, news: &str) {
+    let prompt = format!("{news} Start a chat for it now? Enter is yes, Esc is no.");
+    ask(state, prompt, SkinQuestion::StartChat);
 }
 
 fn describe_skill_install(outcome: SkillInstall) -> &'static str {
@@ -70,13 +83,21 @@ pub fn answer_skin_chat_prompt(
         return None;
     }
     state.skin_chat_prompt = None;
-    let is_replacing_skill = std::mem::take(&mut state.is_replacing_skill);
-    match (key.code, is_replacing_skill) {
-        (KeyCode::Enter, true) => {
+    let question = std::mem::take(&mut state.skin_question);
+    match (key.code, question) {
+        (KeyCode::Enter, SkinQuestion::ReplaceSkill) => {
             let replaced = replace_skill(&model.env.claude_dir, find_launcher_exe(model));
             Some(offer_skin_chat(state, replaced))
         }
-        (KeyCode::Enter, false) => Some(SettingsStep::StartSkinChat),
+        (KeyCode::Enter, SkinQuestion::UpdateSkill) => {
+            let updated = install_skill(&model.env.claude_dir, find_launcher_exe(model));
+            Some(offer_skin_chat(state, updated))
+        }
+        (KeyCode::Enter, SkinQuestion::StartChat) => Some(SettingsStep::StartSkinChat),
+        (KeyCode::Esc, SkinQuestion::UpdateSkill) => {
+            offer_chat(state, "Your skill stays as it is.");
+            Some(SettingsStep::Redraw)
+        }
         (KeyCode::Esc, _) => {
             state.message = None;
             Some(SettingsStep::Redraw)

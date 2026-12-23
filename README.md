@@ -167,7 +167,7 @@ Features you turn on or start write more. Undo keeps copies of the folders you t
 
 It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
 
-Things you start yourself also use the network, such as Check now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Update checks**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
+Things you start yourself also use the network, such as Look for an update now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Look for updates**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
 
 **No telemetry.** The launcher has no analytics, crash reporting or tracking. Claude Code still talks to Anthropic when you chat, and the launcher does not change that.
 
@@ -354,7 +354,7 @@ ccl skin check my-skin
 | `ccl uninstall` | Remove everything the launcher set up |
 | `ccl search <words> [--json]` | Search inside every chat |
 | `ccl pack [--chats] <file>` | Save your setup in one file, with every chat if you add `--chats` |
-| `ccl unpack [--trust] <file>` | Bring a packed setup here. `--trust` also takes skills, hooks and everything else that can run programs, for a file you made yourself |
+| `ccl unpack [--trust] <file>` | Open a transfer file. `--trust` also takes skills, hooks and everything else that can run programs, for a file you made yourself |
 | `ccl skin new <name>` | Create a skin to edit |
 | `ccl skin pack <folder> [--force]` | Pack a skin folder into one `.cclskin` file |
 | `ccl skin unpack <name> [--force]` | Unpack a skin file into a folder to edit |
@@ -417,7 +417,7 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 
 The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, group names, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
 
-To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or request a feature under Issues and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. To attach the whole log, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
+To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or ask for a feature and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. To attach the whole log, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
 
 ## How it works
 

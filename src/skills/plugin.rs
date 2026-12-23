@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::skin::write_package_text;
+
 pub const PLUGIN: &str = "ccl";
 const REPOSITORY: &str = "https://github.com/BaranDev/claude-code-launcher";
 
@@ -30,14 +32,21 @@ pub fn is_our_plugin(claude_dir: &Path) -> bool {
 pub fn write_our_file(path: &Path, text: &str) -> Result<(), String> {
     let folder = path.parent().unwrap_or(path);
     fs::create_dir_all(folder)
-        .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
-    fs::write(path, text).map_err(|error| format!("could not write {}: {error}", path.display()))
+        .map_err(|error| format!("could not create {}, {error}", folder.display()))?;
+    write_package_text(path, text)
+}
+
+fn has_nothing_else(folder: &Path) -> bool {
+    fs::read_dir(folder).map_or(true, |entries| {
+        let mut entries = entries.flatten();
+        entries.all(|entry| entry.file_name() == ".claude-plugin")
+    })
 }
 
 pub fn prepare_plugin(claude_dir: &Path) -> Result<(), String> {
     let folder = find_plugin_dir(claude_dir);
-    let manifest = find_manifest(&folder);
-    if manifest.exists() && !is_our_plugin(claude_dir) {
+    let is_free = has_nothing_else(&folder) && !find_manifest(&folder).exists();
+    if !is_our_plugin(claude_dir) && !is_free {
         return Err(format!("{} is not ours, so it stays", folder.display()));
     }
     let about = json!({
@@ -47,13 +56,16 @@ pub fn prepare_plugin(claude_dir: &Path) -> Result<(), String> {
         "author": { "name": "BaranDev" },
         "repository": REPOSITORY,
     });
-    write_our_file(&manifest, &format!("{about:#}\n"))
+    write_our_file(&find_manifest(&folder), &format!("{about:#}\n"))
 }
 
 pub fn drop_empty_plugin(claude_dir: &Path) {
+    if !is_our_plugin(claude_dir) {
+        return;
+    }
     let folder = find_plugin_dir(claude_dir);
     let _ = fs::remove_dir(folder.join("skills"));
-    if folder.join("skills").exists() || !is_our_plugin(claude_dir) {
+    if !has_nothing_else(&folder) {
         return;
     }
     let manifest = find_manifest(&folder);
@@ -65,7 +77,7 @@ pub fn drop_empty_plugin(claude_dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::skills::OUR_SKILLS;
+    use crate::skills::{OUR_SKILLS, OurSkillState};
 
     #[test]
     fn our_skills_live_in_one_plugin_that_goes_with_the_last_of_them() {
@@ -99,5 +111,34 @@ mod tests {
             fs::read_to_string(&manifest).unwrap(),
             "{\"name\": \"ccl\"}"
         );
+    }
+
+    #[test]
+    fn a_stray_file_or_a_half_made_plugin_never_blocks_our_skills() {
+        let claude = tempfile::tempdir().unwrap();
+        let folder = find_plugin_dir(claude.path());
+        let skill = &OUR_SKILLS[1];
+        fs::create_dir_all(folder.join(".claude-plugin")).unwrap();
+        for _ in 0..2 {
+            (skill.install)(claude.path(), Path::new("x")).unwrap();
+            fs::write(folder.join(".DS_Store"), "").unwrap();
+            (skill.remove)(claude.path()).unwrap();
+            assert!(is_our_plugin(claude.path()));
+        }
+    }
+
+    #[test]
+    fn a_skill_of_the_user_called_ccl_is_left_alone() {
+        let claude = tempfile::tempdir().unwrap();
+        let folder = find_plugin_dir(claude.path());
+        write_our_file(&folder.join("SKILL.md"), "mine").unwrap();
+        fs::create_dir(folder.join("skills")).unwrap();
+        for skill in &OUR_SKILLS {
+            let refused = (skill.install)(claude.path(), Path::new("x"));
+            assert!(refused.unwrap_err().contains("is not ours"));
+            assert_eq!((skill.find_state)(claude.path()), OurSkillState::NotAdded);
+            (skill.remove)(claude.path()).unwrap();
+        }
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
     }
 }

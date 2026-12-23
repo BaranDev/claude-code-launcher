@@ -283,7 +283,7 @@ fn name_plainly(item: ActionItem) -> ActionItem {
         ("ctrl+f", _) => "add to favorites, or remove",
         ("ctrl+g", "group") => "make a group",
         ("ctrl+r", _) => "rename it",
-        ("ctrl+e", "tools") => "search all chats, accounts, move to another computer",
+        ("ctrl+e", "tools") => "search all chats, accounts, transfer to another computer",
         ("ctrl+e", _) => "read, undo, transfer and more",
         ("ctrl+x", "delete") => "delete it, you can bring it back for 30 days",
         ("ctrl+x", _) => "take the group apart, the chats stay",

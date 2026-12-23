@@ -251,9 +251,9 @@ fn describe_half_done(problem: String, report: &UnpackReport) -> String {
     let written = report.added.len() + report.replaced.len() + report.merged.len();
     match (&report.backup_dir, written) {
         (_, 0) => problem,
-        (None, _) => format!("{problem} {written} items were already unpacked."),
+        (None, _) => format!("{problem} {written} items are already here."),
         (Some(backup), _) => format!(
-            "{problem} {written} items were already unpacked. The old files are in {}",
+            "{problem} {written} items are already here. The old files are in {}",
             backup.display()
         ),
     }

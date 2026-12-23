@@ -6,7 +6,7 @@ use jiff::civil::date;
 use super::layout::Mode;
 use super::manager_rows::describe_day;
 use super::tests::{ctrl, key, open_picker, sample_chats, truecolor, visible_text};
-use super::{Action, Outcome, Picker, render_picker};
+use super::{Action, FOLDER_TOKEN, Outcome, Picker, render_picker};
 use crate::chats::Chat;
 use crate::skin::builtin_skin;
 use crate::text;
@@ -41,6 +41,19 @@ fn the_home_of_the_agent_manager_has_no_boxes_around_its_lists() {
         assert!(!text.contains(old), "{old}: {text}");
     }
     assert_eq!(text.matches('╭').count(), 1, "{text}");
+}
+
+#[test]
+fn the_choices_of_a_chat_hide_while_a_question_is_open() {
+    let chats = sample_chats();
+    let size = (130, 40);
+    for letter in ['x', 'r'] {
+        let mut picker = open_manager(&chats);
+        assert!(shown(&picker, &chats, size).contains("Open it"));
+        let layout = picker.find_layout(size, true);
+        picker.handle(ctrl(letter), &chats, &layout, Path::new(""));
+        assert!(!shown(&picker, &chats, size).contains("Open it"));
+    }
 }
 
 #[test]
@@ -173,6 +186,57 @@ fn a_search_without_a_match_says_what_to_do_next() {
     assert_eq!(picker.shown_count(), chats.len());
     let leave = Action::Done(Outcome::Leave);
     assert_eq!(press(&mut picker, KeyCode::Esc), leave);
+}
+
+#[test]
+fn a_folder_that_is_not_there_only_offers_what_works() {
+    let chats = sample_chats();
+    for (typed, chats, can_make, esc) in [
+        ("xyzq", &chats[..], false, "back to your chats"),
+        ("xyzq", &[], false, "close the launcher"),
+        ("/xyzq", &chats[..], true, "back to your chats"),
+    ] {
+        let mut picker = open_manager(chats);
+        picker.query = format!("{FOLDER_TOKEN}{typed}");
+        picker.cursor = picker.query.chars().count();
+        picker.update_hits(chats);
+        let text = shown(&picker, chats, (120, 40));
+        assert!(text.contains("There is no folder called"), "{text}");
+        assert_eq!(text.contains("make it and start"), can_make, "{text}");
+        assert!(text.contains(esc), "{text}");
+    }
+}
+
+#[test]
+fn picking_chats_leaves_no_hidden_tabs_to_click() {
+    let chats = sample_chats();
+    let mut picker = open_manager(&chats);
+    let layout = picker.find_layout((130, 40), true);
+    assert!(layout.tabs.is_some());
+    picker.handle(ctrl('g'), &chats, &layout, Path::new(""));
+    assert!(picker.find_layout((130, 40), true).tabs.is_none());
+}
+
+#[test]
+fn the_folder_tree_offers_only_what_works_there() {
+    let chats = sample_chats();
+    let mut picker = open_manager(&chats);
+    let layout = picker.find_layout((130, 40), true);
+    picker.handle(ctrl('d'), &chats, &layout, Path::new(""));
+    let text = shown(&picker, &chats, (130, 40));
+    assert!(text.contains("Read, undo, transfer"), "{text}");
+    assert!(!text.contains("Mark as favorite"), "{text}");
+}
+
+#[test]
+fn a_long_status_fits_the_narrowest_list() {
+    let chats = sample_chats();
+    let mut picker = open_manager(&chats);
+    let note = "stopped with an error".to_string();
+    picker.live_notes.insert(chats[0].id.clone(), note);
+    for width in 20..60 {
+        assert!(shown(&picker, &chats, (width, 12)).contains(&chats[0].title[..3]));
+    }
 }
 
 #[test]

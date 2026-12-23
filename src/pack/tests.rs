@@ -137,6 +137,33 @@ fn unpack(pack: &Path, computer: &Computer, take: &[&str]) -> UnpackReport {
 }
 
 #[test]
+fn only_our_own_skills_stay_behind() {
+    let computer = new_computer();
+    let claude = &computer.source.claude_dir;
+    let list_ccl = || {
+        let plan = plan_pack(&computer.source, &[], &PackWhat::Everything);
+        let names = plan.files.into_iter().map(|file| file.name);
+        names
+            .filter(|name| name.starts_with("claude/skills/ccl/"))
+            .collect::<Vec<_>>()
+    };
+    for skill in &crate::skills::OUR_SKILLS {
+        (skill.install)(claude, Path::new("x")).unwrap();
+    }
+    assert!(list_ccl().is_empty());
+    put(&claude.join("skills/ccl/skills/mine/SKILL.md"), "mine");
+    let mut kept = list_ccl();
+    kept.sort();
+    assert_eq!(
+        kept,
+        [
+            "claude/skills/ccl/.claude-plugin/plugin.json",
+            "claude/skills/ccl/skills/mine/SKILL.md",
+        ]
+    );
+}
+
+#[test]
 fn a_full_setup_arrives_on_an_empty_computer() {
     let (old, new) = (new_computer(), new_computer());
     let pack = make_pack(&old, PackWhat::Everything);

@@ -13,6 +13,7 @@ use crate::chats::index::load_deleted_chats;
 use crate::chats::moved::follow_moved_folders;
 use crate::organize::Organization;
 use crate::skin::builtin_skin;
+use crate::term::input::Input;
 
 fn stored_chat(claude_dir: &Path, title: &str, folder: &Path) -> Chat {
     let project = claude_dir.join("projects").join("demo");
@@ -52,6 +53,28 @@ fn ctrl_x_asks_first_and_any_other_key_keeps_the_chat() {
         assert_eq!(picker.message, None);
         assert!(chats[0].transcript.is_file());
     }
+}
+
+#[test]
+fn a_question_ends_when_another_message_takes_its_place() {
+    let root = tempfile::tempdir().unwrap();
+    let chats = vec![stored_chat(root.path(), "one", &root.path().join("work"))];
+    let layout = layout_for(120, 40, true);
+    let mut picker = picker_in(&root.path().join("launcher"), &chats);
+    picker.handle(ctrl('x'), &chats, &layout, root.path());
+    picker.show_notice("closed");
+    assert!(!picker.is_confirming_delete());
+    picker.handle(ctrl('x'), &chats, &layout, root.path());
+    assert!(picker.drop_questions());
+    assert_eq!(picker.message, None);
+    picker.handle(ctrl('r'), &chats, &layout, root.path());
+    assert!(picker.drop_questions());
+    assert!(!picker.is_renaming() && !picker.drop_questions());
+    picker.handle(ctrl('x'), &chats, &layout, root.path());
+    let beside = Input::Click { col: 0, row: 0 };
+    let action = picker.handle(beside, &chats, &layout, root.path());
+    assert_eq!((action, picker.message), (Action::Redraw, None));
+    assert!(chats[0].transcript.is_file());
 }
 
 #[test]

@@ -6,6 +6,19 @@ impl Picker {
         self.message = Some(text);
         self.message_kind = PopupKind::Problem;
         self.is_message_lasting = false;
+        self.create_target = None;
+        self.delete_target = None;
+    }
+
+    pub(super) fn drop_questions(&mut self) -> bool {
+        let had_question = self.is_asking() || self.is_renaming();
+        if self.is_asking() {
+            self.message = None;
+        }
+        self.rename = None;
+        self.create_target = None;
+        self.delete_target = None;
+        had_question
     }
 
     pub(super) fn show_notice(&mut self, text: &str) {

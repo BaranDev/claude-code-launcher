@@ -47,6 +47,15 @@ pub fn start_new_skin(state: &mut SettingsState) -> SettingsStep {
     SettingsStep::Redraw
 }
 
+pub fn point_at_start(state: &mut SettingsState, clicked: Option<usize>) -> bool {
+    let clicked = clicked.filter(|index| *index < list_start_choices().len());
+    let (Some(NewSkinFlow::Start(at)), Some(index)) = (&mut state.new_skin, clicked) else {
+        return false;
+    };
+    *at = index;
+    true
+}
+
 fn move_start_choice(state: &mut SettingsState, at: usize, step: isize) -> SettingsStep {
     let count = list_start_choices().len() as isize;
     let next = (at as isize + step).rem_euclid(count) as usize;

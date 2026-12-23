@@ -116,11 +116,18 @@ impl<'v, 'a> Pane<'v, 'a> {
 
     fn push_choices(&mut self, most_lines: usize) {
         let picker = self.view.picker;
-        let has_other_keys = picker.is_deleted_view || picker.is_selecting();
+        let has_other_keys = picker.is_deleted_view
+            || picker.is_selecting()
+            || picker.is_asking()
+            || picker.is_renaming();
         if has_other_keys || self.lines.len() + 7 > most_lines {
             return;
         }
         let colors = self.view.colors;
+        let shown_count = match picker.is_directory_view() {
+            true => 2,
+            false => 5,
+        };
         self.push_blank();
         self.push(&self.view.fg(colors.dim), "You can");
         for (words, key) in [
@@ -129,7 +136,10 @@ impl<'v, 'a> Pane<'v, 'a> {
             ("Mark as favorite", "Ctrl+F"),
             ("Give it a name", "Ctrl+R"),
             ("Delete it", "Ctrl+X"),
-        ] {
+        ]
+        .into_iter()
+        .take(shown_count)
+        {
             let mut line = Line::new(self.view.painter, self.width);
             let words = format!("{words:<22}");
             remember_key(&format!("{words}{key}"), key);

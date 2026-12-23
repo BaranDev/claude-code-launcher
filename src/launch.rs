@@ -154,7 +154,10 @@ pub fn prepare_chat(
     };
     let mut args = build_claude_args(resume_id.as_deref(), hooks_file);
     match outcome {
-        Outcome::SkinChat => args.extend(build_skin_chat_args()),
+        Outcome::SkinChat => {
+            let claude_dir = launcher_dir.and_then(Path::parent).unwrap_or(Path::new(""));
+            args.extend(build_skin_chat_args(claude_dir));
+        }
         Outcome::Attach { background_id, .. } => {
             args = vec![OsString::from("attach"), OsString::from(background_id)];
         }
@@ -279,7 +282,7 @@ mod tests {
     fn the_skin_chat_args_follow_the_hooks_args() {
         let hooks = Path::new("/h/tab-hooks.json");
         let mut args = build_claude_args(None, Some(hooks));
-        args.extend(build_skin_chat_args());
+        args.extend(build_skin_chat_args(Path::new("/h")));
         assert_eq!(
             args,
             vec![

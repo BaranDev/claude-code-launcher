@@ -12,8 +12,6 @@ use crate::features::picker::Outcome;
 use crate::transcript::export::{build_markdown, write_markdown};
 use crate::transcript::reader::{Message, Role, ToolUse, read_chat};
 
-const EDITING_TOOLS: [&str; 4] = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
-
 fn format_time(at_ms: Option<i64>, pattern: &str) -> String {
     at_ms
         .and_then(|at| jiff::Timestamp::from_millisecond(at).ok())
@@ -30,9 +28,9 @@ fn count_words(count: usize, one: &str) -> String {
 }
 
 pub fn describe_steps(tools: &[ToolUse]) -> String {
-    let (edits, others): (Vec<&ToolUse>, Vec<&ToolUse>) = tools
-        .iter()
-        .partition(|tool| EDITING_TOOLS.contains(&tool.name.as_str()));
+    let (edits, others): (Vec<&ToolUse>, Vec<&ToolUse>) = tools.iter().partition(|tool| {
+        ["Edit", "MultiEdit", "Write", "NotebookEdit"].contains(&tool.name.as_str())
+    });
     let files: BTreeSet<_> = edits.iter().map(|tool| &tool.target).collect();
     match (files.len(), others.len()) {
         (0, steps) => count_words(steps, "step"),

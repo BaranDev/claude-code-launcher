@@ -60,10 +60,9 @@ fn look_at<'a>(
         skin,
         painter,
         query: parse_query(&p.query),
-        popup: p
-            .suggestions
-            .as_ref()
-            .and_then(|suggestions| find_popup_area(suggestions, &p.query, layout)),
+        popup: p.suggestions.as_ref().and_then(|suggestions| {
+            find_popup_area(suggestions, p.find_text_before(suggestions), layout)
+        }),
         now_ms: read_now_ms(),
     }
 }

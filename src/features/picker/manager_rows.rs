@@ -249,11 +249,11 @@ fn build_chat_line<'a>(
     let found_style = format!("{}{BOLD}", view.fg(view.colors.accent));
     let name_letters = chat.title.chars().count();
     let status = find_status(view, chat, &flags, columns.is_short);
+    let right = columns.width - columns.leaf_w;
     let words_w = status
         .as_ref()
-        .map_or(0, |status| text::width(&status.words) + 2);
-    let right = columns.width - columns.leaf_w;
-    let in_line = right - columns.status_w;
+        .map_or(0, |status| (text::width(&status.words) + 2).min(right / 2));
+    let in_line = right.saturating_sub(columns.status_w);
     let fits_in_line = line.count_used_cells() + text::width(&chat.title) <= in_line;
     let name_end = match (words_w > 0, fits_in_line) {
         (true, true) => in_line,

@@ -265,10 +265,11 @@ impl Picker {
                 self.handle_key(key, chats, home, is_popup_open)
             }
             Input::Click { col, row } => {
-                self.rename = None;
-                self.create_target = None;
-                self.delete_target = None;
-                self.handle_click(usize::from(col), usize::from(row), chats, layout, home)
+                let had_question = self.drop_questions();
+                match self.handle_click(usize::from(col), usize::from(row), chats, layout, home) {
+                    Action::None if had_question => Action::Redraw,
+                    action => action,
+                }
             }
             Input::Wheel(_) if self.is_renaming() || self.is_asking() => Action::None,
             Input::Wheel(step) => self.move_selection(isize::from(step)),
