@@ -4,8 +4,10 @@ use std::path::Path;
 use super::answer::{has_typed_text, is_message_box_empty};
 use super::changes::build_change_lines;
 use super::list_screen::{ListEntry, ListScreen, place_list, step_selection};
+use super::menu::ToolsEnd;
 use super::pack_screen::build_pack_name;
 use super::reader_screen::build_chat_lines;
+use super::saved_menu::{SavedStep, build_saved_menu, describe_saved_step};
 use super::text_view::{LineKind, find_next_line, wrap_into};
 use super::undo_screen::{ask_to_go_back, list_snapshot_entries};
 use super::unpack_screen::{describe_choice, group_choices, guess_folder};
@@ -223,4 +225,32 @@ fn pack_files_are_named_after_what_is_inside() {
         build_pack_name(&PackWhat::Everything, day),
         "claude-everything-2026-12-22"
     );
+}
+
+#[test]
+fn after_a_save_the_menu_names_the_file_and_every_choice_ends_in_a_popup() {
+    let file = std::path::Path::new("Documents").join("Recipe import.md");
+    let menu = build_saved_menu(&file);
+    assert_eq!(menu.entries.len(), 4);
+    assert!(menu.intro[1].ends_with("Recipe import.md"));
+    let say = |step, result| describe_saved_step(step, &file, result);
+    let shown = |end| match end {
+        ToolsEnd::Notice(text) | ToolsEnd::Problem(text) => text,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        shown(say(SavedStep::Leave, Ok(()))),
+        "Saved as Recipe import.md in Documents"
+    );
+    assert_eq!(
+        shown(say(SavedStep::Open, Ok(()))),
+        "Opening Recipe import.md"
+    );
+    assert!(shown(say(SavedStep::Copy, Ok(()))).contains("copied"));
+    assert!(shown(say(SavedStep::ShowFolder, Ok(()))).contains("folder"));
+    let failed = shown(say(
+        SavedStep::Copy,
+        Err("no clipboard program found".to_string()),
+    ));
+    assert!(failed.contains("found. The chat is saved as Recipe import.md in Documents"));
 }

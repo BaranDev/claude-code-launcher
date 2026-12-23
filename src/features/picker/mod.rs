@@ -39,6 +39,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
 use crate::features::actions::ActionsBox;
+use crate::features::popups::PopupKind;
 use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 use crate::search::scopes::find_scope;
@@ -121,8 +122,8 @@ pub struct Picker {
     pub scroll: usize,
     pub hits: Vec<Hit>,
     pub message: Option<String>,
-    pub is_notice: bool,
-    pub message_ends_at: Option<Instant>,
+    pub message_kind: PopupKind,
+    pub is_message_lasting: bool,
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
     pub has_tools: bool,
@@ -195,8 +196,8 @@ impl Picker {
             scroll: 0,
             hits: Vec::new(),
             message: None,
-            is_notice: false,
-            message_ends_at: None,
+            message_kind: PopupKind::Problem,
+            is_message_lasting: false,
             last_click: None,
             has_animations: true,
             has_tools: true,

@@ -12,6 +12,7 @@ pub mod login_notice;
 pub mod outro;
 pub mod panel;
 pub mod picker;
+pub mod popups;
 pub mod settings_panel;
 pub mod skin_editor;
 pub mod star_prompt;

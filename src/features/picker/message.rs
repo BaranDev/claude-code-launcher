@@ -1,31 +1,34 @@
-use std::time::{Duration, Instant};
-
 use super::Picker;
+use crate::features::popups::{Popup, PopupKind};
 
 impl Picker {
     pub(super) fn show_error(&mut self, text: String) {
         self.message = Some(text);
-        self.is_notice = false;
-        self.message_ends_at = Some(Instant::now() + Duration::from_secs(8));
+        self.message_kind = PopupKind::Problem;
+        self.is_message_lasting = false;
     }
 
     pub(super) fn show_notice(&mut self, text: &str) {
         self.show_error(text.to_string());
-        self.is_notice = true;
+        self.message_kind = PopupKind::Done;
+    }
+
+    pub(super) fn show_warning(&mut self, text: String) {
+        self.show_error(text);
+        self.message_kind = PopupKind::Attention;
     }
 
     pub(super) fn show_lasting_error(&mut self, text: String) {
         self.show_error(text);
-        self.message_ends_at = None;
+        self.is_message_lasting = true;
     }
 
-    pub(super) fn drop_old_message(&mut self, now: Instant) -> bool {
-        let is_over = self.message_ends_at.is_some_and(|end| now >= end);
-        if !is_over || self.message.is_none() || self.is_asking() {
-            return false;
+    pub(super) fn take_popup(&mut self) -> Option<Popup> {
+        if self.is_asking() || self.is_message_lasting {
+            return None;
         }
-        self.message = None;
-        true
+        let text = self.message.take()?;
+        Some(Popup::new(self.message_kind, &text))
     }
 }
 
@@ -34,18 +37,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_message_goes_away_after_a_while_and_a_lasting_one_stays() {
-        let now = Instant::now();
-        let later = now + Duration::from_secs(9);
+    fn a_message_becomes_a_popup_and_a_lasting_one_stays() {
         let mut picker = Picker::new();
+        assert_eq!(picker.take_popup(), None);
         picker.show_notice("renamed");
-        assert!(!picker.drop_old_message(now));
-        assert!(picker.message.is_some());
-        assert!(picker.drop_old_message(later));
-        assert!(picker.message.is_none());
-        assert!(!picker.drop_old_message(later));
+        let popup = picker.take_popup().unwrap();
+        assert_eq!(
+            (popup.kind, popup.text.as_str()),
+            (PopupKind::Done, "Renamed")
+        );
+        assert_eq!(picker.message, None);
         picker.show_lasting_error("log in".to_string());
-        assert!(!picker.drop_old_message(later));
+        assert_eq!(picker.take_popup(), None);
         assert!(picker.message.is_some());
+        picker.show_error("folder is gone".to_string());
+        assert_eq!(picker.take_popup().unwrap().kind, PopupKind::Problem);
     }
 }

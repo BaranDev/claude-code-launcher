@@ -340,10 +340,9 @@ fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     let style = format!("{}{BOLD}", view.fg(view.colors.accent));
     let mut line = Line::new(view.painter, rect.w);
     line.push("", " ");
-    let mark = match (view.picker.is_asking(), view.picker.is_notice) {
-        (true, _) => "? ".to_string(),
-        (false, true) => format!("{} ", view.painter.glyph(Mark::Success)),
-        (false, false) => format!("{} ", view.painter.glyph(Mark::Error)),
+    let mark = match view.picker.is_asking() {
+        true => "? ".to_string(),
+        false => format!("{} ", view.painter.glyph(Mark::Error)),
     };
     line.push(&style, &mark);
     line.push(&style, message);

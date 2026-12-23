@@ -35,7 +35,7 @@ fn visit(
     }
     tabs.refresh_sessions();
     reload_chats(chats, launcher_dir);
-    refresh_expiring(picker, chats, launcher_dir);
+    refresh_expiring(chats, launcher_dir);
     picker.organization = load_organization(launcher_dir, chats);
     picker.refresh_hits(chats);
     picker.refresh_rows(chats, opened);

@@ -6,7 +6,6 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::alerts::build_alert;
 use super::bar::{BarTarget, find_bar_target, paint_bar, pick_split_color};
 use super::host::{TabHost, read_terminal_size};
 use super::keys::{KeyFilter, MouseReport, Piece, TabCommand};
@@ -68,6 +67,7 @@ struct Front<'a> {
 pub fn run_front(host: &mut TabHost) -> io::Result<FrontEnd> {
     while host.events.try_recv().is_ok() {}
     host.is_output_pending.store(false, Ordering::SeqCst);
+    host.popups.keep_only_chats();
     let terminal = open_console_device()?;
     let raw_input = enter_raw_input()?;
     let input = Box::new(ChannelWriter(host.sender.clone()));
@@ -113,7 +113,11 @@ impl<'a> Front<'a> {
         let mut check_at = Instant::now();
         let mut edge_at = Instant::now() + EDGE_REPEAT;
         loop {
-            let wait = Duration::from_millis(if self.is_dirty { 8 } else { 50 });
+            let step = self.host.popups.find_wait(Duration::from_millis(50));
+            let wait = match self.is_dirty {
+                true => Duration::from_millis(8),
+                false => step,
+            };
             let received = self.host.events.recv_timeout(wait).ok();
             let mut pieces = match received {
                 Some(FrontEvent::Input(bytes)) => self.filter.feed(&bytes),
@@ -126,7 +130,7 @@ impl<'a> Front<'a> {
                     return Ok(end);
                 }
             }
-            if is_due(&mut check_at, Duration::from_millis(50)) && self.check_tabs()? {
+            if is_due(&mut check_at, step) && self.check_tabs()? {
                 return Ok(FrontEnd::Home);
             }
             if is_due(&mut edge_at, EDGE_REPEAT) {
@@ -172,6 +176,9 @@ impl<'a> Front<'a> {
             usize::from(report.row.max(1)) - 1,
         );
         let is_click = report.is_press && report.button == 0;
+        if is_click && let Some(popup) = self.host.popups.take_click(col, row) {
+            return self.show_tab(popup.tab);
+        }
         if row == 0 {
             let target = find_bar_target(&self.zones, col).filter(|_| is_click)?;
             return self.show_target(target);
@@ -265,10 +272,8 @@ impl<'a> Front<'a> {
     fn pass_signals(&mut self) -> io::Result<()> {
         let visible: Vec<u64> = self.host.list_panes().iter().map(|(id, _)| *id).collect();
         let alerts = self.host.take_alerts(&visible);
-        self.is_dirty |= !alerts.is_empty();
-        for alert in alerts {
-            self.out.write_all(&build_alert(&alert))?;
-        }
+        self.out.write_all(&alerts)?;
+        self.is_dirty |= !alerts.is_empty() || self.host.update_popups(self.size);
         for tab in &self.host.tabs {
             let mut live = tab.live();
             let signals = std::mem::take(&mut live.signals);
@@ -368,6 +373,7 @@ impl<'a> Front<'a> {
             let areas: Vec<_> = panes.iter().map(|(_, pane)| *pane).collect();
             draw_rules(&mut frame, &areas, self.host.painter.is_unicode());
         }
+        self.draw_popups(&mut frame);
         self.sync_modes()?;
         let bytes = write_frame_diff(self.previous.as_ref(), &frame, cursor);
         self.out.write_all(&bytes)?;
@@ -376,6 +382,18 @@ impl<'a> Front<'a> {
         self.last_frame = Some(Instant::now());
         self.is_dirty = false;
         Ok(())
+    }
+
+    fn draw_popups(&self, frame: &mut Frame) {
+        for card in self.host.popups.cards() {
+            let mut screen = ChatScreen::new(card.place.w.max(1) as u16, card.rows.len() as u16);
+            screen.feed(b"\x1b[?7l");
+            for (index, row) in card.rows.iter().enumerate() {
+                screen.feed(format!("\x1b[{};1H{row}", index + 1).as_bytes());
+            }
+            let painted = paint_frame(&screen, &self.host.look, &[]);
+            copy_frame(frame, painted, card.place.x, card.place.y);
+        }
     }
 
     fn sync_modes(&mut self) -> io::Result<()> {

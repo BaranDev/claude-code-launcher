@@ -18,6 +18,7 @@ use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
 use crate::chats::Chat;
 use crate::features::chat_wrap::look::{ChatLook, build_chat_look};
 use crate::features::companion::{find_mood, pick_face};
+use crate::features::popups::Popups;
 use crate::features::tab_status::hook::TabState;
 use crate::skin::{Colors, Companion, Skin, TabMarks};
 use crate::term::Painter;
@@ -39,6 +40,7 @@ pub struct TabHost {
     pub companion: Option<Companion>,
     pub started: Instant,
     pub notice: Option<String>,
+    pub popups: Popups,
     pub home_zones: Vec<(Range<usize>, BarTarget)>,
     pub lookup: SessionLookup,
     pub(super) events: Receiver<FrontEvent>,
@@ -79,6 +81,7 @@ impl TabHost {
             companion: None,
             started: Instant::now(),
             notice: None,
+            popups: Popups::default(),
             home_zones: Vec::new(),
             lookup: SessionLookup::default(),
             events,

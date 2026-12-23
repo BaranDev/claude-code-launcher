@@ -116,7 +116,7 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
         (Tool::Worktree, Some(chat)) => ToolsEnd::Start(Outcome::Worktree {
             dir: chat.dir.clone(),
         }),
-        (Tool::Export, Some(chat)) => export_chat(chat),
+        (Tool::Export, Some(chat)) => export_chat(stage, chat),
         (Tool::Cost, Some(chat)) => {
             let usage = count_usage(&list_parts(chat));
             ToolsEnd::Notice(format!("{} used {}.", chat.title, describe_usage(&usage)))

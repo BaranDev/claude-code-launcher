@@ -15,6 +15,7 @@ use crate::features::companion::{describe_mood, find_mood, pick_face};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::StatusContext;
+use crate::features::popups::PopupChange;
 use crate::features::tools::choose_profile;
 use crate::features::tools::list_screen::Stage;
 use crate::features::update_prompt::PromptState;
@@ -45,7 +46,7 @@ pub(super) fn draw_picker_actions(
     let Some(placed) = picker.place_actions(has_chats, size, &skin.colors, painter) else {
         return;
     };
-    session.draw_block(&placed.rows, placed.left, placed.top);
+    session.queue_block(&placed.rows, placed.left, placed.top);
 }
 
 fn describe_expiring(chats: &[Chat]) -> Option<String> {
@@ -58,14 +59,10 @@ fn describe_expiring(chats: &[Chat]) -> Option<String> {
     }
 }
 
-pub(super) fn refresh_expiring(picker: &mut Picker, chats: &mut [Chat], launcher_dir: &Path) {
-    let old_notice = describe_expiring(chats);
+pub(super) fn refresh_expiring(chats: &mut [Chat], launcher_dir: &Path) {
     let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
     let keep_days = read_keep_limit(claude_dir).days;
     mark_expiring_chats(chats, keep_days, jiff::Timestamp::now().as_millisecond());
-    if old_notice.is_some() && picker.message == old_notice {
-        picker.message = describe_expiring(chats);
-    }
 }
 
 pub(super) fn reload_chats(chats: &mut Vec<Chat>, launcher_dir: &Path) {
@@ -142,7 +139,7 @@ pub fn run_picker(
         picker.show_error(failure);
     }
     if let Some(notice) = describe_expiring(chats) {
-        picker.show_error(notice);
+        picker.show_warning(notice);
     }
     let mut size = (0, 0);
     let mut header = Vec::new();
@@ -221,7 +218,13 @@ pub fn run_picker(
             needs_header = false;
             needs_draw = true;
         }
-        needs_draw |= picker.drop_old_message(Instant::now());
+        if let Some(popup) = picker.take_popup() {
+            tabs.popups.show(popup);
+        }
+        let popup_change = tabs
+            .popups
+            .update_on_home(size, settings, (&skin.colors, &painter));
+        needs_draw |= popup_change == PopupChange::Places;
         let layout = compute_layout(
             picker.message.is_some(),
             size,
@@ -230,10 +233,13 @@ pub fn run_picker(
         );
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-            session.draw_rows(&rows, 0);
+            session.queue_rows(&rows, 0);
             draw_picker_actions(session, &picker, has_chats, size, skin, &painter);
-            needs_draw = false;
         }
+        if needs_draw || popup_change == PopupChange::Cards {
+            tabs.popups.draw_over(session);
+        }
+        needs_draw = false;
         session.keep_edge_color();
         match account.poll() {
             Some(AccountNews::Limits(_) | AccountNews::Unchanged) => {
@@ -282,23 +288,25 @@ pub fn run_picker(
         let hints_row = layout.find_hints_row();
         let is_sliding = is_footer_sliding(&picker, has_chats, &skin.colors, &painter, hints_row.w);
         let is_loading = account.is_reading_limits() && settings.animations;
-        let wait_ms = match is_sliding || is_loading {
+        let wait = Duration::from_millis(match is_sliding || is_loading {
             true => 150,
             false => 500,
-        };
-        let input = poll_input(Duration::from_millis(wait_ms));
+        });
+        let input = poll_input(tabs.popups.find_wait(wait));
         if input.is_none() && is_sliding && !picker.is_actions_open() {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-            session.draw_rows(
+            session.queue_rows(
                 rows.get(hints_row.y..=hints_row.y).unwrap_or_default(),
                 hints_row.y,
             );
+            tabs.popups.draw_over(session);
         }
         if input.is_none() && is_loading && !picker.is_actions_open() {
             let limits = view_limits(account, skin, &painter, settings, companion.clone());
             header = build_header(chats, &limits, size.0);
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
-            session.draw_rows(rows.get(7..=7).unwrap_or_default(), 7);
+            session.queue_rows(rows.get(7..=7).unwrap_or_default(), 7);
+            tabs.popups.draw_over(session);
         }
         let Some(input) = input else {
             continue;
@@ -357,6 +365,7 @@ pub fn run_picker(
                     &|width| build_header(chats, &known_limits, width),
                     status.launcher_dir,
                     &painter,
+                    (&mut tabs.popups, settings),
                 );
                 if let Some(outcome) = end.outcome {
                     leaving = Some(outcome);
@@ -390,6 +399,7 @@ pub fn run_picker(
                     continue;
                 };
                 let opening = (first, tabs.count_open());
+                tabs.popups.clear();
                 let end =
                     panels::run_panels(session, &rows, skin, status, settings, updates, opening);
                 if end == PanelsEnd::LeaveNewView {
@@ -397,7 +407,7 @@ pub fn run_picker(
                 }
                 picker.has_tools = settings.new_view;
                 picker.has_animations = settings.animations;
-                refresh_expiring(&mut picker, chats, status.launcher_dir);
+                refresh_expiring(chats, status.launcher_dir);
                 let search_path = std::env::var_os("PATH").unwrap_or_default();
                 account.follow_setting(status.launcher_dir, &search_path, settings.usage_limits);
                 tabs.follow_settings(settings, &session.caps, skin);

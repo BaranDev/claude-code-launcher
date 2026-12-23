@@ -392,7 +392,7 @@ pub fn run_settings(
                     );
                     open_url(&opening.url);
                     if let Some(log_file) = &opening.log_file {
-                        open_in_text_editor(log_file);
+                        let _ = open_in_text_editor(log_file);
                     }
                     state.message = Some(opening.message);
                 }

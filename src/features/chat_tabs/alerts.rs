@@ -1,6 +1,9 @@
+use std::time::Instant;
+
 use super::host::TabHost;
 use super::report::needs_answer;
 use super::tab::ChatTab;
+use crate::features::popups::{Popup, PopupChange, PopupKind};
 use crate::features::tab_status::hook::{TabState, build_sequence};
 
 pub fn build_alert(text: &str) -> Vec<u8> {
@@ -8,37 +11,52 @@ pub fn build_alert(text: &str) -> Vec<u8> {
     format!("\u{7}\u{1b}]9;{clean}\u{7}").into_bytes()
 }
 
-fn describe_notice(name: &str, notice: &TabState) -> Option<String> {
+fn describe_notice(notice: &TabState) -> Option<(PopupKind, &'static str)> {
     match notice {
-        TabState::YourTurn => Some(format!("{name} is done")),
-        TabState::Failed => Some(format!("{name} stopped with an error")),
-        state if needs_answer(state) => Some(format!("{name} needs your answer")),
+        TabState::YourTurn => Some((PopupKind::Done, "is done")),
+        TabState::Failed => Some((PopupKind::Problem, "stopped with an error")),
+        state if needs_answer(state) => Some((PopupKind::Attention, "needs your answer")),
         _ => None,
     }
 }
 
-fn read_notice(tab: &ChatTab, is_visible: bool) -> Option<String> {
+fn read_notice(tab: &ChatTab, is_visible: bool) -> Option<Popup> {
     let name = tab.find_name();
     let mut live = tab.live();
     let latest = std::mem::take(&mut live.notices).pop();
     live.is_seen |= is_visible;
-    match is_visible {
-        true => None,
-        false => describe_notice(&name, &latest?),
-    }
+    drop(live);
+    let (kind, text) = describe_notice(&latest?).filter(|_| !is_visible)?;
+    Some(Popup {
+        title: name,
+        tab: Some(tab.id),
+        ..Popup::new(kind, text)
+    })
 }
 
 impl TabHost {
-    pub fn take_alerts(&self, visible: &[u64]) -> Vec<String> {
-        let alerts: Vec<String> = self
+    pub fn take_alerts(&mut self, visible: &[u64]) -> Vec<u8> {
+        for id in visible {
+            self.popups.forget_tab(*id);
+        }
+        let alerts: Vec<Popup> = self
             .tabs
             .iter()
             .filter_map(|tab| read_notice(tab, visible.contains(&tab.id)))
             .collect();
-        match self.has_alerts {
-            true => alerts,
-            false => Vec::new(),
+        let mut signals = Vec::new();
+        for alert in alerts.into_iter().filter(|_| self.has_alerts) {
+            let text = format!("{} {}", alert.title, alert.text.to_lowercase());
+            signals.extend(build_alert(&text));
+            self.popups.show(alert);
         }
+        signals
+    }
+
+    pub fn update_popups(&mut self, (cols, rows): (u16, u16)) -> bool {
+        let size = (usize::from(cols), usize::from(rows));
+        let look = (&self.colors, &self.painter);
+        self.popups.update(size, 2, look, Instant::now()) != PopupChange::Nothing
     }
 
     fn describe_tab(&self, tab: &ChatTab) -> String {

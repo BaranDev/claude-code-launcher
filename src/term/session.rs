@@ -153,8 +153,17 @@ impl Session {
     }
 
     pub fn queue_rows(&mut self, rows: &[String], top: usize) {
+        self.queue_block(rows, 0, top);
+    }
+
+    pub fn queue_block(&mut self, rows: &[String], left: usize, top: usize) {
         self.pending
-            .extend_from_slice(build_rows_bytes(rows, 0, top).as_bytes());
+            .extend_from_slice(build_rows_bytes(rows, left, top).as_bytes());
+    }
+
+    pub fn show_queued(&mut self) {
+        self.send(&[]);
+        report_first_frame();
     }
 
     pub fn draw_block(&mut self, rows: &[String], left: usize, top: usize) {

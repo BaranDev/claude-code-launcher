@@ -147,7 +147,7 @@ fn file_in_the_way_shows_error() {
         let action = picker.handle(key(KeyCode::Enter), &[], &layout, root.path());
         assert_eq!(action, Action::Redraw, "{tail}");
         assert!(!picker.is_confirming_create());
-        assert!(!picker.is_notice);
+        assert_eq!(picker.message_kind, PopupKind::Problem);
         let message = picker.message.clone().unwrap();
         assert!(
             message.starts_with("could not create the folder"),

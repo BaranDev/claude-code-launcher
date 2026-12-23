@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use super::list_screen::Stage;
 use super::menu::{ToolsEnd, list_parts};
+use super::saved_menu::ask_after_save;
 use super::text_view::{LineKind, TextView, ViewEnd, ViewLine, run_text_view, wrap_into};
 use crate::app::find_home_dir;
 use crate::chats::Chat;
@@ -69,20 +70,17 @@ pub fn find_target_dir() -> Result<PathBuf, String> {
     find_export_dir().ok_or_else(|| "could not find your home folder".to_string())
 }
 
-fn write_export(chat: &Chat, messages: &[Message]) -> Result<PathBuf, String> {
+fn save_chat(stage: &mut Stage, chat: &Chat, messages: &[Message]) -> ToolsEnd {
     let markdown = build_markdown(&chat.title, &chat.dir, messages);
-    write_markdown(&find_target_dir()?, &chat.title, &markdown)
-}
-
-fn describe_export(result: Result<PathBuf, String>) -> ToolsEnd {
-    match result {
-        Ok(file) => ToolsEnd::Notice(format!("Saved to {}", file.display())),
+    let saved = find_target_dir().and_then(|dir| write_markdown(&dir, &chat.title, &markdown));
+    match saved {
+        Ok(file) => ask_after_save(stage, &file, &markdown),
         Err(problem) => ToolsEnd::Problem(problem),
     }
 }
 
-pub fn export_chat(chat: &Chat) -> ToolsEnd {
-    describe_export(write_export(chat, &read_chat(&list_parts(chat))))
+pub fn export_chat(stage: &mut Stage, chat: &Chat) -> ToolsEnd {
+    save_chat(stage, chat, &read_chat(&list_parts(chat)))
 }
 
 pub fn read_chat_on_screen(
@@ -111,6 +109,6 @@ pub fn read_chat_on_screen(
             dir: chat.dir.clone(),
             id: chat.id.clone(),
         }),
-        ViewEnd::Key(..) => describe_export(write_export(chat, &messages)),
+        ViewEnd::Key(..) => save_chat(stage, chat, &messages),
     }
 }

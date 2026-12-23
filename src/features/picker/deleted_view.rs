@@ -1,12 +1,14 @@
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::layout::compute_layout;
 use super::run::draw_picker_actions;
 use super::{Action, Outcome, Picker, render_picker};
 use crate::chats::Chat;
 use crate::chats::trash::restore_from_trash;
+use crate::features::popups::{PopupChange, Popups};
 use crate::log::{log_event, shorten_id};
+use crate::settings::Settings;
 use crate::skin::Skin;
 use crate::term::Painter;
 use crate::term::input::poll_input;
@@ -75,6 +77,7 @@ pub(super) fn run_deleted_view(
     build_header: &dyn Fn(usize) -> Vec<String>,
     launcher_dir: &Path,
     painter: &Painter,
+    (popups, settings): (&mut Popups, &Settings),
 ) -> DeletedEnd {
     let mut picker = Picker::new();
     launcher_dir.clone_into(&mut picker.launcher_dir);
@@ -91,15 +94,23 @@ pub(super) fn run_deleted_view(
             session.clear();
             needs_draw = true;
         }
-        needs_draw |= picker.drop_old_message(Instant::now());
+        if let Some(popup) = picker.take_popup() {
+            popups.show(popup);
+        }
+        let popup_change = popups.update_on_home(size, settings, (&skin.colors, painter));
+        needs_draw |= popup_change == PopupChange::Places;
         let layout = compute_layout(picker.message.is_some(), size, true, true);
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, painter);
-            session.draw_rows(&rows, 0);
+            session.queue_rows(&rows, 0);
             draw_picker_actions(session, &picker, true, size, skin, painter);
-            needs_draw = false;
         }
-        let Some(input) = poll_input(Duration::from_millis(500)) else {
+        if needs_draw || popup_change == PopupChange::Cards {
+            popups.draw_over(session);
+        }
+        needs_draw = false;
+        let wait = popups.find_wait(Duration::from_millis(500));
+        let Some(input) = poll_input(wait) else {
             continue;
         };
         let action = picker.handle(input, chats, &layout, Path::new(""));

@@ -73,7 +73,7 @@ Every chat you open gets a tab in a row at the top, and keeps working while you 
 
 Chats side by side share one tab, such as `1+2 Fix login │ Checkout`, in the same order as on the screen. Open another chat and the pair waits in its tab until you come back.
 
-A mark shows what each chat is doing. `●` is working, `?` needs your answer, `!` stopped with an error, `✓` is done. A hidden chat that needs you or finishes makes a sound and sends a notification, if your terminal shows them. One setting turns that off.
+A mark shows what each chat is doing. `●` is working, `?` needs your answer, `!` stopped with an error, `✓` is done. When a hidden chat needs you or finishes, a pop-up slides in at the top right, over whatever you are doing. Click it or press F2 then `n` to go there. It also makes a sound and sends a notification, if your terminal shows them. One setting turns all of that off.
 
 When you quit with chats open, the launcher asks once. Keep them working in the background, stop them, or stay. Chats in the background show it in the list, and Enter opens them again. Closing one asks if it should go on in the background or stop. If you close the window directly, open chats stop. Their history is saved.
 
@@ -87,7 +87,7 @@ Copies stay on your computer for 14 days, up to 2 GB. Your own git history is ne
 
 ### Read and search every chat
 
-Ctrl+E also opens a chat to read, with the part Claude summed up. Jump between your messages, find words, or save it as a Markdown file. **Search inside every chat** looks through your messages, Claude's answers and the files a chat changed.
+Ctrl+E also opens a chat to read, with the part Claude summed up. Jump between your messages, find words, or save it as a Markdown file, then open it, copy it or show it in its folder. **Search inside every chat** looks through your messages, Claude's answers and the files a chat changed.
 
 **Let Claude search them too** adds a small skill, so you can ask Claude what you decided in an older chat.
 

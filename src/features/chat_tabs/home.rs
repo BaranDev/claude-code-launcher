@@ -8,6 +8,7 @@ use super::host::TabHost;
 use super::keys::{TabCommand, TabKey, pick_command_after_starter, pick_direct_command};
 use super::sessions::{list_sessions, stop_background_chat};
 use super::tab::TabKind;
+use crate::features::popups::Popup;
 use crate::features::tab_status::hook::TabState;
 use crate::term::input::{BAR_ROW, Input};
 use crate::term::session::Session;
@@ -88,7 +89,18 @@ impl TabHost {
         }
     }
 
+    fn take_popup_click(&mut self, input: &Input) -> Option<Popup> {
+        let Input::Click { col, row } = input else {
+            return None;
+        };
+        self.popups.take_click(usize::from(*col), usize::from(*row))
+    }
+
     pub fn take_home_input(&mut self, input: &Input) -> HomeStep {
+        if let Some(popup) = self.take_popup_click(input) {
+            let tab = popup.tab.filter(|id| self.find(*id).is_some());
+            return self.show_from_home(tab);
+        }
         if self.tabs.is_empty() {
             return HomeStep::NotMine;
         }
@@ -128,9 +140,7 @@ impl TabHost {
         for id in self.note_exits() {
             self.remove(id);
         }
-        for alert in self.take_alerts(&[]) {
-            session.write_signals(&super::alerts::build_alert(&alert));
-        }
+        session.write_signals(&self.take_alerts(&[]));
         for tab in &self.tabs {
             let signals = std::mem::take(&mut tab.live().signals);
             session.write_signals(&signals);
