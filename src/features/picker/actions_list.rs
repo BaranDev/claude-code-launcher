@@ -278,6 +278,8 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
 fn name_plainly(item: ActionItem) -> ActionItem {
     let label = match (item.key.as_str(), item.label.as_str()) {
         ("enter", "resume") => "open the chat",
+        ("enter", "open") => "show the chats inside",
+        ("enter", "close") => "hide the chats inside",
         ("ctrl+f", _) => "mark as favorite, or take the mark off",
         ("ctrl+g", "group") => "put chats together in a group",
         ("ctrl+r", _) => "give it another name",
@@ -285,7 +287,7 @@ fn name_plainly(item: ActionItem) -> ActionItem {
         ("ctrl+e", _) => "read, undo, share and more",
         ("ctrl+x", "delete") => "delete it, you can bring it back for 30 days",
         ("ctrl+x", _) => "take the group apart, the chats stay",
-        ("ctrl+d", "folder view") => "show the chats by project",
+        ("ctrl+d", "folder view") => "show the chats by folder",
         ("ctrl+d", _) => "show the newest chats first",
         ("ctrl+a", _) => "turn animations on or off",
         ("ctrl+t", _) => "see deleted chats",
@@ -297,7 +299,7 @@ fn name_plainly(item: ActionItem) -> ActionItem {
         ("F1", _) => "see what works on this computer",
         ("esc", "shell") => "close the launcher",
         ("type", _) => "find a chat by its name",
-        ("@name", _) => "find in names and projects",
+        ("@name", _) => "find in chat names",
         ("@prompt", _) => "find in what you wrote",
         ("@folder", _) => "find a folder for a new chat",
         _ => return item,

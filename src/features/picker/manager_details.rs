@@ -189,7 +189,7 @@ pub(super) fn draw_manager_folder(screen: &mut Screen, view: &View, area: Rect) 
     here.sort_by_key(|chat| std::cmp::Reverse(chat.ts_ms));
     match here.is_empty() {
         true => pane.push(&text, "No chats here yet"),
-        false => pane.push(&dim, "Chats in this project"),
+        false => pane.push(&dim, "Chats in this folder"),
     }
     for chat in here.iter().take(6) {
         pane.push(&text, &chat.title);

@@ -13,7 +13,7 @@ const TABS: [(&str, PickerView); 2] = [
 ];
 pub(super) const MANAGER_TABS: [(&str, PickerView); 2] = [
     ("Your chats", PickerView::Chats),
-    ("By project", PickerView::Directory),
+    ("By folder", PickerView::Directory),
 ];
 
 pub(super) fn find_manager_tab_rects(x: usize, y: usize) -> [Rect; 2] {

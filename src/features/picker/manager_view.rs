@@ -36,7 +36,9 @@ fn relabel(item: ActionItem, has_typed: bool) -> Option<ActionItem> {
     let label = match (item.key.as_str(), item.label.as_str()) {
         ("ctrl+f" | "ctrl+g" | "ctrl+d" | "ctrl+n", _) => return None,
         (_, "shell") if has_typed => "clear",
-        (_, "shell") => "close",
+        (_, "shell") => "quit",
+        ("enter", "open") => "show chats",
+        ("enter", "close") => "hide chats",
         (_, "resume") => "open",
         (_, "chat tools") => "chat menu",
         (_, "tools") => "more",

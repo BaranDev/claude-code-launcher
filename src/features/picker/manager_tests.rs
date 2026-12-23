@@ -28,7 +28,7 @@ fn shown(picker: &Picker, chats: &[Chat], size: (usize, usize)) -> String {
 fn the_home_of_the_agent_manager_has_no_boxes_around_its_lists() {
     let chats = sample_chats();
     let text = shown(&open_manager(&chats), &chats, (130, 40));
-    for expected in ["Your chats", "By project", "You can", " Ctrl+E  chat menu"] {
+    for expected in ["Your chats", "By folder", "You can", " Ctrl+E  chat menu"] {
         assert!(text.contains(expected), "{expected}: {text}");
     }
     for old in [
@@ -173,4 +173,28 @@ fn a_search_without_a_match_says_what_to_do_next() {
     assert_eq!(picker.shown_count(), chats.len());
     let leave = Action::Done(Outcome::Leave);
     assert_eq!(press(&mut picker, KeyCode::Esc), leave);
+}
+
+#[test]
+fn opening_a_folder_never_moves_the_folder_itself() {
+    let chats = sample_chats();
+    let mut picker = open_manager(&chats);
+    let layout = picker.find_layout((120, 40), true);
+    let press = |picker: &mut Picker, input| {
+        picker.handle(input, &chats, &layout, Path::new("/"));
+        shown(picker, &chats, (120, 40))
+    };
+    let find_column = |text: &str, words: &str| {
+        let line = text.lines().find(|line| line.contains(words)).unwrap();
+        line[..line.find(words).unwrap()].chars().count()
+    };
+    press(&mut picker, ctrl('d'));
+    press(&mut picker, key(KeyCode::Up));
+    let closed = press(&mut picker, key(KeyCode::Enter));
+    let opened = press(&mut picker, key(KeyCode::Enter));
+    assert!(!closed.contains("Dec 2025"), "{closed}");
+    assert!(opened.contains("Dec 2025"), "{opened}");
+    let folder = find_column(&opened, "D:\\git clones");
+    assert_eq!(find_column(&closed, "D:\\git clones"), folder);
+    assert_eq!(find_column(&opened, "VEE Frontend"), folder + 2, "{opened}");
 }

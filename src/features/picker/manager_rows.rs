@@ -162,11 +162,12 @@ fn plan_columns(view: &View, first: usize, rows: usize, width: usize) -> Columns
     let shown = first..(first + rows).min(view.picker.shown_count());
     let today = Zoned::now().date();
     let has_day = |index| find_row_day(view, today, index).is_some();
-    let has_days = width >= 50 && shown.clone().any(has_day);
+    let is_tree = view.picker.is_directory_view();
+    let has_days = !is_tree && width >= 50 && shown.clone().any(has_day);
     let day_cells = if has_days { DAY_CELLS } else { 0 };
     let free = width.saturating_sub(4 + day_cells);
-    let leaf = match view.picker.is_directory_view() {
-        true => 0,
+    let leaf = match is_tree {
+        true => DAY_CELLS + 2,
         false => find_leaf_width(view.chats) + 3,
     };
     let full = list_shown_statuses(view, shown.clone(), false);
@@ -241,6 +242,9 @@ fn build_chat_line<'a>(
     };
     let letters = find_row_letters(letter_finder, via, chat, view);
     let mut line = start_row(view, columns, index, flags.is_marked, depth);
+    if depth > 0 {
+        line.push("", "  ");
+    }
     let name_style = pick_name_style(view, index == view.picker.selected);
     let found_style = format!("{}{BOLD}", view.fg(view.colors.accent));
     let name_letters = chat.title.chars().count();
@@ -267,13 +271,18 @@ fn build_chat_line<'a>(
         line.push_within(&view.fg(status.color), &status.words, words_w);
     }
     if columns.leaf_w > 0 {
-        let leaf = text::clip(&chat.leaf, columns.leaf_w - 3);
+        let (words, color) = match view.picker.is_directory_view() {
+            true => (describe_day(chat.ts_ms, columns.today), view.colors.dim),
+            false => (chat.leaf.clone(), pick_bar_color(view.colors, &chat.leaf)),
+        };
+        let leaf = text::clip(&words, columns.leaf_w - 3);
         line.pad_to(columns.width - text::width(&leaf) - 1);
         let in_leaf: Vec<usize> = letters
             .iter()
+            .filter(|_| !view.picker.is_directory_view())
             .filter_map(|letter| letter.checked_sub(name_letters + 1))
             .collect();
-        let leaf_style = view.fg(pick_bar_color(view.colors, &chat.leaf));
+        let leaf_style = view.fg(color);
         let free = line.count_free_cells();
         line.push_marked([&leaf_style, &found_style], &leaf, &in_leaf, free);
     }
@@ -287,9 +296,10 @@ fn build_folded_line<'a>(
     is_open: bool,
     (name, count): (&str, usize),
 ) -> Line<'a> {
-    let arrow = match is_open {
-        true => view.painter.glyph(Mark::Down),
-        false => view.painter.glyph(Mark::Next),
+    let arrow = match (is_open, view.painter.is_unicode()) {
+        (true, true) => "▾".to_string(),
+        (true, false) => view.painter.glyph(Mark::Down),
+        (false, _) => view.painter.glyph(Mark::Next),
     };
     let mut line = start_row(view, columns, index, false, depth);
     line.push(&view.fg(view.colors.accent), &format!("{arrow} "));
