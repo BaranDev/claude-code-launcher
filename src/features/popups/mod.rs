@@ -14,6 +14,7 @@ use crate::term::Painter;
 use crate::term::session::Session;
 
 const SLIDE: Duration = Duration::from_millis(220);
+const LIFETIME: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PopupKind {
@@ -56,13 +57,6 @@ fn start_with_capital(text: &str) -> String {
     first.to_uppercase().chain(letters).collect()
 }
 
-fn find_lifetime(kind: PopupKind) -> Duration {
-    Duration::from_secs(match kind {
-        PopupKind::Done => 8,
-        PopupKind::Problem | PopupKind::Attention => 12,
-    })
-}
-
 impl Popup {
     pub fn new(kind: PopupKind, text: &str) -> Popup {
         let title = match kind {
@@ -81,7 +75,7 @@ impl Popup {
 
 impl Shown {
     fn count_left(&self, now: Instant) -> Duration {
-        find_lifetime(self.popup.kind).saturating_sub(now.duration_since(self.since))
+        LIFETIME.saturating_sub(now.duration_since(self.since))
     }
 
     fn is_sliding(&self, now: Instant) -> bool {
@@ -94,7 +88,7 @@ impl Shown {
     }
 
     fn find_time_share(&self, now: Instant) -> f32 {
-        self.count_left(now).as_secs_f32() / find_lifetime(self.popup.kind).as_secs_f32()
+        self.count_left(now).as_secs_f32() / LIFETIME.as_secs_f32()
     }
 }
 

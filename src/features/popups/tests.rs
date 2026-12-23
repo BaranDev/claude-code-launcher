@@ -69,8 +69,8 @@ fn a_popup_slides_in_from_the_right_stays_and_leaves() {
     assert!(rows[1].contains("✓ Done"), "{rows:?}");
     assert!(rows[2].contains("Saved to C:\\notes.md"), "{rows:?}");
     assert_eq!(scene.update((120, 30), 1000), PopupChange::Nothing);
-    assert_eq!(scene.update((120, 30), 4000), PopupChange::Cards);
-    assert_eq!(scene.update((120, 30), 8001), PopupChange::Places);
+    assert_eq!(scene.update((120, 30), 2000), PopupChange::Cards);
+    assert_eq!(scene.update((120, 30), 3001), PopupChange::Places);
     assert!(scene.popups.cards().is_empty());
 }
 
@@ -81,8 +81,20 @@ fn without_animations_it_appears_at_once_and_holds_still() {
     scene.show(Popup::new(PopupKind::Problem, "folder is gone"), 0);
     assert_eq!(scene.update((120, 30), 0), PopupChange::Places);
     assert_eq!(scene.popups.cards()[0].place.x, 72);
-    assert_eq!(scene.update((120, 30), 5000), PopupChange::Nothing);
-    assert_eq!(scene.update((120, 30), 12001), PopupChange::Places);
+    assert_eq!(scene.update((120, 30), 2900), PopupChange::Nothing);
+    assert_eq!(scene.update((120, 30), 3001), PopupChange::Places);
+}
+
+#[test]
+fn every_kind_leaves_after_three_seconds() {
+    for kind in [PopupKind::Done, PopupKind::Problem, PopupKind::Attention] {
+        let mut scene = Scene::new(true);
+        scene.show(Popup::new(kind, "renamed"), 0);
+        scene.update((120, 30), 2700);
+        assert_eq!(scene.popups.cards().len(), 1);
+        scene.update((120, 30), 3001);
+        assert!(scene.popups.cards().is_empty());
+    }
 }
 
 #[test]
@@ -98,7 +110,7 @@ fn every_row_is_as_wide_as_the_card_at_any_size() {
             0,
         );
         for cols in 1..160 {
-            for at_ms in [0, 40, 110, 900, 7900] {
+            for at_ms in [0, 40, 110, 900, 2900] {
                 scene.update((cols, 40), at_ms);
                 for card in scene.popups.cards() {
                     assert!(card.place.x + card.place.w <= cols);
