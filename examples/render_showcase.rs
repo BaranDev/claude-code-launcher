@@ -215,6 +215,7 @@ fn build_settings_box(skin: &Skin, launcher: &Path) -> (usize, usize, Vec<String
         painter: &painter,
         message: None,
         new_skin: None,
+        is_in_skins: false,
     };
     let placed = place_settings_box(&input, (usize::from(COLUMNS), usize::from(ROWS)), 0);
     (placed.left, placed.top, placed.rows)

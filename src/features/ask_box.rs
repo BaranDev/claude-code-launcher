@@ -4,7 +4,7 @@ use crossterm::event::KeyEvent;
 
 use crate::features::actions::actions_box::draw_actions_box;
 use crate::features::actions::{ActionGroup, ActionsBox, ActionsStep};
-use crate::features::panel::PlacedBox;
+use crate::features::panel::{PlacedBox, draw_over_backdrop};
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
@@ -23,8 +23,7 @@ pub fn ask_in_box<Answer>(
     loop {
         if needs_draw {
             let placed = place(session.size());
-            session.clear();
-            session.draw_block(&placed.rows, placed.left, placed.top);
+            draw_over_backdrop(session, &placed);
             draw_actions_box(session, &actions, groups, session.size(), colors, painter);
             needs_draw = false;
         }

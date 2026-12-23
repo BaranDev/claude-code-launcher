@@ -203,6 +203,8 @@ impl<'a> MenuBuilder<'a> {
     }
 
     fn build(mut self) -> Rows<'a> {
+        self.rows
+            .push_about("What this computer and your terminal can do.");
         self.push_platform();
         self.rows.push_blank();
         self.push_features();
@@ -254,18 +256,14 @@ pub fn place_status_box(input: &StatusInput, size: (usize, usize), scroll: usize
     }
     let rows = MenuBuilder::new(input, size).build();
     let bar = describe_bar(&list_bar_items(&list_status_actions()));
-    let footer = Footer {
-        text: &bar,
-        color: input.colors.dim,
-    };
     place_box(
         input.painter,
         input.colors,
         size,
-        " Status ",
+        "Status",
         &rows,
         Window::Offset(scroll),
-        &footer,
+        &Footer::with_keys(&bar),
     )
 }
 
@@ -295,12 +293,7 @@ pub fn handle_status_key(state: &mut StatusState, key: KeyEvent) -> StatusStep {
     }
 }
 
-pub fn run_status(
-    session: &mut Session,
-    backdrop: &[String],
-    skin: &Skin,
-    launcher_dir: &Path,
-) -> StatusExit {
+pub fn run_status(session: &mut Session, skin: &Skin, launcher_dir: &Path) -> StatusExit {
     let features = all_features();
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let caps = session.caps.clone();
@@ -322,7 +315,7 @@ pub fn run_status(
         if needs_draw {
             let placed = place_status_box(&input, opened_size, state.scroll);
             state.scroll = placed.start;
-            draw_over_backdrop(session, backdrop, &placed);
+            draw_over_backdrop(session, &placed);
             let groups = list_status_actions();
             draw_actions_box(
                 session,

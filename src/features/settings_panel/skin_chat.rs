@@ -27,7 +27,7 @@ pub fn start_skin_chat_prompt(state: &mut SettingsState, model: &SetupModel) -> 
     if read_skill_state(&model.env.claude_dir) == SkillState::Theirs {
         let folder = find_skill_dir(&model.env.claude_dir);
         let prompt = format!(
-            "A ccl-skin skill that claude-launcher did not write is in {}. Replace it with version {SKILL_VERSION}? enter yes, esc no",
+            "A ccl-skin skill that claude-launcher did not write is in {}. Replace it with version {SKILL_VERSION}? Enter is yes, Esc is no.",
             folder.display()
         );
         ask(state, prompt, true);
@@ -44,7 +44,7 @@ fn offer_skin_chat(
     match installed {
         Ok((folder, outcome)) => {
             let prompt = format!(
-                "{} Open a new chat named CCL Skin Creation now? enter yes, esc no",
+                "{} Open a new chat named CCL Skin Creation now? Enter is yes, Esc is no.",
                 describe_skill_install(outcome, &folder)
             );
             ask(state, prompt, false);
@@ -95,8 +95,4 @@ pub fn answer_skin_chat_prompt(
             None
         }
     }
-}
-
-pub fn is_wide_message(message: &str, inner_width: usize) -> bool {
-    crate::text::width(message) > inner_width
 }

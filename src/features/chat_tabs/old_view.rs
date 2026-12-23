@@ -39,13 +39,11 @@ impl TabHost {
             .filter(|tab| tab.exit.is_none())
             .map(|tab| (tab.id, tab.start.kind))
             .collect();
-        let lines = [
-            describe_open_chats(open.len(), self.count_working()),
-            "The old view shows one chat at a time, so close them first.".to_string(),
-        ];
+        let title = describe_open_chats(open.len(), self.count_working());
+        let line = "The old view shows one chat at a time, so close them first.".to_string();
         let answer = match open.is_empty() {
             true => CloseAnswer::Stop,
-            false => self.ask(session, CloseQuestion::OwnChats, &lines),
+            false => self.ask(session, CloseQuestion::OwnChats, (&title, &[line])),
         };
         if answer == CloseAnswer::Cancel {
             return false;

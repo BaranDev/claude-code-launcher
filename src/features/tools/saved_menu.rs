@@ -21,21 +21,19 @@ const STEPS: [SavedStep; 4] = [
 ];
 
 pub fn build_saved_menu(file: &Path) -> ListScreen<'static> {
-    ListScreen {
-        title: "CHAT SAVED",
-        intro: vec![
+    ListScreen::new(
+        "Your chat is saved",
+        vec![
             "The whole chat is in this file now.".to_string(),
             file.display().to_string(),
         ],
-        entries: vec![
+        vec![
             ListEntry::new("Open it", "in your usual app for this kind of file"),
             ListEntry::new("Copy the whole chat", "to paste it somewhere"),
             ListEntry::new("Show it in its folder", ""),
             ListEntry::new("Back to Home", ""),
         ],
-        enter_label: "choose",
-        keys: Vec::new(),
-    }
+    )
 }
 
 pub fn describe_place(file: &Path) -> String {

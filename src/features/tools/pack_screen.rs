@@ -10,7 +10,7 @@ use crate::chats::{Chat, format_size};
 use crate::pack::{PackSource, PackWhat, name_item, plan_pack, write_pack};
 use crate::profiles::has_own_config_dir;
 
-const TITLE: &str = "PACK";
+const TITLE: &str = "Pack into one file";
 
 pub fn find_pack_source(scene: &ToolScene) -> Result<PackSource, String> {
     let home = find_home_dir().ok_or_else(|| "could not find your home folder".to_string())?;
@@ -98,13 +98,7 @@ fn pack(stage: &mut Stage, scene: &ToolScene, what: PackWhat) -> ToolsEnd {
     }
     let mut intro = describe_plan(plan.chat_count, plan.total_bytes, &plan.blanked);
     intro.push(format!("It goes to {}", target.display()));
-    let screen = ListScreen {
-        title: TITLE,
-        intro,
-        entries,
-        enter_label: "save",
-        keys: Vec::new(),
-    };
+    let screen = ListScreen::new(TITLE, intro, entries);
     if run_list(stage, &screen, 0) == ListEnd::Closed {
         return ToolsEnd::Closed;
     }
@@ -131,10 +125,10 @@ pub fn pack_everything(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
         .filter(|chat| chat.ts_ms >= recent_limit)
         .map(|chat| chat.id.clone())
         .collect();
-    let screen = ListScreen {
-        title: TITLE,
-        intro: vec!["What should be in the file?".to_string()],
-        entries: vec![
+    let screen = ListScreen::new(
+        TITLE,
+        vec!["What should be in the file?".to_string()],
+        vec![
             ListEntry::new("My setup", "settings, skills, agents, rules, memory, skins"),
             ListEntry::new(
                 "My setup and recent chats",
@@ -142,9 +136,7 @@ pub fn pack_everything(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
             ),
             ListEntry::new("Everything", format!("all {} chats", scene.chats.len())),
         ],
-        enter_label: "choose",
-        keys: Vec::new(),
-    };
+    );
     let what = match run_list(stage, &screen, 0) {
         ListEnd::Picked(0) => PackWhat::Setup,
         ListEnd::Picked(1) => PackWhat::SetupAndChats(recent),

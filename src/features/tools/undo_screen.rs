@@ -9,7 +9,7 @@ use crate::undo::{
     preview_restore, restore,
 };
 
-const TITLE: &str = "UNDO FILE CHANGES";
+const TITLE: &str = "Undo changes";
 
 pub fn count_files(count: usize) -> String {
     match count {
@@ -28,21 +28,19 @@ fn offer_undo(
     folder: &Path,
     settings: &mut UndoSettings,
 ) -> ToolsEnd {
-    let screen = ListScreen {
-        title: TITLE,
-        intro: vec![
+    let screen = ListScreen::new(
+        TITLE,
+        vec![
             "The launcher can save your project before each message you send, so you can go back when a change goes wrong.".to_string(),
             "Copies stay on this computer for 14 days. Your own git history is never touched.".to_string(),
             "Not covered are files your .gitignore skips, files over 50 MB, folders with their own git, databases and websites.".to_string(),
         ],
-        entries: vec![
+        vec![
             ListEntry::new("Turn on", format!("for {}", find_leaf(&folder.to_string_lossy()))),
             ListEntry::new("Turn on", "for every folder"),
             ListEntry::new("Not now", ""),
         ],
-        enter_label: "choose",
-        keys: Vec::new(),
-    };
+    );
     let scope = match run_list(stage, &screen, 0) {
         ListEnd::Picked(0) => {
             settings.turn_on(folder);
@@ -107,22 +105,20 @@ pub fn ask_to_go_back(label: &str) -> String {
 
 fn confirm_restore(stage: &mut Stage, snapshot: &Snapshot, changes: &[FileChange]) -> bool {
     let shown = changes.iter().take(200).map(describe_change);
-    let screen = ListScreen {
-        title: TITLE,
-        intro: vec![
+    let screen = ListScreen::new(
+        TITLE,
+        vec![
             ask_to_go_back(&snapshot.label),
             format!(
                 "{} will change. The files you have now are saved first, so you can undo this too.",
                 count_files(changes.len())
             ),
         ],
-        entries: std::iter::once(ListEntry::new("Go back", ""))
+        std::iter::once(ListEntry::new("Go back", ""))
             .chain([ListEntry::heading("Files")])
             .chain(shown)
             .collect(),
-        enter_label: "go back",
-        keys: Vec::new(),
-    };
+    );
     run_list(stage, &screen, 0) == ListEnd::Picked(0)
 }
 
@@ -162,14 +158,13 @@ fn pick_snapshot(
     let snapshots = list_snapshots(launcher_dir, folder);
     let intro = match snapshots.is_empty() {
         true => "Nothing saved yet. The first copy is saved when you send a message.",
-        false => "Go back to before",
+        false => "Your files go back to how they were before the message you pick.",
     };
+    let entries = list_snapshot_entries(&snapshots, jiff::Timestamp::now().as_millisecond());
     let screen = ListScreen {
-        title: TITLE,
-        intro: vec![intro.to_string()],
-        entries: list_snapshot_entries(&snapshots, jiff::Timestamp::now().as_millisecond()),
         enter_label: "see files",
-        keys: vec![('o', "turn off")],
+        keys: vec![('o', "turn undo off")],
+        ..ListScreen::new(TITLE, vec![intro.to_string()], entries)
     };
     let mut selected = 0;
     loop {

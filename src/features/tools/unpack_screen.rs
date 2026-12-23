@@ -12,7 +12,7 @@ use crate::pack::{
     plan_unpack, read_manifest,
 };
 
-const TITLE: &str = "UNPACK";
+const TITLE: &str = "Unpack a file";
 
 pub fn is_any_chat_open() -> bool {
     list_sessions(&std::env::var_os("PATH").unwrap_or_default())
@@ -144,16 +144,14 @@ fn choose_items(stage: &mut Stage, plan: &UnpackPlan) -> Option<BTreeSet<String>
             entries.push(ListEntry::heading("Enter changes a choice"));
         }
         entries.extend(choices.iter().map(|choice| describe_choice(choice, &taken)));
-        let screen = ListScreen {
-            title: TITLE,
-            intro: vec![
+        let screen = ListScreen::new(
+            TITLE,
+            vec![
                 describe_counts(&plan.items),
                 "Skills, agents, commands, rules, hooks and MCP servers can run programs or tell Claude what to do. Take them only from a file you trust.".to_string(),
             ],
             entries,
-            enter_label: "choose",
-            keys: Vec::new(),
-        };
+        );
         let ListEnd::Picked(index) = run_list(stage, &screen, selected) else {
             return None;
         };

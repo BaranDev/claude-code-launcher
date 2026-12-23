@@ -183,7 +183,7 @@ pub fn run_text_view(stage: &mut Stage, view: &TextView) -> ViewEnd {
             KeyCode::Char('/') => {
                 let typed = ask_text(
                     stage,
-                    "FIND",
+                    "Find",
                     &["What are you looking for?".to_string()],
                     "",
                 );

@@ -1,10 +1,5 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-
-use crate::features::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
-use crate::features::ask_box::ask_in_box;
-use crate::features::panel::{
-    Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
-};
+use crate::features::tools::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
+use crate::features::tools::text_input::draw_wait;
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::session::Session;
@@ -22,61 +17,37 @@ pub enum CloseQuestion {
     BackgroundChat,
 }
 
-fn list_close_actions(question: CloseQuestion) -> Vec<ActionGroup> {
-    let (keep, stop) = match question {
-        CloseQuestion::OwnChats => ("keep working in background", "stop"),
-        CloseQuestion::BackgroundChat => ("leave it running", "stop it"),
-    };
-    vec![
-        ActionGroup::new(
-            "Open chats",
-            vec![
-                ActionItem::on_bar("b", keep),
-                ActionItem::on_bar("s", stop),
-                ActionItem::on_bar("esc", "cancel"),
-            ],
-        ),
-        ActionGroup::new("Screen", vec![ActionItem::on_bar("ctrl+k", "actions")]),
-    ]
-}
-
-fn handle_close_key(key: KeyEvent) -> Option<CloseAnswer> {
-    let has_control = key.modifiers.contains(KeyModifiers::CONTROL);
-    match key.code {
-        KeyCode::Char('b' | 'B') if !has_control => Some(CloseAnswer::Background),
-        KeyCode::Char('s' | 'S') if !has_control => Some(CloseAnswer::Stop),
-        KeyCode::Esc => Some(CloseAnswer::Cancel),
-        KeyCode::Char('c' | 'C') if has_control => Some(CloseAnswer::Cancel),
-        _ => None,
-    }
-}
-
-pub fn place_message_box(
-    size: (usize, usize),
-    colors: &Colors,
-    painter: &Painter,
+pub fn build_close_screen<'a>(
+    question: CloseQuestion,
+    title: &'a str,
     lines: &[String],
-    bar: &str,
-) -> PlacedBox {
-    if is_too_small(size) {
-        return place_too_small_message(painter, colors, size.0, "open chats question");
+) -> ListScreen<'a> {
+    let (keep, keep_note) = match question {
+        CloseQuestion::OwnChats => ("Keep it working", "in the background, come back any time"),
+        CloseQuestion::BackgroundChat => ("Leave it running", "only the tab closes"),
+    };
+    ListScreen {
+        close_label: "stay here",
+        keys: vec![('b', "keep working"), ('s', "stop")],
+        has_keys_on_bar: false,
+        ..ListScreen::new(
+            title,
+            lines.to_vec(),
+            vec![
+                ListEntry::new(keep, keep_note),
+                ListEntry::new("Stop it", "the chat stays in your list"),
+                ListEntry::new("Stay here", "nothing changes"),
+            ],
+        )
     }
-    let mut rows = Rows::new(painter, colors, size.0);
-    for line in lines {
-        rows.push_wrapped(colors.text, "", line);
+}
+
+pub fn read_close_answer(end: ListEnd) -> CloseAnswer {
+    match end {
+        ListEnd::Picked(0) | ListEnd::Key('b', _) => CloseAnswer::Background,
+        ListEnd::Picked(1) | ListEnd::Key(..) => CloseAnswer::Stop,
+        ListEnd::Picked(_) | ListEnd::Closed => CloseAnswer::Cancel,
     }
-    place_box(
-        painter,
-        colors,
-        size,
-        " OPEN CHATS ",
-        &rows,
-        Window::Offset(0),
-        &Footer {
-            text: bar,
-            color: colors.dim,
-        },
-    )
 }
 
 pub fn ask_about_chats(
@@ -84,22 +55,24 @@ pub fn ask_about_chats(
     colors: &Colors,
     painter: &Painter,
     question: CloseQuestion,
-    lines: &[String],
+    (title, lines): (&str, &[String]),
 ) -> CloseAnswer {
-    let groups = list_close_actions(question);
-    let bar = describe_bar(&list_bar_items(&groups));
-    ask_in_box(
+    let mut stage = Stage {
         session,
         colors,
         painter,
-        &groups,
-        &|size| place_message_box(size, colors, painter, lines, &bar),
-        handle_close_key,
-    )
+        path: String::new(),
+    };
+    let screen = build_close_screen(question, title, lines);
+    read_close_answer(run_list(&mut stage, &screen, 0))
 }
 
 pub fn show_progress(session: &mut Session, colors: &Colors, painter: &Painter, line: String) {
-    let placed = place_message_box(session.size(), colors, painter, &[line], "");
-    session.clear();
-    session.draw_block(&placed.rows, placed.left, placed.top);
+    let mut stage = Stage {
+        session,
+        colors,
+        painter,
+        path: String::new(),
+    };
+    draw_wait(&mut stage, "One moment", line);
 }

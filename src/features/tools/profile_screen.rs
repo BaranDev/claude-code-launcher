@@ -9,7 +9,7 @@ use crate::chats::{Chat, find_leaf};
 use crate::features::picker::Outcome;
 use crate::profiles::{AtLimit, Profile, Profiles};
 
-const TITLE: &str = "PROFILES";
+const TITLE: &str = "Accounts";
 
 fn describe_limits(profile: &Profile) -> String {
     let limits = read_known_limits(&profile.dir.join("launcher"));
@@ -34,26 +34,24 @@ fn describe_profile(profile: &Profile, active_dir: &Path) -> ListEntry {
 fn describe_at_limit(at_limit: AtLimit) -> &'static str {
     match at_limit {
         AtLimit::Stay => "stay",
-        AtLimit::Ask => "ask me to use the next profile",
-        AtLimit::Switch => "use the next profile",
+        AtLimit::Ask => "ask me to use the next account",
+        AtLimit::Switch => "use the next account",
     }
 }
 
 fn accept_risk(stage: &mut Stage) -> bool {
-    let screen = ListScreen {
-        title: "EXPERIMENTAL",
-        intro: vec![
+    let screen = ListScreen::new(
+        "Change accounts at a limit (experimental)",
+        vec![
             "Several accounts are fine for work and home. Changing accounts to get around usage limits is a grey area in Anthropic's terms, and an account could be suspended.".to_string(),
             "The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.".to_string(),
-            "A folder with its own profile never moves to another one.".to_string(),
+            "A folder with its own account never moves to another one.".to_string(),
         ],
-        entries: vec![
+        vec![
             ListEntry::new("Leave it off", ""),
             ListEntry::new("Turn it on", "I understand"),
         ],
-        enter_label: "choose",
-        keys: Vec::new(),
-    };
+    );
     run_list(stage, &screen, 0) == ListEnd::Picked(1)
 }
 
@@ -71,7 +69,7 @@ fn add_profile(
     main_launcher_dir: &Path,
 ) -> Result<Option<Profile>, String> {
     let question = [
-        "A profile is a second Claude account with its own login, settings and chats.".to_string(),
+        "A second Claude account gets its own login, settings and chats here.".to_string(),
         "Give it a name, such as Work.".to_string(),
     ];
     let Some(name) = ask_text(stage, TITLE, &question, "") else {
@@ -103,8 +101,8 @@ fn build_screen(
         .map(|profile| describe_profile(profile, active_dir))
         .collect();
     entries.push(ListEntry::new(
-        "Add a profile",
-        "sign in with another account",
+        "Add an account",
+        "sign in with another Claude account",
     ));
     if all.len() > 1 {
         entries.push(ListEntry::new(
@@ -116,18 +114,17 @@ fn build_screen(
         let leaf = find_leaf(&chat.dir);
         match profiles.find_rule_for(Path::new(&chat.dir)) {
             Some(name) => format!("New chats in {leaf} always use {name}."),
-            None => format!("New chats in {leaf} use the profile that is open."),
+            None => format!("New chats in {leaf} use the account that is open."),
         }
     });
+    let intro = std::iter::once("Work and home, each with its own login and chats.".to_string());
     ListScreen {
-        title: TITLE,
-        intro: rule.into_iter().collect(),
-        entries,
         enter_label: "open",
         keys: match chat {
             Some(_) => vec![('f', "always for this folder"), ('x', "remove")],
             None => vec![('x', "remove")],
         },
+        ..ListScreen::new(TITLE, intro.chain(rule).collect(), entries)
     }
 }
 

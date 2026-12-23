@@ -1,11 +1,14 @@
 use std::path::Path;
 
 use crate::color::Rgb;
+use crate::features::whats_new::flow::key_cap_text;
 use crate::skin::{Colors, SkinIssue};
 use crate::term::session::Session;
 use crate::term::{BOLD, Mark, Painter, RESET};
 use crate::text;
 use crate::ui::{BoxStyle, Line, Rect, Screen};
+
+const ROOMY_ROWS: usize = 20;
 
 pub struct StatusContext<'a> {
     pub launcher_dir: &'a Path,
@@ -26,9 +29,16 @@ pub enum Window {
     Offset(usize),
 }
 
+#[derive(Clone, Copy)]
 pub struct Footer<'a> {
-    pub text: &'a str,
-    pub color: Rgb,
+    pub note: Option<(&'a str, Rgb)>,
+    pub keys: &'a str,
+}
+
+impl<'a> Footer<'a> {
+    pub fn with_keys(keys: &'a str) -> Footer<'a> {
+        Footer { note: None, keys }
+    }
 }
 
 pub struct Rows<'a> {
@@ -45,8 +55,19 @@ impl Rows<'_> {
     }
 }
 
-pub fn box_width(columns: usize) -> usize {
-    columns.min(72)
+fn box_width(columns: usize) -> usize {
+    columns.min(80)
+}
+
+pub fn find_padding(columns: usize) -> usize {
+    match columns >= 60 {
+        true => 4,
+        false => 2,
+    }
+}
+
+fn inner_width(columns: usize) -> usize {
+    box_width(columns).saturating_sub(2 * find_padding(columns))
 }
 
 pub fn is_too_small(size: (usize, usize)) -> bool {
@@ -91,18 +112,157 @@ fn find_window_start(rows: &Rows, window: Window, window_height: usize) -> usize
     }
 }
 
+fn count_chrome_rows(is_roomy: bool, note_rows: usize, has_keys: bool) -> (usize, usize) {
+    match (is_roomy, has_keys) {
+        (true, true) => (3, note_rows + 4),
+        (true, false) => (3, note_rows + 2),
+        (false, _) => (1, note_rows + 2),
+    }
+}
+
+pub fn count_window_rows(screen_rows: usize) -> usize {
+    let (above, below) = count_chrome_rows(screen_rows >= ROOMY_ROWS, 0, true);
+    screen_rows.saturating_sub(above + below)
+}
+
+fn name_key(painter: &Painter, key: &str) -> String {
+    if painter.is_unicode() && key.eq_ignore_ascii_case("up/down") {
+        return format!("{}{}", painter.glyph(Mark::Up), painter.glyph(Mark::Down));
+    }
+    let mut is_start = true;
+    key.chars()
+        .map(|letter| {
+            let shown = match is_start {
+                true => letter.to_ascii_uppercase(),
+                false => letter,
+            };
+            is_start = matches!(letter, '+' | '/');
+            shown
+        })
+        .collect()
+}
+
+pub fn build_key_cap(painter: &Painter, key: &str) -> String {
+    key_cap_text(painter, &name_key(painter, key))
+}
+
+pub fn style_key_cap(painter: &Painter, colors: &Colors) -> String {
+    match painter.is_unicode() {
+        true => format!(
+            "{}{}",
+            painter.bg(colors.highlight_bg),
+            painter.fg(colors.text)
+        ),
+        false => painter.fg(colors.text),
+    }
+}
+
+pub fn push_keys(line: &mut Line, painter: &Painter, colors: &Colors, keys: &str) {
+    let mut gap = "";
+    for part in keys.split("   ").filter(|part| !part.is_empty()) {
+        let (key, label) = part.split_once(' ').unwrap_or((part, ""));
+        let cap = build_key_cap(painter, key);
+        let label = format!(" {label}");
+        if text::width(gap) + text::width(&cap) + text::width(&label) > line.count_free_cells() {
+            continue;
+        }
+        line.push("", gap);
+        line.push(&style_key_cap(painter, colors), &cap);
+        line.push(&painter.fg(colors.dim), &label);
+        gap = "   ";
+    }
+}
+
+fn build_title(painter: &Painter, colors: &Colors, width: usize, title: &str) -> String {
+    let mut line = Line::new(painter, width);
+    let accent = format!("{}{BOLD}", painter.fg(colors.accent));
+    match title.rsplit_once(" › ") {
+        Some((path, name)) => {
+            line.push(&painter.fg(colors.dim), &format!("{path} › "));
+            line.push(&accent, name);
+        }
+        None => line.push(&accent, title),
+    }
+    line.finish()
+}
+
+fn build_rule(painter: &Painter, colors: &Colors, width: usize, hidden_rows: usize) -> String {
+    let rule = match painter.is_unicode() {
+        true => "─",
+        false => "-",
+    };
+    let hint = match hidden_rows {
+        0 => String::new(),
+        count => format!(" {count} more below "),
+    };
+    let mut line = Line::new(painter, width);
+    let fill = width.saturating_sub(text::width(&hint) + 2);
+    line.push(&painter.fg(colors.border_footer), &rule.repeat(fill));
+    line.push(&painter.fg(colors.dim), &hint);
+    line.push(&painter.fg(colors.border_footer), &rule.repeat(2));
+    line.finish()
+}
+
+struct CardFoot<'a> {
+    notes: Vec<String>,
+    note_color: Rgb,
+    keys: &'a str,
+    is_roomy: bool,
+}
+
+impl CardFoot<'_> {
+    fn draw(
+        &self,
+        screen: &mut Screen,
+        (painter, colors): (&Painter, &Colors),
+        (box_w, box_h, pad): (usize, usize, usize),
+        hidden_rows: usize,
+    ) {
+        if self.keys.is_empty() {
+            return;
+        }
+        let width = box_w - 2 * pad;
+        let mut line = Line::new(painter, width);
+        push_keys(&mut line, painter, colors, self.keys);
+        screen.put_line(pad, box_h - 2, line);
+        let first_note = box_h - 2 - self.notes.len();
+        for (offset, note) in self.notes.iter().enumerate() {
+            let mut line = Line::new(painter, width);
+            line.push(&painter.fg(self.note_color), note);
+            screen.put_line(pad, first_note + offset, line);
+        }
+        if self.is_roomy {
+            let rule = build_rule(painter, colors, box_w - 4, hidden_rows);
+            screen.put(2, first_note - 1, box_w - 4, rule);
+        }
+    }
+}
+
 pub fn place_box(
     painter: &Painter,
     colors: &Colors,
     size: (usize, usize),
-    label: &str,
+    title: &str,
     rows: &Rows,
     window: Window,
     footer: &Footer,
 ) -> PlacedBox {
-    let box_w = box_width(size.0);
-    let box_h = size.1.min(rows.lines.len() + 3);
-    let window_height = box_h - 3;
+    let (box_w, pad) = (box_width(size.0), find_padding(size.0));
+    let width = box_w - 2 * pad;
+    let is_roomy = size.1 >= ROOMY_ROWS;
+    let (note, note_color) = footer.note.unwrap_or(("", colors.dim));
+    let foot = CardFoot {
+        notes: match footer.note {
+            Some(_) => text::wrap(note, width, (size.1 / 6).clamp(1, 4)),
+            None => Vec::new(),
+        },
+        note_color,
+        keys: footer.keys,
+        is_roomy,
+    };
+    let (above, below) = count_chrome_rows(is_roomy, foot.notes.len(), !foot.keys.is_empty());
+    let box_h = size.1.min(rows.lines.len() + above + below);
+    let window_height = box_h - above - below;
     let start = find_window_start(rows, window, window_height);
     let mut screen = Screen::new(box_w, box_h);
     let rect = Rect {
@@ -111,24 +271,30 @@ pub fn place_box(
         w: box_w,
         h: box_h,
     };
+    let border_label = match is_roomy {
+        true => String::new(),
+        false => format!(" {title} "),
+    };
     let style = BoxStyle {
         border: colors.border_details,
-        label,
-        label_color: colors.label,
+        label: &border_label,
+        label_color: colors.accent,
     };
     screen.draw_box(painter, rect, &style);
-    for (offset, row) in rows
-        .lines
-        .iter()
-        .skip(start)
-        .take(window_height)
-        .enumerate()
-    {
-        screen.put(2, 1 + offset, box_w - 4, row.clone());
+    if is_roomy {
+        screen.put(pad, 2, width, build_title(painter, colors, width, title));
     }
-    let mut footer_line = Line::new(painter, box_w - 4);
-    footer_line.push(&painter.fg(footer.color), footer.text);
-    screen.put_line(2, box_h - 2, footer_line);
+    let shown = rows.lines.iter().skip(start).take(window_height);
+    for (offset, row) in shown.enumerate() {
+        screen.put(pad, above + offset, width, row.clone());
+    }
+    let hidden_rows = rows.lines.len() - start - window_height.min(rows.lines.len() - start);
+    foot.draw(
+        &mut screen,
+        (painter, colors),
+        (box_w, box_h, pad),
+        hidden_rows,
+    );
     PlacedBox {
         rows: screen.into_lines(),
         left: (size.0 - box_w) / 2,
@@ -144,8 +310,11 @@ fn dim_rows(rows: &[String]) -> Vec<String> {
         .collect()
 }
 
-pub fn draw_over_backdrop(session: &mut Session, backdrop: &[String], placed: &PlacedBox) {
-    session.queue_rows(&dim_rows(backdrop), 0);
+pub fn draw_over_backdrop(session: &mut Session, placed: &PlacedBox) {
+    match session.backdrop.len() == session.size().1 {
+        true => session.queue_rows(&dim_rows(&session.backdrop), 0),
+        false => session.clear(),
+    }
     session.draw_block(&placed.rows, placed.left, placed.top);
 }
 
@@ -154,7 +323,7 @@ impl<'a> Rows<'a> {
         Rows {
             painter,
             colors,
-            width: box_width(columns).saturating_sub(4),
+            width: inner_width(columns),
             lines: Vec::new(),
             focus_line: 0,
         }
@@ -190,6 +359,25 @@ impl<'a> Rows<'a> {
         let style = format!("{}{BOLD}", self.style(self.colors.label));
         line.push(&style, title);
         self.push_line(line);
+    }
+
+    pub fn push_about(&mut self, about: &str) {
+        self.push_hanging(self.colors.dim, "", about);
+        self.push_blank();
+    }
+
+    pub fn start_choice(&mut self, is_selected: bool) -> Line<'a> {
+        let mut line = self.start_line();
+        if is_selected {
+            self.mark_focus();
+            line = line.on_background(self.colors.highlight_bg);
+        }
+        let pointer = match is_selected {
+            true => self.glyph(Mark::Pointer),
+            false => " ".to_string(),
+        };
+        line.push(&self.style(self.colors.pointer), &format!("{pointer} "));
+        line
     }
 
     pub fn push_text(&mut self, color: Rgb, text: &str) {

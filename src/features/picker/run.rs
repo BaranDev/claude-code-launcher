@@ -14,7 +14,7 @@ use crate::features::chat_tabs::host::TabHost;
 use crate::features::companion::{describe_mood, find_mood, pick_face};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
-use crate::features::panel::StatusContext;
+use crate::features::panel::{StatusContext, draw_over_backdrop};
 use crate::features::popups::PopupChange;
 use crate::features::tools::choose_profile;
 use crate::features::tools::list_screen::Stage;
@@ -48,7 +48,7 @@ pub(super) fn draw_picker_actions(
     let Some(placed) = picker.place_actions(has_chats, size, &skin.colors, painter) else {
         return;
     };
-    session.queue_block(&placed.rows, placed.left, placed.top);
+    draw_over_backdrop(session, &placed);
 }
 
 pub(super) fn queue_area(session: &mut Session, rows: &[String], area: Rect) {
@@ -180,6 +180,7 @@ pub fn run_picker(
                 session,
                 colors: &skin.colors,
                 painter: &painter,
+                path: String::new(),
             };
             let outcome = choose_profile(
                 &mut stage,
@@ -244,6 +245,7 @@ pub fn run_picker(
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
             session.queue_rows(&rows, 0);
+            session.backdrop = rows;
             draw_picker_actions(session, &picker, has_chats, size, skin, &painter);
             is_notice_sliding = is_list_sliding(&picker, chats, skin, &layout, &painter);
         }
@@ -272,9 +274,7 @@ pub fn run_picker(
             updates.is_first_picker,
         );
         if let Some(latest) = offer {
-            let backdrop = render_picker(&picker, chats, skin, &header, &layout, &painter);
             let scene = PromptScene {
-                backdrop: &backdrop,
                 colors: &skin.colors,
                 painter: &painter,
             };
@@ -406,14 +406,12 @@ pub fn run_picker(
                 needs_draw = true;
             }
             Action::OpenStatus | Action::OpenSettings => {
-                let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
                 let Some(first) = panels::Panel::from_action(&action) else {
                     continue;
                 };
                 let opening = (first, tabs.count_open());
                 tabs.popups.clear();
-                let end =
-                    panels::run_panels(session, &rows, skin, status, settings, updates, opening);
+                let end = panels::run_panels(session, skin, status, settings, updates, opening);
                 if end == PanelsEnd::LeaveNewView {
                     switch_to_old_view(session, &mut picker, settings, status.launcher_dir, tabs);
                 }

@@ -22,6 +22,7 @@ pub(super) fn open_tools(
         session,
         colors,
         painter,
+        path: String::new(),
     };
     let scene = ToolScene {
         chats,

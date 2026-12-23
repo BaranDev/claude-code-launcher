@@ -6,7 +6,6 @@ use super::SettingsResult;
 use super::SettingsState;
 use super::SettingsStep;
 use super::setup_rows::SetupModel;
-use super::setup_view::start_choice_line;
 use super::skin_chat::start_skin_chat_prompt;
 use crate::features::panel::{Rows, StatusContext};
 use crate::features::skin_editor::run::run_skin_editor;
@@ -14,9 +13,6 @@ use crate::features::skin_editor::start::{StartingPoint, open_doc};
 use crate::features::skin_editor::state::EditorExit;
 use crate::skin::{Colors, Skin, check_new_skin_name, list_builtin_skins};
 use crate::term::session::Session;
-
-const START_HINT: &str = "Up/Down choose   Enter pick   Esc cancel";
-const NAME_HINT: &str = "Type a name   Enter open the editor   Esc back";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NewSkinFlow {
@@ -47,7 +43,7 @@ fn list_start_choices() -> Vec<(String, StartingPoint)> {
 
 pub fn start_new_skin(state: &mut SettingsState) -> SettingsStep {
     state.new_skin = Some(NewSkinFlow::Start(0));
-    state.message = Some(START_HINT.to_string());
+    state.message = None;
     SettingsStep::Redraw
 }
 
@@ -68,7 +64,7 @@ fn handle_start_key(state: &mut SettingsState, at: usize, key: KeyEvent) -> Sett
                 start,
                 typed: String::new(),
             });
-            state.message = Some(NAME_HINT.to_string());
+            state.message = None;
             SettingsStep::Redraw
         }
         KeyCode::Esc => {
@@ -86,13 +82,13 @@ fn go_back_to_start(state: &mut SettingsState, start: &StartingPoint) -> Setting
         .position(|(_, choice)| choice == start)
         .unwrap_or(0);
     state.new_skin = Some(NewSkinFlow::Start(at));
-    state.message = Some(START_HINT.to_string());
+    state.message = None;
     SettingsStep::Redraw
 }
 
 fn edit_name(state: &mut SettingsState, start: StartingPoint, typed: String) -> SettingsStep {
     state.new_skin = Some(NewSkinFlow::Name { start, typed });
-    state.message = Some(NAME_HINT.to_string());
+    state.message = None;
     SettingsStep::Redraw
 }
 
@@ -154,7 +150,7 @@ pub fn take_editor_request(state: &mut SettingsState) -> Option<(StartingPoint, 
 }
 
 fn describe_use_prompt(name: &str) -> String {
-    format!("Use {name} now? enter yes, esc no")
+    format!("Use {name} now? Enter is yes, Esc is no.")
 }
 
 impl SettingsState {
@@ -203,11 +199,8 @@ pub fn finish_use_skin(state: &mut SettingsState) -> SettingsResult {
 }
 
 pub fn push_skin_chat_row(rows: &mut Rows, colors: &Colors, is_selected: bool) {
-    let mut line = start_choice_line(rows, colors, is_selected);
-    line.push(
-        &rows.style(colors.label),
-        "Have Claude create a Claude Launcher skin for you",
-    );
+    let mut line = rows.start_choice(is_selected);
+    line.push(&rows.style(colors.label), "Have Claude make a skin for you");
     rows.push_line(line);
 }
 
@@ -248,9 +241,16 @@ pub fn run_new_skin_editor(
 }
 
 pub fn push_create_row(rows: &mut Rows, colors: &Colors, is_selected: bool) {
-    let mut line = start_choice_line(rows, colors, is_selected);
-    line.push(&rows.style(colors.label), "Create new skin");
+    let mut line = rows.start_choice(is_selected);
+    line.push(&rows.style(colors.label), "Make a new skin");
     rows.push_line(line);
+}
+
+pub fn find_flow_keys(flow: &NewSkinFlow) -> &'static str {
+    match flow {
+        NewSkinFlow::Start(_) => "Up/Down move   Enter choose   Esc cancel",
+        NewSkinFlow::Name { .. } => "Enter open the editor   Esc back",
+    }
 }
 
 pub fn push_new_skin_rows(rows: &mut Rows, colors: &Colors, flow: &NewSkinFlow) {
@@ -258,15 +258,15 @@ pub fn push_new_skin_rows(rows: &mut Rows, colors: &Colors, flow: &NewSkinFlow) 
         NewSkinFlow::Start(at) => push_start_rows(rows, colors, *at),
         NewSkinFlow::Name { typed, .. } => {
             rows.mark_focus();
-            rows.push_text(colors.text, &format!("      Name  {typed}_"));
+            rows.push_text(colors.text, &format!("    Its name  {typed}_"));
         }
     }
 }
 
 fn push_start_rows(rows: &mut Rows, colors: &Colors, selected: usize) {
-    rows.push_text(colors.dim, "      Start from");
+    rows.push_text(colors.dim, "    Start from");
     for (index, (label, _)) in list_start_choices().iter().enumerate() {
-        let mut line = start_choice_line(rows, colors, index == selected);
+        let mut line = rows.start_choice(index == selected);
         line.push(&rows.style(colors.text), &format!("  {label}"));
         rows.push_line(line);
     }

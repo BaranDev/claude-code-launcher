@@ -13,7 +13,7 @@ use crate::features::panel::{
     place_too_small_message,
 };
 use crate::features::settings_panel::setup_rows::{Direction, SetupModel, SetupRow};
-use crate::features::settings_panel::setup_view::{SetupSource, push_setup_rows};
+use crate::features::settings_panel::setup_view::{SetupSource, find_row_hint, push_setup_rows};
 use crate::scene::{Frame, ImageSet, Scene};
 use crate::settings::{PAGE_SIZES, Settings, describe_save_failure};
 use crate::setup::env::SetupEnv;
@@ -145,13 +145,11 @@ pub fn place_welcome_box(
         return place_too_small_message(painter, colors, size.0, "welcome screen");
     }
     let mut rows = Rows::new(painter, colors, size.0);
-    rows.push_heading("Welcome to claude-launcher");
     rows.push_text(
         colors.text,
         &format!("Hi {}. A few choices before your first chat.", input.name),
     );
     rows.push_text(colors.dim, "You can change any of them later with Ctrl+O.");
-    rows.push_blank();
     let source = SetupSource {
         model: &screen.model,
         is_animated: screen.is_animated,
@@ -165,6 +163,7 @@ pub fn place_welcome_box(
         has_companion: true,
         missing_for_tabs: None,
         skin: &screen.skins[screen.skin_index],
+        has_skin_page: false,
     };
     push_setup_rows(
         &mut rows,
@@ -174,21 +173,19 @@ pub fn place_welcome_box(
         (&screen.rows, screen.selected),
     );
     let footer_text = find_footer_text(painter);
-    let footer = match &screen.message {
-        Some(message) => Footer {
-            text: message,
-            color: colors.accent,
-        },
-        None => Footer {
-            text: &footer_text,
-            color: colors.dim,
-        },
+    let hint = find_row_hint(&source, &screen.rows, screen.selected);
+    let footer = Footer {
+        note: Some(match &screen.message {
+            Some(message) => (message, colors.accent),
+            None => (&hint, colors.text),
+        }),
+        keys: &footer_text,
     };
     place_box(
         painter,
         colors,
         size,
-        " Welcome ",
+        "Welcome to Claude Launcher",
         &rows,
         Window::Follow,
         &footer,
@@ -252,14 +249,9 @@ fn build_backdrop(
     canvas.to_lines(painter)
 }
 
-fn draw_welcome(
-    session: &mut Session,
-    input: &WelcomeInput,
-    screen: &WelcomeScreen,
-    backdrop: &[String],
-) {
+fn draw_welcome(session: &mut Session, input: &WelcomeInput, screen: &WelcomeScreen) {
     let placed = place_welcome_box(input, screen, session.size());
-    draw_over_backdrop(session, backdrop, &placed);
+    draw_over_backdrop(session, &placed);
 }
 
 pub fn run_welcome(
@@ -282,12 +274,12 @@ pub fn run_welcome(
         painter: &painter,
     };
     let cache_dir = launcher_dir.join("cache");
-    let mut backdrop = build_backdrop(session, skin, &painter, &cache_dir);
+    session.backdrop = build_backdrop(session, skin, &painter, &cache_dir);
     let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     loop {
         if needs_draw {
-            draw_welcome(session, &input, &screen, &backdrop);
+            draw_welcome(session, &input, &screen);
             let groups = list_welcome_actions(&painter);
             draw_actions_box(
                 session,
@@ -314,7 +306,7 @@ pub fn run_welcome(
             Input::Key(key) => handle_welcome_key(&mut screen, key),
             Input::Wheel(step) => screen.move_selection(isize::from(step)),
             Input::Resize(..) => {
-                backdrop = build_backdrop(session, skin, &painter, &cache_dir);
+                session.backdrop = build_backdrop(session, skin, &painter, &cache_dir);
                 WelcomeStep::Redraw
             }
             Input::Click { .. } => WelcomeStep::Stay,

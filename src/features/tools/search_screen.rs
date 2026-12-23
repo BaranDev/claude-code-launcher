@@ -13,10 +13,12 @@ use crate::term::input::{Input, poll_input};
 use crate::text::clip;
 use crate::transcript::search::{Found, search_chats};
 
+const TITLE: &str = "Search all chats";
+
 fn search_with_a_way_out(stage: &mut Stage, chats: &[Chat], words: &[String]) -> Vec<Found> {
     draw_wait(
         stage,
-        "SEARCH INSIDE CHATS",
+        TITLE,
         format!(
             "Looking for {} in {} chats...",
             words.join(" "),
@@ -54,7 +56,7 @@ pub fn search_every_chat(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
             "Type words. Your messages, Claude's answers and changed files are searched."
                 .to_string(),
         ];
-        let Some(words) = ask_text(stage, "SEARCH INSIDE CHATS", &question, &typed) else {
+        let Some(words) = ask_text(stage, TITLE, &question, &typed) else {
             return ToolsEnd::Closed;
         };
         typed = words;
@@ -77,16 +79,16 @@ fn show_found(
         1 => format!("1 place has {typed}."),
         count => format!("{count} places have {typed}."),
     };
+    let entries = found.iter().take(500);
     let screen = ListScreen {
-        title: "SEARCH INSIDE CHATS",
-        intro: vec![intro],
-        entries: found
-            .iter()
-            .take(500)
-            .map(|item| describe_found(item, scene.chats))
-            .collect(),
         enter_label: "read there",
-        keys: Vec::new(),
+        ..ListScreen::new(
+            TITLE,
+            vec![intro],
+            entries
+                .map(|item| describe_found(item, scene.chats))
+                .collect(),
+        )
     };
     let mut selected = 0;
     while let ListEnd::Picked(index) = run_list(stage, &screen, selected) {

@@ -327,7 +327,7 @@ fn open_box_renders_its_title_and_the_listed_keys() {
         .expect("box placed");
     let text: String = placed.rows.join("\n");
     assert!(text.contains("Actions"), "{text}");
-    assert!(text.contains("ctrl+n"), "{text}");
+    assert!(text.contains("Ctrl+N"), "{text}");
     assert!(screen_text(&picker, &chats, 200, 40).contains("ctrl+k actions"));
 }
 

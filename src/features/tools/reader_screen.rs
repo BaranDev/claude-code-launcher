@@ -6,6 +6,7 @@ use super::saved_menu::ask_after_save;
 use super::text_view::{LineKind, TextView, ViewEnd, ViewLine, run_text_view, wrap_into};
 use crate::app::find_home_dir;
 use crate::chats::Chat;
+use crate::clipboard::copy_text;
 use crate::features::picker::Outcome;
 use crate::transcript::export::{build_markdown, write_markdown};
 use crate::transcript::reader::{Message, Role, read_chat};
@@ -81,6 +82,14 @@ fn save_chat(stage: &mut Stage, chat: &Chat, messages: &[Message]) -> ToolsEnd {
 
 pub fn export_chat(stage: &mut Stage, chat: &Chat) -> ToolsEnd {
     save_chat(stage, chat, &read_chat(&list_parts(chat)))
+}
+
+pub fn copy_chat(chat: &Chat) -> ToolsEnd {
+    let markdown = build_markdown(&chat.title, &chat.dir, &read_chat(&list_parts(chat)));
+    match copy_text(&markdown) {
+        Ok(()) => ToolsEnd::Notice("The whole chat is copied, paste it anywhere".to_string()),
+        Err(problem) => ToolsEnd::Problem(problem),
+    }
 }
 
 pub fn read_chat_on_screen(

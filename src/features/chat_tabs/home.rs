@@ -195,9 +195,9 @@ impl TabHost {
         &self,
         session: &mut Session,
         question: CloseQuestion,
-        lines: &[String],
+        text: (&str, &[String]),
     ) -> CloseAnswer {
-        ask_about_chats(session, &self.colors, &self.painter, question, lines)
+        ask_about_chats(session, &self.colors, &self.painter, question, text)
     }
 
     fn close_attached(&mut self, session: &mut Session, id: u64) {
@@ -209,11 +209,8 @@ impl TabHost {
             TabState::Working => "is working in the background.",
             _ => "is open in the background.",
         };
-        let lines = [
-            format!("{name} {state}"),
-            "If you stop it, the chat stays in your list.".to_string(),
-        ];
-        match self.ask(session, CloseQuestion::BackgroundChat, &lines) {
+        let line = format!("It {state} What should happen to it?");
+        match self.ask(session, CloseQuestion::BackgroundChat, (&name, &[line])) {
             CloseAnswer::Cancel => {}
             CloseAnswer::Background => self.remove(id),
             CloseAnswer::Stop => self.stop_attached(session, id),
@@ -254,8 +251,9 @@ impl TabHost {
             TabState::Quiet => "may still be working",
             _ => "waits for your answer",
         };
-        let line = format!("{} {state}.", tab.find_name());
-        match self.ask(session, CloseQuestion::OwnChats, &[line]) {
+        let name = tab.find_name();
+        let line = format!("It {state}. What should happen to it?");
+        match self.ask(session, CloseQuestion::OwnChats, (&name, &[line])) {
             CloseAnswer::Cancel => {}
             CloseAnswer::Stop => self.remove(id),
             CloseAnswer::Background => {
@@ -270,7 +268,8 @@ impl TabHost {
             return true;
         }
         let line = describe_open_chats(open.len(), self.count_working());
-        match self.ask(session, CloseQuestion::OwnChats, &[line]) {
+        let ask = "What should happen before you leave?".to_string();
+        match self.ask(session, CloseQuestion::OwnChats, (&line, &[ask])) {
             CloseAnswer::Cancel => false,
             CloseAnswer::Stop => {
                 self.tabs.clear();

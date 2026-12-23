@@ -2,6 +2,7 @@ pub mod actions_box;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use crate::features::panel::count_window_rows;
 use crate::term::input::Input;
 
 const PAGE_STEP: isize = 10;
@@ -88,8 +89,8 @@ pub fn count_action_lines(groups: &[ActionGroup]) -> usize {
 }
 
 fn max_scroll_for(groups: &[ActionGroup], screen_rows: usize) -> usize {
-    let window_rows = screen_rows.saturating_sub(3);
-    count_action_lines(groups).saturating_sub(window_rows)
+    let about_rows = 2;
+    (count_action_lines(groups) + about_rows).saturating_sub(count_window_rows(screen_rows))
 }
 
 impl ActionsBox {

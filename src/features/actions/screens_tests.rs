@@ -70,18 +70,18 @@ fn rendered_footers_show_ctrl_k_actions_for_what_is_new_and_star() {
     let painter = Painter::new(ColorMode::TrueColor, true);
     let whats_new =
         render_whats_new(&empty_page(), 0, (120, 40), &skin.colors, &painter).join("\n");
-    assert!(whats_new.contains(ACTIONS_FOOTER), "{whats_new}");
+    assert!(whats_new.contains(" Ctrl+K "), "{whats_new}");
     let star = place_star_box((120, 40), &skin.colors, &painter)
         .rows
         .join("\n");
-    assert!(star.contains(ACTIONS_FOOTER), "{star}");
+    assert!(star.contains(" Ctrl+K "), "{star}");
 }
 
 #[test]
 fn settings_footer_keeps_its_old_keys_and_adds_actions() {
     assert_eq!(
         bar_of(&list_settings_actions()),
-        "Up/Down move   Enter or Space change   Esc close   ctrl+k actions"
+        "Up/Down move   Enter change   Esc close   ctrl+k actions"
     );
 }
 

@@ -4,36 +4,21 @@ use crossterm::event::{KeyCode, KeyModifiers};
 
 use super::list_screen::{ListScreen, Stage, place_list, run_list};
 use crate::features::panel::{
-    Footer, Rows, Window, is_too_small, place_box, place_too_small_message,
+    Footer, Rows, Window, draw_over_backdrop, is_too_small, place_box, place_too_small_message,
 };
 use crate::term::input::{Input, poll_input};
 use crate::text;
 
 pub fn show_message(stage: &mut Stage, title: &str, lines: Vec<String>) {
-    let screen = ListScreen {
-        title,
-        intro: lines,
-        entries: Vec::new(),
-        enter_label: "",
-        keys: Vec::new(),
-    };
-    run_list(stage, &screen, 0);
+    run_list(stage, &ListScreen::new(title, lines, Vec::new()), 0);
 }
 
 pub fn draw_wait(stage: &mut Stage, title: &str, line: String) {
-    let screen = ListScreen {
-        title,
-        intro: vec![line],
-        entries: Vec::new(),
-        enter_label: "",
-        keys: Vec::new(),
-    };
+    let screen = ListScreen::new(title, vec![line], Vec::new());
+    let title = stage.name_screen(title);
     let size = stage.session.size();
-    let placed = place_list(&screen, 0, size, stage.colors, stage.painter);
-    stage.session.clear();
-    stage
-        .session
-        .draw_block(&placed.rows, placed.left, placed.top);
+    let placed = place_list(&screen, &title, 0, size, stage.colors, stage.painter);
+    draw_over_backdrop(stage.session, &placed);
 }
 
 fn draw_question(stage: &mut Stage, title: &str, lines: &[String], typed: &str) {
@@ -49,7 +34,7 @@ fn draw_question(stage: &mut Stage, title: &str, lines: &[String], typed: &str) 
             rows.push_blank();
             rows.mark_focus();
             let mut line = rows.start_line();
-            line.push(&rows.style(colors.pointer), "> ");
+            line.push(&rows.style(colors.pointer), "› ");
             let room = line.count_free_cells().saturating_sub(1);
             line.push(
                 &rows.style(colors.accent),
@@ -61,20 +46,14 @@ fn draw_question(stage: &mut Stage, title: &str, lines: &[String], typed: &str) 
                 painter,
                 colors,
                 size,
-                &format!(" {title} "),
+                &stage.name_screen(title),
                 &rows,
                 Window::Follow,
-                &Footer {
-                    text: "enter ok   esc back",
-                    color: colors.dim,
-                },
+                &Footer::with_keys("Enter ok   Esc back"),
             )
         }
     };
-    stage.session.clear();
-    stage
-        .session
-        .draw_block(&placed.rows, placed.left, placed.top);
+    draw_over_backdrop(stage.session, &placed);
 }
 
 pub fn ask_text(stage: &mut Stage, title: &str, lines: &[String], first: &str) -> Option<String> {

@@ -19,19 +19,17 @@ fn wrap_in_profile(profile: &Profile, outcome: Outcome) -> Outcome {
 }
 
 fn accept_profile(stage: &mut Stage, active: &str, profile: &Profile) -> bool {
-    let screen = ListScreen {
-        title: "USAGE LIMIT",
-        intro: vec![format!(
+    let screen = ListScreen::new(
+        "Usage limit",
+        vec![format!(
             "{active} is at its limit. Continue with {}?",
             profile.name
         )],
-        entries: vec![
+        vec![
             ListEntry::new(format!("Continue with {}", profile.name), ""),
             ListEntry::new(format!("Stay with {active}"), ""),
         ],
-        enter_label: "choose",
-        keys: Vec::new(),
-    };
+    );
     run_list(stage, &screen, 0) == ListEnd::Picked(0)
 }
 
@@ -88,7 +86,7 @@ pub fn choose_profile(
     if let Err(problem) = copy_if_resumed(&outcome, chats, &profile) {
         show_message(
             stage,
-            "USAGE LIMIT",
+            "Usage limit",
             vec![format!("Stays with {active}, {problem}.")],
         );
         return outcome;

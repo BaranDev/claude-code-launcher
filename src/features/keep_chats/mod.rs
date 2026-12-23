@@ -87,18 +87,14 @@ pub fn place_keep_box(
         "This sets cleanupPeriodDays in Claude's settings.json. You can see the limit later in Ctrl+O.",
     );
     let bar = describe_bar(&list_bar_items(&list_keep_actions()));
-    let footer = Footer {
-        text: &bar,
-        color: colors.dim,
-    };
     place_box(
         painter,
         colors,
         size,
-        " KEEP YOUR CHATS ",
+        "Keep your chats",
         &rows,
         Window::Offset(0),
-        &footer,
+        &Footer::with_keys(&bar),
     )
 }
 

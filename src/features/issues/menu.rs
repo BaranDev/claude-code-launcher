@@ -11,7 +11,6 @@ use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, draw_over_backdrop, is_too_small, place_box,
     place_too_small_message,
 };
-use crate::features::settings_panel::setup_view::start_choice_line;
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::input::{Input, poll_input};
@@ -79,36 +78,28 @@ pub fn place_issues_box(
         return place_too_small_message(painter, colors, size.0, "issues menu");
     }
     let mut rows = Rows::new(painter, colors, size.0);
+    rows.push_about(
+        "Opens a GitHub form in your browser. Nothing is sent until you press submit there.",
+    );
     for (index, choice) in CHOICES.iter().enumerate() {
-        let mut line = start_choice_line(&mut rows, colors, index == menu.selected);
+        let mut line = rows.start_choice(index == menu.selected);
         line.push(&rows.style(colors.text), find_choice_label(*choice));
         rows.push_line(line);
     }
-    rows.push_blank();
-    rows.push_wrapped(
-        colors.dim,
-        "",
-        "Opens a GitHub form in your browser. Nothing is sent until you press submit there.",
-    );
     let bar = describe_bar(&list_bar_items(&list_issues_actions()));
-    let footer = Footer {
-        text: &bar,
-        color: colors.dim,
-    };
     place_box(
         painter,
         colors,
         size,
-        " Issues ",
+        "Settings › Report a bug or ask for a feature",
         &rows,
         Window::Offset(0),
-        &footer,
+        &Footer::with_keys(&bar),
     )
 }
 
 pub fn run_issues_menu(
     session: &mut Session,
-    backdrop: &[String],
     colors: &Colors,
     painter: &Painter,
 ) -> Option<IssueChoice> {
@@ -118,7 +109,7 @@ pub fn run_issues_menu(
     loop {
         if needs_draw {
             let placed = place_issues_box(&menu, session.size(), colors, painter);
-            draw_over_backdrop(session, backdrop, &placed);
+            draw_over_backdrop(session, &placed);
             let groups = list_issues_actions();
             draw_actions_box(session, &actions, &groups, session.size(), colors, painter);
             needs_draw = false;

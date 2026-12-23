@@ -105,6 +105,7 @@ pub(super) fn run_deleted_view(
         if needs_draw {
             let rows = render_picker(&picker, chats, skin, &header, &layout, painter);
             session.queue_rows(&rows, 0);
+            session.backdrop = rows;
             draw_picker_actions(session, &picker, true, size, skin, painter);
             is_sliding = is_list_sliding(&picker, chats, skin, &layout, painter);
         }

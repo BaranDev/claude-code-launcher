@@ -45,21 +45,32 @@ fn the_selection_skips_headings_and_wraps() {
 
 #[test]
 fn a_list_shows_its_keys_and_keeps_the_selection_in_view() {
+    let entries = (0..60).map(|number| ListEntry::new(format!("entry {number}"), "note"));
     let screen = ListScreen {
-        title: "TOOLS",
-        intro: vec!["pick one".to_string()],
-        entries: (0..60)
-            .map(|number| ListEntry::new(format!("entry {number}"), "note"))
-            .collect(),
-        enter_label: "open",
         keys: vec![('o', "turn off")],
+        ..ListScreen::new("Tools", vec!["pick one".to_string()], entries.collect())
     };
-    let painter = Painter::new(ColorMode::TrueColor, true);
-    let placed = place_list(&screen, 59, (80, 20), &Colors::default(), &painter);
-    let text = placed.rows.join("\n");
-    assert!(text.contains("entry 59"));
-    assert!(!text.contains("entry 1 "));
-    assert!(text.contains("enter open   o turn off   esc back"));
+    let painter = Painter::new(ColorMode::Palette16, true);
+    let place = |selected| {
+        let placed = place_list(
+            &screen,
+            "Chat › Tools",
+            selected,
+            (80, 24),
+            &Colors::default(),
+            &painter,
+        );
+        placed.rows.join("\n")
+    };
+    let first = place(0);
+    for expected in ["pick one", "Tools", " Enter ", " O ", "turn off", " Esc "] {
+        assert!(first.contains(expected), "{expected}: {first}");
+    }
+    assert!(first.contains("more below"), "{first}");
+    let last = place(59);
+    assert!(last.contains("entry 59"));
+    assert!(!last.contains("entry 1 "));
+    assert!(!last.contains("more below"));
 }
 
 #[test]

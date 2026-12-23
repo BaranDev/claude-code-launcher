@@ -58,18 +58,14 @@ pub fn place_star_box(size: (usize, usize), colors: &Colors, painter: &Painter) 
     rows.push_blank();
     rows.push_text(colors.accent, &build_signature(painter));
     let bar = describe_bar(&list_bar_items(&list_star_actions()));
-    let footer = Footer {
-        text: &bar,
-        color: colors.dim,
-    };
     place_box(
         painter,
         colors,
         size,
-        " THANK YOU ",
+        "Thank you",
         &rows,
         Window::Offset(0),
-        &footer,
+        &Footer::with_keys(&bar),
     )
 }
 

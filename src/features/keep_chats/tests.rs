@@ -55,7 +55,7 @@ fn the_box_counts_only_what_is_there() {
     );
     assert!(some.contains("12 of your chats get auto-deleted this week."));
     assert!(some.contains("1 older chat is already gone."));
-    assert!(some.contains("enter keep my chats   esc leave it"));
+    assert!(some.contains(" Enter  keep my chats    Esc  leave it"));
     let none = box_text(ChatCounts::default(), (100, 30));
     assert!(!none.contains("gone"));
     assert!(!none.contains("this week"));

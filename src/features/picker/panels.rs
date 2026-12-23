@@ -37,13 +37,12 @@ impl Panel {
 
 fn run_status_first(
     session: &mut Session,
-    backdrop: &[String],
     skin: &Skin,
     launcher_dir: &Path,
     first: Panel,
 ) -> StatusExit {
     match first {
-        Panel::Status => run_status(session, backdrop, skin, launcher_dir),
+        Panel::Status => run_status(session, skin, launcher_dir),
         Panel::Settings => StatusExit::OpenSettings,
     }
 }
@@ -63,21 +62,20 @@ fn show_whats_new(session: &mut Session, skin: &Skin) -> PanelsEnd {
 
 pub(super) fn run_panels(
     session: &mut Session,
-    backdrop: &[String],
     skin: &Skin,
     context: &StatusContext,
     settings: &mut Settings,
     updates: &mut UpdateSession,
     (first, open_chats): (Panel, usize),
 ) -> PanelsEnd {
-    let exit = run_status_first(session, backdrop, skin, context.launcher_dir, first);
+    let exit = run_status_first(session, skin, context.launcher_dir, first);
     match exit {
         StatusExit::Closed => return PanelsEnd::Closed,
         StatusExit::OpenWhatsNew => return show_whats_new(session, skin),
         StatusExit::OpenSettings => {}
     }
     let input = (settings, open_chats);
-    match run_settings(session, backdrop, skin, context, input, updates) {
+    match run_settings(session, skin, context, input, updates) {
         SettingsResult::Closed => PanelsEnd::Closed,
         SettingsResult::LeaveNewView => PanelsEnd::LeaveNewView,
         SettingsResult::SwitchSkin(name) => PanelsEnd::Leave(Outcome::SwitchSkin(name)),

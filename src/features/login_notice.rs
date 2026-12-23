@@ -30,22 +30,16 @@ fn place_login_box(size: (usize, usize), colors: &Colors, painter: &Painter) -> 
         return place_too_small_message(painter, colors, size.0, "login notice");
     }
     let mut rows = Rows::new(painter, colors, size.0);
-    rows.push_wrapped(colors.accent, "", "You are not logged in to Claude.");
-    rows.push_blank();
     rows.push_wrapped(colors.text, "", LOGIN_HELP);
     let bar = describe_bar(&list_bar_items(&list_login_actions()));
-    let footer = Footer {
-        text: &bar,
-        color: colors.dim,
-    };
     place_box(
         painter,
         colors,
         size,
-        " NOT LOGGED IN ",
+        "You are not logged in",
         &rows,
         Window::Offset(0),
-        &footer,
+        &Footer::with_keys(&bar),
     )
 }
 
@@ -78,7 +72,7 @@ mod tests {
         let wide = place_login_box((140, 30), &colors, &painter)
             .rows
             .join("\n");
-        assert!(wide.contains("NOT LOGGED IN"));
+        assert!(wide.contains("You are not logged in"));
         assert!(wide.contains("run claude in a new terminal"));
         for width in 1..=100 {
             for height in 1..=20 {

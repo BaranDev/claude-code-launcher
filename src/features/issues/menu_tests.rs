@@ -86,7 +86,7 @@ fn ctrl_k_lists_the_menu_keys_and_esc_closes_only_the_list() {
     let colors = builtin_skin().colors;
     let painter = Painter::new(ColorMode::TrueColor, true);
     let text = box_text(&place_actions_box(&groups, 0, (100, 40), &colors, &painter).rows);
-    for keys in ["Up/Down", "Enter", "Esc", "ctrl+k"] {
+    for keys in ["↑↓", "Enter", "Esc", "Ctrl+K"] {
         assert!(text.contains(keys), "{keys} missing from {text}");
     }
     actions.take_input(&Input::Key(key(KeyCode::Esc)), &groups, 40);
@@ -103,7 +103,7 @@ fn the_menu_box_shows_both_choices_and_its_footer() {
     assert!(text.contains("Report a bug"), "{text}");
     assert!(text.contains("Request a feature"), "{text}");
     assert!(
-        text.contains("Up/Down move   Enter choose   Esc back   ctrl+k actions"),
+        text.contains(" ↑↓  move    Enter  choose    Esc  back    Ctrl+K  actions"),
         "{text}"
     );
 }

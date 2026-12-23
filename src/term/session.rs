@@ -43,6 +43,7 @@ fn report_first_frame() {
 pub struct Session {
     out: BufWriter<File>,
     pub caps: Caps,
+    pub backdrop: Vec<String>,
     layer: Option<SkinLayer>,
     pending: Vec<u8>,
     bar: String,
@@ -59,6 +60,7 @@ impl Session {
         let mut session = Session {
             out,
             caps,
+            backdrop: Vec::new(),
             layer: None,
             pending: Vec::new(),
             bar: String::new(),

@@ -6,11 +6,12 @@ use crate::features::skin_editor::doc::save_doc;
 use crate::features::skin_editor::start::{StartingPoint, open_doc};
 use crate::features::skin_editor::state::EditorExit;
 
-const CREATE_LABEL: &str = "Create new skin";
+const CREATE_LABEL: &str = "Make a new skin";
 
 impl Rig {
     fn select_create_row(&mut self) {
-        self.state.selected = self.model.list_panel_rows().len() + 2;
+        self.state.is_in_skins = true;
+        self.state.selected = 2;
     }
 
     fn type_text(&mut self, text: &str) {
@@ -39,6 +40,7 @@ fn panel_with_flow_at(flow: &NewSkinFlow, size: (usize, usize), selected: usize)
         painter: &painter,
         message: None,
         new_skin: Some(flow),
+        is_in_skins: true,
     };
     place_settings_box(&input, size, selected)
         .rows
@@ -51,7 +53,7 @@ fn panel_with_flow_at(flow: &NewSkinFlow, size: (usize, usize), selected: usize)
 #[test]
 fn the_create_row_sits_above_the_claude_row() {
     let settings = Settings::default();
-    let text = panel_text(&settings, true, None, (100, 60), 0);
+    let text = page_text(&settings, true, None, (100, 60), (0, true));
     let lines: Vec<&str> = text.lines().collect();
     let create = lines.iter().position(|line| line.contains(CREATE_LABEL));
     let chat = lines.iter().position(|line| line.contains(SKIN_CHAT_LABEL));
@@ -82,7 +84,7 @@ fn create_row_asks_start_then_name() {
     rig.press(key(KeyCode::Backspace));
     rig.type_text("-x");
     let named = panel_with_flow(rig.state.new_skin.as_ref().unwrap());
-    assert!(named.contains("Name  a-x_"), "{named}");
+    assert!(named.contains("Its name  a-x_"), "{named}");
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OpenEditor);
     assert_eq!(
         take_editor_request(&mut rig.state),
@@ -128,7 +130,8 @@ fn esc_steps_back_through_the_questions() {
     assert_eq!(rig.state.new_skin, Some(NewSkinFlow::Start(0)));
     assert_eq!(rig.press(key(KeyCode::Esc)), SettingsStep::Redraw);
     assert_eq!(rig.state.new_skin, None);
-    assert_eq!(rig.press(key(KeyCode::Esc)), SettingsStep::Close);
+    assert_eq!(rig.press(key(KeyCode::Esc)), SettingsStep::Redraw);
+    assert!(!rig.state.is_in_skins);
 }
 
 #[test]
@@ -159,7 +162,7 @@ fn save_then_use_switches_the_active_skin() {
     );
     assert_eq!(
         rig.state.message.as_deref(),
-        Some("Use mine2 now? enter yes, esc no")
+        Some("Use mine2 now? Enter is yes, Esc is no.")
     );
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::UseNewSkin);
     let result = finish_use_skin(&mut rig.state);
@@ -197,13 +200,10 @@ fn asking_claude_from_the_editor_opens_the_skin_chat_question() {
 
 #[test]
 fn the_name_row_stays_visible_on_a_short_terminal() {
-    let settings = Settings::default();
-    let create_row = quiet_model(&settings).list_panel_rows().len() + 2;
     let flow = NewSkinFlow::Name {
         start: StartingPoint::Blank,
         typed: "abc".to_string(),
     };
-    let text = panel_with_flow_at(&flow, (100, 24), create_row);
-    assert!(text.contains("Name  abc_"), "{text}");
-    assert!(!text.contains("Name:"), "{text}");
+    let text = panel_with_flow_at(&flow, (100, 24), 2);
+    assert!(text.contains("Its name  abc_"), "{text}");
 }

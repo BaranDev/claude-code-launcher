@@ -37,8 +37,8 @@ pub fn has_typed_text(screen: &[String], message: &str) -> bool {
 }
 
 pub fn send_answer(stage: &mut Stage, tabs: &TabHost, chat: &Chat) -> ToolsEnd {
-    let question = [format!("Message for {}", chat.title)];
-    let Some(message) = ask_text(stage, "SEND A MESSAGE", &question, "") else {
+    let question = ["Claude gets it right away, the chat stays in the background.".to_string()];
+    let Some(message) = ask_text(stage, "Send a message", &question, "") else {
         return ToolsEnd::Closed;
     };
     let Some(tab) = tabs.find_tab_of(chat).and_then(|id| tabs.find(id)) else {
