@@ -62,24 +62,27 @@ fn describe_tool(tool: Tool) -> (&'static str, &'static str) {
         Tool::Answer => ("Send a message", "without opening the chat"),
         Tool::Undo => ("Undo changes", "put your files back how they were"),
         Tool::Changes => ("See what changed", "every file, before and after"),
-        Tool::TryIdea => ("Try another idea", "in a copy, the original stays"),
-        Tool::Fork => ("Copy this chat", "goes on from here, in a new chat"),
+        Tool::TryIdea => ("Try something else", "without touching this chat"),
+        Tool::Fork => ("Continue in a new chat", "this one stays as it is"),
         Tool::Worktree => (
-            "Copy the project",
-            "a new chat, your files stay as they are",
+            "Try it on a copy of your files",
+            "your real files stay safe",
         ),
-        Tool::Share => ("Save or share", "as a document, or a file for a teammate"),
+        Tool::Share => ("Save or transfer", "as a document, or for another computer"),
         Tool::Save => ("Save as a document", "open it in any editor, or print it"),
-        Tool::Copy => ("Copy to clipboard", "paste it into a mail or a message"),
-        Tool::PackChat => ("Pack for a teammate", "they can continue the chat"),
+        Tool::Copy => ("Copy the text", "paste it into a mail or a message"),
+        Tool::PackChat => (
+            "Transfer this chat",
+            "one file, continue it on another computer",
+        ),
         Tool::Search => (
             "Search all chats",
             "find a word in any chat, also in answers",
         ),
         Tool::Accounts => ("Accounts", "work and home, each with its own chats"),
-        Tool::Move => ("Move to another computer", "take your setup with you"),
-        Tool::PackAll => ("Pack this computer", "your setup and chats in one file"),
-        Tool::Unpack => ("Unpack a file", "bring a setup or a chat here"),
+        Tool::Move => ("Transfer to another computer", "chats, skills and settings"),
+        Tool::PackAll => ("Transfer everything", "all your Claude stuff in one file"),
+        Tool::Unpack => ("Open a transfer file", "from another computer"),
         Tool::Cost => ("What did it cost?", "an estimate for this chat"),
         Tool::Details => ("Show details", "folder, branch, model, size"),
         Tool::Skills => ("Skills", "what Claude can do, and how to add more"),
@@ -144,7 +147,7 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
             scene,
             chat,
             tool,
-            "One file has everything. Your login is never inside.",
+            "This only makes a copy. Your login is never inside.",
             &[("", vec![Tool::PackAll, Tool::Unpack])],
         ),
         (Tool::PackAll, _) => pack_everything(stage, scene),
@@ -295,7 +298,7 @@ pub fn run_chat_tools(stage: &mut Stage, scene: &ToolScene, chat: &Chat) -> Tool
 
 pub fn run_home_tools(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
     let groups = list_groups(None, scene.tabs);
-    let intro = "Pick a chat first to read, undo or share it.";
+    let intro = "Pick a chat first to read, undo or transfer it.";
     pick_tools(
         stage,
         scene,

@@ -125,13 +125,13 @@ impl<'v, 'a> Pane<'v, 'a> {
         self.push(&self.view.fg(colors.dim), "You can");
         for (words, key) in [
             ("Open it", "Enter"),
-            ("Read, undo, share", "Ctrl+E"),
+            ("Read, undo, transfer", "Ctrl+E"),
             ("Mark as favorite", "Ctrl+F"),
             ("Give it a name", "Ctrl+R"),
             ("Delete it", "Ctrl+X"),
         ] {
             let mut line = Line::new(self.view.painter, self.width);
-            let words = format!("{words:<20}");
+            let words = format!("{words:<22}");
             remember_key(&format!("{words}{key}"), key);
             line.push(&self.view.fg(colors.text), &words);
             line.push(&self.view.fg(colors.dim), key);

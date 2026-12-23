@@ -853,9 +853,9 @@ fn welcome_shows_on_first_run() {
     let (text, _) = fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
     let plain = strip_escapes(&text);
     assert!(plain.contains("Welcome to Claude Launcher"), "{plain}");
-    assert!(plain.contains("Open with ccl"));
-    assert!(plain.contains("Mark the tab when Claude waits"));
-    assert!(!plain.contains("Entry in Windows Terminal"));
+    assert!(plain.contains("Open by typing ccl"));
+    assert!(plain.contains("Show on the tab when Claude waits"));
+    assert!(!plain.contains("Show in the Windows Terminal menu"));
 }
 
 #[test]
@@ -906,8 +906,8 @@ fn ctrl_o_lists_the_setup_rows() {
     );
     let plain = strip_escapes(&text);
     assert!(plain.contains("THIS COMPUTER"), "{plain}");
-    assert!(plain.contains("Open with ccl"));
-    assert!(plain.contains("Mark the tab when Claude waits"));
+    assert!(plain.contains("Open by typing ccl"));
+    assert!(plain.contains("Show on the tab when Claude waits"));
 }
 
 const KEEP_DRAWN: Wait = Wait::Text("Keep your chats");

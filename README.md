@@ -81,7 +81,7 @@ A mark shows what each chat is doing. `●` is working, `?` needs your answer, `
 
 When you quit with chats open, the launcher asks once. Keep them working in the background, stop them, or stay. Chats in the background show it in the list, and Enter opens them again. Closing one asks if it should go on in the background or stop. If you close the window directly, open chats stop. Their history is saved.
 
-Tabs need **Skin behind chats** on, a terminal with true color, and Claude from its own installer.
+Tabs need **Show the skin in chats** on, a terminal with true color, and Claude from its own installer.
 
 ### Undo what a chat did to your files
 
@@ -91,11 +91,11 @@ Copies stay on your computer for 14 days, up to 2 GB. Your own git history is ne
 
 ### Read and search every chat
 
-**Read it** in Ctrl+E opens the whole chat as a page. Jump between your messages, find words, see the files Claude changed, or press Enter to go on with it. **Save or share** makes a document you can open anywhere, copies the chat, or packs it for a teammate.
+**Read it** in Ctrl+E opens the whole chat as a page. Jump between your messages, find words, see the files Claude changed, or press Enter to go on with it. **Save or transfer** makes a document you can open anywhere, copies the text, or puts the chat in one file for another computer.
 
 **Search all chats** looks through your messages, Claude's answers and the files a chat changed. Typing a word on Home that no chat is named after offers the same search.
 
-**Try another idea** copies the chat, or the whole project, so the original stays as it is. **See what changed** shows every file since your last commit. **What did it cost?** estimates tokens and cost, and **Show details** has the folder, branch and model.
+**Try something else** continues in a new chat, or on a copy of your files, so the original stays as it is. **See what changed** shows every file since your last commit. **What did it cost?** estimates tokens and cost, and **Show details** has the folder, branch and model.
 
 ### See everything Claude knows how to do
 
@@ -108,11 +108,11 @@ Two skills come with the launcher. Add or remove them in the same list.
 | `ccl:create-ccl-skin` | Makes a launcher skin with you, in a short chat |
 | `ccl:search-chats` | Lets you ask Claude what you said or decided in an older chat |
 
-### Move to another computer with one file
+### Transfer to another computer with one file
 
-**Move to another computer** in Ctrl+E has two choices. **Pack this computer** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins and groups in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Unpack a file**.
+**Transfer to another computer** in Ctrl+E has two choices. **Transfer everything** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins and groups in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Open a transfer file**.
 
-Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so share a pack only with people you trust. Unpacking keeps what is already there, copies everything it replaces, and asks before it takes anything that can run a program or tell Claude what to do, such as skills, hooks and MCP servers.
+Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so keep the file private. Opening it keeps what is already there, copies everything it replaces, and asks before it takes anything that can run a program or tell Claude what to do, such as skills, hooks and MCP servers.
 
 ### Several accounts, side by side
 
@@ -158,7 +158,7 @@ The launcher is a small program that runs on your computer. Here is what it read
 
 **Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check, your last known limits, the folders you moved and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
 
-Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A pack goes to the file you see on the screen. Unpacking adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/`. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file goes to the place you see on the screen. Opening one adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/`. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
@@ -228,15 +228,15 @@ The first start shows a welcome screen after the intro. Turn on what you want an
 
 | Row | What it does |
 | --- | --- |
-| Open with ccl | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
-| Entry in Windows Terminal | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
-| Mark the tab when Claude waits | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
+| Open by typing ccl | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
+| Show in the Windows Terminal menu | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
+| Show on the tab when Claude waits | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
 | Skin | Left and Right pick a skin |
 
 Up and Down move between rows. Space, Left or Right change a row.
 
-The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's picture and terminal colors behind Claude's text in any terminal and tab, and it is on by default. Plain `claude` runs instead when it is off, the terminal lacks truecolor, or `claude` is an npm `claude.cmd` shim on Windows.
+The settings panel (Ctrl+O) also has **Show the skin in chats**. It shows the skin's picture and terminal colors behind Claude's text in any terminal and tab, and it is on by default. Plain `claude` runs instead when it is off, the terminal lacks truecolor, or `claude` is an npm `claude.cmd` shim on Windows.
 
 ## Keys
 
@@ -251,7 +251,7 @@ The settings panel (Ctrl+O) also has **Skin behind chats**. It shows the skin's 
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
 | Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
 | Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
-| Ctrl+E | The chat menu, in Agent manager mode. Read, undo changes, try another idea, save or share, search all chats |
+| Ctrl+E | The chat menu, in Agent manager mode. Read, undo changes, try something else, save or transfer, search all chats |
 | Ctrl+T | Show deleted chats. Enter brings one back |
 | Ctrl+D | Switch between the All Chats and Folder View tabs |
 | `@` | Pick what to search |

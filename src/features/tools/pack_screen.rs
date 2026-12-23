@@ -10,7 +10,7 @@ use crate::chats::{Chat, format_size};
 use crate::pack::{PackSource, PackWhat, name_item, plan_pack, write_pack};
 use crate::profiles::has_own_config_dir;
 
-const TITLE: &str = "Pack into one file";
+const TITLE: &str = "Transfer";
 
 pub fn find_pack_source(scene: &ToolScene) -> Result<PackSource, String> {
     let home = find_home_dir().ok_or_else(|| "could not find your home folder".to_string())?;
@@ -41,7 +41,7 @@ fn find_free_file(name: &str) -> Result<PathBuf, String> {
             _ => dir.join(format!("{name}-{number}.tar.gz")),
         })
         .find(|file| !file.exists())
-        .ok_or_else(|| "too many packs with this name".to_string())
+        .ok_or_else(|| "too many files with this name".to_string())
 }
 
 fn count_keys(count: usize) -> String {
@@ -53,17 +53,17 @@ fn count_keys(count: usize) -> String {
 
 fn describe_plan(chat_count: usize, total_bytes: u64, blanked: &[String]) -> Vec<String> {
     let chats = match chat_count {
-        0 => String::new(),
-        1 => ", with 1 chat".to_string(),
-        count => format!(", with {count} chats"),
+        0 => "No chats".to_string(),
+        1 => "1 chat".to_string(),
+        count => format!("{count} chats"),
     };
     let mut intro = vec![format!(
-        "{} before it gets smaller{chats}.",
+        "{chats}, less than {} in all.",
         format_size(total_bytes)
     )];
     if chat_count > 0 {
         intro.push(
-            "Chats can have passwords or private text in them. Only share this file with people you trust.".to_string(),
+            "Chats can have passwords or private text in them. Keep this file private.".to_string(),
         );
     }
     if !blanked.is_empty() {
@@ -88,7 +88,7 @@ fn pack(stage: &mut Stage, scene: &ToolScene, what: PackWhat) -> ToolsEnd {
     let plan = plan_pack(&source, scene.chats, &what);
     let mut entries = vec![ListEntry::new("Save the file", "")];
     if !plan.blanked.is_empty() {
-        entries.push(ListEntry::heading("Keys left out"));
+        entries.push(ListEntry::heading("Passwords and keys left out"));
         entries.extend(plan.blanked.iter().map(|key| ListEntry::new(key, "")));
     }
     if !plan.skipped_links.is_empty() {
@@ -102,7 +102,7 @@ fn pack(stage: &mut Stage, scene: &ToolScene, what: PackWhat) -> ToolsEnd {
     if run_list(stage, &screen, 0) == ListEnd::Closed {
         return ToolsEnd::Closed;
     }
-    draw_wait(stage, TITLE, "Packing...".to_string());
+    draw_wait(stage, TITLE, "Saving the file...".to_string());
     match write_pack(&source, &plan, &target) {
         Ok(bytes) => ToolsEnd::Notice(format!(
             "Saved as {}, {}",
@@ -127,14 +127,17 @@ pub fn pack_everything(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
         .collect();
     let screen = ListScreen::new(
         TITLE,
-        vec!["What should be in the file?".to_string()],
+        vec!["What do you want to take with you?".to_string()],
         vec![
-            ListEntry::new("My setup", "settings, skills, agents, rules, memory, skins"),
+            ListEntry::new("Skills and settings", "no chats"),
             ListEntry::new(
-                "My setup and recent chats",
-                format!("{} from the last 30 days", recent.len()),
+                "Skills, settings and recent chats",
+                format!("{} chats from the last 30 days", recent.len()),
             ),
-            ListEntry::new("Everything", format!("all {} chats", scene.chats.len())),
+            ListEntry::new(
+                "Everything",
+                format!("skills, settings and all {} chats", scene.chats.len()),
+            ),
         ],
     );
     let what = match run_list(stage, &screen, 0) {

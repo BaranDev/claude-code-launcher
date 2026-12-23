@@ -13,7 +13,7 @@ use crate::pack::{
     plan_unpack, read_manifest,
 };
 
-const TITLE: &str = "Unpack a file";
+const TITLE: &str = "Open a transfer file";
 
 pub fn is_any_chat_open() -> bool {
     list_sessions(&std::env::var_os("PATH").unwrap_or_default())
@@ -108,9 +108,9 @@ pub fn group_choices(items: &[UnpackItem]) -> Vec<Choice> {
 pub fn describe_choice(choice: &Choice, taken: &BTreeSet<String>) -> ListEntry {
     let is_taken = choice.names.iter().all(|name| taken.contains(name));
     let note = match (is_taken, choice.is_new) {
-        (true, _) => "take",
+        (true, _) => "bring in",
         (false, true) => "leave out",
-        (false, false) => "different, keep mine",
+        (false, false) => "you have another version, keep mine",
     };
     ListEntry::new(choice.label.clone(), note)
 }
@@ -141,8 +141,8 @@ fn choose_items(stage: &mut Stage, plan: &UnpackPlan) -> Option<BTreeSet<String>
     let mut selected = 0;
     loop {
         let mut entries = vec![
-            ListEntry::new("Unpack now", "with the choices below"),
-            ListEntry::new("Take everything", "I made this file myself"),
+            ListEntry::new("Bring it in", "with the choices below"),
+            ListEntry::new("Bring in everything", "I made this file myself"),
         ];
         if !choices.is_empty() {
             entries.push(ListEntry::heading("Enter changes a choice"));
@@ -152,7 +152,7 @@ fn choose_items(stage: &mut Stage, plan: &UnpackPlan) -> Option<BTreeSet<String>
             TITLE,
             vec![
                 describe_counts(&plan.items),
-                "Skills, agents, commands, rules, hooks and MCP servers can run programs or tell Claude what to do. Take them only from a file you trust.".to_string(),
+                "Skills, agents, commands, rules, hooks and MCP servers can run programs or tell Claude what to do. Bring them in only from a file you trust.".to_string(),
             ],
             entries,
         );
@@ -182,11 +182,11 @@ fn unpack(
     let Some(taken) = choose_items(stage, &plan) else {
         return Ok(None);
     };
-    draw_wait(stage, TITLE, "Unpacking...".to_string());
+    draw_wait(stage, TITLE, "Bringing it in...".to_string());
     let now_ms = jiff::Timestamp::now().as_millisecond();
     let report = apply_unpack(pack, source, &plan, &taken, &folders, now_ms)?;
     let mut lines = vec![format!(
-        "Done. {} added, {} replaced, {} merged, {} kept as they were.",
+        "Done. {} added, {} replaced, {} combined, {} kept as they were.",
         report.added.len(),
         report.replaced.len(),
         report.merged.len(),
@@ -206,14 +206,14 @@ fn unpack(
 
 pub fn unpack_file(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
     if is_any_chat_open() {
-        return ToolsEnd::Problem("close your open chats first, then unpack".to_string());
+        return ToolsEnd::Problem("close your open chats first, then try again".to_string());
     }
     let found = find_home_dir().and_then(|home| {
         find_newest_pack(&[home.join("Documents"), home.join("Downloads"), home.clone()])
     });
     let question = match found {
-        Some(_) => "This is your newest pack. Press Enter, or type the path of another file.",
-        None => "Where is the file? Type or paste its path.",
+        Some(_) => "Found this file. Press Enter to use it, or type where another one is.",
+        None => "Where is the file? Type or paste where it is.",
     };
     let first = found.map_or_else(String::new, |file| file.display().to_string());
     let Some(typed) = ask_path(
@@ -233,7 +233,7 @@ pub fn unpack_file(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
         Ok(None) => ToolsEnd::Closed,
         Ok(Some(lines)) => {
             show_message(stage, TITLE, lines);
-            ToolsEnd::Reload("Unpacked.".to_string())
+            ToolsEnd::Reload("Done, it is all here.".to_string())
         }
         Err(problem) => ToolsEnd::Problem(problem),
     }

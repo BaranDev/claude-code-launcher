@@ -98,7 +98,7 @@ pub fn unpack_from_command_line(
     is_trusted: bool,
 ) -> Result<String, String> {
     if is_any_chat_open() {
-        return Err("close your open chats first, then unpack".to_string());
+        return Err("close your open chats first, then try again".to_string());
     }
     let source = find_source(launcher_dir)?;
     let pack = PathBuf::from(file);

@@ -79,11 +79,11 @@ pub fn list_setup_rows(is_windows: bool) -> Vec<SetupRow> {
 
 pub fn find_row_name(row: SetupRow) -> &'static str {
     match row {
-        SetupRow::Ccl => "Open with ccl",
-        SetupRow::Profile => "Entry in Windows Terminal",
-        SetupRow::TabStatus => "Mark the tab when Claude waits",
+        SetupRow::Ccl => "Open by typing ccl",
+        SetupRow::Profile => "Show in the Windows Terminal menu",
+        SetupRow::TabStatus => "Show on the tab when Claude waits",
         SetupRow::Animations => "Animations",
-        SetupRow::ChatSkin => "Skin behind chats",
+        SetupRow::ChatSkin => "Show the skin in chats",
         SetupRow::ChatsPerPage => "Chats per page",
         SetupRow::KeepChats => "Keep old chats for",
         SetupRow::UsageLimits => "Show usage limits",
@@ -201,7 +201,7 @@ impl SetupModel {
 
     pub fn find_row_label(&self, row: SetupRow) -> &'static str {
         match (row, self.is_ccl_full_install) {
-            (SetupRow::Ccl, true) => "Open with ccl or claude-launcher",
+            (SetupRow::Ccl, true) => "Open by typing ccl or claude-launcher",
             _ => find_row_name(row),
         }
     }

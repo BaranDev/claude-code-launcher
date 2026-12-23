@@ -20,7 +20,7 @@ use crate::term::{Caps, ColorMode};
 
 pub fn find_missing_part(is_chat_skin_on: bool) -> Option<&'static str> {
     if !is_chat_skin_on {
-        return Some("needs Skin behind chats on");
+        return Some("turn on Show the skin in chats first");
     }
     let search_path = std::env::var_os("PATH").unwrap_or_default();
     let claude = find_claude(&search_path, cfg!(windows), &|path| path.is_file())?;

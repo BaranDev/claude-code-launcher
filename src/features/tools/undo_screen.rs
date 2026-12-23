@@ -33,7 +33,7 @@ fn offer_undo(
         vec![
             "The launcher can save your project before each message you send. When something breaks, you go back.".to_string(),
             "Copies stay on this computer for 14 days.".to_string(),
-            "Not saved are databases, websites, files over 50 MB, folders with their own git and files that git skips.".to_string(),
+            "Undo can't bring back databases, websites, files over 50 MB, folders with their own git, or files git ignores.".to_string(),
         ],
         vec![
             ListEntry::new("Turn on", format!("for {}", find_leaf(&folder.to_string_lossy()))),

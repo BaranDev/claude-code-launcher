@@ -176,7 +176,7 @@ fn enter_space_left_right_flip_a_switch_and_save() {
 fn enter_on_skin_behind_chats_flips_and_saves() {
     let mut rig = Rig::new();
     rig.select(SetupRow::ChatSkin);
-    assert!(pointer_row(&rig).contains("Skin behind chats"));
+    assert!(pointer_row(&rig).contains("Show the skin in chats"));
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::Redraw);
     assert!(!rig.settings.chat_skin);
     let claude = tempfile::tempdir().unwrap();
@@ -254,13 +254,13 @@ fn the_rows_follow_their_groups_and_wrap_around() {
     let labels = [
         "Skin",
         "Animations",
-        "Skin behind chats",
+        "Show the skin in chats",
         "Keep old chats for",
         "Show usage limits",
         "Chats per page",
-        "Mark the tab when Claude waits",
+        "Show on the tab when Claude waits",
         "Agent manager mode (experimental)",
-        "Open with ccl or claude-launcher",
+        "Open by typing ccl or claude-launcher",
         "Look for updates",
         "Look for an update now",
         "What's new",
@@ -513,14 +513,17 @@ fn the_panel_lists_its_rows_in_groups() {
         "├ Tell me when a chat needs me",
         "└ Show the companion",
         "THIS COMPUTER",
-        "Open with ccl or claude-launcher",
+        "Open by typing ccl or claude-launcher",
         "HELP",
     ] {
         let found = text[from..].find(expected);
         assert!(found.is_some(), "{expected}: {text}");
         from += found.unwrap();
     }
-    assert!(!text.contains("Entry in Windows Terminal"), "{text}");
+    assert!(
+        !text.contains("Show in the Windows Terminal menu"),
+        "{text}"
+    );
 }
 
 #[test]

@@ -75,7 +75,7 @@ fn an_npx_row_is_labeled_with_both_commands() {
     let model = rig.open(&[], &Settings::default());
     assert_eq!(
         model.find_row_label(SetupRow::Ccl),
-        "Open with ccl or claude-launcher"
+        "Open by typing ccl or claude-launcher"
     );
 }
 
@@ -84,7 +84,7 @@ fn an_installed_row_keeps_the_short_label() {
     let rig = Rig::new();
     let npm = rig.make_npm_install();
     let model = rig.open(&[&npm], &Settings::default());
-    assert_eq!(model.find_row_label(SetupRow::Ccl), "Open with ccl");
+    assert_eq!(model.find_row_label(SetupRow::Ccl), "Open by typing ccl");
 }
 
 #[test]

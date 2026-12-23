@@ -235,10 +235,10 @@ fn unpack_asks_once_per_skill_and_for_everything_that_differs() {
     assert_eq!(describe_choice(&choices[0], &taken).note, "leave out");
     assert_eq!(
         describe_choice(&choices[1], &taken).note,
-        "different, keep mine"
+        "you have another version, keep mine"
     );
     taken.extend(choices[0].names.clone());
-    assert_eq!(describe_choice(&choices[0], &taken).note, "take");
+    assert_eq!(describe_choice(&choices[0], &taken).note, "bring in");
 }
 
 #[test]

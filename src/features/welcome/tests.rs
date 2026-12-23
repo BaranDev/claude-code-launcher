@@ -289,9 +289,12 @@ fn the_screen_greets_by_name_and_shows_headings_and_the_exact_footer() {
     );
     assert!(text.contains("THIS COMPUTER"), "{text}");
     assert!(text.contains("LOOK"), "{text}");
-    assert!(text.contains("Open with ccl or claude-launcher"), "{text}");
-    assert!(text.contains("Entry in Windows Terminal"), "{text}");
-    assert!(text.contains("Mark the tab when Claude waits"), "{text}");
+    assert!(
+        text.contains("Open by typing ccl or claude-launcher"),
+        "{text}"
+    );
+    assert!(text.contains("Show in the Windows Terminal menu"), "{text}");
+    assert!(text.contains("Show on the tab when Claude waits"), "{text}");
     assert!(text.contains("Type ccl in any terminal"), "{text}");
     assert!(text.contains("launcher chats"), "{text}");
     assert!(
@@ -311,7 +314,10 @@ fn the_unix_screen_has_no_terminal_profile_row() {
     let rig = Rig::new();
     let screen = rig.screen(false, &Settings::default());
     let text = welcome_text(&screen, true, (100, 40));
-    assert!(!text.contains("Entry in Windows Terminal"), "{text}");
+    assert!(
+        !text.contains("Show in the Windows Terminal menu"),
+        "{text}"
+    );
 }
 
 #[test]
