@@ -3,6 +3,9 @@
 ## 1.2.1
 ### Fixes
 - Chats no longer start with a Settings Warning when your Claude is an older version
+- The messages you send now have the color of your skin behind them, not a black or gray bar
+- Gray text in chats is easy to read on light skins
+- You can update the launcher again from the same window without an error
 ### New
 - Home tells you when your Claude is outdated and updates it for you. The launcher needs Claude 2.1.335 or newer
 
