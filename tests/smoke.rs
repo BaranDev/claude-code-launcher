@@ -1055,44 +1055,47 @@ fn is_new_view_on(fixture: &Fixture) -> bool {
         .contains("new_view = true")
 }
 
-fn leave_the_new_view(answer: &'static [u8]) -> Fixture {
+fn leave_the_new_view(answer: &'static [u8], quit: Steps) -> Fixture {
     let fixture = Fixture::new();
     fixture.write_settings(NEW_VIEW_SETTINGS);
     fixture.write_stub_claude_running("echo 'TABREADY'\nsleep 60");
-    fixture.run(
-        &[
-            INTRO_KEY,
-            (MANAGER_DRAWN, ENTER),
-            (Wait::Text("TABREADY"), b"\x1b0"),
-            (Wait::Secs(1.0), CTRL_O),
-            (Wait::Text("Agent manager mode"), TO_NEW_VIEW_ROW),
-            (Wait::Secs(0.5), ENTER),
-            (Wait::Text("one chat at a time, so"), answer),
-            (Wait::Secs(1.0), b"\x11"),
-            (Wait::Secs(1.0), b"s"),
-        ],
-        &[],
-    );
+    let toggle = [
+        INTRO_KEY,
+        (MANAGER_DRAWN, ENTER),
+        (Wait::Text("TABREADY"), b"\x1b0".as_slice()),
+        (Wait::Secs(1.0), CTRL_O),
+        (Wait::Text("Agent manager mode"), TO_NEW_VIEW_ROW),
+        (Wait::Secs(0.5), ENTER),
+        (Wait::Text("one chat at a time, so"), answer),
+    ];
+    fixture.run(&[&toggle, quit].concat(), &[]);
     fixture
 }
 
 #[test]
 fn the_new_view_turns_off_only_after_its_chats_are_closed() {
-    assert!(is_new_view_on(&leave_the_new_view(ESC)));
-    assert!(!is_new_view_on(&leave_the_new_view(b"s")));
+    let quit = (Wait::Secs(1.0), b"\x11".as_slice());
+    let stop_chats = (Wait::Secs(1.0), b"s".as_slice());
+    assert!(is_new_view_on(&leave_the_new_view(
+        ESC,
+        &[quit, stop_chats]
+    )));
+    assert!(!is_new_view_on(&leave_the_new_view(b"s", &[quit])));
 }
 
 #[test]
 fn an_updated_launcher_introduces_the_manager_once_and_enter_opens_the_tutorial() {
     let fixture = Fixture::new();
-    let opener = fixture.root.join("bin/xdg-open");
     let opened = fixture.root.join("opened");
-    fs::write(
-        &opener,
-        format!("#!/bin/sh\necho \"$1\" >> {}\n", opened.display()),
-    )
-    .unwrap();
-    make_executable(&opener);
+    for name in ["xdg-open", "open"] {
+        let opener = fixture.root.join("bin").join(name);
+        fs::write(
+            &opener,
+            format!("#!/bin/sh\necho \"$1\" >> {}\n", opened.display()),
+        )
+        .unwrap();
+        make_executable(&opener);
+    }
     fs::write(
         fixture.home().join(".claude/launcher/settings.toml"),
         "welcome_done = true\nstar_prompt_done = true\nlast_run_version = \"1.0.0\"\n",
