@@ -55,6 +55,7 @@ pub enum LaunchEnd {
     Left,
     Quit,
     Update(String),
+    Restart,
     ClaudeExited,
     ProfileChanged,
     Failed(i32),
@@ -206,6 +207,7 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
             log_optional_event(launcher_dir.as_deref(), &format!("update_start {latest}"));
             return LaunchEnd::Update(latest);
         }
+        (None, Outcome::Restart) => return LaunchEnd::Restart,
         (None, Outcome::Quit) => return LaunchEnd::Quit,
         (None, _) => return LaunchEnd::Left,
     };

@@ -1,7 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use super::check::{is_check_allowed, should_offer, start_update_check};
+use super::install::{BackgroundInstall, InstallPlan};
 use crate::app::find_launcher_dir;
 use crate::settings::Settings;
 use crate::setup::env::SetupEnv;
@@ -16,6 +17,8 @@ pub struct UpdateSession {
     pub is_first_picker: bool,
     pub is_requested: bool,
     pub is_old_claude_kept: bool,
+    pub install: BackgroundInstall,
+    pub exe: Option<PathBuf>,
     offered: Option<String>,
     receiver: Option<Receiver<Result<String, String>>>,
 }
@@ -31,6 +34,8 @@ impl UpdateSession {
             is_first_picker: true,
             is_requested: false,
             is_old_claude_kept: false,
+            install: BackgroundInstall::default(),
+            exe: None,
             offered: None,
             receiver: None,
         }
@@ -71,6 +76,19 @@ impl UpdateSession {
         self.receiver = Some(receiver);
         self.has_seen_keys = false;
         self.is_first_picker = true;
+    }
+
+    pub fn start_install(&mut self, latest: &str) -> bool {
+        let (Some(exe), Some(launcher_dir)) = (self.exe.clone(), find_launcher_dir()) else {
+            return false;
+        };
+        self.install.start(InstallPlan {
+            kind: self.kind,
+            exe,
+            latest: latest.to_string(),
+            launcher_dir,
+        });
+        true
     }
 
     pub fn note_key_pressed(&mut self) {
@@ -155,5 +173,8 @@ pub fn start_for_this_run() -> UpdateSession {
         .map_or(InstallKind::Other, |exe| {
             classify_install(exe, &env.find_install_dir())
         });
-    UpdateSession::start(&launcher_dir, &settings, kind)
+    UpdateSession {
+        exe: env.current_exe,
+        ..UpdateSession::start(&launcher_dir, &settings, kind)
+    }
 }

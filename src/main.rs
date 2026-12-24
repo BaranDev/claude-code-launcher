@@ -4,24 +4,43 @@ use claude_launcher::features::chat_wrap::session::write_emergency_restore;
 use claude_launcher::launch::{LaunchEnd, start_picked_chat};
 use claude_launcher::term::codepage::Utf8Console;
 use claude_launcher::term::session::install_panic_hook;
-use claude_launcher::updates::apply::{UpdateEnd, apply_update, describe_update_failure};
-use claude_launcher::updates::offer::{check_again_after_chat, start_for_this_run};
+use claude_launcher::updates::apply::{
+    UpdateEnd, apply_update, describe_update_failure, start_new_version,
+};
+use claude_launcher::updates::offer::{UpdateSession, check_again_after_chat, start_for_this_run};
+
+fn note_failure(updates: &mut UpdateSession, reason: &str) {
+    updates.failure = Some(describe_update_failure(reason, env!("CARGO_PKG_VERSION")));
+}
+
+fn restart(updates: &UpdateSession) -> Result<i32, String> {
+    let exe = updates
+        .exe
+        .as_deref()
+        .ok_or("could not find the launcher program")?;
+    start_new_version(exe)
+}
 
 fn run_launcher() -> i32 {
     let _console = Utf8Console::enter();
-    let mut should_play_intro = true;
+    let mut should_play_intro = !app::is_restarted();
     let mut updates = start_for_this_run();
     loop {
         match start_picked_chat(app::run(should_play_intro, &mut updates)) {
             LaunchEnd::Left => return 0,
             LaunchEnd::Quit => return 10,
             LaunchEnd::Failed(code) => return code,
-            LaunchEnd::Update(latest) => match apply_update(updates.kind, &latest) {
+            LaunchEnd::Update(_) => match apply_update(updates.kind) {
                 UpdateEnd::HandedOff => return 11,
-                UpdateEnd::Restarted(code) => return code,
                 UpdateEnd::Failed(reason) => {
-                    updates.failure =
-                        Some(describe_update_failure(&reason, env!("CARGO_PKG_VERSION")));
+                    note_failure(&mut updates, &reason);
+                    should_play_intro = false;
+                }
+            },
+            LaunchEnd::Restart => match restart(&updates) {
+                Ok(code) => return code,
+                Err(reason) => {
+                    note_failure(&mut updates, &reason);
                     should_play_intro = false;
                 }
             },

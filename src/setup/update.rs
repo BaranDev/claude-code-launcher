@@ -109,7 +109,7 @@ pub fn fetch_latest_for(kind: InstallKind) -> Result<String, String> {
     }
 }
 
-pub fn run_installer(is_windows: bool) -> Result<(), String> {
+pub fn build_installer_command(is_windows: bool) -> Command {
     let (program, args): (&str, &[&str]) = match is_windows {
         true => (
             "powershell.exe",
@@ -127,9 +127,13 @@ pub fn run_installer(is_windows: bool) -> Result<(), String> {
             ],
         ),
     };
-    let status = Command::new(program)
-        .args(args)
-        .env_remove("PSModulePath")
+    let mut command = Command::new(program);
+    command.args(args).env_remove("PSModulePath");
+    command
+}
+
+fn run_installer(is_windows: bool) -> Result<(), String> {
+    let status = build_installer_command(is_windows)
         .status()
         .map_err(|error| format!("could not start the installer: {error}"))?;
     match status.success() {

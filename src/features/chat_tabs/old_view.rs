@@ -1,5 +1,5 @@
 use super::close_box::{CloseAnswer, CloseQuestion};
-use super::home::describe_open_chats;
+use super::home::{describe_open_chats, warn_about_work};
 use super::host::TabHost;
 use super::open::list_chat_ids;
 use super::sessions::list_sessions;
@@ -41,9 +41,13 @@ impl TabHost {
             .collect();
         let title = describe_open_chats(open.len(), self.count_working());
         let line = "The old view shows one chat at a time, so close them first.".to_string();
+        let lines: Vec<String> = [line]
+            .into_iter()
+            .chain(warn_about_work(self.count_working() > 0))
+            .collect();
         let answer = match open.is_empty() {
             true => CloseAnswer::Stop,
-            false => self.ask(session, CloseQuestion::OwnChats, (&title, &[line])),
+            false => self.ask(session, CloseQuestion::OwnChats, (&title, &lines)),
         };
         if answer == CloseAnswer::Cancel {
             return false;

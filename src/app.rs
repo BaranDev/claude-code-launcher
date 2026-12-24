@@ -15,6 +15,7 @@ use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
 use crate::features::better_terminal::{TerminalEnd, suggest_better_terminal};
 use crate::features::chat_tabs::host::TabHost;
+use crate::features::chat_tabs::reopen::{SavedChat, is_restarting, take_saved_chats};
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::keep_chats::{is_question_ahead, show_keep_prompt_once};
 use crate::features::loading::wait_for_chats;
@@ -163,6 +164,7 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
         | Outcome::InProfile { .. }
         | Outcome::SkinChat
         | Outcome::Update { .. }
+        | Outcome::Restart
         | Outcome::Leave
         | Outcome::Quit => None,
     }
@@ -184,6 +186,7 @@ fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
         Outcome::SwitchSkin(_)
         | Outcome::InProfile { .. }
         | Outcome::Update { .. }
+        | Outcome::Restart
         | Outcome::Leave
         | Outcome::Quit => {
             return None;
@@ -231,6 +234,7 @@ fn run_picker_until_done(
     first_warning: Option<String>,
     updates: &mut UpdateSession,
     account: &mut AccountWatch,
+    mut saved: Vec<SavedChat>,
 ) -> PickerEnd {
     let mut tabs: Option<TabHost> = None;
     let (mut skin, mut skin_issues) = first_skin;
@@ -239,7 +243,11 @@ fn run_picker_until_done(
     loop {
         session.show_skin(&skin);
         let painter = Painter::new(session.caps.colors, session.caps.unicode);
-        let tabs = tabs.get_or_insert_with(|| TabHost::new(&folders.launcher, &skin, painter));
+        let tabs = tabs.get_or_insert_with(|| {
+            let mut host = TabHost::new(&folders.launcher, &skin, painter);
+            host.saved = std::mem::take(&mut saved);
+            host
+        });
         tabs.show_skin(&skin, painter);
         let (images, _image_issues) =
             load_header_images(&skin, session.caps.colors, &folders.cache);
@@ -297,6 +305,7 @@ fn run_session(
     should_play_intro: bool,
     updates: &mut UpdateSession,
 ) -> (Outcome, Option<String>, Option<String>) {
+    let saved_chats = take_saved_chats(&folders.launcher);
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     session.show_skin(&first_skin.0);
     let terminal_end = match should_play_intro {
@@ -357,6 +366,7 @@ fn run_session(
         welcome_warning,
         updates,
         &mut account,
+        saved_chats,
     );
     let outro =
         describe_outro(&end.outcome, &chats).filter(|_| end.skin.outro.plays(end.animations));
@@ -377,6 +387,10 @@ fn save_chosen_skin(settings: &mut Settings, skin: &str, launcher_dir: &Path) ->
 
 fn skin_name(settings: &Settings) -> String {
     read_env("CLAUDE_LAUNCHER_SKIN").unwrap_or_else(|| settings.skin.clone())
+}
+
+pub fn is_restarted() -> bool {
+    find_launcher_dir().is_some_and(|dir| is_restarting(&dir))
 }
 
 pub fn find_launcher_dir() -> Option<PathBuf> {

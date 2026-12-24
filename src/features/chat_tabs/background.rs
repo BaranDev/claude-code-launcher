@@ -51,6 +51,23 @@ pub fn explain_blocked_move(
     }
 }
 
+fn type_move_command(tab: &ChatTab) -> bool {
+    tab.send(b"/bg");
+    wait_until(Duration::from_secs(3), || {
+        is_command_ready(&tab.read_screen_text())
+    })
+}
+
+fn erase_move_command(tab: &ChatTab) {
+    tab.send(b"\x7f\x7f\x7f");
+}
+
+pub fn has_empty_box(tab: &ChatTab) -> bool {
+    let is_empty = type_move_command(tab);
+    erase_move_command(tab);
+    is_empty
+}
+
 pub fn move_to_background(
     tab: &mut ChatTab,
     sessions: Option<&[ClaudeSession]>,
@@ -58,12 +75,8 @@ pub fn move_to_background(
     if let Some(reason) = explain_blocked_move(tab.find_process_id(), sessions) {
         return Err(reason);
     }
-    tab.send(b"/bg");
-    let is_ready = wait_until(Duration::from_secs(3), || {
-        is_command_ready(&tab.read_screen_text())
-    });
-    if !is_ready {
-        tab.send(b"\x7f\x7f\x7f");
+    if !type_move_command(tab) {
+        erase_move_command(tab);
         return Err("its message box was not empty");
     }
     tab.send(b"\r");

@@ -93,6 +93,13 @@ pub(super) fn settle_outcome(
             show_notice(picker, tabs);
             TabsStep::Restart
         }
+        Outcome::Restart => match tabs.close_for_restart(session) {
+            Ok(()) => TabsStep::Leave(outcome),
+            Err(reason) => {
+                picker.show_warning(reason);
+                TabsStep::Restart
+            }
+        },
         Outcome::SwitchSkin(_) => TabsStep::Leave(outcome),
         _ if !tabs.is_on => TabsStep::Leave(tabs.follow_background(outcome, chats)),
         _ => match tabs.open_chat(&outcome, chats) {

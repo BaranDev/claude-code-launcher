@@ -55,6 +55,10 @@ pub(super) fn describe_open_chats(open: usize, working: usize) -> String {
     }
 }
 
+pub(super) fn warn_about_work(is_working: bool) -> Option<String> {
+    is_working.then(|| "In the background, a command that runs right now starts over.".to_string())
+}
+
 impl TabHost {
     fn pick_home_command(&mut self, input: &Input) -> Option<TabCommand> {
         let Input::Key(key) = input else {
@@ -255,8 +259,12 @@ impl TabHost {
             _ => "waits for your answer",
         };
         let name = tab.find_name();
-        let line = format!("It {state}. What should happen to it?");
-        match self.ask(session, CloseQuestion::OwnChats, (&name, &[line])) {
+        let is_working = tab.live().state == TabState::Working;
+        let lines: Vec<String> = [format!("It {state}. What should happen to it?")]
+            .into_iter()
+            .chain(warn_about_work(is_working))
+            .collect();
+        match self.ask(session, CloseQuestion::OwnChats, (&name, &lines)) {
             CloseAnswer::Cancel => {}
             CloseAnswer::Stop => self.remove(id),
             CloseAnswer::Background => {
@@ -271,8 +279,11 @@ impl TabHost {
             return true;
         }
         let line = describe_open_chats(open.len(), self.count_working());
-        let ask = "What should Claude do when you leave?".to_string();
-        match self.ask(session, CloseQuestion::OwnChats, (&line, &[ask])) {
+        let lines: Vec<String> = ["What should Claude do when you leave?".to_string()]
+            .into_iter()
+            .chain(warn_about_work(self.count_working() > 0))
+            .collect();
+        match self.ask(session, CloseQuestion::OwnChats, (&line, &lines)) {
             CloseAnswer::Cancel => false,
             CloseAnswer::Stop => {
                 self.tabs.clear();

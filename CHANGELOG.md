@@ -17,6 +17,7 @@
 - A chat you sent to the background shows once, and keeps its star and group
 - If you are not logged in to Claude, the launcher tells you what to do
 - A new version is also offered after you close a chat, not only at the start
+- Updates install behind the scenes while your chats keep working. When they are done, restart with one key and the same chats open again
 - Every menu has the same look, plain words and a short explanation for each choice
 - Click any key or menu row you see on the screen
 - Type a folder and the launcher suggests the rest, `Tab` fills it in

@@ -11,19 +11,13 @@ fn failure_message_names_reason_and_current_version() {
 
 #[test]
 fn npm_and_npx_hand_off_to_the_shell() {
-    assert_eq!(
-        apply_update(InstallKind::Npm, "1.0.9"),
-        UpdateEnd::HandedOff
-    );
-    assert_eq!(
-        apply_update(InstallKind::Npx, "1.0.9"),
-        UpdateEnd::HandedOff
-    );
+    assert_eq!(apply_update(InstallKind::Npm), UpdateEnd::HandedOff);
+    assert_eq!(apply_update(InstallKind::Npx), UpdateEnd::HandedOff);
 }
 
 #[test]
 fn cargo_fails_with_the_cargo_command() {
-    match apply_update(InstallKind::Cargo, "1.0.9") {
+    match apply_update(InstallKind::Cargo) {
         UpdateEnd::Failed(reason) => assert!(reason.contains("cargo install"), "{reason}"),
         other => panic!("expected Failed, got {other:?}"),
     }
@@ -32,7 +26,7 @@ fn cargo_fails_with_the_cargo_command() {
 #[test]
 fn other_installs_fail_without_running_anything() {
     assert!(matches!(
-        apply_update(InstallKind::Other, "1.0.9"),
+        apply_update(InstallKind::Other),
         UpdateEnd::Failed(_)
     ));
 }

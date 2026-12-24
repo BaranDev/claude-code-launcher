@@ -35,6 +35,7 @@ mod run;
 mod selection_mode;
 mod suggestion_keys;
 mod tabs;
+mod update_steps;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -100,6 +101,7 @@ pub enum Outcome {
     Update {
         latest: String,
     },
+    Restart,
     InProfile {
         dir: PathBuf,
         next: Option<Box<Outcome>>,

@@ -31,6 +31,7 @@ use super::home_tools::{ask_new_folder, open_tools};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use super::render::is_list_sliding;
+use super::update_steps::{InstallStep, follow_install, start_update};
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 use crate::ui::Rect;
@@ -197,6 +198,10 @@ pub fn run_picker(
     picker.has_tools = settings.new_view;
     picker.is_manager = settings.new_view;
     tabs.follow_settings(settings, &session.caps, skin);
+    tabs.reopen_saved_chats(chats);
+    if let Some(notice) = tabs.notice.take() {
+        picker.show_error(notice);
+    }
     tabs.look_up_sessions();
     loop {
         if let Some(outcome) = leaving.take() {
@@ -297,6 +302,21 @@ pub fn run_picker(
             }
             None => {}
         }
+        let mut stage = Stage {
+            session,
+            colors: &skin.colors,
+            painter: &painter,
+            path: String::new(),
+        };
+        let is_idle = last_key.elapsed() > Duration::from_secs(2);
+        match follow_install(&mut stage, &mut picker, tabs, updates, is_idle) {
+            InstallStep::Nothing => {}
+            step => {
+                leaving = (step == InstallStep::Restart).then_some(Outcome::Restart);
+                size = (0, 0);
+                continue;
+            }
+        }
         updates.poll();
         let offer = updates.take_offer(
             &settings.skip_version,
@@ -320,7 +340,7 @@ pub fn run_picker(
             session.clear();
             needs_draw = true;
             match exit {
-                PromptExit::Update => leaving = Some(Outcome::Update { latest }),
+                PromptExit::Update => leaving = start_update(&mut picker, updates, latest),
                 PromptExit::Closed(None) => {}
                 PromptExit::Closed(Some(message)) => picker.show_error(message),
             }
@@ -372,6 +392,9 @@ pub fn run_picker(
                 continue;
             }
             TabsStep::Restart => {
+                last_key = Instant::now();
+                updates.install.offer_again_when_blocked();
+                updates.check_again(status.launcher_dir, settings);
                 size = (0, 0);
                 continue;
             }

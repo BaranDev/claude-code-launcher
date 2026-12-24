@@ -1026,6 +1026,85 @@ fn a_chat_tab_keeps_running_while_home_is_shown() {
     );
 }
 
+fn write_program(path: &Path, text: &str) {
+    fs::write(path, format!("#!/bin/sh\n{text}\n")).unwrap();
+    make_executable(path);
+}
+
+fn install_from_npm(fixture: &Fixture, seconds: u32) {
+    let folder = fixture
+        .root
+        .join("lib/node_modules/@barandev/claude-launcher/bin");
+    fs::create_dir_all(&folder).unwrap();
+    let exe = folder.join("claude-launcher").display().to_string();
+    fs::copy(env!("CARGO_BIN_EXE_claude-launcher"), &exe).unwrap();
+    let bin = fixture.root.join("bin");
+    write_program(
+        &bin.join("claude-launcher"),
+        &format!("exec '{exe}' \"$@\""),
+    );
+    let next = fixture.root.join("next");
+    write_program(
+        &next,
+        &format!(
+            "[ \"$1\" = --version ] && echo 'claude-launcher 9.9.9' && exit 0\necho NEW-ONE-STARTS\nCLAUDE_LAUNCHER_NO_UPDATE_CHECK=1 exec '{exe}.old' \"$@\""
+        ),
+    );
+    write_program(
+        &bin.join("npm"),
+        &format!(
+            "sleep {seconds}; echo \"$*\" > {root}/npm_was_asked; mv '{exe}' '{exe}.old'; cp {next} '{exe}'",
+            root = fixture.root.display(),
+            next = next.display()
+        ),
+    );
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    fs::write(
+        fixture.home().join(".claude/launcher/update-check.json"),
+        format!(r#"{{"checked_at":{now},"latest":"9.9.9"}}"#),
+    )
+    .unwrap();
+}
+
+#[test]
+fn an_update_installs_while_a_chat_works_and_brings_the_chat_back() {
+    let fixture = Fixture::new();
+    fixture.write_settings(NEW_VIEW_SETTINGS);
+    fixture.write_stub_claude_running(&format!(
+        "echo \"$*\" >> {}/opened\nprintf '\\033]2;ccl-tab|working||Demo\\007TAB-READY\\n'\nsleep 7\nprintf '\\033]2;ccl-tab|your_turn||Demo\\007> /bg\\n/background\\n'\nsleep 60",
+        fixture.root.display()
+    ));
+    install_from_npm(&fixture, 3);
+    let (text, _) = fixture.run(
+        &[
+            INTRO_KEY,
+            (Wait::Text("9.9.9 is out"), ENTER),
+            (Wait::Secs(1.0), ENTER),
+            (Wait::Text("TAB-READY"), b"\x1b0"),
+            (Wait::Text("9.9.9 is installed"), b""),
+            (Wait::Text("9.9.9 is ready"), ENTER),
+            (Wait::Text("NEW-ONE-STARTS"), b""),
+            (Wait::Secs(4.0), b"\x11"),
+            (Wait::Secs(1.0), b"s"),
+        ],
+        &[],
+    );
+    assert!(text.contains("STATUS=10"), "{}", strip_escapes(&text));
+    let asked = fs::read_to_string(fixture.root.join("npm_was_asked")).unwrap();
+    assert_eq!(
+        asked.trim(),
+        "i -g --prefer-online @barandev/claude-launcher@9.9.9"
+    );
+    let opened = fs::read_to_string(fixture.root.join("opened")).unwrap();
+    let resumed = format!("--resume {SESSION_ID}");
+    assert_eq!(opened.matches(&resumed).count(), 2, "{opened}");
+    let new_part = text.split("NEW-ONE-STARTS").last().unwrap_or_default();
+    assert!(!is_shown(new_part, "press any key"));
+}
+
 fn close_a_background_chat(answer: &'static [u8]) -> (String, Option<String>) {
     let fixture = Fixture::new();
     fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n");
