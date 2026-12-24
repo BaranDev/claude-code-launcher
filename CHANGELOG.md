@@ -21,6 +21,7 @@
 - Messages slide in at the top right and leave after 3 seconds
 - The launcher fills the window to its edges
 - Synthwave now shows its picture behind your chats too
+- Skins load faster and use less memory
 - The skill that makes skins is now called `ccl:create-ccl-skin`. If you have the older `ccl-skin`, the launcher asks before it updates it, and you can keep yours
 ### Agent manager mode
 - A short card shows you how it works after the update, with a one minute tutorial video. Find the video again in `Ctrl+O`
