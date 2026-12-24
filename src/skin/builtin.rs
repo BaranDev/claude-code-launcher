@@ -4,10 +4,11 @@ pub fn list_builtin_skins() -> &'static [(&'static str, &'static [u8])] {
     &[
         (
             BUILTIN_SKIN_NAME,
-            include_bytes!("../../skins/synthwave/skin.toml"),
+            include_bytes!("../../skins/synthwave.cclskin"),
         ),
         ("bubblegum", include_bytes!("../../skins/bubblegum.cclskin")),
         ("voyage", include_bytes!("../../skins/voyage.cclskin")),
+        ("medieval", include_bytes!("../../skins/medieval.cclskin")),
     ]
 }
 

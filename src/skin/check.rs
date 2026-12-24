@@ -5,7 +5,7 @@ use std::path::Path;
 use super::image::{fit_sprite, load_sprite, load_sprite_bytes};
 use super::terminal_pictures::list_terminal_picture_issues;
 use super::{
-    BUILTIN_LOGO_PNG, Layer, Scale, Skin, SkinIssue, Sprite, Tint, find_name_clash,
+    BUILTIN_LOGO_PNG, ImageLayer, Layer, Scale, Skin, SkinIssue, Sprite, Tint, find_name_clash,
     load_skin_target, resolve_skin_path,
 };
 use crate::color::Rgb;
@@ -77,7 +77,7 @@ fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
             label,
             &image.file,
             image.frames,
-            Some(image.scale),
+            is_standing_still(image).then_some(image.scale),
         ));
     }
     if let Some(file) = &skin.header.image {
@@ -87,6 +87,10 @@ fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
         images.push(check_image(skin, "title".to_string(), file, 1, None));
     }
     images
+}
+
+fn is_standing_still(image: &ImageLayer) -> bool {
+    image.scroll == [0.0, 0.0]
 }
 
 fn count_colors(sprite: &Sprite) -> usize {

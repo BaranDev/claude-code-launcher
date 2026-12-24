@@ -4,7 +4,7 @@ use super::doc::{EditorDoc, preview_skin, read_value, save_doc, set_value};
 use super::start::{StartingPoint, open_doc};
 use crate::skin::test_png::encode_solid;
 use crate::skin::{
-    BUILTIN_SKIN_TOML, Field, FieldKind, list_builtin_skins, list_fields, list_layer_fields,
+    Field, FieldKind, find_builtin_skin_bytes, list_builtin_skins, list_fields, list_layer_fields,
     load_skin_package, load_skin_package_bytes,
 };
 
@@ -89,7 +89,8 @@ fn open_doc_starting_points() {
         "synthwave",
     )
     .unwrap();
-    let mut expected = BUILTIN_SKIN_TOML.parse::<Table>().unwrap();
+    let packed = String::from_utf8_lossy(find_builtin_skin_bytes("synthwave").unwrap());
+    let mut expected = packed.parse::<Table>().unwrap();
     expected.remove("images");
     expected.insert("name".to_string(), Value::String("copy".to_string()));
     assert_eq!(copy.table, expected);

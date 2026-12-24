@@ -143,7 +143,7 @@ fn main() {
         .enumerate()
         .map(|(index, sample)| make_chat(index, sample, now_ms))
         .collect();
-    for name in ["synthwave", "bubblegum", "voyage"] {
+    for name in ["synthwave", "bubblegum", "voyage", "medieval"] {
         let (skin, _) = load_builtin_skin(name)
             .expect("unknown built-in skin")
             .expect("built-in skin failed to load");

@@ -6,7 +6,7 @@ Your skins live in `~/.claude/launcher/skins/` (on Windows, `%USERPROFILE%\.clau
 
 ## Edit in the launcher
 
-Press Ctrl+O, go to **Skin** and pick **Make a new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
+Press Ctrl+O, go to **Skin** and pick **Make a new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage, Medieval or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
 
 | Key | What it does |
 | --- | --- |
@@ -176,7 +176,7 @@ If a skin is broken, the panel lists it with the reason, and the launcher falls 
 
 ## Built-in skins
 
-`synthwave` (the default), `bubblegum` and `voyage` come with the launcher. A skin of yours with one of these names replaces the built-in one.
+`synthwave` (the default), `bubblegum`, `voyage` and `medieval` come with the launcher. A skin of yours with one of these names replaces the built-in one.
 
 ## Limits
 

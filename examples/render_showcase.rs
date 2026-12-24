@@ -190,7 +190,7 @@ fn build_settings_model(launcher: &Path) -> SetupModel {
 }
 
 fn build_skin_entries() -> Vec<SkinEntry> {
-    ["synthwave", "bubblegum", "voyage"]
+    ["synthwave", "bubblegum", "voyage", "medieval"]
         .iter()
         .map(|name| SkinEntry {
             name: name.to_string(),
