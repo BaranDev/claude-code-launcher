@@ -1280,3 +1280,25 @@ fn a_claude_that_cannot_update_itself_gets_only_the_hooks_it_knows() {
     let current = [INTRO_KEY, (MANAGER_DRAWN, b"".as_slice())];
     assert!(read_tab_hooks_of("2.1.355 (Claude Code)", &current).contains("Interrupt"));
 }
+
+#[test]
+fn a_light_skin_starts_claude_with_its_light_theme() {
+    let fixture = Fixture::new();
+    fixture.write_settings(&format!("{NEW_VIEW_SETTINGS}skin = \"bubblegum\"\n"));
+    fixture.write_stub_claude_running("echo 'TABREADY'\nsleep 60");
+    let (_, result) = fixture.run(
+        &[
+            (Wait::Secs(2.0), KEY_X),
+            (MANAGER_DRAWN, ENTER),
+            (Wait::Text("TABREADY"), b"\x1b0"),
+            (Wait::Secs(1.0), b"\x11"),
+            (Wait::Secs(1.0), b"s"),
+        ],
+        &[],
+    );
+    assert!(result.unwrap().contains("chat-settings.json"));
+    let settings = fixture.home().join(".claude/launcher/chat-settings.json");
+    let settings: serde_json::Value = serde_json::from_slice(&fs::read(settings).unwrap()).unwrap();
+    assert_eq!(settings["theme"], "light");
+    assert!(settings["hooks"]["Stop"].is_array());
+}

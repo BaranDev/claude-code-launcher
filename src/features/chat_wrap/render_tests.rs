@@ -40,6 +40,32 @@ fn explicit_background_is_kept() {
 }
 
 #[test]
+fn a_sent_message_takes_the_skin_colors_in_every_claude_theme() {
+    let look = test_look();
+    let highlight = look.message_background.unwrap();
+    let paint_cell = |colors: &str| {
+        let mut screen = ChatScreen::new(4, 1);
+        screen.feed(format!("\x1b[{colors}mx").as_bytes());
+        let cell = paint(&screen, &look).cells[0].clone();
+        (cell.fg, cell.bg)
+    };
+    for colors in [
+        "38;2;255;255;255;48;2;50;50;50",
+        "38;2;0;0;0;48;2;240;240;240",
+        "38;2;168;168;168;48;2;55;55;55",
+    ] {
+        assert_eq!(paint_cell(colors), (look.foreground, highlight), "{colors}");
+    }
+    assert_eq!(
+        paint_cell("38;2;215;119;87;48;2;50;50;50"),
+        (Rgb(215, 119, 87), highlight)
+    );
+    assert_eq!(paint_cell("48;2;0;0;0").1, Rgb(0, 0, 0));
+    assert_eq!(paint_cell("48;2;255;255;255").1, Rgb(255, 255, 255));
+    assert_eq!(paint_cell("48;2;30;90;40").1, Rgb(30, 90, 40));
+}
+
+#[test]
 fn indexed_colors_resolve() {
     let look = test_look();
     let fallback = Rgb(0, 0, 0);

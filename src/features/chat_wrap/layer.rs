@@ -13,8 +13,16 @@ pub struct SkinLayer {
     edge_at: Instant,
 }
 
+fn keep_every_background(look: ChatLook) -> ChatLook {
+    ChatLook {
+        message_background: None,
+        ..look
+    }
+}
+
 impl SkinLayer {
     pub fn new(look: ChatLook, cols: u16, rows: u16) -> SkinLayer {
+        let look = keep_every_background(look);
         let mut screen = ChatScreen::new(cols, rows);
         screen.feed(b"\x1b[?25l");
         let (cols, rows) = screen.size();
@@ -29,7 +37,7 @@ impl SkinLayer {
     }
 
     pub fn set_look(&mut self, look: ChatLook) {
-        self.look = look;
+        self.look = keep_every_background(look);
         self.rebuild_backdrop();
     }
 

@@ -9,6 +9,7 @@ use super::sessions::list_sessions;
 use super::tab::{ChatStart, TabKind};
 use crate::chats::{Chat, find_leaf};
 use crate::features::chat_wrap::session::{build_wrapped_command, is_wrappable_program};
+use crate::features::chat_wrap::theme::match_theme;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::hook::TabState;
 use crate::features::tab_status::write_chat_tab_hooks;
@@ -156,6 +157,7 @@ impl TabHost {
             start.kind = TabKind::Attached;
             start.background_id = Some(short_id);
         }
+        command.args = match_theme(command.args, self.look.base, &self.launcher_dir);
         let kind = match start.kind {
             TabKind::Own => "own",
             TabKind::Attached => "attached",

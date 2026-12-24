@@ -12,6 +12,7 @@ pub struct ChatLook {
     pub foreground: Rgb,
     pub cursor: Rgb,
     pub palette: [Rgb; 16],
+    pub message_background: Option<Rgb>,
     pub opacity: f32,
     pub picture: Option<Sprite>,
 }
@@ -27,6 +28,7 @@ pub fn build_chat_look(skin: &Skin) -> ChatLook {
         foreground: scheme.foreground,
         cursor: scheme.cursor,
         palette: list_palette(&scheme),
+        message_background: Some(skin.colors.highlight_bg),
         opacity: skin.terminal.background_opacity,
         picture: load_picture(skin),
     }
