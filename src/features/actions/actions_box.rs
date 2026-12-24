@@ -1,12 +1,12 @@
 use crate::features::actions::{ActionGroup, ActionsBox};
 use crate::features::panel::{
-    Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
+    Footer, PlacedBox, Rows, Window, build_key_cap, is_too_small, place_box,
+    place_too_small_message, style_key_cap,
 };
-use crate::features::whats_new::flow::{key_cap_text, pad_cells};
-use crate::features::whats_new::format::key_style;
-
+use crate::features::whats_new::flow::pad_cells;
 use crate::skin::Colors;
 use crate::term::Painter;
+use crate::term::clicks::remember_key;
 use crate::term::session::Session;
 use crate::text;
 
@@ -14,7 +14,7 @@ fn cap_width(groups: &[ActionGroup], painter: &Painter) -> usize {
     groups
         .iter()
         .flat_map(|group| group.items.iter())
-        .map(|item| text::width(&key_cap_text(painter, &item.key)))
+        .map(|item| text::width(&build_key_cap(painter, &item.key)))
         .max()
         .unwrap_or(0)
 }
@@ -29,11 +29,11 @@ fn push_group(
     rows.push_heading(&group.title);
     for item in &group.items {
         let mut line = rows.start_line();
-        line.push(
-            &key_style(painter, colors),
-            &pad_cells(&key_cap_text(painter, &item.key), cap),
-        );
-        line.push(&painter.fg(colors.text), &format!(" {}", item.label));
+        let key = pad_cells(&build_key_cap(painter, &item.key), cap);
+        let label = format!("  {}", item.label);
+        remember_key(&format!("{key}{label}"), &item.key);
+        line.push(&style_key_cap(painter, colors), &key);
+        line.push(&painter.fg(colors.text), &label);
         rows.push_line(line);
     }
 }
@@ -46,6 +46,7 @@ fn build_rows<'a>(
 ) -> Rows<'a> {
     let mut rows = Rows::new(painter, colors, columns);
     let cap = cap_width(groups, painter);
+    rows.push_about("Press a key, or click one.");
     for (index, group) in groups.iter().enumerate() {
         if index > 0 {
             rows.push_blank();
@@ -66,18 +67,14 @@ pub fn place_actions_box(
         return place_too_small_message(painter, colors, size.0, "actions box");
     }
     let rows = build_rows(groups, painter, colors, size.0);
-    let footer = Footer {
-        text: "Up/Down scroll   Esc or ctrl+k close",
-        color: colors.dim,
-    };
     place_box(
         painter,
         colors,
         size,
-        " Actions ",
+        "Actions",
         &rows,
         Window::Offset(scroll),
-        &footer,
+        &Footer::with_keys("Up/Down scroll   Esc close"),
     )
 }
 

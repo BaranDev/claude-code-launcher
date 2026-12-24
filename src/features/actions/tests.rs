@@ -113,7 +113,7 @@ fn scrolling_stops_at_the_last_line_of_a_tall_list() {
     for _ in 0..100 {
         actions.take_input(&press(KeyCode::Down, KeyModifiers::NONE), &groups, 10);
     }
-    assert_eq!(actions.scroll(), lines - 7);
+    assert_eq!(actions.scroll(), lines - 5);
     assert_eq!(
         actions.take_input(&press(KeyCode::Down, KeyModifiers::NONE), &groups, 10),
         Some(ActionsStep::Stay)
@@ -184,9 +184,9 @@ fn the_box_shows_its_title_keys_and_labels() {
     let placed = place_actions_box(&groups, 0, (80, 20), &skin.colors, &painter);
     let text = placed.rows.join("\n");
     assert!(text.contains("Actions"), "{text}");
-    assert!(text.contains("ctrl+r"), "{text}");
+    assert!(text.contains(" Ctrl+R "), "{text}");
     assert!(text.contains("rename"), "{text}");
-    assert!(text.contains("Up/Down scroll"), "{text}");
+    assert!(text.contains(" Esc "), "{text}");
 }
 
 #[test]

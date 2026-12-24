@@ -1,6 +1,8 @@
-use crate::color::{Rgb, mix};
+use std::time::{Duration, Instant};
+
+use crate::color::{Rgb, average_edges, melt_edges, mix};
 use crate::setup::profile::derive_scheme;
-use crate::skin::image::load_sprite_bytes;
+use crate::skin::image::load_small_picture;
 use crate::skin::terminal_pictures::find_picture_problem;
 use crate::skin::{Rgba, Skin, Sprite, TerminalScheme};
 
@@ -54,12 +56,17 @@ fn list_palette(scheme: &TerminalScheme) -> [Rgb; 16] {
 fn load_picture(skin: &Skin) -> Option<Sprite> {
     let file = skin.terminal.background.as_ref()?;
     let bytes = find_picture_problem(skin, file).ok()?;
-    load_sprite_bytes(file, &bytes, 1).ok()
+    load_small_picture(file, &bytes, 480).ok()
 }
 
 pub fn build_backdrop(look: &ChatLook, cols: u16, rows: u16) -> Vec<Rgb> {
-    let cols = usize::from(cols);
-    let rows = usize::from(rows);
+    let mut backdrop = draw_picture(look, usize::from(cols), usize::from(rows));
+    let edge = average_edges(&backdrop, usize::from(cols));
+    melt_edges(&mut backdrop, edge, usize::from(cols), 2, 14);
+    backdrop
+}
+
+fn draw_picture(look: &ChatLook, cols: usize, rows: usize) -> Vec<Rgb> {
     let Some(picture) = look.picture.as_ref().filter(|sprite| has_pixels(sprite)) else {
         return vec![look.base; cols * rows];
     };
@@ -72,37 +79,18 @@ pub fn build_backdrop(look: &ChatLook, cols: u16, rows: u16) -> Vec<Rgb> {
         .collect()
 }
 
-pub fn find_edge_color(backdrop: &[Rgb], cols: u16, rows: u16) -> Rgb {
-    let cols = usize::from(cols);
-    let rows = usize::from(rows);
-    let edge: Vec<Rgb> = backdrop
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| is_border_cell(index % cols.max(1), index / cols.max(1), cols, rows))
-        .map(|(_, color)| *color)
-        .collect();
-    let count = edge.len().max(1) as u64;
-    let average_channel = |channel: fn(&Rgb) -> u8| -> u8 {
-        (edge
-            .iter()
-            .map(|color| u64::from(channel(color)))
-            .sum::<u64>()
-            / count) as u8
-    };
-    Rgb(
-        average_channel(|color| color.0),
-        average_channel(|color| color.1),
-        average_channel(|color| color.2),
-    )
+pub const EDGE_REPEAT: Duration = Duration::from_secs(5);
+
+pub fn is_due(deadline: &mut Instant, interval: Duration) -> bool {
+    if Instant::now() < *deadline {
+        return false;
+    }
+    *deadline = Instant::now() + interval;
+    true
 }
 
-pub fn build_padding_sequence(backdrop: &[Rgb], cols: u16, rows: u16) -> String {
-    let Rgb(r, g, b) = find_edge_color(backdrop, cols, rows);
+pub fn build_edge_sequence(Rgb(r, g, b): Rgb) -> String {
     format!("\x1b]11;rgb:{r:02x}/{g:02x}/{b:02x}\x1b\\")
-}
-
-fn is_border_cell(col: usize, row: usize, cols: usize, rows: usize) -> bool {
-    col == 0 || row == 0 || col + 1 == cols || row + 1 == rows
 }
 
 fn has_pixels(sprite: &Sprite) -> bool {

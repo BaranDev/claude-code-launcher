@@ -3,12 +3,12 @@ use std::fs;
 use std::path::Path;
 
 use super::skill::{
-    SKILL_VERSION, SkillInstall, SkillState, build_skin_chat_args, find_skill_dir, install_skill,
-    read_skill_state, remove_skill, render_skill,
+    SKILL_VERSION, SkillInstall, SkillState, build_skin_chat_args, find_skill_dir,
+    has_skill_update, install_skill, read_skill_state, remove_skill, render_skill,
 };
 use crate::setup::uninstall::Targets;
 
-const OTHER_SKILL: &str = "---\nname: ccl-skin\ndescription: mine\n---\nmy own skill\n";
+const OTHER_SKILL: &str = "---\nname: create-ccl-skin\ndescription: mine\n---\nmy own skill\n";
 
 fn write_skill_md(claude: &Path, text: &str) {
     let folder = find_skill_dir(claude);
@@ -109,6 +109,7 @@ fn a_skill_with_another_version_or_none_is_rewritten() {
     let claude = root.path().join(".claude");
     let exe = Path::new("/opt/tools/claude-launcher");
     let latest = format!("version: \"{SKILL_VERSION}\"");
+    crate::skills::plugin::prepare_plugin(&claude).unwrap();
     for other in ["version: \"1\"", "version: \"99\"", ""] {
         let older = render_skill(exe).replace(&latest, other);
         write_skill_md(&claude, &older);
@@ -181,7 +182,7 @@ fn our_skill_is_listed_and_removed_by_reset_and_uninstall() {
     assert!(
         listed
             .iter()
-            .any(|line| line.contains("ccl-skin skill")
+            .any(|line| line.starts_with("skill in ")
                 && line.contains(&folder.display().to_string())),
         "{listed:?}"
     );
@@ -256,11 +257,11 @@ fn skill_prose_follows_the_house_rules() {
 #[test]
 fn chat_args_name_the_session_and_call_the_skill() {
     assert_eq!(
-        build_skin_chat_args(),
+        build_skin_chat_args(Path::new("/none")),
         vec![
             OsString::from("-n"),
             OsString::from("CCL Skin Creation"),
-            OsString::from("/ccl-skin")
+            OsString::from("/ccl:create-ccl-skin")
         ]
     );
 }
@@ -330,4 +331,26 @@ fn skill_never_makes_pictures() {
     }
     assert!(text.contains("Never create, draw or generate pictures"));
     assert!(text.contains("layers that need no files"));
+}
+
+#[test]
+fn the_skill_of_older_versions_makes_way_for_the_plugin() {
+    let root = tempfile::tempdir().unwrap();
+    let claude = root.path().join(".claude");
+    let old = claude.join("skills").join("ccl-skin");
+    let exe = Path::new("claude-launcher");
+    fs::create_dir_all(&old).unwrap();
+    fs::write(old.join("SKILL.md"), render_skill(exe)).unwrap();
+    fs::write(old.join("reference.md"), "").unwrap();
+    assert!(has_skill_update(&claude));
+    assert_eq!(build_skin_chat_args(&claude)[2], "/ccl-skin");
+    let (_, outcome) = install_skill(&claude, exe).unwrap();
+    assert_eq!(outcome, SkillInstall::Updated);
+    assert!(!old.exists() && !has_skill_update(&claude));
+    assert_eq!(build_skin_chat_args(&claude)[2], "/ccl:create-ccl-skin");
+    fs::create_dir_all(&old).unwrap();
+    fs::write(old.join("SKILL.md"), OTHER_SKILL).unwrap();
+    remove_skill(&claude).unwrap();
+    assert!(old.join("SKILL.md").is_file());
+    assert!(!claude.join("skills").join("ccl").exists());
 }

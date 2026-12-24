@@ -12,7 +12,8 @@ pub fn list_settings_actions() -> Vec<ActionGroup> {
         ActionGroup::new(
             "Change",
             vec![
-                ActionItem::on_bar("Enter or Space", "change"),
+                ActionItem::on_bar("Enter", "change"),
+                ActionItem::new("Space", "change"),
                 ActionItem::new("Left/Right", "change"),
             ],
         ),

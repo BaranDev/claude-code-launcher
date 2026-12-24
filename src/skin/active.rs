@@ -97,7 +97,8 @@ mod tests {
     fn builtin_name_needs_no_folder() {
         let launcher = tempfile::tempdir().unwrap();
         let (skin, issues) = load_skin("synthwave", launcher.path());
-        assert_eq!(skin, builtin_skin());
+        assert_eq!(skin.name, builtin_skin().name);
+        assert!(skin.images.contains_key("terminal-bg.png"));
         assert!(issues.is_empty());
     }
 

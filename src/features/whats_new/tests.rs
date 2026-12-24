@@ -112,8 +112,8 @@ fn update_button_shows_only_when_updating_is_possible() {
     let painter = Painter::new(ColorMode::Palette16, true);
     let with = page_text(&page(vec![sample_release()], true), &painter);
     let without = page_text(&page(vec![sample_release()], false), &painter);
-    assert!(with.contains("[ Update ]"), "{with}");
-    assert!(!without.contains("Update"), "{without}");
+    assert!(with.contains(" U  update"), "{with}");
+    assert!(!without.contains(" U "), "{without}");
 }
 
 #[test]
@@ -160,7 +160,7 @@ fn clicking_the_update_button_updates() {
     let update = page(vec![sample_release()], true);
     let placed = place_whats_new_box(&update, 0, size, &colors, &painter);
     let row = (placed.top + placed.rows.len() - 2) as u16;
-    let col = (placed.left + 3) as u16;
+    let col = (placed.left + 5) as u16;
     assert_eq!(
         handle_whats_new_click(&update, size, 0, col, row, &colors, &painter),
         WhatsNewStep::Update
@@ -213,9 +213,9 @@ fn clicking_the_rendered_update_label_updates() {
         .iter()
         .enumerate()
         .map(|(index, line)| (index, visible_text(line)))
-        .find(|(_, text)| text.contains("Update"))
+        .find(|(_, text)| text.contains(" U  update"))
         .unwrap();
-    let column = text[..text.find("Update").unwrap()].chars().count();
+    let column = text[..text.find("update").unwrap()].chars().count();
     let click = |offset: usize| {
         handle_whats_new_click(
             &update,
@@ -228,7 +228,7 @@ fn clicking_the_rendered_update_label_updates() {
         )
     };
     assert_eq!(click(0), WhatsNewStep::Update);
-    assert_eq!(click("Update".len() - 1), WhatsNewStep::Update);
+    assert_eq!(click("update".len() - 1), WhatsNewStep::Update);
 }
 
 #[test]

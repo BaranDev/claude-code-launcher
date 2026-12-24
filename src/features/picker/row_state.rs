@@ -30,6 +30,23 @@ impl Picker {
         self.reveal_pages();
     }
 
+    pub(super) fn show_every_chat(&mut self, chats: &[Chat], opened: Option<&str>) {
+        self.reset_query(chats);
+        self.selected = opened
+            .and_then(|id| self.find_row_with(id, chats))
+            .unwrap_or(0);
+        self.reveal_pages();
+    }
+
+    fn find_row_with(&self, chat_id: &str, chats: &[Chat]) -> Option<usize> {
+        let find_group_row = || {
+            let group = self.organization.group_of(chat_id)?;
+            self.find_row_of(&RowKey::Group(group.id.clone()), chats)
+        };
+        self.find_row_of(&RowKey::Chat(chat_id.to_string()), chats)
+            .or_else(find_group_row)
+    }
+
     fn find_row_of(&self, key: &RowKey, chats: &[Chat]) -> Option<usize> {
         (0..self.rows.len()).find(|&index| self.find_row_key_at(index, chats).as_ref() == Some(key))
     }

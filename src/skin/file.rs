@@ -6,7 +6,7 @@ use std::path::Path;
 use toml::{Table, Value};
 
 use super::base64::{decode_base64, encode_base64};
-use super::{Layer, Skin, SkinIssue, issue, parse_skin};
+use super::{Layer, Skin, SkinIssue, issue, parse_skin, read_skin_table};
 
 pub(super) fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.contains("..")
@@ -128,7 +128,7 @@ pub fn load_skin_package_bytes(bytes: &[u8]) -> Result<(Skin, Vec<SkinIssue>), S
             format!("the file is not valid TOML: {}", error.message()),
         )
     })?;
-    let (mut skin, mut issues) = parse_skin(text, None);
+    let (mut skin, mut issues) = read_skin_table(&table, None);
     skin.images = read_images(&table, &mut issues);
     drop_layers_without_pictures(&mut skin, &mut issues);
     Ok((skin, issues))
@@ -162,8 +162,8 @@ pub fn write_package_text(path: &Path, text: &str) -> Result<(), String> {
     temp_name.push(".tmp");
     let temp = Path::new(&temp_name);
     let unwritable = |error: std::io::Error| format!("could not write {}: {error}", path.display());
-    fs::write(temp, text).map_err(unwritable)?;
-    fs::rename(temp, path).map_err(|error| {
+    let written = fs::write(temp, text).and_then(|()| fs::rename(temp, path));
+    written.map_err(|error| {
         let _ = fs::remove_file(temp);
         unwritable(error)
     })

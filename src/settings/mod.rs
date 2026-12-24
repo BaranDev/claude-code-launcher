@@ -46,6 +46,10 @@ pub struct Settings {
     pub skin: String,
     pub animations: bool,
     pub chat_skin: bool,
+    pub usage_limits: bool,
+    pub new_view: bool,
+    pub chat_alerts: bool,
+    pub companion: bool,
     pub tab_status: TabStatus,
     pub ccl_wanted: bool,
     pub added_title_env: bool,
@@ -56,6 +60,8 @@ pub struct Settings {
     pub page_size: usize,
     pub boot_count: u8,
     pub star_prompt_done: bool,
+    pub keep_prompt_done: bool,
+    pub manager_intro_done: bool,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -94,6 +100,10 @@ impl Default for Settings {
             skin: "synthwave".to_string(),
             animations: true,
             chat_skin: true,
+            usage_limits: true,
+            new_view: true,
+            chat_alerts: true,
+            companion: true,
             tab_status: TabStatus::Launcher,
             ccl_wanted: true,
             added_title_env: false,
@@ -104,6 +114,8 @@ impl Default for Settings {
             page_size: PAGE_SIZES[0],
             boot_count: 0,
             star_prompt_done: false,
+            keep_prompt_done: false,
+            manager_intro_done: false,
         }
     }
 }
@@ -163,6 +175,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn settings_from_1_1_5_keep_every_choice_and_get_the_new_defaults() {
+        let launcher = tempfile::tempdir().unwrap();
+        let claude = tempfile::tempdir().unwrap();
+        let text = "skin = \"voyage\"\nanimations = false\nchat_skin = false\ntab_status = \"off\"\nccl_wanted = false\nadded_title_env = false\nwelcome_done = true\nupdate_check = false\nskip_version = \"1.1.4\"\nlast_run_version = \"1.1.5\"\npage_size = 50\nboot_count = 3\nstar_prompt_done = true\n";
+        fs::write(launcher.path().join(FILE_NAME), text).unwrap();
+        let expected = Settings {
+            skin: "voyage".to_string(),
+            animations: false,
+            chat_skin: false,
+            tab_status: TabStatus::Off,
+            ccl_wanted: false,
+            welcome_done: true,
+            update_check: false,
+            skip_version: "1.1.4".to_string(),
+            last_run_version: "1.1.5".to_string(),
+            page_size: 50,
+            boot_count: 3,
+            star_prompt_done: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::load(launcher.path(), claude.path()), expected);
+        assert!(expected.new_view);
+        assert!(!expected.manager_intro_done);
+    }
+
+    #[test]
     fn settings_default_and_roundtrip() {
         let launcher = tempfile::tempdir().unwrap();
         let claude = tempfile::tempdir().unwrap();
@@ -174,6 +212,10 @@ mod tests {
             skin: "retro".to_string(),
             animations: false,
             chat_skin: false,
+            usage_limits: false,
+            new_view: false,
+            chat_alerts: false,
+            companion: false,
             tab_status: TabStatus::Off,
             ccl_wanted: false,
             added_title_env: false,
@@ -184,6 +226,8 @@ mod tests {
             page_size: 125,
             boot_count: 3,
             star_prompt_done: true,
+            keep_prompt_done: true,
+            manager_intro_done: true,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);

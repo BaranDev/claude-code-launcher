@@ -1,3 +1,4 @@
+use jiff::Zoned;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
@@ -10,6 +11,8 @@ use crate::term::{BOLD, Mark, Painter};
 use crate::text;
 use crate::ui::Line;
 
+use super::limits_line::{LimitsView, push_limits};
+use super::manager_header::manager_header_lines;
 use super::render::pick_bar_color;
 
 fn find_most_active(chats: &[Chat]) -> Option<&str> {
@@ -27,7 +30,7 @@ fn find_most_active(chats: &[Chat]) -> Option<&str> {
         .map(|(leaf, _)| *leaf)
 }
 
-fn count_today(chats: &[Chat], today: Date) -> usize {
+pub(super) fn count_today(chats: &[Chat], today: Date) -> usize {
     let zone = TimeZone::system();
     chats
         .iter()
@@ -59,14 +62,14 @@ fn describe_stats<'a>(
     (counts, Some(top))
 }
 
-struct Brand {
+pub(super) struct Brand {
     logo: Vec<String>,
     logo_w: usize,
     text: String,
 }
 
 impl Brand {
-    fn width(&self) -> usize {
+    pub(super) fn width(&self) -> usize {
         let gap = match self.logo.is_empty() {
             true => 0,
             false => 2,
@@ -86,7 +89,7 @@ impl Brand {
     }
 }
 
-fn build_brand(skin: &Skin, images: &ImageSet, painter: &Painter) -> Brand {
+pub(super) fn build_brand(skin: &Skin, images: &ImageSet, painter: &Painter) -> Brand {
     let tint: &[Rgb] = match skin.logo.tint {
         Tint::Neon => &skin.colors.neon,
         Tint::None => &[],
@@ -107,7 +110,7 @@ fn build_brand(skin: &Skin, images: &ImageSet, painter: &Painter) -> Brand {
     }
 }
 
-fn draw_brand_row(line: &mut Line, brand: &Brand, row: usize, skin: &Skin) {
+pub(super) fn draw_brand_row(line: &mut Line, brand: &Brand, row: usize, skin: &Skin) {
     let logo_row = row.checked_sub(brand.first_logo_row());
     let cells = logo_row.and_then(|index| brand.logo.get(index));
     let start = line.count_used_cells();
@@ -132,7 +135,7 @@ fn push_stats(line: &mut Line, painter: &Painter, colors: &Colors, stats: &str, 
     line.push(&painter.fg(pick_bar_color(colors, top)), top);
 }
 
-fn render_thumbnail(skin: &Skin, images: &ImageSet, painter: &Painter) -> Vec<String> {
+pub(super) fn render_thumbnail(skin: &Skin, images: &ImageSet, painter: &Painter) -> Vec<String> {
     let hidden_title = Frame {
         title_alpha: vec![0.0; skin.text.title_letter_count().max(1)],
         ..Frame::at(2.0)
@@ -153,6 +156,36 @@ pub fn header_lines(
     hour: u8,
     today: Date,
 ) -> Vec<String> {
+    header_lines_with_limits(
+        chats,
+        skin,
+        images,
+        painter,
+        width,
+        name,
+        hour,
+        today,
+        &LimitsView::default(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn header_lines_with_limits(
+    chats: &[Chat],
+    skin: &Skin,
+    images: &ImageSet,
+    painter: &Painter,
+    width: usize,
+    name: &str,
+    hour: u8,
+    today: Date,
+    limits: &LimitsView,
+) -> Vec<String> {
+    if limits.is_manager {
+        return manager_header_lines(
+            chats, skin, images, painter, width, name, hour, today, limits,
+        );
+    }
     let colors = &skin.colors;
     let title = space_title_letters(&skin.text.title_joined());
     let greet = greeting(&skin.text, name, hour);
@@ -174,6 +207,11 @@ pub fn header_lines(
     let brand = build_brand(skin, images, painter);
     let has_brand = has_art && width >= text_x + text_w + 2 + brand.width();
     let brand_x = width.saturating_sub(brand.width());
+    let limits_w = match has_brand {
+        true => brand_x.saturating_sub(text_x + 2),
+        false => width.saturating_sub(text_x),
+    };
+    let now = Zoned::now();
     (0..8)
         .map(|row| {
             let mut line = Line::new(painter, width);
@@ -185,6 +223,7 @@ pub fn header_lines(
                 2 => line.push_gradient(BOLD, &title, &colors.neon),
                 4 => line.push(&painter.fg(colors.text), &greet),
                 5 => push_stats(&mut line, painter, colors, &stats, top),
+                6 => push_limits(&mut line, limits_w, limits, &now, colors, painter),
                 _ => {}
             }
             if has_brand {

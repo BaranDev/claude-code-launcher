@@ -10,7 +10,7 @@ mod decode;
 mod fit;
 
 use decode::{check_frames, decode_sprite, extract_file_name, read_png_size};
-pub use decode::{load_sprite, load_sprite_bytes, read_png_bytes};
+pub use decode::{load_small_picture, load_sprite, load_sprite_bytes, read_png_bytes};
 use fit::Treatment;
 pub use fit::{fit_sprite, quantize_sprite};
 
@@ -44,6 +44,10 @@ struct Importer<'a> {
     cache_dir: &'a Path,
     bytes_left: u64,
     issues: Vec<SkinIssue>,
+}
+
+fn is_worth_caching(mode: ColorMode, pixels: usize) -> bool {
+    mode != ColorMode::TrueColor || pixels > 256 * 1024
 }
 
 impl Importer<'_> {
@@ -84,6 +88,13 @@ impl Importer<'_> {
         let (w, h) = read_png_size(name, bytes)?;
         check_frames(name, w, frames)?;
         self.spend_decoded_bytes(name, treatment.compute_budget_bytes(w, h, frames))?;
+        let decode = || {
+            let decoded = decode_sprite(name, bytes, w, h, frames)?;
+            Ok(treatment.apply_color_treatment(treatment.fit_to_box(decoded), self.mode))
+        };
+        if !is_worth_caching(self.mode, w * h) {
+            return decode();
+        }
         let frame_w = w / frames as usize;
         let (out_w, out_h) = treatment.compute_output_size(frame_w, h);
         let key_mode = match treatment.is_logo {
@@ -99,8 +110,7 @@ impl Importer<'_> {
         if let Some(hit) = read_cached(self.cache_dir, &key) {
             return Ok(hit);
         }
-        let decoded = decode_sprite(name, bytes, w, h, frames)?;
-        let sprite = treatment.apply_color_treatment(treatment.fit_to_box(decoded), self.mode);
+        let sprite = decode()?;
         write_cached(self.cache_dir, &key, &sprite);
         Ok(sprite)
     }

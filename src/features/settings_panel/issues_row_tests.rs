@@ -63,28 +63,19 @@ fn rendered_panel(model: &SetupModel) -> Vec<String> {
         painter: &painter,
         message: None,
         new_skin: None,
+        is_in_skins: false,
     };
     place_settings_box(&input, (100, 120), 0).rows
 }
 
 #[test]
-fn the_issues_row_is_last_under_its_own_issues_heading() {
+fn the_issues_row_is_last_in_the_help_group() {
     let root = tempfile::tempdir().unwrap();
     let model = SetupModel::open(env_in(root.path()), &Settings::default(), false);
     assert_eq!(model.list_panel_rows().last(), Some(&SetupRow::ReportIssue));
-    assert_eq!(
-        model.find_row_label(SetupRow::ReportIssue),
-        "Report a bug or request a feature"
-    );
     let rows = rendered_panel(&model);
-    let heading = rows.iter().position(|row| row.contains("Issues")).unwrap();
-    let label = rows
-        .iter()
-        .position(|row| row.contains("Report a bug or request a feature"))
-        .unwrap();
-    let updates = rows.iter().position(|row| row.contains("Updates")).unwrap();
-    assert!(updates < heading, "{rows:?}");
-    assert_eq!(label, heading + 1, "{rows:?}");
+    let heading = rows.iter().position(|row| row.contains("HELP")).unwrap();
+    assert!(rows[heading + 3].contains("Report a bug"), "{rows:?}");
 }
 
 #[test]

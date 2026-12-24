@@ -326,3 +326,98 @@ fn a_cleared_history_resets_the_saved_index() {
     write_history(claude.path(), &lines);
     assert_eq!(load(claude.path(), cache.path())[0].count, 9);
 }
+
+#[test]
+fn an_index_from_an_older_version_keeps_the_names_of_deleted_chats() {
+    let (claude, cache) = (fixture(2), TempDir::new().unwrap());
+    rename_chat(
+        &transcript_path(claude.path(), &session_id(1)),
+        &session_id(1),
+        "My old name",
+    )
+    .unwrap();
+    load(claude.path(), cache.path());
+    let index = cache.path().join(INDEX_FILE);
+    let text = fs::read_to_string(&index).unwrap();
+    fs::write(&index, text.replace("\"has_continued_links\":true,", "")).unwrap();
+    fs::remove_file(transcript_path(claude.path(), &session_id(1))).unwrap();
+    assert_eq!(load(claude.path(), cache.path()).len(), 1);
+    let deleted = load_deleted_chats(claude.path(), cache.path(), cache.path());
+    assert_eq!(deleted.len(), 1);
+    assert_eq!(deleted[0].title, "My old name");
+    assert_eq!(deleted[0].prompts, vec!["Prompt 1"]);
+    assert!(!deleted[0].is_in_trash);
+}
+
+#[test]
+fn a_chat_in_the_trash_is_listed_as_restorable() {
+    let (claude, cache) = (fixture(1), TempDir::new().unwrap());
+    let chat = load(claude.path(), cache.path()).remove(0);
+    let launcher = TempDir::new().unwrap();
+    crate::chats::trash::move_to_trash(launcher.path(), &chat, 0).unwrap();
+    assert!(load(claude.path(), cache.path()).is_empty());
+    let deleted = load_deleted_chats(claude.path(), cache.path(), launcher.path());
+    assert!(deleted[0].is_in_trash);
+    crate::chats::trash::restore_from_trash(launcher.path(), &chat.id).unwrap();
+    assert_eq!(load(claude.path(), cache.path()).len(), 1);
+}
+
+#[test]
+fn deleting_a_chat_sent_to_the_background_removes_all_of_it() {
+    let (claude, cache) = (fixture(1), TempDir::new().unwrap());
+    let launcher = TempDir::new().unwrap();
+    let (old, new) = (session_id(1), session_id(9));
+    write_transcript(
+        claude.path(),
+        &old,
+        &format!(
+            "{{\"type\":\"assistant\"}}\n{{\"type\":\"continued-in\",\"sessionId\":\"{old}\",\"continuedInSessionId\":\"{new}\"}}\n"
+        ),
+    );
+    let waiting = load(claude.path(), cache.path());
+    assert_eq!(waiting[0].continued_in.as_deref(), Some(new.as_str()));
+    write_transcript(claude.path(), &new, "{\"type\":\"user\"}\n");
+    let chat = load(claude.path(), cache.path()).remove(0);
+    crate::chats::trash::move_to_trash(launcher.path(), &chat, 0).unwrap();
+    assert!(load(claude.path(), cache.path()).is_empty());
+    let deleted = load_deleted_chats(claude.path(), cache.path(), launcher.path());
+    assert_eq!(deleted.len(), 1);
+    assert!(deleted[0].is_in_trash);
+    assert_eq!(deleted[0].prompts, ["Prompt 1"]);
+    crate::chats::trash::restore_from_trash(launcher.path(), &new).unwrap();
+    let restored = load(claude.path(), cache.path());
+    assert_eq!(restored.len(), 1);
+    assert_eq!(restored[0].previous_ids, [old]);
+}
+
+#[test]
+fn a_session_with_only_commands_is_not_a_lost_chat() {
+    let (claude, cache) = (fixture(1), TempDir::new().unwrap());
+    append_history(
+        claude.path(),
+        &[history_line(&session_id(7), "D:\\work", 5, "/exit")],
+    );
+    load(claude.path(), cache.path());
+    assert!(load_deleted_chats(claude.path(), cache.path(), cache.path()).is_empty());
+}
+
+#[test]
+fn a_chat_sent_to_the_background_shows_once() {
+    let (claude, cache) = (fixture(1), TempDir::new().unwrap());
+    let (old, new) = (session_id(1), session_id(9));
+    write_transcript(
+        claude.path(),
+        &old,
+        &format!(
+            "{{\"type\":\"assistant\"}}\n{{\"type\":\"continued-in\",\"sessionId\":\"{old}\",\"continuedInSessionId\":\"{new}\"}}\n"
+        ),
+    );
+    write_transcript(claude.path(), &new, "{\"type\":\"user\"}\n");
+    for _ in 0..2 {
+        let chats = load(claude.path(), cache.path());
+        assert_eq!(chats.len(), 1);
+        assert_eq!(chats[0].id, new);
+        assert_eq!(chats[0].title, "Prompt 1");
+        assert_eq!(chats[0].previous_ids, vec![old.clone()]);
+    }
+}

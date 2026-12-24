@@ -6,7 +6,7 @@ Your skins live in `~/.claude/launcher/skins/` (on Windows, `%USERPROFILE%\.clau
 
 ## Edit in the launcher
 
-Press Ctrl+O, go to **Skins** and pick **Create new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
+Press Ctrl+O, go to **Skin** and pick **Make a new skin**. Choose where to start (your current skin, Synthwave, Bubblegum, Voyage, Medieval or Blank), type a name and the editor opens. Sections sit on the left, fields in the middle and a live preview on the right. The preview shows at 120 columns or more, and `p` turns it on below that.
 
 | Key | What it does |
 | --- | --- |
@@ -25,7 +25,7 @@ After a save the launcher asks if you want to use the skin now. The file lands i
 
 ## The easy way, with Claude
 
-Start `claude-launcher`, press Ctrl+O, go to **Skins** and pick **Have Claude create a Claude Launcher skin for you**. The launcher installs the `ccl-skin` skill into your Claude folder and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. It only asks for pictures you already have (a path) and never makes pictures itself. Without one it builds the backdrop from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is never overwritten.
+Start `claude-launcher`, press Ctrl+O, open **Skin** and pick **Have Claude make a skin for you**. The launcher adds the skill `ccl:create-ccl-skin` to Claude and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. It only asks for pictures you already have (a path) and never makes pictures itself. Without one it builds the backdrop from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is only replaced when you say so.
 
 ## By hand
 
@@ -35,7 +35,7 @@ Start `claude-launcher`, press Ctrl+O, go to **Skins** and pick **Have Claude cr
 claude-launcher skin new my-skin
 ```
 
-This writes the default skin ("synthwave") to `~/.claude/launcher/skins/my-skin.cclskin`. Names may use letters, digits, `-` and `_`, up to 40 characters.
+This writes a plain skin with the Synthwave colors and a drawn scene to `~/.claude/launcher/skins/my-skin.cclskin`. Names may use letters, digits, `-` and `_`, up to 40 characters.
 
 To edit it, unpack it into a folder and pack it again.
 
@@ -117,6 +117,20 @@ separator = " "
 progress = true
 ```
 
+### `[companion]` for the creature on Home
+
+A small creature that shows what your chats are doing. `name` is up to 16 cells. `awake`, `asleep` and `happy` are one face each, `working` and `needs_you` are lists of up to 8 faces that play one after the other. A face is up to 12 cells. Give every face the same width so nothing moves around it.
+
+```toml
+[companion]
+name = "Dot"
+awake = "(o.o) "
+asleep = "(-.-)z"
+happy = "(^.^) "
+working = ["(o.o)_", "(o.o)-"]
+needs_you = ["(O.O)!", "(O.O) "]
+```
+
 ### `[glyphs]` for the characters the picker draws
 
 Single characters such as `pointer`, `bar`, `scrollbar`, `prompt`, `detail`, `marker`, `separator`, `ok`, `fail`, `error`, `rule`, `fill`, `empty`, `next`, `success`, `up`, `down`, `star` and `folder`. `star` marks a favorite and `folder` marks a folder row in the directory view. `shade_light`, `shade_medium` and `shade_dark` are the three shades before a details heading, and `switch_on`, `switch_off` and `switch_half` draw the settings switches. `spinner` is a list of one-character frames for the sync spinner in the intro. ASCII mode keeps its own glyphs.
@@ -142,9 +156,9 @@ greeting = ["#FF4FD8", "#6C5CE7", "#00E5FF"]
 
 The Windows Terminal profile uses every key here, on Windows only and only when you turn the Claude profile on in the settings panel. Keys are `icon` and `background` (PNGs), `background_opacity` (0 to 1), `opacity` (0 to 100), `acrylic`, `font` and `font_size`. `[terminal.scheme]` sets a color scheme with `background`, `foreground`, `cursor`, `selection` and the 16 ANSI colors from `black` to `bright_white`. Missing scheme colors are derived from the skin colors.
 
-The `background` picture and the scheme colors also show behind every chat the launcher starts, in any terminal and tab, on any system. `background_opacity` sets how strong the picture is. The `Skin behind chats` switch in Ctrl+O turns this off. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
+The `background` picture and the scheme colors also show behind every chat the launcher starts, in any terminal and tab, on any system. `background_opacity` sets how strong the picture is. The `Show the skin in chats` switch in Ctrl+O turns this off. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
 
-Every key of every section, with its range, is listed in the `reference.md` that the `ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
+Every key of every section, with its range, is listed in the `reference.md` that the `ccl:create-ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
 
 ## Check the skin
 
@@ -156,13 +170,13 @@ The report lists each image with its size and frames, shows a small preview in t
 
 ## Pick it in the settings panel
 
-Start `claude-launcher` and press Ctrl+O. Under **Skins**, move to `my-skin` and press Enter. The skin is applied live and saved to `~/.claude/launcher/settings.toml`. To try a skin for one run only, set `CLAUDE_LAUNCHER_SKIN=my-skin`.
+Start `claude-launcher` and press Ctrl+O. Under **Skin**, move to `my-skin` and press Enter. The skin is applied live and saved to `~/.claude/launcher/settings.toml`. To try a skin for one run only, set `CLAUDE_LAUNCHER_SKIN=my-skin`.
 
 If a skin is broken, the panel lists it with the reason, and the launcher falls back to the built-in default.
 
 ## Built-in skins
 
-`synthwave` (the default), `bubblegum` and `voyage` come with the launcher. A skin of yours with one of these names replaces the built-in one.
+`synthwave` (the default), `bubblegum`, `voyage` and `medieval` come with the launcher. A skin of yours with one of these names replaces the built-in one.
 
 ## Limits
 

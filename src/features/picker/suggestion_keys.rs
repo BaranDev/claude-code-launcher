@@ -20,7 +20,7 @@ impl Picker {
         let Some(suggestions) = &self.suggestions else {
             return false;
         };
-        find_popup_area(suggestions, &self.query, layout).is_some()
+        find_popup_area(suggestions, self.find_text_before(suggestions), layout).is_some()
     }
 
     pub(super) fn handle_popup_key(&mut self, code: KeyCode, chats: &[Chat]) -> Option<Action> {
@@ -62,7 +62,7 @@ impl Picker {
 
     pub(super) fn find_popup_rect(&self, layout: &Layout) -> Option<Rect> {
         let suggestions = self.suggestions.as_ref()?;
-        find_popup_area(suggestions, &self.query, layout)
+        find_popup_area(suggestions, self.find_text_before(suggestions), layout)
     }
 
     pub(super) fn click_suggestion(&mut self, popup_row: usize, chats: &[Chat]) -> Action {

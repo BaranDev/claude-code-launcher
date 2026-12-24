@@ -79,7 +79,11 @@ impl Suggestions {
     }
 }
 
-pub fn find_popup_area(suggestions: &Suggestions, query: &str, layout: &Layout) -> Option<Rect> {
+pub fn find_popup_area(
+    suggestions: &Suggestions,
+    typed_before: &str,
+    layout: &Layout,
+) -> Option<Rect> {
     if layout.mode == Mode::TooSmall {
         return None;
     }
@@ -90,10 +94,10 @@ pub fn find_popup_area(suggestions: &Suggestions, query: &str, layout: &Layout) 
     }
     let width = width.min(layout.w);
     let search = match layout.mode {
-        Mode::Framed => layout.search.inner(),
+        Mode::Framed | Mode::Open => layout.search.inner(),
         _ => layout.search,
     };
-    let anchor = (search.x + 3 + text::width(&query[..suggestions.start])).saturating_sub(2);
+    let anchor = (search.x + 3 + text::width(typed_before)).saturating_sub(2);
     Some(Rect {
         x: anchor.min(layout.w - width),
         y: top,

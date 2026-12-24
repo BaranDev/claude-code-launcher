@@ -116,6 +116,7 @@ fn make_chat(sample: &(&str, &str, &str, i64, &str), now_ms: i64) -> Chat {
         prompts: vec![title.to_string()],
         prompts_lower: vec![title.to_lowercase()],
         transcript: PathBuf::new(),
+        ..Chat::default()
     }
 }
 
@@ -189,7 +190,7 @@ fn build_settings_model(launcher: &Path) -> SetupModel {
 }
 
 fn build_skin_entries() -> Vec<SkinEntry> {
-    ["synthwave", "bubblegum", "voyage"]
+    ["synthwave", "bubblegum", "voyage", "medieval"]
         .iter()
         .map(|name| SkinEntry {
             name: name.to_string(),
@@ -214,6 +215,7 @@ fn build_settings_box(skin: &Skin, launcher: &Path) -> (usize, usize, Vec<String
         painter: &painter,
         message: None,
         new_skin: None,
+        is_in_skins: false,
     };
     let placed = place_settings_box(&input, (usize::from(COLUMNS), usize::from(ROWS)), 0);
     (placed.left, placed.top, placed.rows)

@@ -1,0 +1,137 @@
+use jiff::Zoned;
+use jiff::civil::Date;
+
+use crate::account::limits::{LimitWindow, describe_reset};
+use crate::chats::Chat;
+use crate::features::intro::greeting;
+use crate::scene::ImageSet;
+use crate::skin::{Colors, Skin};
+use crate::term::{BOLD, Painter};
+use crate::ui::Line;
+
+use super::header::{build_brand, count_today, draw_brand_row, render_thumbnail};
+use super::limits_line::{LimitsView, build_bar, push_limits};
+
+fn capitalize(words: &str) -> String {
+    let mut letters = words.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
+}
+
+fn push_news(
+    line: &mut Line,
+    chats: &[Chat],
+    today: Date,
+    view: &LimitsView,
+    look: (&Colors, &Painter),
+) {
+    let (colors, painter) = look;
+    if let Some(name) = &view.waiting {
+        line.push(&format!("{}{BOLD}", painter.fg(colors.text)), name);
+        line.push(&painter.fg(colors.accent), " is waiting for your answer");
+        return;
+    }
+    let news = match (chats.len(), count_today(chats, today)) {
+        (0, _) => "Type a folder below to start your first chat".to_string(),
+        (1, _) => "You have 1 chat".to_string(),
+        (all, 0) => format!("You have {all} chats"),
+        (all, today) => format!("You have {all} chats, {today} from today"),
+    };
+    line.push(&painter.fg(colors.text), &news);
+}
+
+fn push_window(
+    line: &mut Line,
+    (name, window): (&str, Option<LimitWindow>),
+    now: &Zoned,
+    (colors, painter): (&Colors, &Painter),
+) {
+    let Some(window) = window else {
+        return;
+    };
+    let strong = match window.used_percent >= 80 {
+        true => painter.fg(colors.accent),
+        false => painter.fg(colors.label),
+    };
+    let (full, empty) = build_bar(window.used_percent, painter);
+    line.push(&painter.fg(colors.dim), &format!("{name:<17}"));
+    line.push(&strong, &full);
+    line.push(&painter.fg(colors.border_footer), &empty);
+    line.push(
+        &painter.fg(colors.text),
+        &format!("  {:>3}%", window.used_percent),
+    );
+    let Some(resets) = window.resets_ms.and_then(|at| describe_reset(at, now)) else {
+        return;
+    };
+    line.push(&painter.fg(colors.dim), &format!("  resets {resets}"));
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn manager_header_lines(
+    chats: &[Chat],
+    skin: &Skin,
+    images: &ImageSet,
+    painter: &Painter,
+    width: usize,
+    name: &str,
+    hour: u8,
+    today: Date,
+    view: &LimitsView,
+) -> Vec<String> {
+    let look = (&skin.colors, painter);
+    let has_art = width >= 34 + 4 + 40;
+    let text_x = if has_art { 38 } else { 3 };
+    let art = match has_art {
+        true => render_thumbnail(skin, images, painter),
+        false => Vec::new(),
+    };
+    let brand = build_brand(skin, images, painter);
+    let has_brand = has_art && width >= text_x + 58 + brand.width();
+    let brand_x = width.saturating_sub(brand.width() + 1);
+    let room = match has_brand {
+        true => brand_x - text_x - 2,
+        false => width.saturating_sub(text_x),
+    };
+    let now = Zoned::now();
+    let greet = capitalize(&greeting(&skin.text, name, hour));
+    (0..8)
+        .map(|row| {
+            let mut line = Line::new(painter, width);
+            if let Some(cells) = art.get(row) {
+                line.push_painted(cells);
+            }
+            line.pad_to(text_x);
+            let mut words = Line::new(painter, room);
+            match (row, view.spinner.is_some()) {
+                (1, _) => words.push(&format!("{}{BOLD}", painter.fg(skin.colors.accent)), &greet),
+                (3, _) => push_news(&mut words, chats, today, view, look),
+                (5, true) => push_limits(&mut words, room, view, &now, &skin.colors, painter),
+                (5, false) => {
+                    push_window(
+                        &mut words,
+                        ("Used in 5 hours", view.limits.five_hour),
+                        &now,
+                        look,
+                    );
+                }
+                (6, false) => {
+                    push_window(
+                        &mut words,
+                        ("Used this week", view.limits.seven_day),
+                        &now,
+                        look,
+                    );
+                }
+                _ => {}
+            }
+            line.push_painted(&words.finish());
+            if has_brand {
+                line.pad_to(brand_x);
+                draw_brand_row(&mut line, &brand, row, skin);
+            }
+            line.finish()
+        })
+        .collect()
+}

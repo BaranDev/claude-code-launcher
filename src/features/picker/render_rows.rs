@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use crate::chats::retention::describe_days_left;
 use crate::chats::{Chat, format_age};
 use crate::organize::Group;
 use crate::search::{Searcher, Via};
@@ -8,8 +9,11 @@ use crate::text;
 use crate::ui::{Line, Rect, Screen};
 
 use super::folder_rows::{build_folder_line, format_chat_count};
+use super::footer::count_slide_steps;
 use super::layout::find_first_visible_row;
+use super::manager_rows::draw_manager_rows;
 use super::render::{View, pick_age_color, pick_bar_color};
+use super::row_notes::{TitleRoom, share_title_room, slide_notes};
 use super::rows::ListRow;
 
 pub(super) struct RowFlags<'a> {
@@ -19,20 +23,55 @@ pub(super) struct RowFlags<'a> {
     pub group: Option<&'a str>,
 }
 
+struct TitlePlan {
+    title: String,
+    star_len: usize,
+    notes: String,
+    has_leaf: bool,
+    width: usize,
+    room: TitleRoom,
+}
+
+pub(super) fn find_leaf_width(chats: &[Chat]) -> usize {
+    chats
+        .iter()
+        .map(|chat| text::width(&chat.leaf))
+        .max()
+        .unwrap_or(0)
+        .min(16)
+}
+
+pub(super) fn is_any_notice_sliding(view: &View, area: Rect) -> bool {
+    if area.w == 0 || area.h == 0 || view.is_folder_view() {
+        return false;
+    }
+    let picker = view.picker;
+    let shown = picker.shown_count();
+    let first = find_first_visible_row(picker.scroll, picker.selected, area.h, shown);
+    let leaf_w = find_leaf_width(view.chats);
+    (first..shown.min(first + area.h)).any(|index| {
+        let Some(ListRow::Chat { hit, depth }) = picker.rows.get(index) else {
+            return false;
+        };
+        let Some((_, chat, flags)) = find_chat_row(view, *hit, *depth) else {
+            return false;
+        };
+        let free = start_chat_row(view, chat, false, area.w - 1, &flags).count_free_cells();
+        plan_title(view, chat, &flags, free, leaf_w).room.is_sliding
+    })
+}
+
 pub(super) fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
     if area.w == 0 || area.h == 0 {
         return;
     }
     let picker = view.picker;
+    if picker.is_manager {
+        return draw_manager_rows(screen, view, area);
+    }
     let first =
         find_first_visible_row(picker.scroll, picker.selected, area.h, picker.shown_count());
-    let leaf_w = view
-        .chats
-        .iter()
-        .map(|chat| text::width(&chat.leaf))
-        .max()
-        .unwrap_or(0)
-        .min(16);
+    let leaf_w = find_leaf_width(view.chats);
     let row_w = area.w - 1;
     let has_name_query = view.query.names && !view.is_folder_view() && !view.query.text.is_empty();
     let mut letter_finder = has_name_query.then(Searcher::new);
@@ -51,7 +90,12 @@ pub(super) fn draw_list_rows(screen: &mut Screen, view: &View, area: Rect) {
     }
 }
 
-fn build_scrollbar_cell<'a>(view: &View<'a>, row: usize, first: usize, rows: usize) -> Line<'a> {
+pub(super) fn build_scrollbar_cell<'a>(
+    view: &View<'a>,
+    row: usize,
+    first: usize,
+    rows: usize,
+) -> Line<'a> {
     let mut cell = Line::new(view.painter, 1);
     let total = view.picker.shown_count();
     if total <= rows {
@@ -105,24 +149,14 @@ fn build_list_line<'a>(
     }
 }
 
-fn build_hit_line<'a>(
-    view: &View<'a>,
-    letter_finder: &mut Option<Searcher>,
+pub(super) fn find_chat_row<'b>(
+    view: &'b View,
     position: usize,
     depth: usize,
-    is_selected: bool,
-    width: usize,
-    leaf_w: usize,
-) -> Line<'a> {
+) -> Option<(Via, &'b Chat, RowFlags<'b>)> {
     let picker = view.picker;
-    let found = picker
-        .hits
-        .get(position)
-        .and_then(|hit| view.chats.get(hit.index).map(|chat| (hit.via, chat)));
-    let Some((via, chat)) = found else {
-        return Line::new(view.painter, width);
-    };
-    let letters = find_row_letters(letter_finder, via, chat, view);
+    let hit = picker.hits.get(position)?;
+    let chat = view.chats.get(hit.index)?;
     let group = match view.query.words.is_empty() || picker.is_directory_view() {
         true => None,
         false => picker
@@ -137,10 +171,26 @@ fn build_hit_line<'a>(
         is_marked: picker.marked.contains(&chat.id),
         group,
     };
+    Some((hit.via, chat, flags))
+}
+
+fn build_hit_line<'a>(
+    view: &View<'a>,
+    letter_finder: &mut Option<Searcher>,
+    position: usize,
+    depth: usize,
+    is_selected: bool,
+    width: usize,
+    leaf_w: usize,
+) -> Line<'a> {
+    let Some((via, chat, flags)) = find_chat_row(view, position, depth) else {
+        return Line::new(view.painter, width);
+    };
+    let letters = find_row_letters(letter_finder, via, chat, view);
     build_chat_row(view, chat, &letters, is_selected, width, leaf_w, &flags)
 }
 
-fn find_row_letters(
+pub(super) fn find_row_letters(
     letter_finder: &mut Option<Searcher>,
     via: Via,
     chat: &Chat,
@@ -152,13 +202,11 @@ fn find_row_letters(
     }
 }
 
-fn build_chat_row<'a>(
+fn start_chat_row<'a>(
     view: &View<'a>,
     chat: &Chat,
-    letters: &[usize],
     is_selected: bool,
     width: usize,
-    leaf_w: usize,
     flags: &RowFlags,
 ) -> Line<'a> {
     let colors = view.colors;
@@ -174,13 +222,15 @@ fn build_chat_row<'a>(
         true => view.painter.glyph(Mark::Marker),
         false => " ".to_string(),
     };
-    let bar = view.fg(pick_bar_color(colors, &chat.leaf));
     line.push(&view.fg(colors.pointer), &gutter);
     line.push("", " ");
     line.push(&view.fg(colors.pointer), &pointer);
     line.push("", " ");
     line.push("", &" ".repeat(flags.depth * 2));
-    line.push(&bar, &view.painter.glyph(Mark::Bar));
+    line.push(
+        &view.fg(pick_bar_color(colors, &chat.leaf)),
+        &view.painter.glyph(Mark::Bar),
+    );
     line.push("", " ");
     let age = format_age(view.now_ms, chat.ts_ms);
     line.push(
@@ -188,6 +238,53 @@ fn build_chat_row<'a>(
         &format!("{age:>4}"),
     );
     line.push("", "  ");
+    line
+}
+
+fn plan_title(view: &View, chat: &Chat, flags: &RowFlags, free: usize, leaf_w: usize) -> TitlePlan {
+    let star = match flags.is_favorite {
+        true => format!("{} ", view.painter.glyph(Mark::Star)),
+        false => String::new(),
+    };
+    let title = format!("{star}{}", chat.title);
+    let notes: String = [
+        view.picker.live_notes.get(&chat.id).cloned(),
+        flags.group.map(str::to_string),
+        chat.days_left.map(describe_days_left),
+        chat.is_in_trash.then(|| "can be restored".to_string()),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|note| format!("  {} {note}", view.painter.glyph(Mark::Separator)))
+    .collect();
+    let has_leaf = free >= 12 + 2 + leaf_w;
+    let width = match has_leaf {
+        true => free - 2 - leaf_w,
+        false => free,
+    };
+    let room = share_title_room(width, text::width(&title), text::width(&notes));
+    TitlePlan {
+        title,
+        star_len: star.chars().count(),
+        notes,
+        has_leaf,
+        width,
+        room,
+    }
+}
+
+fn build_chat_row<'a>(
+    view: &View<'a>,
+    chat: &Chat,
+    letters: &[usize],
+    is_selected: bool,
+    width: usize,
+    leaf_w: usize,
+    flags: &RowFlags,
+) -> Line<'a> {
+    let colors = view.colors;
+    let mut line = start_chat_row(view, chat, is_selected, width, flags);
+    let plan = plan_title(view, chat, flags, line.count_free_cells(), leaf_w);
     let (title_style, mark_style) = match is_selected {
         true => (
             format!("{}{BOLD}", view.fg(colors.text)),
@@ -198,45 +295,37 @@ fn build_chat_row<'a>(
             format!("{}{BOLD}", view.fg(colors.accent)),
         ),
     };
-    let star = match flags.is_favorite {
-        true => format!("{} ", view.painter.glyph(Mark::Star)),
-        false => String::new(),
-    };
-    let star_len = star.chars().count();
-    let title_text = format!("{star}{}", chat.title);
     let title_count = chat.title.chars().count();
     let title_letters: Vec<usize> = letters
         .iter()
         .copied()
         .filter(|&letter| letter < title_count)
-        .map(|letter| letter + star_len)
+        .map(|letter| letter + plan.star_len)
         .collect();
     let leaf_letters: Vec<usize> = letters
         .iter()
         .filter_map(|&letter| letter.checked_sub(title_count + 1))
         .collect();
-    let has_leaf = line.count_free_cells() >= 12 + 2 + leaf_w;
-    let title_w = match has_leaf {
-        true => line.count_free_cells() - 2 - leaf_w,
-        false => line.count_free_cells(),
-    };
-    let suffix = match flags.group {
-        Some(name) => format!("  {} {name}", view.painter.glyph(Mark::Separator)),
-        None => String::new(),
-    };
-    let title_start = line.count_used_cells();
-    let title_room = title_w.saturating_sub(text::width(&suffix));
+    let title_end = line.count_used_cells() + plan.width;
     line.push_marked(
         [&title_style, &mark_style],
-        &title_text,
+        &plan.title,
         &title_letters,
-        title_room,
+        plan.room.name,
     );
-    let suffix_room = (title_start + title_w).saturating_sub(line.count_used_cells());
-    line.push_within(&view.fg(colors.dim), &suffix, suffix_room);
-    if has_leaf {
+    let notes = match plan.room.is_sliding {
+        true => {
+            let step = count_slide_steps(view.picker.opened_at.elapsed());
+            slide_notes(&plan.notes, plan.room.notes, step)
+        }
+        false => plan.notes,
+    };
+    let notes_room = title_end.saturating_sub(line.count_used_cells());
+    line.push_within(&view.fg(colors.dim), &notes, notes_room);
+    if plan.has_leaf {
         line.pad_to(width - leaf_w);
         let free = line.count_free_cells();
+        let bar = view.fg(pick_bar_color(colors, &chat.leaf));
         line.push_marked([&bar, &mark_style], &chat.leaf, &leaf_letters, free);
     }
     line
@@ -297,8 +386,9 @@ fn build_group_line<'a>(
     if group.is_favorite {
         line.push(&title_style, &format!("{} ", painter.glyph(Mark::Star)));
     }
-    let newest_ms = find_newest_member_ms(group, view.chats);
-    let count = format_chat_count(group.members.len());
+    let member_times = list_member_times(group, view.chats);
+    let newest_ms = member_times.iter().copied().max().unwrap_or(0);
+    let count = format_chat_count(member_times.len());
     let age = format_age(view.now_ms, newest_ms);
     let tail_w = text::width(&format!("  {count}  {age}"));
     line.push_within(
@@ -342,12 +432,11 @@ fn build_branch_line<'a>(
     line
 }
 
-fn find_newest_member_ms(group: &Group, chats: &[Chat]) -> i64 {
+pub(super) fn list_member_times(group: &Group, chats: &[Chat]) -> Vec<i64> {
     let member_ids: HashSet<&str> = group.members.iter().map(String::as_str).collect();
     chats
         .iter()
         .filter(|chat| member_ids.contains(chat.id.as_str()))
         .map(|chat| chat.ts_ms)
-        .max()
-        .unwrap_or(0)
+        .collect()
 }

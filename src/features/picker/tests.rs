@@ -25,6 +25,7 @@ pub(super) fn chat(title: &str, dir: &str, prompts: &[&str]) -> Chat {
         prompts: prompts.iter().map(|p| p.to_string()).collect(),
         prompts_lower: prompts.iter().map(|p| p.to_lowercase()).collect(),
         transcript: std::path::PathBuf::new(),
+        ..Chat::default()
     }
 }
 
@@ -202,7 +203,7 @@ fn unknown_text_shows_message_and_keeps_query() {
 }
 
 #[test]
-fn gone_folder_shows_message() {
+fn a_chat_without_its_folder_asks_where_it_is_now() {
     let root = tempfile::tempdir().unwrap();
     let gone = root.path().join("gone");
     let chats = vec![chat("Gone Chat", &gone.to_string_lossy(), &["hi"])];
@@ -210,13 +211,8 @@ fn gone_folder_shows_message() {
     let mut picker = open_picker(&chats);
     type_text(&mut picker, "Gone", &chats, &layout);
     let action = picker.handle(key(KeyCode::Enter), &chats, &layout, root.path());
-    assert_eq!(action, Action::Redraw);
-    assert_eq!(
-        picker.message,
-        Some(format!("folder is gone: {}", gone.to_string_lossy()))
-    );
-    assert_eq!(picker.query, "@name ");
-    assert_eq!(picker.hits.len(), 1);
+    assert_eq!(action, Action::AskNewFolder(0));
+    assert_eq!(picker.query, "@name Gone");
 }
 
 #[test]
@@ -531,7 +527,7 @@ fn footer_is_framed_with_the_message_inside() {
     let rows = render_picker(&picker, &chats, &skin, &[], &layout, &painter);
     let texts: Vec<String> = rows.iter().map(|row| visible_text(row)).collect();
     assert!(texts[36].starts_with("╭"));
-    assert!(texts[37].starts_with("│ ✖ folder is gone: D:\\x"));
+    assert!(texts[37].starts_with("│ ✗ folder is gone: D:\\x"));
     assert!(texts[38].contains("barandev"));
     assert!(texts[39].starts_with("╰"));
 }
@@ -553,7 +549,7 @@ fn small_terminals_keep_a_plain_footer_row() {
         }
     );
     let rows = render_picker(&picker, &chats, &builtin_skin(), &[], &layout, &truecolor());
-    assert!(visible_text(&rows[6]).contains("✖ oops"));
+    assert!(visible_text(&rows[6]).contains("✗ oops"));
     assert!(visible_text(&rows[7]).contains("barandev"));
 }
 

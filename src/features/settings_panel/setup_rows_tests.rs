@@ -147,7 +147,7 @@ fn a_locked_ccl_stays_off_and_names_its_path() {
     assert!(!model.wanted.ccl_on);
     let summary = model.describe_row(SetupRow::Ccl);
     assert_eq!(summary.value, RowValue::Locked);
-    let shown = summary.hints.join(" ");
+    let shown = summary.hint;
     let found = other.join("ccl.exe").display().to_string();
     let expected = crate::text::keep_path_end(&found, 56);
     assert!(shown.contains(&expected), "{shown}");
@@ -258,7 +258,7 @@ fn applying_the_profile_writes_the_fragment_for_the_installed_copy() {
         "{command}"
     );
     assert!(command.contains("pwsh.exe"), "{command}");
-    let hints = model.describe_row(SetupRow::Profile).hints.join(" ");
+    let hints = model.describe_row(SetupRow::Profile).hint;
     assert!(
         hints.contains("restart Windows Terminal to see it"),
         "{hints}"
@@ -410,14 +410,14 @@ fn the_unix_hint_asks_for_the_path_entry_only_when_it_is_missing() {
     let mut missing = rig.env(&[]);
     missing.is_windows = false;
     let model = SetupModel::open(missing, &Settings::default(), false);
-    let hints = model.describe_row(SetupRow::Ccl).hints.join(" ");
-    assert!(hints.contains("add ~/.local/bin to your PATH"), "{hints}");
+    let hints = model.describe_row(SetupRow::Ccl).hint;
+    assert!(hints.contains("Add ~/.local/bin to your PATH"), "{hints}");
     let mut present = rig.env(std::slice::from_ref(&bin));
     present.is_windows = false;
     let model = SetupModel::open(present, &Settings::default(), false);
-    let hints = model.describe_row(SetupRow::Ccl).hints.join(" ");
+    let hints = model.describe_row(SetupRow::Ccl).hint;
     assert!(!hints.contains("PATH"), "{hints}");
-    assert!(hints.contains("type ccl in any terminal"), "{hints}");
+    assert!(hints.contains("Type ccl in any terminal"), "{hints}");
 }
 
 fn install_with_every_chat(rig: &Rig, settings: &mut Settings) {
@@ -470,7 +470,7 @@ fn turning_ccl_off_from_an_npx_copy_falls_back_to_launcher_chats_with_a_reason()
     assert_eq!(model.wanted.tab_status, TabStatus::Launcher);
     assert!(rig.launcher_dir().join("tab-hooks.json").is_file());
     assert_eq!(read_hook_command(&rig), None);
-    let hints = model.describe_row(SetupRow::TabStatus).hints.join(" ");
+    let hints = model.describe_row(SetupRow::TabStatus).hint;
     assert!(hints.contains("because the ccl command is off"), "{hints}");
     let saved = Settings::load(&rig.launcher_dir(), &rig.home().join(".claude"));
     assert_eq!(saved.tab_status, TabStatus::Launcher);
@@ -510,7 +510,7 @@ fn the_npx_fallback_honors_a_tab_status_of_off_chosen_in_the_same_pass() {
     assert_eq!(settings.tab_status, TabStatus::Off);
     assert_eq!(model.actual.tab_status, TabStatus::Off);
     assert!(!rig.launcher_dir().join("tab-hooks.json").exists());
-    let hints = model.describe_row(SetupRow::TabStatus).hints.join(" ");
+    let hints = model.describe_row(SetupRow::TabStatus).hint;
     assert!(!hints.contains("because"), "{hints}");
 }
 

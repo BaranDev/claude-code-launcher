@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 use crate::setup::env::SetupEnv;
 
-const ROW_COUNT: usize = 11;
+const ROW_COUNT: usize = 17;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -22,9 +22,15 @@ pub enum SetupRow {
     Animations,
     ChatSkin,
     ChatsPerPage,
+    KeepChats,
+    UsageLimits,
+    NewView,
+    ChatAlerts,
+    Companion,
     Skin,
     AutoUpdate,
     CheckNow,
+    Tutorial,
     WhatsNew,
     ReportIssue,
 }
@@ -41,13 +47,14 @@ pub enum RowValue {
     Tab(TabStatus),
     Locked,
     Choice(String),
+    Page(String),
     Button,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RowSummary {
     pub value: RowValue,
-    pub hints: Vec<String>,
+    pub hint: String,
     pub failure: Option<String>,
 }
 
@@ -73,38 +80,65 @@ pub fn list_setup_rows(is_windows: bool) -> Vec<SetupRow> {
 
 pub fn find_row_name(row: SetupRow) -> &'static str {
     match row {
-        SetupRow::Ccl => "ccl command",
-        SetupRow::Profile => "Terminal profile",
-        SetupRow::TabStatus => "Tab status",
+        SetupRow::Ccl => "Open by typing ccl",
+        SetupRow::Profile => "Show in the Windows Terminal menu",
+        SetupRow::TabStatus => "Show on the tab when Claude waits",
         SetupRow::Animations => "Animations",
-        SetupRow::ChatSkin => "Skin behind chats",
+        SetupRow::ChatSkin => "Show the skin in chats",
         SetupRow::ChatsPerPage => "Chats per page",
+        SetupRow::KeepChats => "Keep old chats for",
+        SetupRow::UsageLimits => "Show usage limits",
+        SetupRow::NewView => "Agent manager mode",
+        SetupRow::ChatAlerts => "Tell me when a chat needs me",
+        SetupRow::Companion => "Show the companion",
         SetupRow::Skin => "Skin",
-        SetupRow::AutoUpdate => "Update checks",
-        SetupRow::CheckNow => "Check now",
+        SetupRow::AutoUpdate => "Look for updates",
+        SetupRow::CheckNow => "Look for an update now",
+        SetupRow::Tutorial => "Tutorial video",
         SetupRow::WhatsNew => "What's new",
-        SetupRow::ReportIssue => "Report a bug or request a feature",
+        SetupRow::ReportIssue => "Report a bug or ask for a feature",
     }
 }
 
-pub fn list_default_hints(row: SetupRow) -> Vec<String> {
-    let lines: &[&str] = match row {
-        SetupRow::Ccl => &["type ccl in any terminal to open the launcher"],
-        SetupRow::Profile => &["adds \"Claude Launcher\" to the Windows Terminal tab menu"],
-        SetupRow::TabStatus => &[
-            "ring and ! on the tab while Claude waits for you",
-            "launcher chats · every Claude chat · off",
-        ],
-        SetupRow::Animations => &["intro, outro and the sun"],
-        SetupRow::ChatSkin => &["the skin shows behind the chat"],
-        SetupRow::ChatsPerPage
-        | SetupRow::Skin
-        | SetupRow::CheckNow
-        | SetupRow::WhatsNew
-        | SetupRow::ReportIssue => &[],
-        SetupRow::AutoUpdate => &["look for a new version when the launcher opens"],
-    };
-    lines.iter().map(ToString::to_string).collect()
+pub fn find_group_name(row: SetupRow) -> &'static str {
+    match row {
+        SetupRow::Skin | SetupRow::Animations | SetupRow::ChatSkin => "LOOK",
+        SetupRow::KeepChats
+        | SetupRow::UsageLimits
+        | SetupRow::ChatsPerPage
+        | SetupRow::TabStatus => "CHATS",
+        SetupRow::NewView | SetupRow::ChatAlerts | SetupRow::Companion => "AGENT MANAGER MODE",
+        SetupRow::Ccl | SetupRow::Profile | SetupRow::AutoUpdate | SetupRow::CheckNow => {
+            "THIS COMPUTER"
+        }
+        SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => "HELP",
+    }
+}
+
+pub fn find_default_hint(row: SetupRow) -> &'static str {
+    match row {
+        SetupRow::Ccl => "Type ccl in any terminal to open the launcher.",
+        SetupRow::Profile => "Adds Claude Launcher to the menu for new tabs.",
+        SetupRow::TabStatus => {
+            "A ring and a ! on the terminal tab. Pick launcher chats, every Claude chat or off."
+        }
+        SetupRow::Animations => "The intro, the goodbye and the moving sun.",
+        SetupRow::ChatSkin => "Your skin also shows behind Claude while you chat.",
+        SetupRow::ChatsPerPage => "How many chats the list shows at once.",
+        SetupRow::KeepChats => "Claude deletes chats you have not used for this long.",
+        SetupRow::UsageLimits => "How much of your 5 hours and your week is used, at the top.",
+        SetupRow::NewView => {
+            "Chats in tabs, side by side, undo and search. Off is one chat at a time."
+        }
+        SetupRow::ChatAlerts => "A sound and a notification from chats in other tabs.",
+        SetupRow::Companion => "A small creature that shows what your chats are doing.",
+        SetupRow::Skin => "Colors and pictures. Pick one or make your own.",
+        SetupRow::AutoUpdate => "Checks for a new version when the launcher opens.",
+        SetupRow::CheckNow => "Asks right now if there is a newer version.",
+        SetupRow::Tutorial => "How Agent manager mode works. Opens in your browser.",
+        SetupRow::WhatsNew => "What changed in every version.",
+        SetupRow::ReportIssue => "Opens a form in your browser.",
+    }
 }
 
 fn cycle_tab_status(current: TabStatus, direction: Direction) -> TabStatus {
@@ -124,6 +158,7 @@ pub struct SetupModel {
     pub env: SetupEnv,
     pub wanted: SetupChoices,
     pub actual: SetupChoices,
+    pub has_new_view: bool,
     ccl_lock: Option<PathBuf>,
     ccl_home: CclHome,
     is_ccl_full_install: bool,
@@ -148,6 +183,7 @@ impl SetupModel {
             env,
             wanted: actual.clone(),
             actual,
+            has_new_view: settings.new_view,
             ccl_lock,
             is_ccl_full_install: ccl_home == CclHome::Full,
             ccl_home,
@@ -168,26 +204,38 @@ impl SetupModel {
 
     pub fn find_row_label(&self, row: SetupRow) -> &'static str {
         match (row, self.is_ccl_full_install) {
-            (SetupRow::Ccl, true) => "ccl and claude-launcher commands",
+            (SetupRow::Ccl, true) => "Open by typing ccl or claude-launcher",
             _ => find_row_name(row),
         }
     }
 
     pub fn list_panel_rows(&self) -> Vec<SetupRow> {
-        list_setup_rows(self.env.is_windows)
-            .into_iter()
-            .filter(|row| *row != SetupRow::Skin)
-            .flat_map(|row| match row {
-                SetupRow::Animations => vec![row, SetupRow::ChatSkin, SetupRow::ChatsPerPage],
-                _ => vec![row],
-            })
-            .chain([
-                SetupRow::AutoUpdate,
-                SetupRow::CheckNow,
-                SetupRow::WhatsNew,
-                SetupRow::ReportIssue,
-            ])
-            .collect()
+        [
+            SetupRow::Skin,
+            SetupRow::Animations,
+            SetupRow::ChatSkin,
+            SetupRow::KeepChats,
+            SetupRow::UsageLimits,
+            SetupRow::ChatsPerPage,
+            SetupRow::TabStatus,
+            SetupRow::NewView,
+            SetupRow::ChatAlerts,
+            SetupRow::Companion,
+            SetupRow::Ccl,
+            SetupRow::Profile,
+            SetupRow::AutoUpdate,
+            SetupRow::CheckNow,
+            SetupRow::Tutorial,
+            SetupRow::WhatsNew,
+            SetupRow::ReportIssue,
+        ]
+        .into_iter()
+        .filter(|row| match row {
+            SetupRow::ChatAlerts | SetupRow::Companion => self.has_new_view,
+            SetupRow::Profile => self.env.is_windows,
+            _ => true,
+        })
+        .collect()
     }
 
     pub fn change_row(&mut self, row: SetupRow, direction: Direction) -> bool {
@@ -201,9 +249,15 @@ impl SetupModel {
             SetupRow::Animations
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
+            | SetupRow::KeepChats
+            | SetupRow::UsageLimits
+            | SetupRow::NewView
+            | SetupRow::ChatAlerts
+            | SetupRow::Companion
             | SetupRow::Skin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
+            | SetupRow::Tutorial
             | SetupRow::WhatsNew
             | SetupRow::ReportIssue => false,
         }
@@ -228,7 +282,7 @@ impl SetupModel {
         let index = row as usize;
         RowSummary {
             value: self.read_value(row),
-            hints: self.list_hints(row),
+            hint: self.find_hint(row),
             failure: self.failures[index].clone(),
         }
     }
@@ -239,28 +293,36 @@ impl SetupModel {
             SetupRow::Ccl => RowValue::Switch(self.wanted.ccl_on),
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
-            SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => RowValue::Button,
+            SetupRow::CheckNow
+            | SetupRow::Tutorial
+            | SetupRow::WhatsNew
+            | SetupRow::ReportIssue => RowValue::Button,
             SetupRow::Animations
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
+            | SetupRow::KeepChats
+            | SetupRow::UsageLimits
+            | SetupRow::NewView
+            | SetupRow::ChatAlerts
+            | SetupRow::Companion
             | SetupRow::Skin
             | SetupRow::AutoUpdate => RowValue::Switch(false),
         }
     }
 
-    fn list_hints(&self, row: SetupRow) -> Vec<String> {
+    fn find_hint(&self, row: SetupRow) -> String {
         if let Some(note) = &self.notes[row as usize] {
-            return vec![note.clone()];
+            return note.clone();
         }
         match (row, &self.ccl_lock) {
-            (SetupRow::Ccl, Some(path)) => vec![
-                "another ccl is already on your PATH:".to_string(),
-                crate::text::keep_path_end(&path.display().to_string(), 56),
-            ],
-            (SetupRow::Ccl, None) if self.needs_path_entry() => {
-                vec!["add ~/.local/bin to your PATH".to_string()]
+            (SetupRow::Ccl, Some(path)) => {
+                let shown = crate::text::keep_path_end(&path.display().to_string(), 56);
+                format!("Another ccl is already on this computer, in {shown}")
             }
-            _ => list_default_hints(row),
+            (SetupRow::Ccl, None) if self.needs_path_entry() => {
+                "Add ~/.local/bin to your PATH.".to_string()
+            }
+            _ => find_default_hint(row).to_string(),
         }
     }
 

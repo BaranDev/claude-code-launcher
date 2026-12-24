@@ -103,7 +103,7 @@ fn a_settings_file_from_before_the_prompt_loads_with_defaults() {
 fn the_box_has_the_exact_copy_and_footer() {
     let text = star_text(true, (100, 30));
     let flowing = flowing_text(&text);
-    assert!(text.contains("THANK YOU"), "{text}");
+    assert!(text.contains("Thank you"), "{text}");
     assert!(
         flowing.contains(
             "Thanks for using Claude Launcher. I hope it makes getting back into your chats a little easier every day."
@@ -118,7 +118,7 @@ fn the_box_has_the_exact_copy_and_footer() {
         flowing.contains("- \u{2897}\u{28f6}\u{287a}Barandev"),
         "{text}"
     );
-    assert!(text.contains("enter open GitHub   esc close"), "{text}");
+    assert!(text.contains(" Enter  open GitHub    Esc  close"), "{text}");
 }
 
 #[test]
@@ -136,7 +136,10 @@ fn the_signature_is_plain_ascii_without_unicode() {
     let plain = star_text(false, (100, 30));
     assert!(plain.is_ascii(), "{plain}");
     assert!(plain.contains("- Barandev"), "{plain}");
-    assert!(plain.contains("enter open GitHub   esc close"), "{plain}");
+    assert!(
+        plain.contains("[Enter] open GitHub   [Esc] close"),
+        "{plain}"
+    );
 }
 
 #[test]

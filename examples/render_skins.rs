@@ -100,6 +100,7 @@ fn make_chat(index: usize, sample: &(&str, &str, i64, &str, &str), now_ms: i64) 
         prompts: vec![prompt.to_string()],
         prompts_lower: vec![prompt.to_lowercase()],
         transcript: PathBuf::new(),
+        ..Chat::default()
     }
 }
 
@@ -142,7 +143,7 @@ fn main() {
         .enumerate()
         .map(|(index, sample)| make_chat(index, sample, now_ms))
         .collect();
-    for name in ["synthwave", "bubblegum", "voyage"] {
+    for name in ["synthwave", "bubblegum", "voyage", "medieval"] {
         let (skin, _) = load_builtin_skin(name)
             .expect("unknown built-in skin")
             .expect("built-in skin failed to load");

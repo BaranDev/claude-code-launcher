@@ -1,6 +1,6 @@
 [package]
 name = "claude-launcher"
-version = "1.1.5"
+version = "1.2.0"
 edition = "2024"
 publish = false
 
@@ -8,6 +8,7 @@ publish = false
 jiff = { version = "0.2.38", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 crossterm = { version = "0.29.0", features = ["use-dev-tty"] }
 png = "0.18.1"
+flate2 = "1.1.11"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 toml = "1.2.3"
@@ -17,7 +18,7 @@ alacritty_terminal = "0.26"
 portable-pty = "0.9"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -27,6 +28,31 @@ lto = true
 strip = true
 panic = "abort"
 codegen-units = 1
+opt-level = "s"
+
+[profile.release.package.serde_json]
+opt-level = 3
+
+[profile.release.package.nucleo-matcher]
+opt-level = 3
+
+[profile.release.package.memchr]
+opt-level = 3
+
+[profile.release.package.alacritty_terminal]
+opt-level = 3
+
+[profile.release.package.vte]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+[profile.release.package.png]
+opt-level = 3
+
+[profile.release.package.fdeflate]
+opt-level = 3
 
 [dev-dependencies]
 tempfile = "3.27.0"

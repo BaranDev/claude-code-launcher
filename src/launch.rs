@@ -8,11 +8,13 @@ use crate::app;
 use crate::features::chat_wrap::launch_wrap::try_run_wrapped_chat;
 use crate::features::chat_wrap::session::WrapEnd;
 use crate::features::picker::Outcome;
-use crate::features::tab_status::find_hooks_file;
+use crate::features::tab_status::{find_hooks_file, write_undo_hooks};
 use crate::log::log_event;
+use crate::profiles::{find_chosen_dir, use_config_dir};
 use crate::settings::TabStatus;
 use crate::skin::skill::build_skin_chat_args;
 use crate::term::session::write_to_console;
+use crate::undo::UndoSettings;
 
 pub fn find_on_path(
     search_path: &OsStr,
@@ -54,6 +56,7 @@ pub enum LaunchEnd {
     Quit,
     Update(String),
     ClaudeExited,
+    ProfileChanged,
     Failed(i32),
 }
 
@@ -77,6 +80,9 @@ fn run_plain_chat(claude: &Path, args: &[OsString], dir: &str, has_hooks: bool) 
     if cfg!(unix) {
         command.env("PWD", dir);
     }
+    if let Some(dir) = find_chosen_dir() {
+        command.env("CLAUDE_CONFIG_DIR", dir);
+    }
     if has_hooks {
         command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
     }
@@ -89,49 +95,123 @@ fn log_optional_event(launcher_dir: Option<&Path>, event: &str) {
     }
 }
 
-pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
-    let launcher_dir = app::find_launcher_dir();
-    let (dir, resume_id, is_skin_chat) = match outcome {
-        Outcome::Resume { dir, id } => (dir, Some(id), false),
-        Outcome::NewChat { dir } => (dir, None, false),
-        Outcome::SkinChat => match prepare_skins_dir(launcher_dir.as_deref()) {
-            Ok(skins) => (skins, None, true),
-            Err(message) => {
-                eprintln!("claude-launcher: {message}");
-                return LaunchEnd::Failed(1);
-            }
-        },
-        Outcome::Update { latest } => {
-            log_optional_event(launcher_dir.as_deref(), &format!("update_start {latest}"));
-            return LaunchEnd::Update(latest);
+pub struct ChatCommand {
+    pub claude: PathBuf,
+    pub args: Vec<OsString>,
+    pub dir: String,
+}
+
+pub struct StartProblem {
+    pub code: i32,
+    pub event: &'static str,
+    pub message: String,
+}
+
+fn find_start(
+    outcome: &Outcome,
+    launcher_dir: Option<&Path>,
+) -> Option<Result<(String, Option<String>), String>> {
+    match outcome {
+        Outcome::Attach { dir, .. } => Some(Ok((dir.clone(), None))),
+        Outcome::Resume { dir, id } | Outcome::Fork { dir, id } => {
+            Some(Ok((dir.clone(), Some(id.clone()))))
         }
-        Outcome::SwitchSkin(_) | Outcome::Leave => return LaunchEnd::Left,
-        Outcome::Quit => return LaunchEnd::Quit,
+        Outcome::NewChat { dir } | Outcome::Worktree { dir } => Some(Ok((dir.clone(), None))),
+        Outcome::SkinChat => Some(prepare_skins_dir(launcher_dir).map(|skins| (skins, None))),
+        _ => None,
+    }
+}
+
+pub fn prepare_chat(
+    outcome: &Outcome,
+    launcher_dir: Option<&Path>,
+    hooks_file: Option<&Path>,
+) -> Option<Result<ChatCommand, StartProblem>> {
+    let (dir, resume_id) = match find_start(outcome, launcher_dir)? {
+        Ok(start) => start,
+        Err(message) => {
+            return Some(Err(StartProblem {
+                code: 1,
+                event: "error skins folder",
+                message,
+            }));
+        }
     };
+    if let Some(message) = describe_missing_folder(&dir) {
+        return Some(Err(StartProblem {
+            code: 1,
+            event: "error folder missing",
+            message,
+        }));
+    }
+    let search_path = std::env::var_os("PATH").unwrap_or_default();
+    let Some(claude) = find_claude(&search_path, cfg!(windows), &|path| path.is_file()) else {
+        return Some(Err(StartProblem {
+            code: 127,
+            event: "error claude not found",
+            message: "claude was not found on PATH. Install Claude Code: https://docs.claude.com/en/docs/claude-code/setup".to_string(),
+        }));
+    };
+    let mut args = build_claude_args(resume_id.as_deref(), hooks_file);
+    match outcome {
+        Outcome::SkinChat => {
+            let claude_dir = launcher_dir.and_then(Path::parent).unwrap_or(Path::new(""));
+            args.extend(build_skin_chat_args(claude_dir));
+        }
+        Outcome::Attach { background_id, .. } => {
+            args = vec![OsString::from("attach"), OsString::from(background_id)];
+        }
+        Outcome::Fork { .. } => args.push(OsString::from("--fork-session")),
+        Outcome::Worktree { .. } => args.push(OsString::from("--worktree")),
+        _ => {}
+    }
+    Some(Ok(ChatCommand { claude, args, dir }))
+}
+
+fn find_undo_hooks(launcher_dir: &Path, outcome: &Outcome) -> Option<PathBuf> {
+    let (dir, _) = find_start(outcome, Some(launcher_dir))?.ok()?;
+    let is_global = app::read_tab_status(launcher_dir) == TabStatus::Everywhere;
+    let is_on = app::uses_new_view(launcher_dir)
+        && UndoSettings::load(launcher_dir).is_on_for(Path::new(&dir));
+    (is_on && !is_global)
+        .then(|| write_undo_hooks(launcher_dir).ok())
+        .flatten()
+}
+
+pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
+    if let Outcome::InProfile { dir, next } = outcome {
+        let is_main = app::find_main_claude_dir().as_ref() == Some(&dir);
+        use_config_dir((!is_main).then_some(dir));
+        return next.map_or(LaunchEnd::ProfileChanged, |next| start_picked_chat(*next));
+    }
+    let launcher_dir = app::find_launcher_dir();
     let hooks_file = launcher_dir
         .as_deref()
         .map(find_hooks_file)
         .filter(|hooks| hooks.is_file());
+    let undo_hooks = launcher_dir
+        .as_deref()
+        .filter(|_| hooks_file.is_none())
+        .and_then(|dir| find_undo_hooks(dir, &outcome));
+    let settings_file = hooks_file.as_deref().or(undo_hooks.as_deref());
+    let prepared = prepare_chat(&outcome, launcher_dir.as_deref(), settings_file);
+    let ChatCommand { claude, args, dir } = match (prepared, outcome) {
+        (Some(Ok(command)), _) => command,
+        (Some(Err(problem)), _) => {
+            log_optional_event(launcher_dir.as_deref(), problem.event);
+            eprintln!("claude-launcher: {}", problem.message);
+            return LaunchEnd::Failed(problem.code);
+        }
+        (None, Outcome::Update { latest }) => {
+            log_optional_event(launcher_dir.as_deref(), &format!("update_start {latest}"));
+            return LaunchEnd::Update(latest);
+        }
+        (None, Outcome::Quit) => return LaunchEnd::Quit,
+        (None, _) => return LaunchEnd::Left,
+    };
     let is_tab_status_global = launcher_dir
         .as_deref()
         .is_some_and(|dir| app::read_tab_status(dir) == TabStatus::Everywhere);
-    if let Some(message) = describe_missing_folder(&dir) {
-        log_optional_event(launcher_dir.as_deref(), "error folder missing");
-        eprintln!("claude-launcher: {message}");
-        return LaunchEnd::Failed(1);
-    }
-    let search_path = std::env::var_os("PATH").unwrap_or_default();
-    let Some(claude) = find_claude(&search_path, cfg!(windows), &|path| path.is_file()) else {
-        log_optional_event(launcher_dir.as_deref(), "error claude not found");
-        eprintln!(
-            "claude-launcher: claude was not found on PATH. Install Claude Code: https://docs.claude.com/en/docs/claude-code/setup"
-        );
-        return LaunchEnd::Failed(127);
-    };
-    let mut args = build_claude_args(resume_id.as_deref(), hooks_file.as_deref());
-    if is_skin_chat {
-        args.extend(build_skin_chat_args());
-    }
     let has_hooks = hooks_file.is_some();
     let wrapped = try_run_wrapped_chat(
         &claude,
@@ -202,7 +282,7 @@ mod tests {
     fn the_skin_chat_args_follow_the_hooks_args() {
         let hooks = Path::new("/h/tab-hooks.json");
         let mut args = build_claude_args(None, Some(hooks));
-        args.extend(build_skin_chat_args());
+        args.extend(build_skin_chat_args(Path::new("/h")));
         assert_eq!(
             args,
             vec![
@@ -210,7 +290,7 @@ mod tests {
                 hooks.into(),
                 "-n".into(),
                 "CCL Skin Creation".into(),
-                "/ccl-skin".into()
+                "/ccl:create-ccl-skin".into()
             ]
         );
     }

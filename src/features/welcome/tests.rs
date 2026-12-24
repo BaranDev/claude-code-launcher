@@ -278,7 +278,7 @@ fn the_screen_greets_by_name_and_shows_headings_and_the_exact_footer() {
     let rig = Rig::new();
     let screen = rig.screen(true, &Settings::default());
     let text = welcome_text(&screen, true, (100, 40));
-    assert!(text.contains("Welcome to claude-launcher"), "{text}");
+    assert!(text.contains("Welcome to Claude Launcher"), "{text}");
     assert!(
         text.contains("Hi Tester. A few choices before your first chat."),
         "{text}"
@@ -287,20 +287,24 @@ fn the_screen_greets_by_name_and_shows_headings_and_the_exact_footer() {
         text.contains("You can change any of them later with Ctrl+O."),
         "{text}"
     );
-    assert!(text.contains("ON THIS COMPUTER"), "{text}");
-    assert!(text.contains("IN THE LAUNCHER"), "{text}");
-    assert!(text.contains("ccl and claude-launcher commands"), "{text}");
-    assert!(text.contains("Terminal profile"), "{text}");
-    assert!(text.contains("Tab status"), "{text}");
+    assert!(text.contains("THIS COMPUTER"), "{text}");
+    assert!(text.contains("LOOK"), "{text}");
+    assert!(
+        text.contains("Open by typing ccl or claude-launcher"),
+        "{text}"
+    );
+    assert!(text.contains("Show in the Windows Terminal menu"), "{text}");
+    assert!(text.contains("Show on the tab when Claude waits"), "{text}");
+    assert!(text.contains("Type ccl in any terminal"), "{text}");
     assert!(text.contains("launcher chats"), "{text}");
     assert!(
-        text.contains("↑↓ move   space change   enter start   esc skip"),
+        text.contains(" ↑↓  move    Space  change    Enter  start    Esc  skip"),
         "{text}"
     );
     let plain = welcome_text(&screen, false, (100, 40));
     assert!(plain.is_ascii(), "{plain}");
     assert!(
-        plain.contains("Up/Down move   space change   enter start   esc skip"),
+        plain.contains("[Up/Down] move   [Space] change   [Enter] start   [Esc] skip"),
         "{plain}"
     );
 }
@@ -310,7 +314,10 @@ fn the_unix_screen_has_no_terminal_profile_row() {
     let rig = Rig::new();
     let screen = rig.screen(false, &Settings::default());
     let text = welcome_text(&screen, true, (100, 40));
-    assert!(!text.contains("Terminal profile"), "{text}");
+    assert!(
+        !text.contains("Show in the Windows Terminal menu"),
+        "{text}"
+    );
 }
 
 #[test]

@@ -71,7 +71,18 @@ impl Picker {
         self.change_query(chats)
     }
 
+    pub(super) fn has_typed_words(&self) -> bool {
+        self.query.chars().count() > self.count_hidden_letters()
+    }
+
     pub(super) fn go_back(&mut self, chats: &[Chat]) -> Action {
+        if self.is_manager && !self.is_folder_view && self.has_typed_words() {
+            let hidden = self.count_hidden_letters();
+            self.query.truncate(hidden);
+            self.cursor = hidden;
+            self.update_hits(chats);
+            return Action::Redraw;
+        }
         if !self.is_folder_view || chats.is_empty() {
             return Action::Done(Outcome::Leave);
         }

@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use super::check_skin;
+use crate::skin::test_png::encode_solid;
 
 fn write_skin(launcher: &Path, name: &str, text: &str) {
     let folder = launcher.join("skins").join(name);
@@ -51,4 +52,29 @@ fn check_error_line_has_no_control_bytes() {
         "{:?}",
         String::from_utf8_lossy(&out)
     );
+}
+
+#[test]
+fn a_picture_is_too_large_only_where_it_does_not_scroll() {
+    let launcher = tempfile::tempdir().unwrap();
+    let cases = [
+        ("still", 0.0, (260, 4), true),
+        ("moving", 3.0, (260, 4), false),
+        ("tall", 3.0, (4, 120), true),
+    ];
+    for (name, scroll, (width, height), is_reported) in cases {
+        let text = format!(
+            "[[layer]]\ntype = \"image\"\nfile = \"big.png\"\nscroll = [{scroll:?}, 0.0]\n"
+        );
+        write_skin(launcher.path(), name, &text);
+        let picture = launcher.path().join("skins").join(name).join("big.png");
+        fs::write(picture, encode_solid(width, height, [200, 40, 40, 255])).unwrap();
+        let (_, out) = run_check(name, launcher.path());
+        let shown = String::from_utf8_lossy(&out).into_owned();
+        assert_eq!(
+            shown.contains("larger than the screen"),
+            is_reported,
+            "{shown}"
+        );
+    }
 }

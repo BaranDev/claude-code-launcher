@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.2.0
+### Highlights
+- **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
+- **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
+- **Agent manager mode** runs many chats at once in one window. It is on after this update. Want the classic look? Turn it off in `Ctrl+O`
+- **New pixel art for every skin**, plus a new one. Medieval has a castle, knights and a dragon
+### New
+- A chat that is about to go says Gets auto-deleted in 5 days, in the list and in its details
+- `Ctrl+O` shows how long chats are kept, and you can raise it any time
+- Delete a chat with `Ctrl+X` and bring it back within 30 days
+- See deleted chats with `Ctrl+T`, also the ones Claude removed, with everything you typed in them
+- When a project folder moved, type where it is now and all its chats open there
+- A chat you sent to the background shows once, and keeps its star and group
+- If you are not logged in to Claude, the launcher tells you what to do
+- A new version is also offered after you close a chat, not only at the start
+- Every menu has the same look, plain words and a short explanation for each choice
+- Click any key or menu row you see on the screen
+- Type a folder and the launcher suggests the rest, `Tab` fills it in
+- Messages slide in at the top right and leave after 3 seconds
+- The launcher fills the window to its edges
+- Synthwave now shows its picture behind your chats too
+- Skins load faster and use less memory
+- The skill that makes skins is now called `ccl:create-ccl-skin`. If you have the older `ccl-skin`, the launcher asks before it updates it, and you can keep yours
+### Agent manager mode
+- A short card shows you how it works after the update, with a one minute tutorial video. Find the video again in `Ctrl+O`
+- Open chats in tabs. They keep working while you look at another one
+- See up to four chats side by side
+- A pop-up with a sound tells you when a chat needs you or is done, click it to go there
+- Close the launcher and your chats can keep working in the background
+- Undo what Claude did to your files. Go back to before any message, and undo the undo
+- Read a whole chat as one page, and search every word in every chat
+- Save a chat as a document, or continue it in a new chat or on a copy of your files
+- See every skill Claude has, and add `ccl:create-ccl-skin` and `ccl:search-chats` from the launcher
+- Transfer your chats, skills and settings to another computer in one file. Your login stays out
+- Keep work and home accounts apart, each with its own chats and settings
+- Vex, a small companion, shows what your chats are doing
+### Keys
+- `Ctrl+X` delete the chat, or remove the group on a group row (chat list)
+- `Ctrl+T` show deleted chats (chat list)
+- `Ctrl+E` everything you can do with a chat (Agent manager mode)
+- `Alt+1` to `Alt+9` go to a chat, `Alt+0` goes Home (Agent manager mode)
+- `F2` menu for tabs and side by side (Agent manager mode)
+
 ## 1.1.5
 ### New
 - The chat screen draws in about half the time, so your computer works less while Claude writes

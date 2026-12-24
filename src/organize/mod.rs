@@ -40,6 +40,29 @@ impl Organization {
         save_toml(launcher_dir, FILE_NAME, self)
     }
 
+    pub fn replace_chat_ids(&mut self, old_ids: &[String], new_id: &str) {
+        for old_id in old_ids {
+            if self.favorite_chats.remove(old_id) {
+                self.favorite_chats.insert(new_id.to_string());
+            }
+            for member in self
+                .groups
+                .iter_mut()
+                .flat_map(|group| group.members.iter_mut())
+                .filter(|member| *member == old_id)
+            {
+                *member = new_id.to_string();
+            }
+        }
+        if old_ids.is_empty() {
+            return;
+        }
+        for group in &mut self.groups {
+            let mut seen = HashSet::new();
+            group.members.retain(|member| seen.insert(member.clone()));
+        }
+    }
+
     pub fn forget_missing(&mut self, known_ids: &HashSet<&str>) {
         self.favorite_chats
             .retain(|id| known_ids.contains(id.as_str()));

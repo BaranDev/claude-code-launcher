@@ -12,8 +12,9 @@ use super::complete::find_popup_area;
 use super::folder_rows::{draw_folder_details, pick_ghost_text, pick_list_labels};
 use super::footer::build_footer_line;
 use super::layout::{Layout, Mode};
+use super::manager_view::{draw_manager, draw_manager_keys};
 use super::query_window::find_query_window;
-use super::render_rows::draw_list_rows;
+use super::render_rows::{draw_list_rows, is_any_notice_sliding};
 use super::tabs::draw_tabs;
 
 pub(super) struct View<'a> {
@@ -45,6 +46,40 @@ fn read_now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
+fn look_at<'a>(
+    p: &'a Picker,
+    chats: &'a [Chat],
+    skin: &'a Skin,
+    layout: &Layout,
+    painter: &'a Painter,
+) -> View<'a> {
+    View {
+        picker: p,
+        chats,
+        colors: &skin.colors,
+        skin,
+        painter,
+        query: parse_query(&p.query),
+        popup: p.suggestions.as_ref().and_then(|suggestions| {
+            find_popup_area(suggestions, p.find_text_before(suggestions), layout)
+        }),
+        now_ms: read_now_ms(),
+    }
+}
+
+pub(super) fn is_list_sliding(
+    p: &Picker,
+    chats: &[Chat],
+    skin: &Skin,
+    layout: &Layout,
+    painter: &Painter,
+) -> bool {
+    let view = look_at(p, chats, skin, layout, painter);
+    layout.mode != Mode::TooSmall
+        && !p.is_manager
+        && is_any_notice_sliding(&view, layout.list_area())
+}
+
 pub fn render_picker(
     p: &Picker,
     chats: &[Chat],
@@ -53,24 +88,13 @@ pub fn render_picker(
     layout: &Layout,
     painter: &Painter,
 ) -> Vec<String> {
-    let view = View {
-        picker: p,
-        chats,
-        colors: &skin.colors,
-        skin,
-        painter,
-        query: parse_query(&p.query),
-        popup: p
-            .suggestions
-            .as_ref()
-            .and_then(|suggestions| find_popup_area(suggestions, &p.query, layout)),
-        now_ms: read_now_ms(),
-    };
+    let view = look_at(p, chats, skin, layout, painter);
     let mut screen = Screen::new(layout.w, layout.h);
     match layout.mode {
         Mode::TooSmall => draw_too_small(&mut screen, &view, layout),
         Mode::Plain => draw_plain(&mut screen, &view, layout),
         Mode::Framed => draw_framed(&mut screen, &view, layout, header),
+        Mode::Open => draw_manager(&mut screen, &view, layout, header),
     }
     draw_suggestions(&mut screen, &view);
     screen.into_lines()
@@ -101,6 +125,10 @@ fn draw_framed(screen: &mut Screen, view: &View, layout: &Layout, header: &[Stri
         view.has_chats(),
         view.picker.is_selecting(),
     );
+    let list_label = match view.picker.is_deleted_view {
+        true => " DELETED CHATS ",
+        false => list_label,
+    };
     let search_label = view.picker.rename_label().unwrap_or(search_label);
     let search_box = BoxStyle {
         border: colors.border_search,
@@ -156,6 +184,9 @@ fn make_unlabeled_box(border: Rgb) -> BoxStyle<'static> {
 
 fn draw_hints(screen: &mut Screen, view: &View, layout: &Layout) {
     let row = layout.find_hints_row();
+    if view.picker.is_manager {
+        return draw_manager_keys(screen, view, row);
+    }
     screen.put_line(
         row.x,
         row.y,
@@ -218,7 +249,10 @@ fn build_search_line<'a>(view: &View<'a>, width: usize) -> Line<'a> {
         area.saturating_sub(line.count_used_cells()),
     );
     if view.query.text.is_empty() && !is_renaming {
-        let ghost = pick_ghost_text(view.has_chats(), view.is_folder_view());
+        let ghost = match view.picker.is_deleted_view {
+            true => "search deleted chats".to_string(),
+            false => pick_ghost_text(view.has_chats(), view.is_folder_view()),
+        };
         line.push_within(
             &view.fg(colors.ghost),
             &ghost,
@@ -326,17 +360,16 @@ fn draw_details(screen: &mut Screen, view: &View, area: Rect) {
     }
 }
 
-fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
+pub(super) fn draw_message(screen: &mut Screen, view: &View, layout: &Layout) {
     let (Some(rect), Some(message)) = (layout.message, &view.picker.message) else {
         return;
     };
     let style = format!("{}{BOLD}", view.fg(view.colors.accent));
     let mut line = Line::new(view.painter, rect.w);
     line.push("", " ");
-    let mark = match (view.picker.is_confirming_create(), view.picker.is_notice) {
-        (true, _) => "? ".to_string(),
-        (false, true) => format!("{} ", view.painter.glyph(Mark::Success)),
-        (false, false) => format!("{} ", view.painter.glyph(Mark::Error)),
+    let mark = match view.picker.is_asking() {
+        true => "? ".to_string(),
+        false => format!("{} ", view.painter.glyph(Mark::Error)),
     };
     line.push(&style, &mark);
     line.push(&style, message);

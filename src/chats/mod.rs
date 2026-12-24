@@ -7,10 +7,18 @@ use serde::Deserialize;
 
 use crate::color::Rgb;
 
+pub mod continued;
 pub mod index;
+pub mod moved;
+pub mod ready;
 pub mod rename;
+pub mod retention;
+pub mod running;
+pub mod trash;
 
-#[derive(Clone, Debug)]
+const UNTITLED: &str = "(untitled)";
+
+#[derive(Clone, Debug, Default)]
 pub struct Chat {
     pub id: String,
     pub dir: String,
@@ -24,6 +32,13 @@ pub struct Chat {
     pub prompts: Vec<String>,
     pub prompts_lower: Vec<String>,
     pub transcript: PathBuf,
+    pub modified_ms: i64,
+    pub days_left: Option<i64>,
+    pub previous_ids: Vec<String>,
+    pub previous_transcripts: Vec<PathBuf>,
+    pub continued_in: Option<String>,
+    pub is_in_trash: bool,
+    pub is_gone: bool,
 }
 
 #[derive(Deserialize)]
@@ -37,6 +52,7 @@ struct TranscriptTail {
     title: Option<String>,
     branch: Option<String>,
     model: Option<String>,
+    continued_in: Option<String>,
 }
 
 pub fn project_color(leaf: &str, palette: &[Rgb]) -> Rgb {
@@ -172,6 +188,7 @@ fn read_transcript_tail(path: &Path) -> Option<TranscriptTail> {
         title,
         branch,
         model,
+        continued_in: continued::find_continued_id(&text),
     })
 }
 
@@ -237,7 +254,7 @@ fn pick_title(tail_title: Option<String>, prompts: &[String]) -> String {
         .iter()
         .find(|prompt| is_typed_prompt(prompt))
         .cloned()
-        .unwrap_or_else(|| "(untitled)".to_string())
+        .unwrap_or_else(|| UNTITLED.to_string())
 }
 
 #[cfg(test)]

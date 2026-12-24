@@ -7,11 +7,17 @@ use std::time::{Duration, Instant};
 
 use crossterm::event;
 
+use crate::account::AccountWatch;
 use crate::chats::Chat;
 use crate::chats::find_leaf;
-use crate::chats::index::{IndexProgress, load_indexed_chats};
+use crate::chats::index::IndexProgress;
+use crate::chats::ready::load_ready_chats;
+use crate::chats::trash::empty_old_trash;
+use crate::features::chat_tabs::host::TabHost;
 use crate::features::intro::{ChatLoad, play_intro};
+use crate::features::keep_chats::{is_question_ahead, show_keep_prompt_once};
 use crate::features::loading::wait_for_chats;
+use crate::features::manager_intro::{introduce_manager_once, should_introduce};
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
@@ -22,6 +28,8 @@ use crate::features::tab_status::refresh_tab_hooks;
 use crate::features::welcome::run_welcome;
 use crate::features::whats_new::once::show_whats_new_once;
 use crate::log::log_event;
+use crate::profiles::choose::describe_active;
+use crate::profiles::{Profiles, find_chosen_dir};
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
@@ -29,7 +37,8 @@ use crate::setup::ccl_startup::drop_unwanted_ccl_quietly;
 use crate::setup::env::SetupEnv;
 use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
-use crate::term::{detect_caps, is_pseudo_console};
+use crate::term::{Painter, detect_caps, is_pseudo_console};
+use crate::undo::trim_store;
 use crate::updates::offer::UpdateSession;
 
 struct Folders {
@@ -56,8 +65,12 @@ fn choose_claude_dir(config_dir: Option<String>, home: Option<PathBuf>) -> Optio
         .or_else(|| home.map(|home| home.join(".claude")))
 }
 
+pub fn find_main_claude_dir() -> Option<PathBuf> {
+    choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())
+}
+
 fn find_folders() -> Option<Folders> {
-    let claude = choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())?;
+    let claude = find_chosen_dir().or_else(find_main_claude_dir)?;
     let launcher = claude.join("launcher");
     let cache = launcher.join("cache");
     Some(Folders {
@@ -74,6 +87,18 @@ fn find_display_name() -> String {
         .unwrap_or_else(|| "there".to_string())
 }
 
+fn build_greeting_name(folders: &Folders) -> String {
+    let name = find_display_name();
+    let profile = find_main_claude_dir().and_then(|main| {
+        let profiles = Profiles::load(&main.join("launcher"));
+        describe_active(&profiles.find_name_of(&folders.claude))
+    });
+    match profile {
+        Some(profile) => format!("{name} ({profile})"),
+        None => name,
+    }
+}
+
 fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiver<Vec<Chat>> {
     let (sender, receiver) = mpsc::channel();
     let claude_dir = folders.claude.clone();
@@ -81,7 +106,7 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
     let launcher_dir = folders.launcher.clone();
     thread::spawn(move || {
         let started = Instant::now();
-        let chats = load_indexed_chats(&claude_dir, &cache_dir, &progress);
+        let chats = load_ready_chats(&claude_dir, &launcher_dir, &cache_dir, &progress);
         log_event(
             &launcher_dir,
             &format!(
@@ -92,6 +117,9 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
             ),
         );
         let _ = sender.send(chats);
+        let now_ms = jiff::Timestamp::now().as_millisecond();
+        empty_old_trash(&launcher_dir, now_ms);
+        trim_store(&launcher_dir, now_ms, 14 * 86_400_000, 2 << 30);
     });
     receiver
 }
@@ -120,15 +148,18 @@ fn drain_pending_input() {
 
 fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, String)> {
     match outcome {
-        Outcome::Resume { dir, id } => {
+        Outcome::Resume { dir, id }
+        | Outcome::Fork { dir, id }
+        | Outcome::Attach { dir, id, .. } => {
             let title = chats
                 .iter()
                 .find(|chat| &chat.id == id)
                 .map_or_else(|| dir.clone(), |chat| chat.title.clone());
             Some(("resuming", title))
         }
-        Outcome::NewChat { dir } => Some(("new_chat", dir.clone())),
+        Outcome::NewChat { dir } | Outcome::Worktree { dir } => Some(("new_chat", dir.clone())),
         Outcome::SwitchSkin(_)
+        | Outcome::InProfile { .. }
         | Outcome::SkinChat
         | Outcome::Update { .. }
         | Outcome::Leave
@@ -138,16 +169,22 @@ fn describe_outro(outcome: &Outcome, chats: &[Chat]) -> Option<(&'static str, St
 
 fn find_tab_name(outcome: &Outcome, chats: &[Chat]) -> Option<String> {
     let raw = match outcome {
-        Outcome::Resume { id, dir } => {
+        Outcome::Resume { id, dir }
+        | Outcome::Fork { id, dir }
+        | Outcome::Attach { id, dir, .. } => {
             let transcript = chats
                 .iter()
                 .find(|chat| &chat.id == id)
                 .map(|chat| chat.transcript.as_path());
             find_chat_name(transcript, None, Some(dir))
         }
-        Outcome::NewChat { dir } => find_leaf(dir),
+        Outcome::NewChat { dir } | Outcome::Worktree { dir } => find_leaf(dir),
         Outcome::SkinChat => "CCL Skin Creation".to_string(),
-        Outcome::SwitchSkin(_) | Outcome::Update { .. } | Outcome::Leave | Outcome::Quit => {
+        Outcome::SwitchSkin(_)
+        | Outcome::InProfile { .. }
+        | Outcome::Update { .. }
+        | Outcome::Leave
+        | Outcome::Quit => {
             return None;
         }
     };
@@ -187,17 +224,22 @@ fn run_picker_until_done(
     session: &mut Session,
     settings: &mut Settings,
     folders: &Folders,
-    chats: &mut [Chat],
+    chats: &mut Vec<Chat>,
     name: &str,
     first_skin: (Skin, Vec<SkinIssue>),
     first_warning: Option<String>,
     updates: &mut UpdateSession,
+    account: &mut AccountWatch,
 ) -> PickerEnd {
+    let mut tabs: Option<TabHost> = None;
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
     let mut warning = first_warning;
     loop {
         session.show_skin(&skin);
+        let painter = Painter::new(session.caps.colors, session.caps.unicode);
+        let tabs = tabs.get_or_insert_with(|| TabHost::new(&folders.launcher, &skin, painter));
+        tabs.show_skin(&skin, painter);
         let (images, _image_issues) =
             load_header_images(&skin, session.caps.colors, &folders.cache);
         let status = StatusContext {
@@ -206,7 +248,7 @@ fn run_picker_until_done(
             skin_issues: &skin_issues,
         };
         let outcome = run_picker(
-            session, chats, &skin, &images, settings, name, &status, updates,
+            session, chats, &skin, &images, settings, name, &status, updates, account, tabs,
         );
         updates.finish_picker(matches!(outcome, Outcome::SwitchSkin(_)));
         let Outcome::SwitchSkin(chosen) = outcome else {
@@ -242,6 +284,11 @@ fn show_welcome_once(
     (load_skin(&skin_name(settings), &folders.launcher), warning)
 }
 
+fn start_account(settings: &Settings, folders: &Folders) -> AccountWatch {
+    let search_path = std::env::var_os("PATH").unwrap_or_default();
+    AccountWatch::start(&folders.launcher, &search_path, settings.usage_limits)
+}
+
 fn run_session(
     mut session: Session,
     settings: &mut Settings,
@@ -251,9 +298,11 @@ fn run_session(
 ) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     session.show_skin(&first_skin.0);
-    let name = find_display_name();
+    let name = build_greeting_name(folders);
     let progress = Arc::new(IndexProgress::default());
     let receiver = start_chat_loading(folders, Arc::clone(&progress));
+    let early_account =
+        (!is_question_ahead(settings, &folders.launcher)).then(|| start_account(settings, folders));
     let should_play_intro =
         should_play_intro_for(should_play_intro, &first_skin.0, settings.animations);
     let mut chats = play_intro_when_enabled(
@@ -267,11 +316,28 @@ fn run_session(
     );
     let (first_skin, welcome_warning) =
         show_welcome_once(&mut session, settings, folders, &name, first_skin);
+    let keep_warning = show_keep_prompt_once(
+        &mut session,
+        settings,
+        &folders.launcher,
+        &first_skin.0,
+        &mut chats,
+    );
     let whats_new_warning =
         show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let star_warning =
-        show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let welcome_warning = welcome_warning.or(whats_new_warning).or(star_warning);
+    let is_introducing = should_introduce(settings, session.size());
+    let intro_warning =
+        introduce_manager_once(&mut session, settings, &folders.launcher, &first_skin.0);
+    let star_warning = match is_introducing {
+        true => None,
+        false => show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0),
+    };
+    let welcome_warning = welcome_warning
+        .or(keep_warning)
+        .or(whats_new_warning)
+        .or(intro_warning)
+        .or(star_warning);
+    let mut account = early_account.unwrap_or_else(|| start_account(settings, folders));
     let end = run_picker_until_done(
         &mut session,
         settings,
@@ -281,6 +347,7 @@ fn run_session(
         first_skin,
         welcome_warning,
         updates,
+        &mut account,
     );
     let outro =
         describe_outro(&end.outcome, &chats).filter(|_| end.skin.outro.plays(end.animations));
@@ -326,6 +393,11 @@ fn announce_tab_start(
         write(build_sequence(&TabState::Quiet, &name, &TabMarks::default()).as_bytes());
     }
     warning
+}
+
+pub fn uses_new_view(launcher_dir: &Path) -> bool {
+    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    Settings::load(launcher_dir, claude_dir).new_view
 }
 
 pub fn read_tab_status(launcher_dir: &Path) -> TabStatus {

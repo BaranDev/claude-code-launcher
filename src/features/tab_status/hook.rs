@@ -4,9 +4,11 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::name::find_chat_name;
-use crate::app::find_launcher_dir;
+use crate::app::{find_launcher_dir, uses_new_view};
+use crate::features::chat_tabs::report::{TAB_VARIABLE, build_tab_report};
 use crate::skin::{TabMarks, read_tab_marks};
 use crate::text::{self, clip};
+use crate::undo::run_undo_hook;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TabState {
@@ -26,6 +28,7 @@ struct HookInput {
     transcript_path: Option<String>,
     cwd: Option<String>,
     prompt: Option<String>,
+    session_id: Option<String>,
 }
 
 pub fn find_tab_state(event: &str, tool_name: Option<&str>) -> Option<TabState> {
@@ -86,22 +89,64 @@ pub fn build_sequence(state: &TabState, name: &str, marks: &TabMarks) -> String 
     format!("\u{1b}]9;4;{ring}\u{7}\u{1b}]2;{title}\u{7}")
 }
 
-pub fn run_hook(input: &mut impl Read) -> Option<String> {
-    let marks = find_launcher_dir()
-        .map(|dir| read_tab_marks(&dir))
-        .unwrap_or_default();
-    run_hook_with_marks(input, &marks)
-}
-
-fn run_hook_with_marks(input: &mut impl Read, marks: &TabMarks) -> Option<String> {
+fn read_hook_input(input: &mut impl Read) -> Option<HookInput> {
     let mut bytes = Vec::new();
     input.take(16 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
-    let parsed: HookInput = serde_json::from_slice(&bytes).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn save_undo_copy(launcher_dir: &Path, input: &HookInput) {
+    let (Some(event), Some(folder), Some(chat_id)) =
+        (&input.hook_event_name, &input.cwd, &input.session_id)
+    else {
+        return;
+    };
+    if !uses_new_view(launcher_dir) {
+        return;
+    }
+    run_undo_hook(
+        launcher_dir,
+        event,
+        folder,
+        chat_id,
+        input.prompt.as_deref(),
+    );
+}
+
+pub fn run_only_undo_hook(input: &mut impl Read) {
+    let (Some(launcher_dir), Some(parsed)) = (find_launcher_dir(), read_hook_input(input)) else {
+        return;
+    };
+    save_undo_copy(&launcher_dir, &parsed);
+}
+
+pub fn run_hook(input: &mut impl Read) -> Option<String> {
+    let launcher_dir = find_launcher_dir();
+    let marks = launcher_dir
+        .as_deref()
+        .map(read_tab_marks)
+        .unwrap_or_default();
+    let parsed = read_hook_input(input)?;
+    if let Some(launcher_dir) = &launcher_dir {
+        save_undo_copy(launcher_dir, &parsed);
+    }
+    build_hook_answer(parsed, &marks)
+}
+
+#[cfg(test)]
+fn run_hook_with_marks(input: &mut impl Read, marks: &TabMarks) -> Option<String> {
+    build_hook_answer(read_hook_input(input)?, marks)
+}
+
+fn build_hook_answer(parsed: HookInput, marks: &TabMarks) -> Option<String> {
     let event = parsed.hook_event_name?;
     let state = find_tab_state(&event, parsed.tool_name.as_deref())?;
     let transcript = parsed.transcript_path.as_deref().map(Path::new);
     let name = find_chat_name(transcript, parsed.prompt.as_deref(), parsed.cwd.as_deref());
-    let sequence = build_sequence(&state, &name, marks);
+    let sequence = match std::env::var_os(TAB_VARIABLE) {
+        Some(_) => build_tab_report(&state, &keep_printable(&name)),
+        None => build_sequence(&state, &name, marks),
+    };
     Some(serde_json::json!({ "terminalSequence": sequence }).to_string())
 }
 

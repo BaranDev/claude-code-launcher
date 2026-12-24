@@ -7,6 +7,8 @@ use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
+use super::continued::{merge_continued_chats, merge_into};
+use super::trash::list_trashed_chats;
 use super::{
     Chat, HistoryLine, collapse_whitespace, extract_session_id, find_leaf, find_transcripts,
     pick_title, read_transcript_tail,
@@ -25,6 +27,8 @@ pub struct IndexProgress {
 #[derive(Serialize, Deserialize)]
 struct IndexFile {
     version: u32,
+    #[serde(default)]
+    has_continued_links: bool,
     history_offset: u64,
     entries: BTreeMap<String, IndexEntry>,
 }
@@ -40,6 +44,8 @@ struct IndexEntry {
     model: Option<String>,
     transcript_size: u64,
     transcript_modified_ms: i64,
+    #[serde(default)]
+    continued_in: Option<String>,
 }
 
 pub fn load_indexed_chats(
@@ -54,7 +60,11 @@ pub fn load_indexed_chats(
     if history_length(&history) < index.history_offset {
         index = empty_index();
     }
-    let was_indexed: HashSet<String> = index.entries.keys().cloned().collect();
+    let was_indexed: HashSet<String> = match index.has_continued_links {
+        true => index.entries.keys().cloned().collect(),
+        false => HashSet::new(),
+    };
+    index.has_continued_links = true;
     fold_new_history(&history, &mut index);
     let stale = stale_session_ids(&index, &transcripts, &was_indexed);
     refresh_entries(&mut index, &transcripts, &stale, progress);
@@ -67,6 +77,7 @@ pub fn load_indexed_chats(
 fn empty_index() -> IndexFile {
     IndexFile {
         version: INDEX_VERSION,
+        has_continued_links: true,
         history_offset: 0,
         entries: BTreeMap::new(),
     }
@@ -206,26 +217,44 @@ fn refresh_entry(index: &mut IndexFile, id: &str, transcript: &Path) {
     entry.tail_title = tail.title;
     entry.branch = tail.branch;
     entry.model = tail.model;
+    entry.continued_in = tail.continued_in;
     entry.transcript_size = size;
     entry.transcript_modified_ms = modified_ms;
 }
 
 fn build_chats(index: IndexFile, transcripts: &HashMap<String, PathBuf>) -> Vec<Chat> {
-    let mut chats: Vec<Chat> = index
+    let links: HashMap<String, String> = index
+        .entries
+        .iter()
+        .filter_map(|(id, entry)| Some((id.clone(), entry.continued_in.clone()?)))
+        .collect();
+    let chats = index
         .entries
         .into_iter()
-        .filter_map(|(id, entry)| build_chat(id, entry, transcripts))
+        .filter_map(|(id, entry)| Some(build_chat(transcripts.get(&id)?.clone(), id, entry)))
         .collect();
+    let build_missing = |id: &str| build_chat_without_history(id, transcripts.get(id)?);
+    let mut chats = merge_continued_chats(chats, &links, transcripts, &build_missing);
     chats.sort_by_key(|chat| std::cmp::Reverse(chat.ts_ms));
     chats
 }
 
-fn build_chat(
-    id: String,
-    entry: IndexEntry,
-    transcripts: &HashMap<String, PathBuf>,
-) -> Option<Chat> {
-    let transcript = transcripts.get(&id)?.clone();
+fn build_chat_without_history(id: &str, transcript: &Path) -> Option<Chat> {
+    let tail = read_transcript_tail(transcript)?;
+    let (size, modified_ms) = stat_transcript(transcript)?;
+    let entry = IndexEntry {
+        ts_ms: modified_ms,
+        tail_title: tail.title,
+        branch: tail.branch,
+        model: tail.model,
+        transcript_size: size,
+        transcript_modified_ms: modified_ms,
+        ..IndexEntry::default()
+    };
+    Some(build_chat(transcript.to_path_buf(), id.to_string(), entry))
+}
+
+fn build_chat(transcript: PathBuf, id: String, entry: IndexEntry) -> Chat {
     let mut prompts = entry.prompts_in_file_order;
     prompts.reverse();
     let title = pick_title(entry.tail_title, &prompts);
@@ -233,7 +262,7 @@ fn build_chat(
         .iter()
         .map(|prompt| text::fold_case(prompt))
         .collect();
-    Some(Chat {
+    Chat {
         id,
         leaf: find_leaf(&entry.dir),
         dir: entry.dir,
@@ -246,7 +275,55 @@ fn build_chat(
         prompts,
         prompts_lower,
         transcript,
-    })
+        modified_ms: entry.transcript_modified_ms,
+        continued_in: entry.continued_in,
+        ..Chat::default()
+    }
+}
+
+pub fn load_deleted_chats(claude_dir: &Path, cache_dir: &Path, launcher_dir: &Path) -> Vec<Chat> {
+    let transcripts = find_transcripts(claude_dir);
+    let mut missing: BTreeMap<String, Chat> = read_index(&cache_dir.join(INDEX_FILE))
+        .entries
+        .into_iter()
+        .filter(|(id, _)| !transcripts.contains_key(id))
+        .map(|(id, entry)| (id.clone(), build_chat(PathBuf::new(), id, entry)))
+        .collect();
+    let mut chats: Vec<Chat> = list_trashed_chats(launcher_dir)
+        .into_iter()
+        .map(|trashed| add_known_prompts(trashed, &mut missing))
+        .collect();
+    let gone = missing.into_values().filter(has_typed_prompt);
+    chats.extend(gone.map(|chat| Chat {
+        is_gone: true,
+        ..chat
+    }));
+    chats.sort_by_key(|chat| std::cmp::Reverse(chat.ts_ms));
+    chats
+}
+
+fn add_known_prompts(trashed: Chat, missing: &mut BTreeMap<String, Chat>) -> Chat {
+    let mut chat = match missing.remove(&trashed.id) {
+        Some(known) => Chat {
+            title: trashed.title.clone(),
+            is_in_trash: true,
+            ..known
+        },
+        None => Chat {
+            previous_ids: Vec::new(),
+            ..trashed.clone()
+        },
+    };
+    for id in &trashed.previous_ids {
+        if let Some(older) = missing.remove(id) {
+            merge_into(&mut chat, older);
+        }
+    }
+    chat
+}
+
+fn has_typed_prompt(chat: &Chat) -> bool {
+    chat.prompts.iter().any(|prompt| !prompt.starts_with('/'))
 }
 
 #[cfg(test)]

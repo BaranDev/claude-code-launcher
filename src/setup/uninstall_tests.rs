@@ -7,6 +7,7 @@ use tempfile::TempDir;
 
 use super::profile::find_fragment_path;
 use super::uninstall::{Targets, build_cleanup_script};
+use crate::chats::trash::list_trashed_chats;
 use crate::features::tab_status::global::write_global_hooks;
 
 const HOOK: &str = "\"C:/tools/claude-launcher.exe\" hook";
@@ -304,4 +305,22 @@ fn aside_copies_are_listed_even_when_the_exe_is_gone() {
         targets.list_install_files(),
         [targets.install_dir.join("ccl.exe.0a1b2c3d.old")]
     );
+}
+
+#[test]
+fn deleted_chats_survive_a_reset_and_are_named_before_an_uninstall() {
+    let root = tempfile::tempdir().unwrap();
+    let targets = make_targets(root.path(), true);
+    let transcript = root.path().join("abc.jsonl");
+    fs::write(&transcript, "{}").unwrap();
+    let chat = crate::chats::Chat {
+        id: "abc".to_string(),
+        transcript,
+        ..crate::chats::Chat::default()
+    };
+    crate::chats::trash::move_to_trash(&targets.launcher_dir, &chat, 0).unwrap();
+    targets.reset_launcher(false);
+    assert_eq!(list_trashed_chats(&targets.launcher_dir).len(), 1);
+    let listed = targets.list_leftovers().join("\n");
+    assert!(listed.contains("1 deleted chat you could still bring back"));
 }

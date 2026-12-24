@@ -1,14 +1,25 @@
 mod actions_list;
 mod complete;
 mod create_folder;
+mod delete_chat;
+mod deleted_view;
 mod directory;
 mod folder_rows;
 mod folder_view;
 pub mod folders;
 mod footer;
 mod header;
+mod home_tabs;
+mod home_tools;
 mod intro_replay;
 mod layout;
+mod limits_line;
+mod manager_details;
+mod manager_header;
+mod manager_rows;
+mod manager_view;
+mod message;
+mod moved_folder;
 mod organize_keys;
 mod panels;
 mod paths;
@@ -17,6 +28,7 @@ mod query_window;
 mod rename;
 mod render;
 mod render_rows;
+mod row_notes;
 mod row_state;
 mod rows;
 mod run;
@@ -24,7 +36,7 @@ mod selection_mode;
 mod suggestion_keys;
 mod tabs;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -32,6 +44,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
 use crate::features::actions::ActionsBox;
+use crate::features::popups::PopupKind;
 use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 use crate::search::scopes::find_scope;
@@ -45,8 +58,8 @@ pub use crate::ui::Rect;
 pub use complete::Suggestions;
 use complete::find_byte_at;
 pub use create_folder::create_folder;
-use folders::FolderList;
-pub use header::header_lines;
+use folders::{FolderList, starts_like_path};
+pub use header::{header_lines, header_lines_with_limits};
 use layout::find_first_visible_row;
 pub use paths::{FolderTarget, find_folder_target, resolve_folder};
 use rows::ListRow;
@@ -63,11 +76,34 @@ const FOLDER_TOKEN: &str = "@folder ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    Resume { dir: String, id: String },
-    NewChat { dir: String },
+    Resume {
+        dir: String,
+        id: String,
+    },
+    NewChat {
+        dir: String,
+    },
+    Fork {
+        dir: String,
+        id: String,
+    },
+    Worktree {
+        dir: String,
+    },
+    Attach {
+        dir: String,
+        id: String,
+        background_id: String,
+    },
     SwitchSkin(String),
     SkinChat,
-    Update { latest: String },
+    Update {
+        latest: String,
+    },
+    InProfile {
+        dir: PathBuf,
+        next: Option<Box<Outcome>>,
+    },
     Leave,
     Quit,
 }
@@ -79,6 +115,10 @@ pub enum Action {
     Done(Outcome),
     OpenStatus,
     OpenSettings,
+    OpenDeleted,
+    OpenTools,
+    SearchInside(String),
+    AskNewFolder(usize),
     ReplayIntro,
 }
 
@@ -89,16 +129,21 @@ pub struct Picker {
     pub scroll: usize,
     pub hits: Vec<Hit>,
     pub message: Option<String>,
-    pub is_notice: bool,
+    pub message_kind: PopupKind,
+    pub is_message_lasting: bool,
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
+    pub has_tools: bool,
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
+    pub is_deleted_view: bool,
+    pub is_manager: bool,
     pub opened_at: Instant,
     pub launcher_dir: PathBuf,
     pub organization: Organization,
     pub page_size: usize,
+    pub live_notes: BTreeMap<String, String>,
     rows: Vec<ListRow>,
     open_groups: BTreeSet<String>,
     open_branches: BTreeSet<String>,
@@ -108,6 +153,9 @@ pub struct Picker {
     shown_rows: usize,
     rename: Option<RenameState>,
     create_target: Option<PathBuf>,
+    delete_target: Option<usize>,
+    removed_chat: Option<usize>,
+    restorable: BTreeSet<usize>,
     saved_title: Option<(usize, String)>,
     home: PathBuf,
     dismissed: Option<(usize, usize)>,
@@ -130,7 +178,7 @@ impl Feature for Picker {
         match layout_for(size.0, size.1, true).mode {
             Mode::TooSmall => Support::Unavailable("terminal too small".to_string()),
             Mode::Plain => Support::Fallback("plain list in a small terminal".to_string()),
-            Mode::Framed => Support::Full,
+            Mode::Framed | Mode::Open => Support::Full,
         }
     }
 }
@@ -156,16 +204,21 @@ impl Picker {
             scroll: 0,
             hits: Vec::new(),
             message: None,
-            is_notice: false,
+            message_kind: PopupKind::Problem,
+            is_message_lasting: false,
             last_click: None,
             has_animations: true,
+            has_tools: true,
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
+            is_deleted_view: false,
+            is_manager: false,
             opened_at: Instant::now(),
             launcher_dir: PathBuf::new(),
             organization: Organization::default(),
             page_size: PAGE_SIZES[0],
+            live_notes: BTreeMap::new(),
             rows: Vec::new(),
             open_groups: BTreeSet::new(),
             open_branches: BTreeSet::new(),
@@ -175,6 +228,9 @@ impl Picker {
             shown_rows: PAGE_SIZES[0],
             rename: None,
             create_target: None,
+            delete_target: None,
+            removed_chat: None,
+            restorable: BTreeSet::new(),
             saved_title: None,
             home: PathBuf::new(),
             dismissed: None,
@@ -185,8 +241,9 @@ impl Picker {
 
     pub fn update_hits(&mut self, chats: &[Chat]) {
         let query = parse_query(&self.query);
-        self.is_folder_view = query.folders;
-        self.hits = match query.folders {
+        let is_path = starts_like_path(&strip_scope_tokens(&self.query));
+        self.is_folder_view = query.folders || is_path && !self.is_deleted_view;
+        self.hits = match self.is_folder_view {
             true => self.search_folders(chats),
             false => self.searcher.search(chats, &query),
         };
@@ -208,11 +265,13 @@ impl Picker {
                 self.handle_key(key, chats, home, is_popup_open)
             }
             Input::Click { col, row } => {
-                self.rename = None;
-                self.create_target = None;
-                self.handle_click(usize::from(col), usize::from(row), chats, layout, home)
+                let had_question = self.drop_questions();
+                match self.handle_click(usize::from(col), usize::from(row), chats, layout, home) {
+                    Action::None if had_question => Action::Redraw,
+                    action => action,
+                }
             }
-            Input::Wheel(_) if self.is_renaming() || self.is_confirming_create() => Action::None,
+            Input::Wheel(_) if self.is_renaming() || self.is_asking() => Action::None,
             Input::Wheel(step) => self.move_selection(isize::from(step)),
             Input::Resize(..) => Action::Redraw,
         };
@@ -225,6 +284,10 @@ impl Picker {
         action
     }
 
+    fn is_asking(&self) -> bool {
+        self.is_confirming_create() || self.is_confirming_delete()
+    }
+
     fn handle_key(
         &mut self,
         key: KeyEvent,
@@ -234,6 +297,9 @@ impl Picker {
     ) -> Action {
         if self.is_confirming_create() {
             return self.handle_create_key(key);
+        }
+        if self.is_confirming_delete() {
+            return self.handle_delete_key(key, chats);
         }
         if self.is_renaming() {
             return self.handle_rename_key(key, chats);
@@ -256,6 +322,7 @@ impl Picker {
             KeyCode::Down => self.move_selection(1),
             KeyCode::Enter => self.choose_selected(chats, home),
             KeyCode::Tab => self.open_selected_folder(chats),
+            KeyCode::Esc if self.is_deleted_view => Action::OpenDeleted,
             KeyCode::Esc if self.is_selecting() => self.stop_selecting(),
             KeyCode::Esc => self.go_back(chats),
             KeyCode::F(1) => Action::OpenStatus,
@@ -270,7 +337,10 @@ impl Picker {
         match letter.to_ascii_lowercase() {
             'c' => Action::Done(Outcome::Leave),
             'q' => Action::Done(Outcome::Quit),
+            't' => Action::OpenDeleted,
+            _ if self.is_deleted_view => Action::None,
             'o' => Action::OpenSettings,
+            'e' if self.has_tools => Action::OpenTools,
             'l' => self.request_intro_replay(),
             'n' => self.toggle_folder_view(chats),
             'r' if is_popup_open => Action::None,
@@ -293,7 +363,7 @@ impl Picker {
     }
 
     fn delete_before_cursor(&mut self, chats: &[Chat]) -> Action {
-        if self.cursor == 0 {
+        if self.cursor <= self.count_hidden_letters() {
             return Action::None;
         }
         self.cursor -= 1;
@@ -310,7 +380,8 @@ impl Picker {
     }
 
     fn move_cursor_to(&mut self, position: usize) -> Action {
-        self.cursor = position.min(self.query.chars().count());
+        let first = self.count_hidden_letters();
+        self.cursor = position.clamp(first, self.query.chars().count());
         self.refresh_suggestions();
         Action::Redraw
     }
@@ -322,7 +393,7 @@ impl Picker {
         Action::Redraw
     }
 
-    fn reset_query(&mut self, chats: &[Chat]) {
+    pub(super) fn reset_query(&mut self, chats: &[Chat]) {
         self.query = NAME_TOKEN.to_string();
         self.cursor = NAME_TOKEN.chars().count();
         self.last_click = None;
@@ -341,6 +412,9 @@ impl Picker {
     }
 
     fn choose_selected(&mut self, chats: &[Chat], home: &Path) -> Action {
+        if self.is_deleted_view {
+            return self.choose_deleted_chat(chats);
+        }
         if self.is_folder_view {
             return self.choose_folder(home);
         }
@@ -352,6 +426,9 @@ impl Picker {
                 Some(index) => self.resume_chat(index, chats),
                 None => Action::None,
             },
+            None if self.is_manager && self.has_typed_words() => {
+                Action::SearchInside(strip_scope_tokens(&self.query))
+            }
             None => self.start_new_chat(home),
         }
     }
@@ -373,9 +450,7 @@ impl Picker {
                 id: chat.id.clone(),
             });
         }
-        self.reset_query(chats);
-        self.show_error(format!("folder is gone: {}", chat.dir));
-        Action::Redraw
+        Action::AskNewFolder(index)
     }
 
     fn start_new_chat(&mut self, home: &Path) -> Action {
@@ -443,7 +518,11 @@ mod footer_tests;
 #[cfg(test)]
 mod intro_replay_tests;
 #[cfg(test)]
+mod manager_tests;
+#[cfg(test)]
 mod organize_keys_tests;
+#[cfg(test)]
+mod protection_tests;
 #[cfg(test)]
 mod protocol_dir_tests;
 #[cfg(test)]

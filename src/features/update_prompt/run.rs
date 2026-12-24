@@ -27,7 +27,6 @@ pub enum PromptExit {
 }
 
 pub struct PromptScene<'a> {
-    pub backdrop: &'a [String],
     pub colors: &'a Colors,
     pub painter: &'a Painter,
 }
@@ -43,9 +42,9 @@ fn read_changelog_choice(
         rows: render_fetching_prompt(state, kind, scene.colors, scene.painter),
         left: area.x,
         top: area.y,
-        start: 0,
+        ..PlacedBox::default()
     };
-    draw_over_backdrop(session, scene.backdrop, &fetching);
+    draw_over_backdrop(session, &fetching);
     let page = build_changelog_page(
         &state.latest,
         env!("CARGO_PKG_VERSION"),
@@ -80,9 +79,9 @@ pub fn run_update_prompt(
                 rows: render_update_prompt(&state, kind, scene.colors, scene.painter),
                 left: area.x,
                 top: area.y,
-                start: 0,
+                ..PlacedBox::default()
             };
-            draw_over_backdrop(session, scene.backdrop, &placed);
+            draw_over_backdrop(session, &placed);
             let groups = list_update_prompt_actions(&state);
             draw_actions_box(
                 session,

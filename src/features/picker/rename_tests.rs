@@ -73,7 +73,7 @@ fn enter_saves_and_updates_the_row() {
     assert_eq!(chats[0].title, "Alpha Chat");
     assert_eq!(picker.selected, 1);
     assert_eq!(picker.message.as_deref(), Some("renamed"));
-    assert!(picker.is_notice);
+    assert_eq!(picker.message_kind, PopupKind::Done);
     let written = transcript_text(&chats[1]);
     assert!(written.contains("\"customTitle\":\"Beta Chat Renamed\""));
     assert!(written.contains("\"agentName\":\"Beta Chat Renamed\""));
@@ -170,7 +170,7 @@ fn write_failure_shows_a_message() {
     picker.apply_saved_title(&mut chats);
     assert!(!picker.is_renaming());
     assert_eq!(chats[0].title, "Alpha");
-    assert!(!picker.is_notice);
+    assert_eq!(picker.message_kind, PopupKind::Problem);
     assert_eq!(
         picker.message.as_deref(),
         Some("chat file is missing, not renamed")

@@ -7,18 +7,22 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use self::actions_list::list_settings_actions;
 use self::change_log::{log_row_change, switch_word};
 use self::setup_rows::{Direction, SetupModel, SetupRow};
-use self::skin_chat::{answer_skin_chat_prompt, start_skin_chat_prompt};
+use self::skin_chat::{SkinQuestion, answer_skin_chat_prompt, start_skin_chat_prompt};
 use self::skin_editor_rows::{
-    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, run_new_skin_editor,
-    start_new_skin,
+    NewSkinFlow, answer_use_prompt, finish_use_skin, handle_new_skin_key, point_at_start,
+    run_new_skin_editor, start_new_skin,
 };
-use self::switch_rows::{cycle_page_size, flip_chat_skin, flip_update_check};
+use self::switch_rows::{
+    cycle_page_size, flip_chat_alerts, flip_chat_skin, flip_companion, flip_new_view,
+    flip_update_check, flip_usage_limits, lengthen_keep_limit,
+};
 use self::updates_rows::{begin_check, finish_check};
-use super::panel::{StatusContext, draw_over_backdrop};
+use super::panel::{PlacedBox, StatusContext, draw_over_backdrop};
 use crate::features::actions::actions_box::draw_actions_box;
 use crate::features::actions::{ActionsBox, ActionsStep};
 use crate::features::issues::form::build_issue_opening;
 use crate::features::issues::menu::run_issues_menu;
+use crate::features::manager_intro::TUTORIAL_URL;
 use crate::features::whats_new::show_current_whats_new;
 use crate::log::log_event;
 use crate::open_url::{open_in_text_editor, open_url};
@@ -54,15 +58,18 @@ pub struct SettingsInput<'a> {
     pub painter: &'a Painter,
     pub message: Option<&'a str>,
     pub new_skin: Option<&'a NewSkinFlow>,
+    pub is_in_skins: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SettingsState {
     pub selected: usize,
+    pub is_in_skins: bool,
+    pub open_chats: usize,
     pub message: Option<String>,
     pub found_update: Option<String>,
     pub skin_chat_prompt: Option<String>,
-    pub is_replacing_skill: bool,
+    pub skin_question: SkinQuestion,
     pub use_prompt: Option<String>,
     pub new_skin: Option<NewSkinFlow>,
 }
@@ -77,7 +84,7 @@ impl SettingsState {
             self.message = None;
         }
         self.skin_chat_prompt = None;
-        self.is_replacing_skill = false;
+        self.skin_question = SkinQuestion::StartChat;
         self.drop_use_prompt();
     }
 }
@@ -90,11 +97,13 @@ pub enum SettingsStep {
     Apply(usize),
     CheckUpdates,
     OfferUpdate,
+    OpenTutorial,
     OpenWhatsNew,
     StartSkinChat,
     OpenEditor,
     UseNewSkin,
     OpenIssues,
+    LeaveNewView,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,6 +111,7 @@ pub enum SettingsResult {
     Closed,
     SwitchSkin(String),
     StartSkinChat,
+    LeaveNewView,
 }
 
 fn list_menu_skins(context: &StatusContext) -> Vec<SkinEntry> {
@@ -157,7 +167,39 @@ fn handle_control_key(
     }
 }
 
+fn list_rows(state: &SettingsState, model: &SetupModel) -> Vec<SetupRow> {
+    match state.is_in_skins {
+        true => Vec::new(),
+        false => model.list_panel_rows(),
+    }
+}
+
+fn count_rows(state: &SettingsState, model: &SetupModel, skin_count: usize) -> usize {
+    match state.is_in_skins {
+        true => skin_count + 2,
+        false => model.list_panel_rows().len(),
+    }
+}
+
+fn open_skins(state: &mut SettingsState) -> SettingsStep {
+    state.is_in_skins = true;
+    state.selected = 0;
+    state.message = None;
+    SettingsStep::Redraw
+}
+
+fn go_back(state: &mut SettingsState) -> SettingsStep {
+    if !state.is_in_skins {
+        return SettingsStep::Close;
+    }
+    state.is_in_skins = false;
+    state.selected = 0;
+    state.message = None;
+    SettingsStep::Redraw
+}
+
 fn move_selection(state: &mut SettingsState, step: isize, row_count: usize) -> SettingsStep {
+    state.message = None;
     state.selected = (state.selected as isize + step).rem_euclid(row_count as isize) as usize;
     SettingsStep::Redraw
 }
@@ -185,7 +227,7 @@ fn change_selected_row(
     model: &mut SetupModel,
     direction: Direction,
 ) -> SettingsStep {
-    let Some(row) = model.list_panel_rows().get(state.selected).copied() else {
+    let Some(row) = list_rows(state, model).get(state.selected).copied() else {
         return SettingsStep::Stay;
     };
     let step = match row {
@@ -194,8 +236,16 @@ fn change_selected_row(
         SetupRow::ChatsPerPage => {
             cycle_page_size(state, settings, &model.env.launcher_dir, direction)
         }
+        SetupRow::KeepChats => lengthen_keep_limit(state, &model.env.claude_dir, direction),
+        SetupRow::UsageLimits => flip_usage_limits(state, settings, &model.env.launcher_dir),
+        SetupRow::NewView => flip_new_view(state, settings, model),
+        SetupRow::Companion => flip_companion(state, settings, &model.env.launcher_dir),
+        SetupRow::ChatAlerts => flip_chat_alerts(state, settings, &model.env.launcher_dir),
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
-        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => SettingsStep::Stay,
+        SetupRow::Skin => open_skins(state),
+        SetupRow::CheckNow | SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => {
+            SettingsStep::Stay
+        }
         _ => change_setup_row(state, settings, model, (row, direction)),
     };
     if step == SettingsStep::Redraw {
@@ -209,10 +259,11 @@ fn press_enter_on_row(
     settings: &mut Settings,
     model: &mut SetupModel,
 ) -> SettingsStep {
-    let row = model.list_panel_rows().get(state.selected).copied();
+    let row = list_rows(state, model).get(state.selected).copied();
     match (row, &state.found_update) {
         (Some(SetupRow::CheckNow), Some(_)) => SettingsStep::OfferUpdate,
         (Some(SetupRow::CheckNow), None) => SettingsStep::CheckUpdates,
+        (Some(SetupRow::Tutorial), _) => SettingsStep::OpenTutorial,
         (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
         (Some(SetupRow::ReportIssue), _) => SettingsStep::OpenIssues,
         _ => change_selected_row(state, settings, model, Direction::Forward),
@@ -225,14 +276,38 @@ fn choose_row(
     model: &mut SetupModel,
     skin_count: usize,
 ) -> SettingsStep {
-    let Some(skin_index) = state.selected.checked_sub(model.list_panel_rows().len()) else {
+    if !state.is_in_skins {
         return press_enter_on_row(state, settings, model);
-    };
-    match skin_index.checked_sub(skin_count) {
+    }
+    match state.selected.checked_sub(skin_count) {
         Some(0) => start_new_skin(state),
         Some(_) => start_skin_chat_prompt(state, model),
-        None => SettingsStep::Apply(skin_index),
+        None => SettingsStep::Apply(state.selected),
     }
+}
+
+pub fn click_row(
+    state: &mut SettingsState,
+    settings: &mut Settings,
+    model: &mut SetupModel,
+    choice: Option<usize>,
+    skin_count: usize,
+) -> SettingsStep {
+    if state.new_skin.is_some() {
+        let start = choice.and_then(|choice| choice.checked_sub(skin_count + 1));
+        if !point_at_start(state, start) {
+            return SettingsStep::Stay;
+        }
+        let enter = KeyEvent::from(KeyCode::Enter);
+        return handle_settings_key(state, settings, model, enter, skin_count);
+    }
+    state.drop_skin_chat_prompt();
+    let Some(choice) = choice else {
+        return SettingsStep::Redraw;
+    };
+    state.selected = choice;
+    let enter = KeyEvent::from(KeyCode::Enter);
+    handle_settings_key(state, settings, model, enter, skin_count)
 }
 
 pub fn handle_settings_key(
@@ -251,9 +326,9 @@ pub fn handle_settings_key(
     if key.modifiers.contains(KeyModifiers::CONTROL) {
         return handle_control_key(state, settings, model, key.code);
     }
-    let row_count = model.list_panel_rows().len() + skin_count + 2;
+    let row_count = count_rows(state, model, skin_count);
     match key.code {
-        KeyCode::Esc => SettingsStep::Close,
+        KeyCode::Esc => go_back(state),
         KeyCode::Up => move_selection(state, -1, row_count),
         KeyCode::Down => move_selection(state, 1, row_count),
         KeyCode::Enter => choose_row(state, settings, model, skin_count),
@@ -267,20 +342,23 @@ pub fn handle_settings_key(
 
 pub fn run_settings(
     session: &mut Session,
-    backdrop: &[String],
     skin: &Skin,
     context: &StatusContext,
-    settings: &mut Settings,
+    (settings, open_chats): (&mut Settings, usize),
     updates: &mut UpdateSession,
 ) -> SettingsResult {
     let mut skins = list_menu_skins(context);
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
     let opened_size = session.size();
     let mut model = SetupModel::open(SetupEnv::detect(context.launcher_dir), settings, false);
-    let mut state = SettingsState::default();
+    let mut state = SettingsState {
+        open_chats,
+        ..SettingsState::default()
+    };
     let mut actions = ActionsBox::default();
     let mut needs_draw = true;
     let mut pending: Option<Receiver<Result<String, String>>> = None;
+    let mut placed = PlacedBox::default();
     loop {
         if session.size() != opened_size {
             return SettingsResult::Closed;
@@ -298,9 +376,10 @@ pub fn run_settings(
                 painter: &painter,
                 message: state.message.as_deref(),
                 new_skin: state.new_skin.as_ref(),
+                is_in_skins: state.is_in_skins,
             };
-            let placed = place_settings_box(&input, opened_size, state.selected);
-            draw_over_backdrop(session, backdrop, &placed);
+            placed = place_settings_box(&input, opened_size, state.selected);
+            draw_over_backdrop(session, &placed);
             draw_actions_box(
                 session,
                 &actions,
@@ -327,19 +406,20 @@ pub fn run_settings(
             Input::Wheel(_) if state.new_skin.is_some() => SettingsStep::Stay,
             Input::Wheel(step) => {
                 state.drop_skin_chat_prompt();
-                let row_count = model.list_panel_rows().len() + skins.len() + 2;
+                let row_count = count_rows(&state, &model, skins.len());
                 move_selection(&mut state, isize::from(step), row_count)
             }
             Input::Resize(..) => SettingsStep::Close,
-            Input::Click { .. } => {
-                state.drop_skin_chat_prompt();
-                SettingsStep::Redraw
+            Input::Click { col, row } => {
+                let choice = placed.find_choice(col, row);
+                click_row(&mut state, settings, &mut model, choice, skins.len())
             }
         };
         match step {
             SettingsStep::Stay => {}
             SettingsStep::Redraw => needs_draw = true,
             SettingsStep::Close => return SettingsResult::Closed,
+            SettingsStep::LeaveNewView => return SettingsResult::LeaveNewView,
             SettingsStep::CheckUpdates => {
                 if pending.is_none() {
                     let kind = updates.kind;
@@ -356,6 +436,11 @@ pub fn run_settings(
                 }
                 return SettingsResult::Closed;
             }
+            SettingsStep::OpenTutorial => {
+                open_url(TUTORIAL_URL);
+                state.message = Some("The tutorial opens in your browser.".to_string());
+                needs_draw = true;
+            }
             SettingsStep::OpenWhatsNew => {
                 show_current_whats_new(session, &skin.colors, &painter);
                 needs_draw = true;
@@ -368,7 +453,7 @@ pub fn run_settings(
             }
             SettingsStep::UseNewSkin => return finish_use_skin(&mut state),
             SettingsStep::OpenIssues => {
-                if let Some(choice) = run_issues_menu(session, backdrop, &skin.colors, &painter) {
+                if let Some(choice) = run_issues_menu(session, &skin.colors, &painter) {
                     let opening = build_issue_opening(
                         choice,
                         context.launcher_dir,
@@ -377,7 +462,7 @@ pub fn run_settings(
                     );
                     open_url(&opening.url);
                     if let Some(log_file) = &opening.log_file {
-                        open_in_text_editor(log_file);
+                        let _ = open_in_text_editor(log_file);
                     }
                     state.message = Some(opening.message);
                 }

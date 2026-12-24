@@ -32,6 +32,31 @@ impl Default for TabMarks {
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default)]
+pub struct Companion {
+    pub name: String,
+    pub awake: String,
+    pub asleep: String,
+    pub happy: String,
+    pub working: Vec<String>,
+    pub needs_you: Vec<String>,
+}
+
+impl Default for Companion {
+    fn default() -> Companion {
+        let frames = |faces: &[&str]| faces.iter().map(ToString::to_string).collect();
+        Companion {
+            name: "Vex".to_string(),
+            awake: " =^o.o^= ".to_string(),
+            asleep: " =^-.-^=z".to_string(),
+            happy: " =^w.w^= ".to_string(),
+            working: frames(&[" =^o.o^=_", " =^o.o^=-", " =^-.-^=_", " =^o.o^=-"]),
+            needs_you: frames(&[" =^O.O^=!", "\\=^O.O^=/"]),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default)]
 pub struct Glyphs {
     pub spinner: Vec<String>,
     pub pointer: String,
@@ -74,7 +99,7 @@ impl Default for Glyphs {
             separator: "·".to_string(),
             ok: "✓".to_string(),
             fail: "✗".to_string(),
-            error: "✖".to_string(),
+            error: "✗".to_string(),
             rule: "━".to_string(),
             fill: "█".to_string(),
             empty: "░".to_string(),
@@ -85,7 +110,7 @@ impl Default for Glyphs {
             switch_on: "●".to_string(),
             switch_off: "○".to_string(),
             switch_half: "◐".to_string(),
-            success: "✔".to_string(),
+            success: "✓".to_string(),
             up: "↑".to_string(),
             down: "↓".to_string(),
             star: "★".to_string(),

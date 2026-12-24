@@ -42,6 +42,33 @@ fn rename_actions() -> Vec<ActionGroup> {
     ]
 }
 
+fn delete_actions() -> Vec<ActionGroup> {
+    vec![
+        ActionGroup::new("Delete", vec![bar("enter", "delete"), bar("esc", "keep")]),
+        screen_help_group(),
+    ]
+}
+
+fn deleted_view_actions(picker: &Picker) -> Vec<ActionGroup> {
+    let enter = match picker.is_selected_restorable() {
+        true => "restore",
+        false => "new chat in this folder",
+    };
+    vec![
+        move_group(),
+        ActionGroup::new("Selected", vec![bar("enter", enter)]),
+        ActionGroup::new(
+            "Screen",
+            vec![
+                bar("esc", "back to your chats"),
+                item("ctrl+q", "close"),
+                bar("ctrl+k", "actions"),
+            ],
+        ),
+        search_group(),
+    ]
+}
+
 fn move_group() -> ActionGroup {
     ActionGroup::new(
         "Move",
@@ -96,6 +123,8 @@ fn start_actions(has_animations: bool) -> Vec<ActionGroup> {
             "Screen",
             vec![
                 animations_item(has_animations),
+                item("ctrl+t", "deleted chats"),
+                bar("ctrl+e", "tools"),
                 item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -119,6 +148,8 @@ fn row_items_of_chat() -> Vec<ActionItem> {
         bar("ctrl+f", "favorite"),
         bar("ctrl+g", "group"),
         item("ctrl+r", "rename"),
+        bar("ctrl+e", "chat tools"),
+        item("ctrl+x", "delete"),
     ]
 }
 
@@ -168,6 +199,7 @@ fn chats_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
             vec![
                 bar("ctrl+d", "folder view"),
                 animations_item(picker.has_animations),
+                item("ctrl+t", "deleted chats"),
                 item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -198,6 +230,7 @@ fn directory_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
                 item("ctrl+n", "new chat"),
                 item("ctrl+o", "settings"),
                 animations_item(picker.has_animations),
+                item("ctrl+t", "deleted chats"),
                 item("ctrl+l", "replay intro"),
                 item("F1", "status"),
                 item("ctrl+q", "close"),
@@ -214,8 +247,14 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
     if picker.is_confirming_create() {
         return create_actions();
     }
+    if picker.is_confirming_delete() {
+        return delete_actions();
+    }
     if picker.is_renaming() {
         return rename_actions();
+    }
+    if picker.is_deleted_view {
+        return deleted_view_actions(picker);
     }
     if picker.is_folder_view {
         return folder_actions(has_chats);
@@ -223,10 +262,64 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
     if picker.is_selecting() {
         return selection_actions(picker);
     }
-    match (has_chats, picker.rows.get(picker.selected)) {
+    let mut groups = match (has_chats, picker.rows.get(picker.selected)) {
         (false, _) | (true, None) => start_actions(picker.has_animations),
         (true, Some(row)) if picker.is_directory_view() => directory_actions(picker, row),
         (true, Some(row)) => chats_actions(picker, row),
+    };
+    for group in &mut groups {
+        group
+            .items
+            .retain(|item| picker.has_tools || item.key != "ctrl+e");
+    }
+    groups
+}
+
+fn name_plainly(item: ActionItem) -> ActionItem {
+    let label = match (item.key.as_str(), item.label.as_str()) {
+        ("enter", "resume") => "open the chat",
+        ("enter", "open") => "show the chats inside",
+        ("enter", "close") => "hide the chats inside",
+        ("ctrl+f", _) => "add to favorites, or remove",
+        ("ctrl+g", "group") => "make a group",
+        ("ctrl+r", _) => "rename it",
+        ("ctrl+e", "tools") => "search all chats, accounts, transfer to another computer",
+        ("ctrl+e", _) => "read, undo, transfer and more",
+        ("ctrl+x", "delete") => "delete it, you can bring it back for 30 days",
+        ("ctrl+x", _) => "take the group apart, the chats stay",
+        ("ctrl+d", "folder view") => "show the chats by folder",
+        ("ctrl+d", _) => "show the newest chats first",
+        ("ctrl+a", _) => "turn animations on or off",
+        ("ctrl+t", _) => "see deleted chats",
+        ("ctrl+l", _) => "play the intro again",
+        ("ctrl+n", _) => "start a new chat",
+        ("ctrl+o", _) => "open settings",
+        ("ctrl+q", _) => "close the launcher and its tab",
+        ("ctrl+k", _) => "open or close this list",
+        ("F1", _) => "check this computer",
+        ("esc", "shell") => "close the launcher",
+        ("type", _) => "find a chat by its name",
+        ("@name", _) => "find in chat names",
+        ("@prompt", _) => "find in what you wrote",
+        ("@folder", _) => "find a folder for a new chat",
+        _ => return item,
+    };
+    ActionItem {
+        label: label.to_string(),
+        ..item
+    }
+}
+
+fn name_groups_plainly(groups: &mut [ActionGroup]) {
+    for group in groups {
+        let title = match group.title.as_str() {
+            "Selected" => "The selected one",
+            "Screen" => "Everything else",
+            other => other,
+        };
+        group.title = title.to_string();
+        let items = std::mem::take(&mut group.items);
+        group.items = items.into_iter().map(name_plainly).collect();
     }
 }
 
@@ -263,7 +356,10 @@ impl Picker {
         if !self.actions.is_open() {
             return None;
         }
-        let groups = list_picker_actions(self, has_chats);
+        let mut groups = list_picker_actions(self, has_chats);
+        if self.is_manager {
+            name_groups_plainly(&mut groups);
+        }
         Some(place_actions_box(
             &groups,
             self.actions.scroll(),

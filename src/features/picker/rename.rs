@@ -109,6 +109,7 @@ impl Picker {
 
     pub(super) fn cancel_rename(&mut self) -> Action {
         self.rename = None;
+        self.message = None;
         Action::Redraw
     }
 
@@ -156,16 +157,6 @@ impl Picker {
         if let Some(chat) = chats.get_mut(index) {
             chat.title = title;
         }
-    }
-
-    pub(super) fn show_error(&mut self, text: String) {
-        self.message = Some(text);
-        self.is_notice = false;
-    }
-
-    fn show_notice(&mut self, text: &str) {
-        self.message = Some(text.to_string());
-        self.is_notice = true;
     }
 }
 

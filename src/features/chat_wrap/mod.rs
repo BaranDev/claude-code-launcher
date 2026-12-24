@@ -20,6 +20,8 @@ mod render_tests;
 
 pub mod compositor;
 
+pub mod modes;
+
 #[cfg(test)]
 mod compositor_tests;
 

@@ -75,18 +75,14 @@ pub fn place_loading_box(
     rows.push_text(colors.text, progress_line);
     rows.push_blank();
     rows.push_wrapped(colors.dim, "", tip);
-    let footer = Footer {
-        text: "",
-        color: colors.dim,
-    };
     place_box(
         painter,
         colors,
         size,
-        " Claude Launcher ",
+        "Claude Launcher",
         &rows,
         Window::Follow,
-        &footer,
+        &Footer::with_keys(""),
     )
 }
 

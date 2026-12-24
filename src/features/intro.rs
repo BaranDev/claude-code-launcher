@@ -209,6 +209,14 @@ fn draw_overlay(
     }
 }
 
+pub fn pick_spinner_frame(skin: &Skin, is_unicode: bool, frame: usize) -> String {
+    let spinner: Vec<String> = match is_unicode {
+        true => skin.glyphs.spinner.clone(),
+        false => "|/-\\".chars().map(String::from).collect(),
+    };
+    spinner[frame % spinner.len()].clone()
+}
+
 fn describe_status(
     skin: &Skin,
     is_loading: bool,
@@ -219,15 +227,12 @@ fn describe_status(
 ) -> String {
     let texts = &skin.intro;
     if is_loading {
-        let spinner: Vec<String> = match is_unicode {
-            true => skin.glyphs.spinner.clone(),
-            false => "|/-\\".chars().map(String::from).collect(),
-        };
+        let spinner = pick_spinner_frame(skin, is_unicode, (t * 12.0) as usize);
         let label = match progress.1 {
             0 => texts.find_text("loading").to_string(),
             total => describe_progress(progress.0, total),
         };
-        return format!("{} {label}", spinner[(t * 12.0) as usize % spinner.len()]);
+        return format!("{spinner} {label}");
     }
     let marker = &skin.glyphs.marker;
     if chat_count > 0 {
@@ -246,10 +251,9 @@ struct Stage {
 }
 
 fn build_stage(session: &Session, skin: &Skin, size: (usize, usize), cache_dir: &Path) -> Stage {
-    let rows = size.1 - 1;
-    let (images, _issues) = ImageSet::load(skin, session.caps.colors, size.0, rows, cache_dir);
+    let (images, _issues) = ImageSet::load(skin, session.caps.colors, size.0, size.1, cache_dir);
     Stage {
-        scene: Scene::new(skin, size.0, rows),
+        scene: Scene::new(skin, size.0, size.1),
         images,
         size,
     }
@@ -391,7 +395,7 @@ pub fn play_intro(
             session.caps.unicode,
             counts,
         );
-        let canvas = intro_frame(
+        let mut canvas = intro_frame(
             &stage.scene,
             skin,
             &stage.images,
@@ -401,6 +405,7 @@ pub fn play_intro(
             &status,
             stage.size.0,
         );
+        session.melt_edges(&mut canvas);
         let lines: Vec<String> = canvas
             .to_lines(&painter)
             .iter()

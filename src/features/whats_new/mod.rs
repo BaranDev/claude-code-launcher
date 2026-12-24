@@ -11,7 +11,8 @@ use crate::features::actions::{
     ActionGroup, ActionItem, ActionsBox, ActionsStep, describe_bar, list_bar_items,
 };
 use crate::features::panel::{
-    Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
+    Footer, PlacedBox, Rows, Window, draw_over_backdrop, find_padding, is_too_small, place_box,
+    place_too_small_message,
 };
 use crate::features::whats_new::format::push_release_body;
 use crate::setup::update::parse_version;
@@ -24,7 +25,7 @@ use crate::updates::changelog::{
     EMBEDDED_CHANGELOG, Release, parse_changelog, pick_every_release, pick_releases,
 };
 
-const UPDATE_BUTTON: &str = "[ Update ]";
+const UPDATE_KEYS: &str = "u update";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WhatsNewNeed {
@@ -151,7 +152,7 @@ pub fn list_whats_new_actions(page: &WhatsNewPage) -> Vec<ActionGroup> {
 fn describe_footer(page: &WhatsNewPage) -> String {
     let bar = describe_bar(&list_bar_items(&list_whats_new_actions(page)));
     match page.can_update {
-        true => format!("{UPDATE_BUTTON}   {bar}"),
+        true => format!("{UPDATE_KEYS}   {bar}"),
         false => bar,
     }
 }
@@ -168,19 +169,14 @@ pub fn place_whats_new_box(
     }
     let rows = build_rows(page, painter, colors, size.0);
     let footer_text = describe_footer(page);
-    let footer = Footer {
-        text: &footer_text,
-        color: colors.dim,
-    };
-    let label = format!(" {} ", page.title);
     place_box(
         painter,
         colors,
         size,
-        &label,
+        &page.title,
         &rows,
         Window::Offset(scroll),
-        &footer,
+        &Footer::with_keys(&footer_text),
     )
 }
 
@@ -237,9 +233,9 @@ pub fn handle_whats_new_click(
     }
     let placed = place_whats_new_box(page, scroll, size, colors, painter);
     let button_row = placed.top + placed.rows.len() - 2;
-    let button_left = placed.left + 2;
+    let button_left = placed.left + find_padding(size.0);
     let is_on_button = usize::from(row) == button_row
-        && (button_left..button_left + text::width(UPDATE_BUTTON)).contains(&usize::from(col));
+        && (button_left..button_left + text::width(UPDATE_KEYS) + 2).contains(&usize::from(col));
     match is_on_button {
         true => WhatsNewStep::Update,
         false => WhatsNewStep::Stay,
@@ -263,8 +259,7 @@ pub fn run_whats_new(
         if needs_draw {
             let placed = place_whats_new_box(page, scroll, opened_size, colors, painter);
             scroll = placed.start;
-            session.clear();
-            session.draw_block(&placed.rows, placed.left, placed.top);
+            draw_over_backdrop(session, &placed);
             let groups = list_whats_new_actions(page);
             draw_actions_box(session, &actions, &groups, opened_size, colors, painter);
             needs_draw = false;

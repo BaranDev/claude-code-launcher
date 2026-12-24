@@ -75,6 +75,7 @@ fn chat_row_bar_is_resume_favorite_group_new_chat_settings_actions_shell() {
             "enter resume",
             "ctrl+f favorite",
             "ctrl+g group",
+            "ctrl+e chat tools",
             "ctrl+d folder view",
             "ctrl+n new chat",
             "ctrl+o settings",
@@ -124,6 +125,7 @@ fn chat_row_bar_has_no_mark_key() {
             "enter resume",
             "ctrl+f favorite",
             "ctrl+g group",
+            "ctrl+e chat tools",
             "ctrl+d folder view",
             "ctrl+n new chat",
             "ctrl+o settings",
@@ -182,6 +184,19 @@ fn folder_mode_bar_is_its_short_list_plus_actions() {
 }
 
 #[test]
+fn the_old_view_has_no_tools() {
+    let mut picker = Picker::new();
+    picker.has_tools = false;
+    let groups = list_picker_actions(&picker, false);
+    assert!(
+        groups
+            .iter()
+            .flat_map(|group| &group.items)
+            .all(|item| item.key != "ctrl+e")
+    );
+}
+
+#[test]
 fn no_chats_bar_offers_new_chat_settings_actions_shell() {
     let picker = Picker::new();
     assert_eq!(
@@ -189,6 +204,7 @@ fn no_chats_bar_offers_new_chat_settings_actions_shell() {
         [
             "ctrl+n new chat",
             "ctrl+o settings",
+            "ctrl+e tools",
             "ctrl+k actions",
             "esc shell"
         ]
@@ -311,7 +327,7 @@ fn open_box_renders_its_title_and_the_listed_keys() {
         .expect("box placed");
     let text: String = placed.rows.join("\n");
     assert!(text.contains("Actions"), "{text}");
-    assert!(text.contains("ctrl+n"), "{text}");
+    assert!(text.contains("Ctrl+N"), "{text}");
     assert!(screen_text(&picker, &chats, 200, 40).contains("ctrl+k actions"));
 }
 
@@ -323,6 +339,6 @@ fn footer_text_matches_the_bar_for_the_chat_row() {
     let bar = describe_bar(&bar_items(&picker, true));
     assert_eq!(
         bar,
-        "enter resume   ctrl+f favorite   ctrl+g group   ctrl+d folder view   ctrl+n new chat   ctrl+o settings   ctrl+k actions   esc shell"
+        "enter resume   ctrl+f favorite   ctrl+g group   ctrl+e chat tools   ctrl+d folder view   ctrl+n new chat   ctrl+o settings   ctrl+k actions   esc shell"
     );
 }

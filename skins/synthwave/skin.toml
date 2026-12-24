@@ -139,7 +139,7 @@ ok = "✓"
 # Marks a feature that is unavailable or a skin issue.
 fail = "✗"
 # Starts an error message in the picker.
-error = "✖"
+error = "✗"
 # The line drawn under headings.
 rule = "━"
 # A filled cell of the goodbye progress bar.
@@ -161,7 +161,7 @@ switch_off = "○"
 # Shows the launcher chats only choice of the tab status setting.
 switch_half = "◐"
 # Starts a good news message in the picker.
-success = "✔"
+success = "✓"
 # Shown in the key hints.
 up = "↑"
 down = "↓"

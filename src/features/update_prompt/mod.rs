@@ -6,6 +6,7 @@ use std::path::Path;
 use crossterm::event::KeyCode;
 
 use crate::features::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
+use crate::features::panel::push_keys;
 use crate::features::whats_new::WhatsNewPage;
 use crate::settings::{Settings, describe_save_failure};
 use crate::setup::update::{InstallKind, describe_manual_update};
@@ -230,13 +231,9 @@ fn build_prompt_rows(
         );
     }
     let bar = describe_bar(&list_bar_items(&list_update_prompt_actions(state)));
-    put_text(
-        &mut screen,
-        painter,
-        &painter.fg(colors.dim),
-        footer_row,
-        &bar,
-    );
+    let mut keys = Line::new(painter, BOX_WIDTH - 4);
+    push_keys(&mut keys, painter, colors, &bar);
+    screen.put_line(2, footer_row, keys);
     screen.into_lines()
 }
 

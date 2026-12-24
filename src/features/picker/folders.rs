@@ -64,6 +64,13 @@ pub fn looks_like_path(typed: &str) -> bool {
     starts_with_drive(typed)
 }
 
+pub fn starts_like_path(typed: &str) -> bool {
+    let typed = trim_typed(typed);
+    let is_drive_path =
+        starts_with_drive(typed) && matches!(typed.chars().nth(2), None | Some('/' | '\\'));
+    is_drive_path || typed.starts_with('~') || cfg!(unix) && typed.starts_with('/')
+}
+
 fn starts_with_drive(typed: &str) -> bool {
     let mut glyphs = typed.chars();
     glyphs
@@ -116,7 +123,20 @@ pub(crate) fn locate_typed(typed: &str, home: &Path) -> Option<Target> {
 
 pub struct DiskListing {
     parent: PathBuf,
-    names: Vec<String>,
+    names: Vec<(String, bool)>,
+}
+
+#[cfg(windows)]
+fn is_hidden(entry: &fs::DirEntry) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const HIDDEN: u32 = 0x2;
+    let metadata = entry.metadata();
+    metadata.is_ok_and(|metadata| metadata.file_attributes() & HIDDEN != 0)
+}
+
+#[cfg(not(windows))]
+fn is_hidden(_entry: &fs::DirEntry) -> bool {
+    false
 }
 
 fn is_directory_entry(entry: &fs::DirEntry) -> bool {
@@ -127,24 +147,33 @@ fn is_directory_entry(entry: &fs::DirEntry) -> bool {
     }
 }
 
-fn read_disk_listing(parent: &Path) -> DiskListing {
-    let mut names: Vec<String> = fs::read_dir(parent)
+fn is_pack(entry: &fs::DirEntry) -> bool {
+    entry.file_name().to_string_lossy().ends_with(".tar.gz")
+}
+
+fn read_disk_listing(parent: &Path, takes_packs: bool) -> DiskListing {
+    let mut names: Vec<(String, bool)> = fs::read_dir(parent)
         .into_iter()
         .flatten()
         .take(2000)
         .flatten()
-        .filter(is_directory_entry)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|entry| is_directory_entry(entry) || takes_packs && is_pack(entry))
+        .map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let is_system = is_hidden(&entry) || name.starts_with('$');
+            (name, is_system)
+        })
         .collect();
-    names.sort_by_key(|name| name.to_lowercase());
+    names.sort_by_key(|(name, _)| name.to_lowercase());
     DiskListing {
         parent: parent.to_path_buf(),
         names,
     }
 }
 
-fn is_listed_child(name: &str, prefix: &str) -> bool {
-    if name.starts_with('.') && !prefix.starts_with('.') {
+fn is_listed_child((name, is_system): &(String, bool), prefix: &str) -> bool {
+    let is_unasked = *is_system && prefix.is_empty();
+    if is_unasked || name.starts_with('.') && !prefix.starts_with('.') {
         return false;
     }
     name.to_lowercase().starts_with(&prefix.to_lowercase())
@@ -163,8 +192,8 @@ fn build_disk_rows(target: &Target, listing: &DiskListing) -> Vec<FolderRow> {
     let children = listing
         .names
         .iter()
-        .filter(|name| is_listed_child(name, &target.prefix))
-        .map(|name| make_row(&listing.parent.join(name)))
+        .filter(|child| is_listed_child(child, &target.prefix))
+        .map(|(name, _)| make_row(&listing.parent.join(name)))
         .filter(|row| {
             target.folder.as_ref().is_none_or(|folder| {
                 find_dir_key(&row.dir) != find_dir_key(&folder.to_string_lossy())
@@ -201,6 +230,7 @@ pub struct FolderList {
     pub rows: Vec<FolderRow>,
     recent: Option<Vec<FolderRow>>,
     disk: Option<DiskListing>,
+    takes_packs: bool,
     matcher: Matcher,
 }
 
@@ -216,8 +246,14 @@ impl FolderList {
             rows: Vec::new(),
             recent: None,
             disk: None,
+            takes_packs: false,
             matcher: Matcher::new(Config::DEFAULT),
         }
+    }
+
+    pub fn with_packs(mut self, takes_packs: bool) -> FolderList {
+        self.takes_packs = takes_packs;
+        self
     }
 
     pub fn refresh(&mut self, chats: &[Chat], typed: &str, home: &Path) {
@@ -250,7 +286,7 @@ impl FolderList {
             .as_ref()
             .is_some_and(|listing| listing.parent == target.parent);
         if !is_cached {
-            self.disk = Some(read_disk_listing(&target.parent));
+            self.disk = Some(read_disk_listing(&target.parent, self.takes_packs));
         }
         let Some(listing) = &self.disk else {
             return Vec::new();
@@ -286,7 +322,7 @@ mod tests {
         let Some(target) = locate_typed(typed, home) else {
             return Vec::new();
         };
-        let listing = read_disk_listing(&target.parent);
+        let listing = read_disk_listing(&target.parent, false);
         build_disk_rows(&target, &listing)
     }
 
@@ -304,6 +340,7 @@ mod tests {
             prompts: Vec::new(),
             prompts_lower: Vec::new(),
             transcript: std::path::PathBuf::new(),
+            ..Chat::default()
         }
     }
 
@@ -323,6 +360,31 @@ mod tests {
                     .into_owned()
             })
             .collect()
+    }
+
+    #[test]
+    fn only_real_path_starts_turn_a_search_into_folders() {
+        for typed in ["~", "~/code", "D:", "D:\\code", "c:/x", " \"D:\\my code\""] {
+            assert!(starts_like_path(typed), "{typed}");
+        }
+        for typed in ["", "q: how", "and/or", "login page", ".env", "\\d"] {
+            assert!(!starts_like_path(typed), "{typed}");
+        }
+    }
+
+    #[test]
+    fn system_folders_stay_away_until_they_are_typed() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["$Recycle.Bin", "code"] {
+            fs::create_dir(root.path().join(name)).unwrap();
+        }
+        let list = |typed: &str| {
+            let typed = format!("{}/{typed}", root.path().display());
+            list_disk_folders(&typed, Path::new("/")).len()
+        };
+        assert_eq!(list(""), 2);
+        assert_eq!(list("$re"), 1);
+        assert_eq!(list("co"), 1);
     }
 
     #[test]

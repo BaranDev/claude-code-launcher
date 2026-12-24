@@ -178,6 +178,7 @@ fn describe(chats: &[Chat]) -> String {
         .cloned()
         .map(|chat| Chat {
             transcript: PathBuf::new(),
+            modified_ms: 0,
             ..chat
         })
         .collect();

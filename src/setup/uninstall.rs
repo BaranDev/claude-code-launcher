@@ -3,11 +3,15 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::chats::trash::list_trashed_chats;
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
 use crate::setup::aside::{is_present, list_aside_copies};
 use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::profile::{find_fragment_path, remove_profile};
-use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state, remove_skill};
+use crate::skills::search_chats::{find_search_skill, remove_search_skill};
+use crate::skin::skill::{
+    SkillState, find_skill_dir, list_our_skill_folders, read_skill_state, remove_skill,
+};
 
 pub struct Targets {
     pub is_windows: bool,
@@ -60,7 +64,8 @@ fn remove_dir_if_present(path: &Path) -> io::Result<()> {
 
 fn should_reset_entry(name: &OsStr, should_keep_skins: bool) -> bool {
     let is_kept_skins = should_keep_skins && name == "skins";
-    name != "assets" && !is_kept_skins
+    let kept_names = ["assets", "trash", "undo", "backup", "profiles.toml"];
+    !is_kept_skins && !kept_names.iter().any(|kept| name == *kept)
 }
 
 fn describe_failure(path: &Path, error: io::Error) -> String {
@@ -133,10 +138,19 @@ impl Targets {
             let folder = self.launcher_dir.display();
             lines.push(format!("{folder} (settings, skins, cache)"));
         }
-        if matches!(read_skill_state(&self.claude_dir), SkillState::Ours(_)) {
-            let folder = find_skill_dir(&self.claude_dir);
-            lines.push(format!("ccl-skin skill {}", folder.display()));
+        let undo_dir = self.launcher_dir.join("undo");
+        if fs::read_dir(&undo_dir).is_ok_and(|mut entries| entries.next().is_some()) {
+            lines.push("the copies that Undo changes keeps".to_string());
         }
+        match list_trashed_chats(&self.launcher_dir).len() {
+            0 => {}
+            1 => lines.push("1 deleted chat you could still bring back".to_string()),
+            count => lines.push(format!("{count} deleted chats you could still bring back")),
+        }
+        let mut skill_folders = list_our_skill_folders(&self.claude_dir);
+        skill_folders.extend(find_search_skill(&self.claude_dir));
+        let skills = skill_folders.iter();
+        lines.extend(skills.map(|folder| format!("skill in {}", folder.display())));
         if is_present(&self.find_fragment()) {
             let fragment = self.find_fragment();
             lines.push(format!("Windows Terminal profile {}", fragment.display()));
@@ -188,6 +202,7 @@ impl Targets {
         let mut errors = Vec::new();
         self.remove_settings_changes(&mut errors);
         errors.extend(remove_skill(&self.claude_dir).err());
+        errors.extend(remove_search_skill(&self.claude_dir).err());
         let Ok(entries) = fs::read_dir(&self.launcher_dir) else {
             return errors;
         };
@@ -212,6 +227,9 @@ impl Targets {
         };
         self.remove_settings_changes(&mut removal.errors);
         removal.errors.extend(remove_skill(&self.claude_dir).err());
+        removal
+            .errors
+            .extend(remove_search_skill(&self.claude_dir).err());
         let removed = remove_dir_if_present(&self.launcher_dir);
         let failure = removed
             .err()

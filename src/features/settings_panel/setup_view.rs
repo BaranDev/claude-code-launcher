@@ -1,11 +1,13 @@
-use super::setup_rows::{RowValue, SetupModel, SetupRow, list_default_hints};
+use super::setup_rows::{
+    RowSummary, RowValue, SetupModel, SetupRow, find_default_hint, find_group_name,
+};
+use crate::chats::retention::describe_keep_days;
 use crate::color::Rgb;
 use crate::features::panel::Rows;
 use crate::settings::TabStatus;
 use crate::skin::Colors;
 use crate::term::{Mark, Painter};
 use crate::text;
-use crate::ui::Line;
 
 pub struct SetupSource<'a> {
     pub model: &'a SetupModel,
@@ -13,21 +15,14 @@ pub struct SetupSource<'a> {
     pub is_chat_skin: bool,
     pub is_update_check: bool,
     pub page_size: usize,
+    pub keep_days: i64,
+    pub has_usage_limits: bool,
+    pub has_new_view: bool,
+    pub has_chat_alerts: bool,
+    pub has_companion: bool,
+    pub missing_for_tabs: Option<&'static str>,
     pub skin: &'a str,
-}
-
-pub fn start_choice_line<'a>(rows: &mut Rows<'a>, colors: &Colors, is_selected: bool) -> Line<'a> {
-    let mut line = rows.start_line();
-    if is_selected {
-        rows.mark_focus();
-        line = line.on_background(colors.highlight_bg);
-    }
-    let pointer = match is_selected {
-        true => rows.glyph(Mark::Next),
-        false => " ".to_string(),
-    };
-    line.push(&rows.style(colors.pointer), &format!("  {pointer} "));
-    line
+    pub has_skin_page: bool,
 }
 
 fn describe_switch(colors: &Colors, painter: &Painter, is_on: bool) -> (String, Rgb) {
@@ -63,50 +58,64 @@ fn describe_value(colors: &Colors, painter: &Painter, value: &RowValue) -> (Stri
         RowValue::Switch(is_on) => describe_switch(colors, painter, *is_on),
         RowValue::Tab(choice) => describe_tab_status(colors, painter, *choice),
         RowValue::Locked => ("locked".to_string(), colors.dim),
-        RowValue::Button => ("enter".to_string(), colors.dim),
+        RowValue::Button => (find_arrows(painter).1.to_string(), colors.dim),
+        RowValue::Page(name) => (format!("{name} {}", find_arrows(painter).1), colors.label),
         RowValue::Choice(name) => {
-            let arrows = match painter.is_unicode() {
-                true => "‹ ›",
-                false => "< >",
-            };
-            (format!("{name}  {arrows}"), colors.label)
+            let (left, right) = find_arrows(painter);
+            (format!("{left} {name} {right}"), colors.label)
         }
     }
 }
 
-fn read_summary_for(
-    source: &SetupSource,
-    row: SetupRow,
-) -> (RowValue, Vec<String>, Option<String>) {
-    match row {
-        SetupRow::Animations => (
-            RowValue::Switch(source.is_animated),
-            list_default_hints(row),
-            None,
-        ),
-        SetupRow::ChatSkin => (
-            RowValue::Switch(source.is_chat_skin),
-            list_default_hints(row),
-            None,
-        ),
-        SetupRow::ChatsPerPage => (
-            RowValue::Choice(source.page_size.to_string()),
-            Vec::new(),
-            None,
-        ),
-        SetupRow::Skin => (RowValue::Choice(source.skin.to_string()), Vec::new(), None),
-        SetupRow::AutoUpdate => (
-            RowValue::Switch(source.is_update_check),
-            list_default_hints(row),
-            None,
-        ),
-        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => {
-            (RowValue::Button, Vec::new(), None)
+fn find_arrows(painter: &Painter) -> (&'static str, &'static str) {
+    match painter.is_unicode() {
+        true => ("‹", "›"),
+        false => ("<", ">"),
+    }
+}
+
+fn read_summary_for(source: &SetupSource, row: SetupRow) -> RowSummary {
+    let value = match row {
+        SetupRow::Animations => RowValue::Switch(source.is_animated),
+        SetupRow::ChatSkin => RowValue::Switch(source.is_chat_skin),
+        SetupRow::ChatsPerPage => RowValue::Choice(source.page_size.to_string()),
+        SetupRow::KeepChats => RowValue::Choice(describe_keep_days(source.keep_days)),
+        SetupRow::UsageLimits => RowValue::Switch(source.has_usage_limits),
+        SetupRow::NewView => RowValue::Switch(source.has_new_view),
+        SetupRow::Companion => RowValue::Switch(source.has_companion),
+        SetupRow::ChatAlerts => RowValue::Switch(source.has_chat_alerts),
+        SetupRow::Skin if source.has_skin_page => RowValue::Page(source.skin.to_string()),
+        SetupRow::Skin => RowValue::Choice(source.skin.to_string()),
+        SetupRow::AutoUpdate => RowValue::Switch(source.is_update_check),
+        SetupRow::CheckNow | SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => {
+            RowValue::Button
         }
         SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
-            let summary = source.model.describe_row(row);
-            (summary.value, summary.hints, summary.failure)
+            return source.model.describe_row(row);
         }
+    };
+    RowSummary {
+        value,
+        hint: find_default_hint(row).to_string(),
+        failure: source
+            .missing_for_tabs
+            .filter(|_| row == SetupRow::NewView)
+            .map(str::to_string),
+    }
+}
+
+pub fn find_row_hint(source: &SetupSource, list: &[SetupRow], selected: usize) -> String {
+    list.get(selected)
+        .map(|row| read_summary_for(source, *row).hint)
+        .unwrap_or_default()
+}
+
+fn find_branch(painter: &Painter, row: SetupRow) -> &'static str {
+    match (row, painter.is_unicode()) {
+        (SetupRow::ChatAlerts, true) => "├ ",
+        (SetupRow::Companion, true) => "└ ",
+        (SetupRow::ChatAlerts | SetupRow::Companion, false) => "- ",
+        _ => "",
     }
 }
 
@@ -118,48 +127,32 @@ fn push_row(
     placement: (SetupRow, bool, usize),
 ) {
     let (row, is_selected, name_width) = placement;
-    let (value, hints, failure) = read_summary_for(source, row);
-    let (state, state_color) = describe_value(colors, painter, &value);
-    let mut line = start_choice_line(rows, colors, is_selected);
+    let summary = read_summary_for(source, row);
+    let (state, state_color) = describe_value(colors, painter, &summary.value);
+    let mut line = rows.start_choice(is_selected);
+    let branch = find_branch(painter, row);
     let name = source.model.find_row_label(row);
-    line.push(&rows.style(colors.text), &format!("{name:<name_width$}  "));
+    let room = name_width - text::width(branch);
+    line.push(&rows.style(colors.dim), branch);
+    line.push(&rows.style(colors.text), &format!("{name:<room$}    "));
     line.push(&rows.style(state_color), &state);
     rows.push_line(line);
-    for hint in hints {
-        rows.push_wrapped(colors.dim, "      ", &hint);
-    }
-    if let Some(reason) = failure {
+    if let Some(reason) = summary.failure {
         let mark = match painter.is_unicode() {
-            true => format!("      {} ", painter.glyph(Mark::Fail)),
-            false => "      x ".to_string(),
+            true => format!("  {} ", painter.glyph(Mark::Fail)),
+            false => "  x ".to_string(),
         };
         rows.push_wrapped(colors.accent, &mark, &reason);
     }
 }
 
-fn find_name_width(model: &SetupModel, list: &[SetupRow]) -> usize {
+fn find_name_width(source: &SetupSource, painter: &Painter, list: &[SetupRow]) -> usize {
     list.iter()
-        .map(|row| text::width(model.find_row_label(*row)))
+        .map(|row| {
+            text::width(find_branch(painter, *row)) + text::width(source.model.find_row_label(*row))
+        })
         .max()
         .unwrap_or(0)
-}
-
-fn push_group_heading(rows: &mut Rows, row: SetupRow) {
-    let title = match row {
-        SetupRow::Animations => "IN THE LAUNCHER",
-        SetupRow::AutoUpdate => "Updates",
-        SetupRow::ReportIssue => "Issues",
-        SetupRow::Ccl
-        | SetupRow::Profile
-        | SetupRow::TabStatus
-        | SetupRow::ChatSkin
-        | SetupRow::ChatsPerPage
-        | SetupRow::Skin
-        | SetupRow::CheckNow
-        | SetupRow::WhatsNew => return,
-    };
-    rows.push_blank();
-    rows.push_heading(title);
 }
 
 pub fn push_setup_rows(
@@ -170,10 +163,14 @@ pub fn push_setup_rows(
     list: (&[SetupRow], usize),
 ) {
     let (list, selected) = list;
-    let name_width = find_name_width(source.model, list);
-    rows.push_heading("ON THIS COMPUTER");
+    let name_width = find_name_width(source, painter, list);
+    let mut group = "";
     for (index, row) in list.iter().enumerate() {
-        push_group_heading(rows, *row);
+        if find_group_name(*row) != group {
+            group = find_group_name(*row);
+            rows.push_blank();
+            rows.push_heading(group);
+        }
         push_row(
             rows,
             painter,
@@ -181,12 +178,6 @@ pub fn push_setup_rows(
             source,
             (*row, index == selected, name_width),
         );
-        if *row == SetupRow::WhatsNew {
-            rows.push_text(
-                colors.dim,
-                &format!("    Version {}", env!("CARGO_PKG_VERSION")),
-            );
-        }
     }
 }
 
