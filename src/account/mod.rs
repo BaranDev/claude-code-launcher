@@ -10,15 +10,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use self::claude_cli::ask_claude;
+use self::claude_version::{is_outdated, parse_claude_version, remember_version};
 use self::limits::{UsageLimits, parse_usage_text};
 use crate::log::log_event;
-use crate::setup::update::is_newer;
 
 pub mod claude_cli;
+pub mod claude_version;
 pub mod limits;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AccountNews {
+    Outdated(String),
     LoggedOut,
     Limits(UsageLimits),
     Unchanged,
@@ -61,14 +63,6 @@ fn is_fresh(cache: &UsageCache, now_ms: i64) -> bool {
     (0..5 * 60 * 1000).contains(&(now_ms - cache.checked_ms))
 }
 
-fn parse_supported_version(output: &[u8]) -> Option<String> {
-    let text = String::from_utf8_lossy(output);
-    let version = text.split_whitespace().next()?;
-    let starts_with_digit = version.starts_with(|first: char| first.is_ascii_digit());
-    let is_supported = starts_with_digit && !is_newer("2.1.317", version);
-    is_supported.then(|| version.to_string())
-}
-
 fn is_logged_out(status: &[u8]) -> bool {
     let Ok(status) = serde_json::from_slice::<Value>(status) else {
         return false;
@@ -105,7 +99,10 @@ fn check_account(
     now: &Zoned,
     ask: &dyn Fn(&[&str]) -> Option<Vec<u8>>,
 ) -> Option<AccountNews> {
-    let version = parse_supported_version(&ask(&["--version"])?)?;
+    let version = parse_claude_version(&ask(&["--version"])?)?;
+    if is_outdated(&version) {
+        return Some(AccountNews::Outdated(version));
+    }
     if is_logged_out(&ask(&["auth", "status"])?) {
         return Some(AccountNews::LoggedOut);
     }
@@ -147,9 +144,16 @@ impl AccountWatch {
         let (sender, receiver) = mpsc::channel();
         let (launcher_dir, search_path) = (launcher_dir.to_path_buf(), search_path.to_owned());
         thread::spawn(move || {
-            let ask = |args: &[&str]| ask_claude(&search_path, args).map(|output| output.stdout);
+            let ask = |args: &[&str]| {
+                let answer = ask_claude(&search_path, args)?.stdout;
+                if args == ["--version"] {
+                    remember_version(&answer);
+                }
+                Some(answer)
+            };
             let news = check_account(&launcher_dir, is_usage_wanted, &Zoned::now(), &ask);
             let event = match news {
+                Some(AccountNews::Outdated(_)) => "claude outdated",
                 Some(AccountNews::LoggedOut) => "account logged out",
                 Some(AccountNews::Limits(_)) => "account limits read",
                 Some(AccountNews::Unchanged) | None => "account checked",
@@ -191,7 +195,7 @@ impl AccountWatch {
         let news = answer.unwrap_or(AccountNews::Unchanged);
         self.limits = match news {
             AccountNews::Limits(limits) => limits,
-            AccountNews::LoggedOut => UsageLimits::default(),
+            AccountNews::LoggedOut | AccountNews::Outdated(_) => UsageLimits::default(),
             AccountNews::Unchanged => self.limits,
         };
         Some(news)

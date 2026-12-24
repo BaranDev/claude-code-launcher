@@ -15,6 +15,7 @@ pub struct UpdateSession {
     pub has_seen_keys: bool,
     pub is_first_picker: bool,
     pub is_requested: bool,
+    pub is_old_claude_kept: bool,
     offered: Option<String>,
     receiver: Option<Receiver<Result<String, String>>>,
 }
@@ -29,6 +30,7 @@ impl UpdateSession {
             has_seen_keys: false,
             is_first_picker: true,
             is_requested: false,
+            is_old_claude_kept: false,
             offered: None,
             receiver: None,
         }

@@ -40,7 +40,7 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 ### Your limits at the top
 
-The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer. Turn it off in Ctrl+O with **Show usage limits**.
+The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription. Turn it off in Ctrl+O with **Show usage limits**.
 
 ### Agent manager mode
 
@@ -208,7 +208,7 @@ With [Rust](https://rustup.rs) you can build it from source. This installs `clau
 cargo install --git https://github.com/BaranDev/claude-code-launcher
 ```
 
-You need Claude Code with `claude` on your PATH. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It looks best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
+You need Claude Code 2.1.335 or newer with `claude` on your PATH. If yours is older, the launcher offers to update it. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It looks best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
 
 ## First run
 

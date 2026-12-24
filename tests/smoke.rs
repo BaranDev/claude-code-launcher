@@ -145,7 +145,18 @@ impl Fixture {
         self.root.join("env_result")
     }
 
+    fn write_claude_versions(&self, now: &str, after_update: &str, update_answer: &str) {
+        for (name, text) in [
+            ("version", now),
+            ("next_version", after_update),
+            ("update_answer", update_answer),
+        ] {
+            fs::write(self.root.join(name), format!("{text}\n")).unwrap();
+        }
+    }
+
     fn write_stub_claude(&self) {
+        self.write_claude_versions("2.1.355 (Claude Code)", "2.1.355 (Claude Code)", "");
         self.write_account_answers(r#"{"loggedIn":true,"apiProvider":"firstParty"}"#, "{}");
         self.write_stub_claude_running("");
     }
@@ -154,7 +165,7 @@ impl Fixture {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.355 (Claude Code)'; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nagents) cat {root}/sessions 2>/dev/null || echo '[]'; exit 0;;\nstop) echo \"$2\" > {root}/stopped; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
+            "#!/bin/sh\ncase \"$1\" in\n--version) cat {root}/version; exit 0;;\nupdate) cat {root}/update_answer; cp {root}/next_version {root}/version; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nagents) cat {root}/sessions 2>/dev/null || echo '[]'; exit 0;;\nstop) echo \"$2\" > {root}/stopped; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
             self.result_path().display(),
             self.env_result_path().display(),
             root = self.root.display()
@@ -1210,4 +1221,62 @@ fn run_hook_with(fixture: &Fixture, input: &str, env: Env) -> String {
         .unwrap();
     let output = child.wait_with_output().unwrap();
     String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+const OUTDATED: Wait = Wait::Text("Your Claude is outdated");
+
+#[test]
+fn an_outdated_claude_is_updated_before_a_chat_opens() {
+    let fixture = Fixture::new();
+    fixture.write_claude_versions("2.1.300 (Claude Code)", "2.1.355 (Claude Code)", "Updated");
+    let (_, result) = fixture.run(
+        &[
+            INTRO_KEY,
+            (OUTDATED, ENTER),
+            (Wait::Text("Claude is now 2.1.355"), ENTER),
+            BACK_AND_LEAVE,
+        ],
+        &[],
+    );
+    assert!(result.unwrap().contains(SESSION_ID));
+}
+
+#[test]
+fn esc_on_an_outdated_claude_closes_the_launcher() {
+    let fixture = Fixture::new();
+    fixture.write_claude_versions("2.1.300 (Claude Code)", "2.1.355 (Claude Code)", "Updated");
+    let (_, result) = fixture.run(&[INTRO_KEY, (OUTDATED, ESC)], &[]);
+    assert_eq!(result, None);
+    let version = fs::read_to_string(fixture.root.join("version")).unwrap();
+    assert!(version.starts_with("2.1.300"));
+}
+
+fn read_tab_hooks_of(version: &str, before: Steps) -> String {
+    let fixture = Fixture::new();
+    fixture.write_settings(NEW_VIEW_SETTINGS);
+    fixture.write_stub_claude_running("echo 'TABREADY'\nsleep 60");
+    fixture.write_claude_versions(version, version, "Run winget upgrade Anthropic.ClaudeCode");
+    let open_and_quit = [
+        (Wait::Secs(1.5), ENTER),
+        (Wait::Text("TABREADY"), b"\x1b0".as_slice()),
+        (Wait::Secs(1.0), b"\x11".as_slice()),
+        (Wait::Secs(1.0), b"s".as_slice()),
+    ];
+    fixture.run(&[before, &open_and_quit].concat(), &[]);
+    fs::read_to_string(fixture.home().join(".claude/launcher/chat-tab-hooks.json")).unwrap()
+}
+
+#[test]
+fn a_claude_that_cannot_update_itself_gets_only_the_hooks_it_knows() {
+    let keep_old = [
+        INTRO_KEY,
+        (OUTDATED, ENTER),
+        (
+            Wait::Text("Run winget upgrade Anthropic.ClaudeCode"),
+            b"g".as_slice(),
+        ),
+    ];
+    assert!(!read_tab_hooks_of("2.1.300 (Claude Code)", &keep_old).contains("Interrupt"));
+    let current = [INTRO_KEY, (MANAGER_DRAWN, b"".as_slice())];
+    assert!(read_tab_hooks_of("2.1.355 (Claude Code)", &current).contains("Interrupt"));
 }

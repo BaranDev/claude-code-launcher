@@ -189,14 +189,19 @@ fn a_version_that_sends_usage_to_a_model_is_never_asked_again() {
 }
 
 #[test]
-fn an_older_claude_is_left_alone() {
+fn an_outdated_claude_is_reported_and_nothing_else_is_asked() {
     let root = tempfile::tempdir().unwrap();
-    for version in ["2.1.316 (Claude Code)", "", "error"] {
+    let outdated = Some(AccountNews::Outdated("2.1.334".to_string()));
+    let cases = [
+        ("2.1.334 (Claude Code)", outdated),
+        ("", None),
+        ("error", None),
+    ];
+    for (version, news) in cases {
         let claude = FakeClaude::new(version, LOGGED_OUT, answer(0, USAGE));
-        assert_eq!(claude.check(root.path(), &morning()), None, "{version}");
+        assert_eq!(claude.check(root.path(), &morning()), news, "{version}");
         assert_eq!(*claude.asked.borrow(), ["--version"]);
     }
-    assert!(parse_supported_version(b"2.1.317 (Claude Code)").is_some());
 }
 
 fn wait_for_news(watch: &mut AccountWatch) -> AccountNews {

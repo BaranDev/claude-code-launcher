@@ -26,10 +26,7 @@ pub fn ask_claude_within(limit: Duration, search_path: &OsStr, args: &[&str]) ->
 pub fn ask_claude(search_path: &OsStr, args: &[&str]) -> Option<Output> {
     let claude = find_claude(search_path, cfg!(windows), &|path: &Path| path.is_file())?;
     let mut command = Command::new(claude);
-    command
-        .args(args)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null());
+    command.args(args).stdin(Stdio::null());
     if let Some(dir) = find_chosen_dir() {
         command.env("CLAUDE_CONFIG_DIR", dir);
     }

@@ -10,6 +10,7 @@ use crate::chats::index::{IndexProgress, load_deleted_chats};
 use crate::chats::ready::load_ready_chats;
 use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
 use crate::features::chat_tabs::host::TabHost;
+use crate::features::claude_update::{ClaudeUpdateEnd, ask_for_claude_update};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::{StatusContext, draw_over_backdrop};
@@ -118,6 +119,30 @@ fn find_header_margin(limits: &LimitsView, screen_width: usize) -> usize {
         (true, false) => 2,
         (false, _) => 4,
     }
+}
+
+fn settle_outdated_claude(
+    session: &mut Session,
+    picker: &mut Picker,
+    (skin, painter): (&Skin, &Painter),
+    version: &str,
+    updates: &mut UpdateSession,
+) -> ClaudeUpdateEnd {
+    let end = match updates.is_old_claude_kept {
+        true => ClaudeUpdateEnd::KeptOld,
+        false => ask_for_claude_update(session, skin, painter, version),
+    };
+    updates.is_old_claude_kept = end == ClaudeUpdateEnd::KeptOld;
+    match &end {
+        ClaudeUpdateEnd::Updated(version) => {
+            picker.show_notice(&format!("Claude is now {version}."));
+        }
+        ClaudeUpdateEnd::KeptOld => picker.show_warning(format!(
+            "Your Claude {version} is outdated. Please update it in a new terminal."
+        )),
+        ClaudeUpdateEnd::Leave => {}
+    }
+    end
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -247,6 +272,21 @@ pub fn run_picker(
         match account.poll() {
             Some(AccountNews::Limits(_) | AccountNews::Unchanged) => {
                 needs_header = true;
+                continue;
+            }
+            Some(AccountNews::Outdated(version)) => {
+                let look = (skin, &painter);
+                let end = settle_outdated_claude(session, &mut picker, look, &version, updates);
+                if matches!(end, ClaudeUpdateEnd::Updated(_)) {
+                    let search_path = std::env::var_os("PATH").unwrap_or_default();
+                    *account = AccountWatch::start(
+                        status.launcher_dir,
+                        &search_path,
+                        settings.usage_limits,
+                    );
+                }
+                leaving = (end == ClaudeUpdateEnd::Leave).then_some(Outcome::Leave);
+                size = (0, 0);
                 continue;
             }
             Some(AccountNews::LoggedOut) => {

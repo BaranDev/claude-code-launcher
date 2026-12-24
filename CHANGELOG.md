@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+### Fixes
+- Chats no longer start with a Settings Warning when your Claude is an older version
+### New
+- Home tells you when your Claude is outdated and updates it for you. The launcher needs Claude 2.1.335 or newer
+
 ## 1.2.0
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want

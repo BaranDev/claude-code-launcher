@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use super::{Feature, Support};
+use crate::account::claude_version::is_known_to_be_current;
 use crate::settings::{self, Settings};
 use crate::term::Caps;
 
@@ -50,19 +51,25 @@ fn build_group(matcher: Option<&str>, command: &str) -> Value {
     }
 }
 
-pub(super) fn build_hooks_json(command: &str) -> Value {
-    let events = [
+fn list_events(has_interrupt: bool) -> Vec<(&'static str, Option<&'static str>)> {
+    let mut events = vec![
         ("SessionStart", None),
         ("UserPromptSubmit", None),
         ("PostToolUse", Some("*")),
         ("Stop", None),
-        ("Interrupt", None),
         ("SessionEnd", None),
         ("StopFailure", None),
         ("PermissionRequest", Some("*")),
         ("PreToolUse", Some("AskUserQuestion")),
     ];
-    let hooks: serde_json::Map<String, Value> = events
+    if has_interrupt {
+        events.push(("Interrupt", None));
+    }
+    events
+}
+
+pub(super) fn build_hooks_json(command: &str) -> Value {
+    let hooks: serde_json::Map<String, Value> = list_events(is_known_to_be_current())
         .into_iter()
         .map(|(event, matcher)| (event.to_string(), json!([build_group(matcher, command)])))
         .collect();
