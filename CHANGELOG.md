@@ -8,6 +8,7 @@
 - You can update the launcher again from the same window without an error
 ### New
 - Home tells you when your Claude is outdated and updates it for you. The launcher needs Claude 2.1.335 or newer
+- New skin Bubblegum Dark, night in the candy kingdom and easy on the eyes. Bubblegum is now called Bubblegum Light
 
 ## 1.2.0
 ### Highlights

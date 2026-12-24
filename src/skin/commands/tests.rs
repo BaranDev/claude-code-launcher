@@ -134,6 +134,7 @@ fn list_puts_builtin_first_then_sorted_folders() {
         [
             "synthwave",
             "bubblegum",
+            "bubblegum-dark",
             "voyage",
             "medieval",
             "alpha",
@@ -142,8 +143,8 @@ fn list_puts_builtin_first_then_sorted_folders() {
     );
     assert!(entries[0].builtin);
     assert_eq!(entries[0].author, builtin_skin().author);
-    assert_eq!(entries[5].author, "Z");
-    assert!(!entries[5].builtin);
+    assert_eq!(entries[6].author, "Z");
+    assert!(!entries[6].builtin);
 }
 
 #[test]
@@ -151,7 +152,7 @@ fn list_shows_an_overriding_folder_once() {
     let launcher = tempfile::tempdir().unwrap();
     write_skin(launcher.path(), "synthwave", "author = \"Me\"");
     let entries = list_skins(launcher.path());
-    assert_eq!(entries.len(), 4);
+    assert_eq!(entries.len(), list_builtin_skins().len());
     assert_eq!(entries[0].name, "synthwave");
     assert_eq!(entries[0].author, "Me");
     assert!(!entries[0].builtin);
@@ -162,9 +163,14 @@ fn list_keeps_broken_skins_with_their_issues() {
     let launcher = tempfile::tempdir().unwrap();
     write_skin(launcher.path(), "broken", "name = [");
     let entries = list_skins(launcher.path());
-    assert_eq!(entries.len(), 5);
-    assert_eq!(entries[4].name, "broken");
-    assert!(entries[4].issues[0].message.contains("not valid TOML"));
+    let builtin_count = list_builtin_skins().len();
+    assert_eq!(entries.len(), builtin_count + 1);
+    assert_eq!(entries[builtin_count].name, "broken");
+    assert!(
+        entries[builtin_count].issues[0]
+            .message
+            .contains("not valid TOML")
+    );
 }
 
 #[test]
@@ -173,7 +179,10 @@ fn list_scans_at_most_200_folders() {
     for index in 0..210 {
         write_skin(launcher.path(), &format!("s{index:03}"), "");
     }
-    assert_eq!(list_skins(launcher.path()).len(), 204);
+    assert_eq!(
+        list_skins(launcher.path()).len(),
+        list_builtin_skins().len() + 200
+    );
 }
 
 #[test]
@@ -224,9 +233,10 @@ fn list_filters_before_it_truncates() {
         write_skin(launcher.path(), &format!("s{index:03}"), "");
     }
     let entries = list_skins(launcher.path());
-    assert_eq!(entries.len(), 204);
-    assert_eq!(entries[4].name, "s000");
-    assert_eq!(entries[203].name, "s199");
+    let builtin_count = list_builtin_skins().len();
+    assert_eq!(entries.len(), builtin_count + 200);
+    assert_eq!(entries[builtin_count].name, "s000");
+    assert_eq!(entries[builtin_count + 199].name, "s199");
 }
 
 #[test]

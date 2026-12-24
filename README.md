@@ -303,17 +303,22 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most
 
 ## Skins
 
-Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Four come built in, all drawn as pixel art, and you switch between them in Ctrl+O.
+Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Five come built in, all drawn as pixel art, and you switch between them in Ctrl+O.
 
 | Synthwave | Voyage |
 | --- | --- |
 | ![Synthwave skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-picker.webp) | ![Voyage skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp) |
 | Neon sunset over a dark city, the default | Night sea in navy and gold |
 
-| Medieval | Bubblegum |
+| Bubblegum Light | Bubblegum Dark |
 | --- | --- |
-| ![Medieval skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/medieval-picker.webp) | ![Bubblegum skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) |
-| A castle, its knights and a dragon at dusk | Pastel pink, light and cheerful |
+| ![Bubblegum Light skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) | ![Bubblegum Dark skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-dark-picker.webp) |
+| Candy kingdom by day, pastel pink and cheerful | The same kingdom at night, calm and easy on the eyes |
+
+| Medieval |
+| --- |
+| ![Medieval skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/medieval-picker.webp) |
+| A castle, its knights and a dragon at dusk |
 
 Each skin opens with its own animated scene.
 

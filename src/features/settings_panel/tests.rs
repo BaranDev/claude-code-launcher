@@ -450,10 +450,10 @@ fn menu_skins_add_a_missing_active_skin_with_its_issues() {
         skin_issues: std::slice::from_ref(&issue),
     };
     let skins = list_menu_skins(&context);
-    assert_eq!(skins.len(), 5);
-    assert!(skins[..4].iter().all(|entry| entry.builtin));
-    assert_eq!(skins[4].name, "mine");
-    assert_eq!(skins[4].issues, vec![issue]);
+    let (added, builtins) = skins.split_last().unwrap();
+    assert!(builtins.iter().all(|entry| entry.builtin));
+    assert_eq!(added.name, "mine");
+    assert_eq!(added.issues, vec![issue]);
 }
 
 #[test]
@@ -473,7 +473,14 @@ fn menu_skins_do_not_repeat_an_installed_active_skin() {
         .collect();
     assert_eq!(
         names,
-        ["synthwave", "bubblegum", "voyage", "medieval", "mine"]
+        [
+            "synthwave",
+            "bubblegum",
+            "bubblegum-dark",
+            "voyage",
+            "medieval",
+            "mine"
+        ]
     );
 }
 
