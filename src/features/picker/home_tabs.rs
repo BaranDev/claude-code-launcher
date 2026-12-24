@@ -37,8 +37,7 @@ fn visit(
     reload_chats(chats, launcher_dir);
     refresh_expiring(chats, launcher_dir);
     picker.organization = load_organization(launcher_dir, chats);
-    picker.refresh_hits(chats);
-    picker.refresh_rows(chats, opened);
+    picker.refresh_after_visit(chats, opened);
     show_notice(picker, tabs);
     TabsStep::Restart
 }

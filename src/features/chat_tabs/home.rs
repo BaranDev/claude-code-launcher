@@ -307,21 +307,19 @@ impl TabHost {
             session.pause();
             let end = run_front(self);
             session.resume();
+            self.draw_home_bar(session, false);
             match end {
                 Ok(FrontEnd::Home) => return VisitEnd::Home,
                 Ok(FrontEnd::AskList) => {
-                    self.draw_home_bar(session, false);
                     self.pick_from_list(session);
                 }
                 Ok(FrontEnd::AskClose(id)) => {
-                    self.draw_home_bar(session, false);
                     self.close_with_question(session, id);
                     if self.find(id).is_none() {
                         return VisitEnd::Home;
                     }
                 }
                 Ok(FrontEnd::AskQuit) => {
-                    self.draw_home_bar(session, false);
                     if self.may_quit(session) {
                         return VisitEnd::Quit;
                     }
