@@ -5,6 +5,7 @@ use super::menu::ToolsEnd;
 use super::text_input::ask_text;
 use crate::chats::Chat;
 use crate::clipboard::copy_text;
+use crate::launch::find_own_exe;
 use crate::open_url::open_in_text_editor;
 use crate::skills::library::{SkillInfo, list_own_skills, list_plugin_skills};
 use crate::skills::plugin::PLUGIN;
@@ -129,7 +130,7 @@ fn open_our_skill(
         (OurSkillState::Added, 0) => return copy_name(item),
         (_, 1) => (skill.remove)(claude_dir)?,
         _ => {
-            let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+            let exe = find_own_exe().map_err(|error| error.to_string())?;
             (skill.install)(claude_dir, &exe)?;
         }
     }

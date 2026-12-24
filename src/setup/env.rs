@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::choose_hook_exe;
 use crate::features::tab_status::dev_build::find_exe_to_keep;
-use crate::launch::find_on_path;
+use crate::launch::{find_on_path, find_own_exe};
 use crate::setup::ccl::{CclState, find_install_dir, find_installed_exe, read_ccl_state};
 use crate::setup::ccl_npm::{CclHome, find_ccl_home, find_npm_bin_dir};
 use crate::setup::update::{InstallKind, classify_install};
@@ -45,7 +45,7 @@ impl SetupEnv {
             search_path: std::env::var_os("PATH").unwrap_or_default(),
             launcher_dir: launcher_dir.to_path_buf(),
             claude_dir: claude_dir.to_path_buf(),
-            current_exe: std::env::current_exe().ok(),
+            current_exe: find_own_exe().ok(),
             add_to_path: Box::new(add_to_system_path),
         }
     }

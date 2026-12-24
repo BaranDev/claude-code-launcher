@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
 const os = require("node:os");
+const path = require("node:path");
 const { findPlatformPackage, describeUnsupported, describeMissingPackage } = require("./platform.js");
 const { buildInstallArgs, fetchLatestVersion, updateFromNpm, restartUpdated } = require("./update.js");
 
@@ -44,6 +46,10 @@ function installVersion(version) {
   return result.status ?? 1;
 }
 
+function readInstalled() {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).version;
+}
+
 function spawnRestarted(command, commandArgs) {
   const result = spawnSync(command, commandArgs, {
     stdio: "inherit",
@@ -83,6 +89,7 @@ function runUpdate() {
     isNpx: isRunningFromNpx(),
     fetchLatest: fetchLatestVersion,
     installVersion,
+    readInstalled,
     print: (line) => process.stdout.write(`${line}\n`),
     printError: (line) => process.stderr.write(`${line}\n`),
   }).then((code) => process.exit(code));

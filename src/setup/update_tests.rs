@@ -120,3 +120,25 @@ fn npm_reply_gives_the_version() {
     assert_eq!(read_npm_version(r#"{"version":"1.0.4 && x"}"#), None);
     assert_eq!(read_npm_version("{}"), None);
 }
+
+#[cfg(unix)]
+#[test]
+fn an_installer_that_could_not_be_downloaded_is_a_failure() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = tempfile::tempdir().unwrap();
+    let search_path =
+        std::env::join_paths([root.path(), Path::new("/usr/bin"), Path::new("/bin")]).unwrap();
+    let run_with = |curl: &str| {
+        let file = root.path().join("curl");
+        fs::write(&file, format!("#!/bin/sh\n{curl}\n")).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        let mut command = build_installer_command(false);
+        command.env("PATH", &search_path).output().unwrap()
+    };
+    assert!(!run_with("exit 22").status.success());
+    let good = run_with("echo 'echo it runs \"$HOME\"'");
+    assert!(good.status.success());
+    assert!(String::from_utf8_lossy(&good.stdout).starts_with("it runs"));
+    assert!(!run_with("echo 'exit 3'").status.success());
+}

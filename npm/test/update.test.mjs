@@ -31,6 +31,7 @@ function makeRun(overrides) {
       installed.push(version);
       return 0;
     },
+    readInstalled: () => installed.at(-1),
     print: (line) => printed.push(line),
     printError: (line) => errors.push(line),
     ...overrides,
@@ -54,6 +55,13 @@ test("an older global install updates to the newest version", async () => {
   assert.deepEqual(installed, ["1.0.2"]);
   assert.match(printed.join("\n"), /1\.0\.1 -> 1\.0\.2/);
   assert.match(printed.at(-1), /Updated to claude-launcher 1\.0\.2/);
+});
+
+test("a copy that npm does not own never claims an update", async () => {
+  const { run, printed, errors } = makeRun({ readInstalled: () => "1.0.1" });
+  assert.equal(await run(), 1);
+  assert.match(errors.join("\n"), /another place, this copy is still 1\.0\.1/);
+  assert.doesNotMatch(printed.join("\n"), /Updated to/);
 });
 
 test("the newest version installs nothing", async () => {

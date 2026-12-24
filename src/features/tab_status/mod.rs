@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::{Feature, Support};
 use crate::account::claude_version::is_known_to_be_current;
+use crate::launch::find_own_exe;
 use crate::settings::{self, Settings};
 use crate::term::Caps;
 
@@ -85,7 +86,7 @@ pub fn write_hooks_file(launcher_dir: &Path, exe: &Path) -> Result<(), String> {
 }
 
 pub fn write_undo_hooks(launcher_dir: &Path) -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let exe = find_own_exe().map_err(|error| error.to_string())?;
     let group = json!([build_group(
         None,
         &format!("{} undo", build_hook_command(&exe)?)
@@ -95,7 +96,7 @@ pub fn write_undo_hooks(launcher_dir: &Path) -> Result<PathBuf, String> {
 }
 
 pub fn write_chat_tab_hooks(launcher_dir: &Path) -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let exe = find_own_exe().map_err(|error| error.to_string())?;
     let hooks = build_hooks_json(&build_hook_command(&exe)?);
     write_own_hooks(launcher_dir, "chat-tab-hooks.json", &hooks)
 }
@@ -136,7 +137,7 @@ fn set_global_hooks(settings: &mut Settings, claude_dir: &Path, exe: &Path) -> R
 fn write_launcher_hooks_file(launcher_dir: &Path, hook_exe: Option<&Path>) -> Result<(), String> {
     let exe = hook_exe
         .map(Path::to_path_buf)
-        .or_else(|| std::env::current_exe().ok())
+        .or_else(|| find_own_exe().ok())
         .ok_or_else(|| "could not find the launcher program".to_string())?;
     write_hooks_file(launcher_dir, &exe).inspect_err(|_| remove_hooks_file(launcher_dir))
 }
@@ -262,7 +263,7 @@ impl Feature for TabStatus {
     }
 
     fn support(&self, _caps: &Caps, _size: (usize, usize)) -> Support {
-        let checked = std::env::current_exe()
+        let checked = find_own_exe()
             .map_err(|error| error.to_string())
             .and_then(|exe| quote_exe(&exe));
         match checked {

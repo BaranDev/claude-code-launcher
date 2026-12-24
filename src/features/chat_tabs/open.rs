@@ -147,6 +147,9 @@ impl TabHost {
             }
             _ => None,
         };
+        if chat.is_some() && self.has_unnamed_chat() {
+            self.learn_from_sessions_now();
+        }
         if let Some(id) = chat.and_then(|chat| self.find_tab_of(chat)) {
             self.select(id);
             return Ok(());

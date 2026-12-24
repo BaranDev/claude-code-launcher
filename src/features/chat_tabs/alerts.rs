@@ -65,8 +65,8 @@ impl TabHost {
         build_sequence(&state, &name, &self.marks)
     }
 
-    fn find_ring(&self) -> String {
-        let leading = self.find_most_urgent().or(self.selected);
+    fn find_ring(&self, is_home: bool) -> String {
+        let leading = self.find_most_urgent(is_home).or(self.selected);
         let described = leading
             .and_then(|id| self.find(id))
             .map_or_else(String::new, |tab| self.describe_tab(tab));
@@ -88,6 +88,6 @@ impl TabHost {
                 .to_string(),
             None => "\u{1b}]2;Claude Launcher\u{7}".to_string(),
         };
-        format!("{}{title}", self.find_ring())
+        format!("{}{title}", self.find_ring(is_home))
     }
 }

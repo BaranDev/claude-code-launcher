@@ -1105,6 +1105,91 @@ fn an_update_installs_while_a_chat_works_and_brings_the_chat_back() {
     assert!(!is_shown(new_part, "press any key"));
 }
 
+#[test]
+fn an_update_that_replaces_the_program_keeps_the_hooks_working() {
+    let fixture = Fixture::new();
+    fixture.write_settings(&format!("{NEW_VIEW_SETTINGS}tab_status = \"everywhere\"\n"));
+    fixture.write_stub_claude();
+    install_from_npm(&fixture, 0);
+    let folder = fixture
+        .root
+        .join("lib/node_modules/@barandev/claude-launcher/bin");
+    let exe = folder.join("claude-launcher").display().to_string();
+    let next = fixture.root.join("next");
+    write_program(
+        &next,
+        "[ \"$1\" = --version ] && echo 'claude-launcher 9.9.9' && exit 0\necho NEW-ONE-STARTS",
+    );
+    write_program(
+        &fixture.root.join("bin/npm"),
+        &format!("rm '{exe}'; cp {} '{exe}'", next.display()),
+    );
+    let (text, _) = fixture.run(
+        &[
+            INTRO_KEY,
+            (Wait::Text("9.9.9 is out"), ENTER),
+            (Wait::Text("9.9.9 is ready"), ENTER),
+            (Wait::Text("NEW-ONE-STARTS"), b""),
+        ],
+        &[],
+    );
+    assert!(text.contains("STATUS=0"), "{}", strip_escapes(&text));
+    let hooks = fs::read_to_string(fixture.home().join(".claude/settings.json")).unwrap();
+    assert!(hooks.contains(&format!("\\\"{exe}\\\" hook")), "{hooks}");
+    assert!(!hooks.contains("(deleted)"), "{hooks}");
+}
+
+#[test]
+fn home_notices_when_a_background_chat_starts_waiting() {
+    let fixture = Fixture::new();
+    fixture.write_settings(NEW_VIEW_SETTINGS);
+    let describe =
+        |state| format!(r#"[{{"id":"bg123","sessionId":"{SESSION_ID}","state":"{state}"}}]"#);
+    let sessions = fixture.root.join("sessions");
+    fs::write(&sessions, describe("working")).unwrap();
+    fixture.write_stub_claude_running(&format!(
+        "echo 'ATTACHED'\nsleep 4\necho '{}' > {}\nsleep 60",
+        describe("waiting"),
+        sessions.display()
+    ));
+    let (text, _) = fixture.run(
+        &[
+            INTRO_KEY,
+            (MANAGER_DRAWN, ENTER),
+            (Wait::Text("ATTACHED"), b"\x1b0"),
+            (Wait::Text("is waiting for your answer"), b"\x11"),
+        ],
+        &[],
+    );
+    assert!(text.contains("STATUS=10"), "{}", strip_escapes(&text));
+}
+
+#[test]
+fn a_new_chat_is_not_opened_twice_from_home() {
+    let fixture = Fixture::new();
+    fixture.write_settings(NEW_VIEW_SETTINGS);
+    let root = fixture.root.display();
+    fixture.write_stub_claude_running(&format!(
+        "echo \"$*\" >> {root}/opened\necho \"[{{\\\"pid\\\":$$,\\\"sessionId\\\":\\\"{SESSION_ID}\\\"}}]\" > {root}/sessions\necho 'TAB-READY'\nsleep 60"
+    ));
+    let (text, _) = fixture.run(
+        &[
+            INTRO_KEY,
+            (MANAGER_DRAWN, b"\x0e"),
+            (Wait::Secs(1.0), ENTER),
+            (Wait::Text("TAB-READY"), b"\x1b0"),
+            (Wait::Secs(0.5), ENTER),
+            (Wait::Secs(2.0), b"\x1b0"),
+            (Wait::Secs(1.0), b"\x11"),
+            (Wait::Text("background"), b"s"),
+        ],
+        &[],
+    );
+    assert!(text.contains("STATUS=10"), "{}", strip_escapes(&text));
+    let opened = fs::read_to_string(fixture.root.join("opened")).unwrap();
+    assert_eq!(opened.lines().count(), 1, "{opened}");
+}
+
 fn close_a_background_chat(answer: &'static [u8]) -> (String, Option<String>) {
     let fixture = Fixture::new();
     fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n");

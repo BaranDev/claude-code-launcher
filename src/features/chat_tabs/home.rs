@@ -104,7 +104,18 @@ impl TabHost {
         self.popups.take_click(usize::from(*col), usize::from(*row))
     }
 
+    fn is_click_off_the_keys(&self, input: &Input) -> bool {
+        let Input::Click { col, row } = input else {
+            return false;
+        };
+        let target = find_bar_target(&self.home_zones, usize::from(*col));
+        *row != BAR_ROW || !matches!(target, Some(BarTarget::Key(_)))
+    }
+
     pub fn take_home_input(&mut self, input: &Input) -> HomeStep {
+        if self.is_click_off_the_keys(input) {
+            self.is_after_starter = false;
+        }
         if let Some(popup) = self.take_popup_click(input) {
             let tab = popup.tab.filter(|id| self.find(*id).is_some());
             return self.show_from_home(tab);
@@ -124,7 +135,7 @@ impl TabHost {
             TabCommand::Show(index) => self.show_from_home(self.tabs.get(index).map(|tab| tab.id)),
             TabCommand::ShowPrevious | TabCommand::ShowNext => self.show_from_home(self.selected),
             TabCommand::ShowNextWaiting => {
-                self.show_from_home(self.find_most_urgent().or(self.selected))
+                self.show_from_home(self.find_most_urgent(true).or(self.selected))
             }
             TabCommand::ToggleSplit => {
                 self.toggle_split();

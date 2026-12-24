@@ -2,6 +2,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 
 use crate::app::find_launcher_dir;
+use crate::launch::find_own_exe;
 use crate::setup::env::SetupEnv;
 use crate::setup::uninstall::{Targets, remove_from_user_path, schedule_cleanup};
 use crate::setup::update::{
@@ -40,8 +41,7 @@ fn print_errors(errors: &[String]) {
 }
 
 fn print_npm_hint() {
-    let is_npm =
-        std::env::current_exe().is_ok_and(|exe| exe.to_string_lossy().contains("node_modules"));
+    let is_npm = find_own_exe().is_ok_and(|exe| exe.to_string_lossy().contains("node_modules"));
     if is_npm {
         println!("Now remove the npm package: npm rm -g @barandev/claude-launcher");
     }
@@ -163,7 +163,7 @@ pub fn run_update() -> i32 {
     let Some(launcher_dir) = find_launcher_dir_or_report() else {
         return 1;
     };
-    let Ok(exe) = std::env::current_exe() else {
+    let Ok(exe) = find_own_exe() else {
         eprintln!("claude-launcher: could not find the launcher program");
         return 1;
     };

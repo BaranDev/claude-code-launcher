@@ -1,6 +1,7 @@
 use super::{Outcome, Picker};
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::tools::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
+use crate::profiles::find_chosen_dir;
 use crate::setup::update::InstallKind;
 use crate::updates::apply::describe_update_failure;
 use crate::updates::install::RestartOffer;
@@ -49,11 +50,19 @@ pub(super) fn build_restart_screen(title: &str, open_chats: usize) -> ListScreen
     }
 }
 
+fn describe_installed(version: &str, is_in_profile: bool) -> String {
+    let next = match is_in_profile {
+        true => "You get it the next time you open the launcher.",
+        false => "You can restart when your chats are done.",
+    };
+    format!("{version} is installed. {next}")
+}
+
 fn report_result(picker: &mut Picker, tabs: &TabHost, updates: &mut UpdateSession) {
     match updates.install.poll() {
-        Some(Ok(version)) if !tabs.can_restart() => picker.show_notice(&format!(
-            "{version} is installed. You can restart when your chats are done."
-        )),
+        Some(Ok(version)) if !tabs.can_restart() => {
+            picker.show_notice(&describe_installed(&version, find_chosen_dir().is_some()));
+        }
         Some(Err(reason)) => {
             picker.show_error(describe_update_failure(&reason, env!("CARGO_PKG_VERSION")))
         }
@@ -105,6 +114,14 @@ mod tests {
         let letter = Input::Key(KeyEvent::from(KeyCode::Char('a')));
         picker.handle(letter, &chats, &layout, std::path::Path::new("/"));
         assert!(picker.is_busy());
+    }
+
+    #[test]
+    fn a_profile_waits_for_the_next_start_and_not_for_its_chats() {
+        let in_profile = describe_installed("9.9.9", true);
+        assert!(in_profile.contains("next time you open"), "{in_profile}");
+        let busy = describe_installed("9.9.9", false);
+        assert!(busy.contains("when your chats are done"), "{busy}");
     }
 
     #[test]
