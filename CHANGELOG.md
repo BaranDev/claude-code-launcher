@@ -50,6 +50,7 @@
 - Chats no longer start with a Settings Warning when your Claude is an older version
 - The messages you send now have the color of your skin behind them, not a black or gray bar
 - Gray text in chats is easy to read on light skins
+- With no chats yet, `Enter` starts your first one in the folder you opened the launcher from
 - You can update the launcher again from the same window without an error
 - Updating also works from the Claude Launcher profile in Windows Terminal when you installed with npm
 

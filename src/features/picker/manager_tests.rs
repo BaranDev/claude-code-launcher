@@ -288,3 +288,19 @@ fn home_shows_every_chat_again_after_one_was_opened() {
     assert!(!picker.is_folder_view);
     assert_eq!(picker.selected, 0);
 }
+
+#[test]
+fn enter_starts_the_first_chat_in_the_folder_the_launcher_opened_from() {
+    let mut picker = open_manager(&[]);
+    picker.open(&[]);
+    let layout = picker.find_layout((120, 40), false);
+    let start = std::env::current_dir().unwrap();
+    let name = start.file_name().unwrap().to_string_lossy().into_owned();
+    let text = shown(&picker, &[], (120, 40));
+    assert!(text.contains(&name), "{text}");
+    let action = picker.handle(key(KeyCode::Enter), &[], &layout, Path::new("/"));
+    let Action::Done(Outcome::NewChat { dir }) = action else {
+        panic!("{action:?}");
+    };
+    assert_eq!(dir, start.to_string_lossy());
+}
