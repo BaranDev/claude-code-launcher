@@ -325,7 +325,7 @@ fn run_session(
     );
     let whats_new_warning =
         show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let is_introducing = should_introduce(settings);
+    let is_introducing = should_introduce(settings, session.size());
     let intro_warning =
         introduce_manager_once(&mut session, settings, &folders.launcher, &first_skin.0);
     let star_warning = match is_introducing {

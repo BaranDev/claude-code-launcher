@@ -20,7 +20,7 @@ const PREVIEW_COLUMNS: usize = 40;
 struct CheckedImage {
     label: String,
     file: String,
-    scale: Option<Scale>,
+    layer: Option<ImageLayer>,
     result: Result<Sprite, String>,
 }
 
@@ -47,12 +47,12 @@ fn check_image(
     label: String,
     file: &str,
     frames: u32,
-    scale: Option<Scale>,
+    layer: Option<&ImageLayer>,
 ) -> CheckedImage {
     CheckedImage {
         label,
         file: file.to_string(),
-        scale,
+        layer: layer.cloned(),
         result: load_image(skin, file, frames),
     }
 }
@@ -77,7 +77,7 @@ fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
             label,
             &image.file,
             image.frames,
-            is_standing_still(image).then_some(image.scale),
+            Some(image),
         ));
     }
     if let Some(file) = &skin.header.image {
@@ -87,10 +87,6 @@ fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
         images.push(check_image(skin, "title".to_string(), file, 1, None));
     }
     images
-}
-
-fn is_standing_still(image: &ImageLayer) -> bool {
-    image.scroll == [0.0, 0.0]
 }
 
 fn count_colors(sprite: &Sprite) -> usize {
@@ -139,14 +135,19 @@ fn describe_fallback(image: &CheckedImage) -> &'static str {
 }
 
 fn warn_about_size(image: &CheckedImage) -> Option<String> {
-    let scale = image.scale?;
+    let layer = image.layer.as_ref()?;
+    let scale = layer.scale;
     let sprite = image.result.as_ref().ok()?;
     let factor = match scale {
         Scale::Factor(factor) => factor,
         _ => 1.0,
     };
-    let wide = sprite.w as f32 * factor / SCREEN_COLUMNS as f32;
-    let tall = sprite.h as f32 * factor / SCREEN_PIXEL_ROWS as f32;
+    let share_of_screen = |pixels: usize, screen: usize, scroll: f32| match scroll == 0.0 {
+        true => pixels as f32 * factor / screen as f32,
+        false => 0.0,
+    };
+    let wide = share_of_screen(sprite.w, SCREEN_COLUMNS, layer.scroll[0]);
+    let tall = share_of_screen(sprite.h, SCREEN_PIXEL_ROWS, layer.scroll[1]);
     let ratio = wide.max(tall);
     let name = &image.file;
     match scale {

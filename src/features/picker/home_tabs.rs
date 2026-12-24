@@ -68,6 +68,15 @@ pub(super) fn take_tab_input(
     }
 }
 
+impl Outcome {
+    fn find_chat_id(&self) -> Option<&str> {
+        match self {
+            Outcome::Resume { id, .. } | Outcome::Attach { id, .. } => Some(id),
+            _ => None,
+        }
+    }
+}
+
 pub(super) fn settle_outcome(
     session: &mut Session,
     picker: &mut Picker,
@@ -88,7 +97,7 @@ pub(super) fn settle_outcome(
         _ if !tabs.is_on => TabsStep::Leave(tabs.follow_background(outcome, chats)),
         _ => match tabs.open_chat(&outcome, chats) {
             Ok(()) => {
-                picker.show_every_chat(chats);
+                picker.show_every_chat(chats, outcome.find_chat_id());
                 visit(session, picker, chats, launcher_dir, tabs)
             }
             Err(message) => {

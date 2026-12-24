@@ -35,7 +35,7 @@ Start `claude-launcher`, press Ctrl+O, open **Skin** and pick **Have Claude make
 claude-launcher skin new my-skin
 ```
 
-This writes the default skin ("synthwave") to `~/.claude/launcher/skins/my-skin.cclskin`. Names may use letters, digits, `-` and `_`, up to 40 characters.
+This writes a plain skin with the Synthwave colors and a drawn scene to `~/.claude/launcher/skins/my-skin.cclskin`. Names may use letters, digits, `-` and `_`, up to 40 characters.
 
 To edit it, unpack it into a folder and pack it again.
 

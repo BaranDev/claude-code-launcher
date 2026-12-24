@@ -312,7 +312,7 @@ fn write_scratch_home(home: &Path) -> PathBuf {
     std::fs::write(
         claude_dir.join("launcher/settings.toml"),
         format!(
-            "welcome_done = true\nupdate_check = false\nstar_prompt_done = true\nkeep_prompt_done = true\nlast_run_version = \"{version}\"\n"
+            "welcome_done = true\nupdate_check = false\nstar_prompt_done = true\nkeep_prompt_done = true\nmanager_intro_done = true\nlast_run_version = \"{version}\"\n"
         ),
     )
     .unwrap();

@@ -111,7 +111,7 @@ pub fn place_intro_box(
     rows.push_wrapped(
         colors.dim,
         "",
-        "Want the old look back? Turn this off in Ctrl+O.",
+        "Want the classic look? Turn this off in Ctrl+O.",
     );
     let bar = describe_bar(&list_bar_items(&list_intro_actions()));
     place_box(
@@ -133,8 +133,8 @@ pub fn handle_intro_key(key: KeyEvent) -> Option<IntroAnswer> {
     }
 }
 
-pub fn should_introduce(settings: &Settings) -> bool {
-    settings.new_view && !settings.manager_intro_done
+pub fn should_introduce(settings: &Settings, (columns, rows): (usize, usize)) -> bool {
+    settings.new_view && !settings.manager_intro_done && columns >= 60 && rows >= 24
 }
 
 pub fn introduce_manager_once(
@@ -143,7 +143,7 @@ pub fn introduce_manager_once(
     launcher_dir: &Path,
     skin: &Skin,
 ) -> Option<String> {
-    if !should_introduce(settings) {
+    if !should_introduce(settings, session.size()) {
         return None;
     }
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);

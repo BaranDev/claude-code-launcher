@@ -5,6 +5,7 @@ use jiff::civil::date;
 
 use super::layout::Mode;
 use super::manager_rows::describe_day;
+use super::rows::RowKey;
 use super::tests::{ctrl, key, open_picker, sample_chats, truecolor, type_text, visible_text};
 use super::{Action, FOLDER_TOKEN, Outcome, Picker, render_picker};
 use crate::chats::Chat;
@@ -271,13 +272,19 @@ fn home_shows_every_chat_again_after_one_was_opened() {
     let wanted = &chats[1];
     type_text(&mut picker, &wanted.title, &chats, &layout);
     assert_eq!(picker.shown_count(), 1);
-    picker.show_every_chat(&chats);
+    picker.show_every_chat(&chats, Some(&wanted.id));
     assert_eq!(picker.shown_count(), chats.len());
     let selected = picker.find_selected_chat().unwrap();
     assert_eq!(chats[selected].id, wanted.id);
+    let group_id = picker
+        .organization
+        .move_to_group(std::slice::from_ref(&wanted.id), "Pair");
+    picker.show_every_chat(&chats, Some(&wanted.id));
+    let selected = picker.selected_key(&chats);
+    assert_eq!(selected, Some(RowKey::Group(group_id)));
     picker.handle(ctrl('n'), &chats, &layout, Path::new(""));
     assert!(picker.is_folder_view);
-    picker.show_every_chat(&chats);
+    picker.show_every_chat(&chats, None);
     assert!(!picker.is_folder_view);
-    assert_eq!(picker.shown_count(), chats.len());
+    assert_eq!(picker.selected, 0);
 }

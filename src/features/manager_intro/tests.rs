@@ -32,17 +32,20 @@ fn intro_text(has_tabs: bool, size: (usize, usize)) -> String {
 #[test]
 fn everyone_sees_it_once_while_the_mode_is_on() {
     let fresh = Settings::default();
-    assert!(should_introduce(&fresh));
+    let size = (60, 24);
+    assert!(should_introduce(&fresh, size));
+    assert!(!should_introduce(&fresh, (59, 24)));
+    assert!(!should_introduce(&fresh, (60, 23)));
     let seen = Settings {
         manager_intro_done: true,
         ..Settings::default()
     };
-    assert!(!should_introduce(&seen));
+    assert!(!should_introduce(&seen, size));
     let classic = Settings {
         new_view: false,
         ..Settings::default()
     };
-    assert!(!should_introduce(&classic));
+    assert!(!should_introduce(&classic, size));
 }
 
 #[test]
@@ -88,5 +91,5 @@ fn nothing_about_tabs_is_promised_where_tabs_cannot_run() {
 fn the_card_fits_a_narrow_window() {
     let shown = intro_text(true, (60, 24));
     assert!(shown.contains("Enter  open video"), "{shown}");
-    assert!(shown.contains("Want the old look back?"), "{shown}");
+    assert!(shown.contains("Want the classic look?"), "{shown}");
 }
