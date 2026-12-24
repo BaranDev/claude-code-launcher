@@ -43,7 +43,7 @@ fn find_sextet(glyph: u8) -> Option<u32> {
     }
 }
 
-fn decode_group(group: &[u8]) -> Result<Vec<u8>, String> {
+fn decode_group(group: &[u8], bytes: &mut Vec<u8>) -> Result<(), String> {
     let padding = group.iter().filter(|glyph| **glyph == b'=').count();
     let has_misplaced_padding = group[..4 - padding].contains(&b'=') || padding > 2;
     if has_misplaced_padding {
@@ -56,8 +56,9 @@ fn decode_group(group: &[u8]) -> Result<Vec<u8>, String> {
         packed = (packed << 6) | sextet;
     }
     packed <<= 6 * padding as u32;
-    let bytes = [(packed >> 16) as u8, (packed >> 8) as u8, packed as u8];
-    Ok(bytes[..3 - padding].to_vec())
+    let decoded = [(packed >> 16) as u8, (packed >> 8) as u8, packed as u8];
+    bytes.extend_from_slice(&decoded[..3 - padding]);
+    Ok(())
 }
 
 pub fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
@@ -75,7 +76,7 @@ pub fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
         if !is_last && group.contains(&b'=') {
             return Err("base64 padding is in the wrong place".to_string());
         }
-        bytes.extend(decode_group(group)?);
+        decode_group(group, &mut bytes)?;
     }
     Ok(bytes)
 }

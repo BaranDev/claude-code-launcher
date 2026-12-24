@@ -48,6 +48,12 @@ opt-level = 3
 [profile.release.package.miniz_oxide]
 opt-level = 3
 
+[profile.release.package.png]
+opt-level = 3
+
+[profile.release.package.fdeflate]
+opt-level = 3
+
 [dev-dependencies]
 tempfile = "3.27.0"
 gif = "0.14"

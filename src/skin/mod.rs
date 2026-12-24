@@ -116,8 +116,15 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
             Table::new()
         }
     };
+    let (skin, found) = read_skin_table(&table, dir);
+    issues.extend(found);
+    (skin, issues)
+}
+
+pub(super) fn read_skin_table(table: &Table, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue>) {
+    let mut issues = Vec::new();
     report_unknown_keys(
-        &table,
+        table,
         "",
         &[
             "name",
@@ -140,11 +147,11 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
         &mut issues,
     );
     let skin = Skin {
-        name: read_clean_text(&table, "name", "Unnamed", &mut issues),
-        author: read_clean_text(&table, "author", "", &mut issues),
+        name: read_clean_text(table, "name", "Unnamed", &mut issues),
+        author: read_clean_text(table, "author", "", &mut issues),
         colors: tidy_colors(
             read_section(
-                &table,
+                table,
                 "colors",
                 &[
                     "background",
@@ -171,7 +178,7 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
         ),
         text: sections::tidy_texts(
             read_section(
-                &table,
+                table,
                 "text",
                 &[
                     "title",
@@ -186,34 +193,34 @@ pub fn parse_skin(toml_text: &str, dir: Option<PathBuf>) -> (Skin, Vec<SkinIssue
             ),
             &mut issues,
         ),
-        logo: read_logo(&table, &mut issues),
-        header: read_section(&table, "header", &["image"], &mut issues),
+        logo: read_logo(table, &mut issues),
+        header: read_section(table, "header", &["image"], &mut issues),
         scene: tidy_scene(
-            read_section(&table, "scene", &["horizon"], &mut issues),
+            read_section(table, "scene", &["horizon"], &mut issues),
             &mut issues,
         ),
-        layers: read_layers(&table, &mut issues),
-        tab: sections::read_tab(&table, &mut issues),
-        companion: sections::read_companion(&table, &mut issues),
-        glyphs: sections::read_glyphs(&table, &mut issues),
+        layers: read_layers(table, &mut issues),
+        tab: sections::read_tab(table, &mut issues),
+        companion: sections::read_companion(table, &mut issues),
+        glyphs: sections::read_glyphs(table, &mut issues),
         intro: sections::read_motion(
-            &table,
+            table,
             "intro",
             Motion::default_intro(),
             sections::INTRO_KEYS,
             sections::INTRO_TEXT_KEYS,
             &mut issues,
         ),
-        intro_colors: sections::read_intro_colors(&table, &mut issues),
+        intro_colors: sections::read_intro_colors(table, &mut issues),
         outro: sections::read_motion(
-            &table,
+            table,
             "outro",
             Motion::default_outro(),
             sections::MOTION_KEYS,
             sections::OUTRO_TEXT_KEYS,
             &mut issues,
         ),
-        terminal: sections::read_terminal(&table, &mut issues),
+        terminal: sections::read_terminal(table, &mut issues),
         images: BTreeMap::new(),
         dir,
     };

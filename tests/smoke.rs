@@ -282,11 +282,7 @@ fn wait_for(wait: Wait, chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, child:
         Wait::Returned => ("RECENT CHATS", Some(STUB_DONE)),
     };
     let deadline = Instant::now() + MARKER_TIMEOUT;
-    while !is_drawn_after(
-        &remove_colors(&String::from_utf8_lossy(output)),
-        marker,
-        after,
-    ) {
+    while !is_drawn_after(&String::from_utf8_lossy(output), marker, after) {
         if Instant::now() > deadline {
             let _ = child.kill();
             let _ = child.wait();
@@ -301,12 +297,21 @@ fn wait_for(wait: Wait, chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, child:
 }
 
 fn is_drawn_after(text: &str, marker: &str, after: Option<&str>) -> bool {
-    match after {
-        None => text.contains(marker),
-        Some(anchor) => text
-            .rfind(anchor)
-            .is_some_and(|start| text[start..].contains(marker)),
-    }
+    let drawn = squeeze(text);
+    let Some(anchor) = after else {
+        return drawn.contains(&squeeze(marker));
+    };
+    drawn
+        .rfind(anchor)
+        .is_some_and(|start| drawn[start..].contains(&squeeze(marker)))
+}
+
+fn squeeze(text: &str) -> String {
+    strip_escapes(text).split_whitespace().collect()
+}
+
+fn is_shown(text: &str, words: &str) -> bool {
+    is_drawn_after(text, words, None)
 }
 
 fn collect_output(chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, duration: Duration) {
@@ -346,19 +351,19 @@ const SETTINGS_DRAWN: Wait = Wait::Text("Changes are saved right away");
 #[test]
 fn intro_is_drawn() {
     let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
-    assert!(text.contains("press any key"));
+    assert!(is_shown(&text, "press any key"));
 }
 
 #[test]
 fn greeting_uses_the_configured_name() {
     let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
-    assert!(text.contains("Tester"));
+    assert!(is_shown(&text, "Tester"));
 }
 
 #[test]
 fn chat_list_is_shown() {
     let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
-    assert!(text.contains("RECENT CHATS"));
+    assert!(is_shown(&text, "RECENT CHATS"));
     assert!(text.contains("\x1b]2;Claude Launcher\x07"));
 }
 
@@ -372,7 +377,7 @@ fn claude_config_dir_moves_the_claude_folder() {
         &[("CLAUDE_CONFIG_DIR", moved.to_str().unwrap())],
     );
     assert!(
-        text.contains("Demo Chat"),
+        is_shown(&text, "Demo Chat"),
         "{}",
         describe_tail(text.as_bytes())
     );
@@ -416,7 +421,10 @@ fn claude_exit_returns_to_the_picker() {
         &[("CLAUDE_STUB_EXIT", "7")],
     );
     assert!(text.contains("STATUS=0"));
-    assert!(!text[text.rfind(STUB_DONE).unwrap()..].contains("press any key"));
+    assert!(!is_shown(
+        &text[text.rfind(STUB_DONE).unwrap()..],
+        "press any key"
+    ));
 }
 
 #[test]
@@ -424,7 +432,7 @@ fn missing_claude_prints_a_hint() {
     let fixture = Fixture::new();
     fs::remove_file(fixture.root.join("bin/claude")).unwrap();
     let (text, result) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER)], &[]);
-    assert!(text.contains("claude was not found on PATH"));
+    assert!(is_shown(&text, "claude was not found on PATH"));
     assert!(text.contains("STATUS=127"));
     assert_eq!(result, None);
 }
@@ -451,7 +459,7 @@ fn plain_terminal_gets_16_colors_and_ascii() {
     );
     assert!(!text.contains("\x1b[38;2;"));
     assert!(!text.contains('\u{2580}'));
-    assert!(text.contains("RECENT CHATS"));
+    assert!(is_shown(&text, "RECENT CHATS"));
     assert!(result.is_some());
 }
 
@@ -468,7 +476,7 @@ fn ctrl_a_turns_animations_off() {
         ],
         &[],
     );
-    assert!(text.contains("animations off"));
+    assert!(is_shown(&text, "animations off"));
     assert!(result.is_some());
 }
 
@@ -485,8 +493,8 @@ fn animations_off_skips_the_intro_and_outro() {
         &[],
     );
     let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
-    assert!(!text.contains("press any key"));
-    assert!(!text.contains("resuming"));
+    assert!(!is_shown(&text, "press any key"));
+    assert!(!is_shown(&text, "resuming"));
     assert!(result.is_some());
 }
 
@@ -503,12 +511,12 @@ fn ctrl_o_toggles_animations_and_it_persists() {
         ],
         &[],
     );
-    assert!(strip_escapes(&text).contains("Settings"));
+    assert!(is_shown(&text, "Settings"));
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
     assert!(settings.contains("animations = false"), "{settings}");
     let (text, result) = fixture.run(&[(PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
-    assert!(!text.contains("press any key"));
+    assert!(!is_shown(&text, "press any key"));
     assert!(result.is_some());
 }
 
@@ -545,7 +553,7 @@ fn ctrl_r_renames_and_the_title_survives_a_restart() {
         ],
         &[],
     );
-    assert!(strip_escapes(&text).contains("RENAME"));
+    assert!(is_shown(&text, "RENAME"));
     assert_eq!(result, None);
     let transcript = fixture
         .home()
@@ -560,7 +568,7 @@ fn ctrl_r_renames_and_the_title_survives_a_restart() {
         "{written}"
     );
     let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
-    assert!(strip_escapes(&text).contains("Demo ChatZeta"));
+    assert!(is_shown(&text, "Demo ChatZeta"));
 }
 
 #[test]
@@ -601,7 +609,7 @@ fn prompt_scope_finds_old_prompt() {
 #[test]
 fn scope_line_is_visible() {
     let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
-    assert!(text.contains("name search enabled"));
+    assert!(is_shown(&text, "name search enabled"));
 }
 
 #[test]
@@ -615,7 +623,7 @@ fn at_sign_autocomplete_adds_prompt_scope() {
         ],
         &[],
     );
-    assert!(strip_escapes(&text).contains("prompt search enabled"));
+    assert!(is_shown(&text, "prompt search enabled"));
 }
 
 #[test]
@@ -650,7 +658,7 @@ fn enter_on_missing_folder_then_enter_creates_it() {
         ],
         &[],
     );
-    assert!(strip_escapes(&text).contains("and start a chat there?"));
+    assert!(is_shown(&text, "and start a chat there?"));
     assert!(target.is_dir());
     assert_eq!(result, Some(format!("args= pwd={}", target.display())));
 }
@@ -690,7 +698,7 @@ fn at_folder_tab_walks_into_a_folder() {
         ],
         &[],
     );
-    assert!(strip_escapes(&text).contains("FOLDERS"));
+    assert!(is_shown(&text, "FOLDERS"));
     let expected = format!("args= pwd={}/inner", fixture.project().display());
     assert_eq!(result, Some(expected));
 }
@@ -708,7 +716,7 @@ fn status_menu_opens_and_closes() {
     );
     let opened = text.rfind("Platform");
     assert!(opened.is_some());
-    assert!(text[opened.unwrap()..].contains("RECENT CHATS"));
+    assert!(is_shown(&text[opened.unwrap()..], "RECENT CHATS"));
 }
 
 #[test]
@@ -719,7 +727,7 @@ fn custom_skin_loads() {
         &[INTRO_KEY, (PICKER_DRAWN, ESC)],
         &[("CLAUDE_LAUNCHER_SKIN", "test")],
     );
-    assert!(strip_escapes(&text).contains("TestBrand"));
+    assert!(is_shown(&text, "TestBrand"));
 }
 
 fn describe_tail(output: &[u8]) -> String {
@@ -868,7 +876,7 @@ fn the_list_is_reloaded_after_claude_exits() {
     ));
     let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
     let after_stub = &text[text.rfind(STUB_DONE).unwrap()..];
-    assert!(strip_escapes(after_stub).contains("Fresh Chat Title"));
+    assert!(is_shown(after_stub, "Fresh Chat Title"));
 }
 
 const WELCOME_DRAWN: Wait = Wait::Text("Welcome to Claude Launcher");
@@ -879,10 +887,10 @@ fn welcome_shows_on_first_run() {
     fixture.require_welcome();
     let (text, _) = fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
     let plain = strip_escapes(&text);
-    assert!(plain.contains("Welcome to Claude Launcher"), "{plain}");
-    assert!(plain.contains("Open by typing ccl"));
-    assert!(plain.contains("Show on the tab when Claude waits"));
-    assert!(!plain.contains("Show in the Windows Terminal menu"));
+    assert!(is_shown(&plain, "Welcome to Claude Launcher"), "{plain}");
+    assert!(is_shown(&plain, "Open by typing ccl"));
+    assert!(is_shown(&plain, "Show on the tab when Claude waits"));
+    assert!(!is_shown(&plain, "Show in the Windows Terminal menu"));
 }
 
 #[test]
@@ -891,8 +899,8 @@ fn esc_skips_the_welcome_for_good() {
     fixture.require_welcome();
     fixture.run(&[INTRO_KEY, (WELCOME_DRAWN, ESC), (PICKER_DRAWN, ESC)], &[]);
     let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
-    assert!(text.contains("RECENT CHATS"));
-    assert!(!strip_escapes(&text).contains("Welcome to Claude Launcher"));
+    assert!(is_shown(&text, "RECENT CHATS"));
+    assert!(!is_shown(&text, "Welcome to Claude Launcher"));
     assert!(!fixture.home().join(".local/bin/claude-launcher").exists());
     let settings =
         fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml")).unwrap();
@@ -932,9 +940,9 @@ fn ctrl_o_lists_the_setup_rows() {
         &[],
     );
     let plain = strip_escapes(&text);
-    assert!(plain.contains("THIS COMPUTER"), "{plain}");
-    assert!(plain.contains("Open by typing ccl"));
-    assert!(plain.contains("Show on the tab when Claude waits"));
+    assert!(is_shown(&plain, "THIS COMPUTER"), "{plain}");
+    assert!(is_shown(&plain, "Open by typing ccl"));
+    assert!(is_shown(&plain, "Show on the tab when Claude waits"));
 }
 
 const KEEP_DRAWN: Wait = Wait::Text("Keep your chats");
@@ -949,7 +957,7 @@ fn keeping_chats_is_asked_once_and_raises_the_limit() {
     assert_eq!(parsed["cleanupPeriodDays"], 3650);
     assert_eq!(parsed["theme"], "dark");
     let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &[]);
-    assert!(!text.contains("Keep your chats"));
+    assert!(!is_shown(&text, "Keep your chats"));
 }
 
 #[test]
@@ -964,7 +972,10 @@ fn a_logged_out_user_is_told_how_to_log_in() {
         ],
         &[],
     );
-    assert!(strip_escapes(&text).contains("Please run claude in a new terminal and log in"));
+    assert!(is_shown(
+        &text,
+        "Please run claude in a new terminal and log in"
+    ));
 }
 
 #[test]
@@ -975,7 +986,7 @@ fn the_header_shows_the_limits_claude_reports() {
         r#"{"num_turns":0,"result":"Current session: 19% used\nCurrent week (all models): 86% used"}"#,
     );
     let (text, _) = fixture.run(&[INTRO_KEY, (Wait::Text("86%"), ESC)], &[]);
-    assert!(strip_escapes(&text).contains("19% used"));
+    assert!(is_shown(&text, "19% used"));
 }
 
 #[test]
@@ -1103,7 +1114,7 @@ fn an_updated_launcher_introduces_the_manager_once_and_enter_opens_the_tutorial(
         "https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md"
     );
     let (text, _) = fixture.run(&[INTRO_KEY, (MANAGER_DRAWN, ESC)], &[]);
-    assert!(!text.contains(card));
+    assert!(!is_shown(&text, card));
 }
 
 #[test]

@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::color::{Rgb, average_edges, melt_edges, mix};
 use crate::setup::profile::derive_scheme;
-use crate::skin::image::load_sprite_bytes;
+use crate::skin::image::load_small_picture;
 use crate::skin::terminal_pictures::find_picture_problem;
 use crate::skin::{Rgba, Skin, Sprite, TerminalScheme};
 
@@ -56,7 +56,7 @@ fn list_palette(scheme: &TerminalScheme) -> [Rgb; 16] {
 fn load_picture(skin: &Skin) -> Option<Sprite> {
     let file = skin.terminal.background.as_ref()?;
     let bytes = find_picture_problem(skin, file).ok()?;
-    load_sprite_bytes(file, &bytes, 1).ok()
+    load_small_picture(file, &bytes, 480).ok()
 }
 
 pub fn build_backdrop(look: &ChatLook, cols: u16, rows: u16) -> Vec<Rgb> {

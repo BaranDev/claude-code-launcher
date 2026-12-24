@@ -165,3 +165,54 @@ pub fn load_sprite_bytes(name: &str, bytes: &[u8], frames: u32) -> Result<Sprite
     check_frames(name, w, frames)?;
     decode_sprite(name, bytes, w, h, frames)
 }
+
+fn average_block(block: &[Rgba]) -> Rgba {
+    let mut sums = [0u32; 4];
+    for Rgba(r, g, b, alpha) in block {
+        let weight = u32::from(*alpha);
+        sums[0] += u32::from(*r) * weight;
+        sums[1] += u32::from(*g) * weight;
+        sums[2] += u32::from(*b) * weight;
+        sums[3] += weight;
+    }
+    let average = |sum: u32| (sum / sums[3].max(1)) as u8;
+    Rgba(
+        average(sums[0]),
+        average(sums[1]),
+        average(sums[2]),
+        (sums[3] / block.len() as u32) as u8,
+    )
+}
+
+pub fn load_small_picture(name: &str, bytes: &[u8], widest: usize) -> Result<Sprite, String> {
+    let (full_w, full_h) = read_png_size(name, bytes)?;
+    let step = full_w.div_ceil(widest);
+    let mut decoder = Decoder::new(Cursor::new(bytes));
+    decoder.set_transformations(Transformations::normalize_to_color8());
+    let mut reader = decoder
+        .read_info()
+        .map_err(|error| explain_png_error(name, error))?;
+    if step < 2 || full_h < step || reader.info().interlaced {
+        return load_sprite_bytes(name, bytes, 1);
+    }
+    let (color, _) = reader.output_color_type();
+    let damaged = || format!("{name} has damaged image data");
+    let (w, h) = (full_w / step, full_h / step);
+    let mut pixels = Vec::with_capacity(w * h);
+    for y in 0..h * step {
+        let row = reader
+            .next_row()
+            .map_err(|error| explain_png_error(name, error))?
+            .ok_or_else(damaged)?;
+        if y % step != step / 2 {
+            continue;
+        }
+        let row = expand_to_rgba(row.data(), color).ok_or_else(damaged)?;
+        pixels.extend(row.chunks_exact(step).map(average_block));
+    }
+    Ok(Sprite {
+        w,
+        h,
+        frames: vec![pixels],
+    })
+}

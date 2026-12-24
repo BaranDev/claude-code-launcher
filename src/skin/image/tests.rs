@@ -356,7 +356,7 @@ fn cache_hit_skips_decode() {
     write_file(
         dir.path(),
         "ship.png",
-        &encode_solid(2, 2, [200, 100, 50, 255]),
+        &encode_solid(600, 600, [200, 100, 50, 255]),
     );
     let skin = skin_in(dir.path(), vec![image_layer("ship.png")]);
     let (first, _) = load_in(&skin, cache.path());
@@ -381,7 +381,11 @@ fn cache_hit_skips_decode() {
 fn cache_misses_when_the_target_size_changes() {
     let dir = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();
-    write_file(dir.path(), "ship.png", &encode_solid(8, 8, [1, 2, 3, 255]));
+    write_file(
+        dir.path(),
+        "ship.png",
+        &encode_solid(800, 800, [1, 2, 3, 255]),
+    );
     let mut layer = image_layer("ship.png");
     layer.scale = Scale::Fit;
     let skin = skin_in(dir.path(), vec![layer]);
@@ -395,7 +399,11 @@ fn cache_misses_when_the_target_size_changes() {
 fn a_broken_cache_never_fails_the_load() {
     let dir = tempfile::tempdir().unwrap();
     let scratch = tempfile::tempdir().unwrap();
-    write_file(dir.path(), "ship.png", &encode_solid(2, 2, [1, 2, 3, 255]));
+    write_file(
+        dir.path(),
+        "ship.png",
+        &encode_solid(600, 600, [1, 2, 3, 255]),
+    );
     let blocker = scratch.path().join("cache");
     std::fs::write(&blocker, "a file, not a folder").unwrap();
     let skin = skin_in(dir.path(), vec![image_layer("ship.png")]);
@@ -408,7 +416,11 @@ fn a_broken_cache_never_fails_the_load() {
 fn a_missing_cache_folder_is_created() {
     let dir = tempfile::tempdir().unwrap();
     let scratch = tempfile::tempdir().unwrap();
-    write_file(dir.path(), "ship.png", &encode_solid(2, 2, [1, 2, 3, 255]));
+    write_file(
+        dir.path(),
+        "ship.png",
+        &encode_solid(600, 600, [1, 2, 3, 255]),
+    );
     let cache = scratch.path().join("deep").join("cache");
     let skin = skin_in(dir.path(), vec![image_layer("ship.png")]);
     load_in(&skin, &cache);
@@ -626,7 +638,7 @@ fn cache_entries_do_not_depend_on_the_terminal_size() {
     let mut skin = skin_in(dir.path(), vec![image_layer("ship.png")]);
     skin.logo.file = Some("logo.png".to_string());
     for (w, rows) in [(34, 8), (50, 12), (120, 30)] {
-        ImageSet::load(&skin, ColorMode::TrueColor, w, rows, cache.path());
+        ImageSet::load(&skin, ColorMode::Palette256, w, rows, cache.path());
     }
     let entries = std::fs::read_dir(cache.path()).unwrap().count();
     assert_eq!(entries, 2);
@@ -659,4 +671,34 @@ fn a_directory_named_like_a_png_is_not_read() {
     std::fs::create_dir(dir.path().join("ship.png")).unwrap();
     let error = load_sprite(&dir.path().join("ship.png"), 1).unwrap_err();
     assert!(error.contains("not a regular file"), "{error}");
+}
+
+#[test]
+fn a_small_picture_averages_blocks_and_ignores_clear_pixels() {
+    let row = [
+        [255, 0, 0, 255],
+        [0, 0, 0, 0],
+        [10, 20, 30, 255],
+        [30, 40, 50, 255],
+    ];
+    let bytes = encode_rgba(4, 2, &[row, row].concat().concat());
+    let small = load_small_picture("sky.png", &bytes, 2).unwrap();
+    assert_eq!((small.w, small.h), (2, 1));
+    assert_eq!(
+        small.frames,
+        vec![vec![Rgba(255, 0, 0, 127), Rgba(20, 30, 40, 255)]]
+    );
+    let same = load_small_picture("sky.png", &bytes, 4).unwrap();
+    assert_eq!((same.w, same.h), (4, 2));
+}
+
+#[test]
+fn small_pictures_leave_no_files_in_the_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    write_file(dir.path(), "ship.png", &encode_solid(2, 2, [1, 2, 3, 255]));
+    let skin = skin_in(dir.path(), vec![image_layer("ship.png")]);
+    let (images, _) = load_in(&skin, cache.path());
+    assert!(images.layers[0].is_some());
+    assert_eq!(std::fs::read_dir(cache.path()).unwrap().count(), 0);
 }
