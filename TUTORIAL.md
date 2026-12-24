@@ -2,7 +2,7 @@
 
 Like it? [Give it a star on GitHub](https://github.com/BaranDev/claude-code-launcher). It is free and open source, and a star helps a lot.
 
-![Agent manager mode tutorial video](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/tutorial.webp)
+https://github.com/user-attachments/assets/d0cf57a7-8721-4948-bb94-e8a71b9872f3
 
 Many Claude chats, one window. They keep working while you do something else.
 
