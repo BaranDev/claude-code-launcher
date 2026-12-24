@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod ask_box;
+pub mod better_terminal;
 pub mod chat_tabs;
 pub mod chat_wrap;
 pub mod claude_update;

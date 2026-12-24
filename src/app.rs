@@ -13,6 +13,7 @@ use crate::chats::find_leaf;
 use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
+use crate::features::better_terminal::{TerminalEnd, suggest_better_terminal};
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::keep_chats::{is_question_ahead, show_keep_prompt_once};
@@ -298,6 +299,13 @@ fn run_session(
 ) -> (Outcome, Option<String>, Option<String>) {
     let first_skin = load_skin(&skin_name(settings), &folders.launcher);
     session.show_skin(&first_skin.0);
+    let terminal_end = match should_play_intro {
+        true => suggest_better_terminal(&mut session, settings, &folders.launcher, &first_skin.0),
+        false => TerminalEnd::Stayed(None),
+    };
+    let TerminalEnd::Stayed(terminal_warning) = terminal_end else {
+        return (Outcome::Leave, None, None);
+    };
     let name = build_greeting_name(folders);
     let progress = Arc::new(IndexProgress::default());
     let receiver = start_chat_loading(folders, Arc::clone(&progress));
@@ -332,7 +340,8 @@ fn run_session(
         true => None,
         false => show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0),
     };
-    let welcome_warning = welcome_warning
+    let welcome_warning = terminal_warning
+        .or(welcome_warning)
         .or(keep_warning)
         .or(whats_new_warning)
         .or(intro_warning)

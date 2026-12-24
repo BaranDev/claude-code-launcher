@@ -1094,6 +1094,40 @@ fn the_new_view_turns_off_only_after_its_chats_are_closed() {
     assert!(!is_new_view_on(&leave_the_new_view(b"s", &[quit])));
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn an_editor_terminal_suggests_a_better_one_until_you_choose_to_stay() {
+    let fixture = Fixture::new();
+    let opened = fixture.root.join("opened");
+    let terminal = fixture.root.join("bin").join("kitty");
+    fs::write(
+        &terminal,
+        format!(
+            "#!/bin/sh\necho \"$1 in $PWD, was ${{TERM_PROGRAM:-gone}}\" > {}\n",
+            opened.display()
+        ),
+    )
+    .unwrap();
+    make_executable(&terminal);
+    let editor = [("TERM_PROGRAM", "vscode"), ("DISPLAY", ":0")];
+    let question = Wait::Text("kitty works better");
+    let (text, started) = fixture.run(&[(question, b"\r")], &editor);
+    assert_eq!(started, None);
+    assert!(text.contains("STATUS=0"), "{text}");
+    let words = fs::read_to_string(&opened).unwrap();
+    assert!(words.contains("claude-launcher in "), "{words}");
+    assert!(
+        words.contains(&format!("in {}, was gone", fixture.root.display())),
+        "{words}"
+    );
+    fs::remove_file(&opened).unwrap();
+    let stay = [(question, ESC), INTRO_KEY, (PICKER_DRAWN, ESC)];
+    fixture.run(&stay, &editor);
+    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &editor);
+    assert!(!is_shown(&text, "kitty works better"));
+    assert!(!opened.exists());
+}
+
 #[test]
 fn an_updated_launcher_introduces_the_manager_once_and_enter_opens_the_tutorial() {
     let fixture = Fixture::new();

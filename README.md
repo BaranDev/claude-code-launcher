@@ -208,7 +208,7 @@ With [Rust](https://rustup.rs) you can build it from source. This installs `clau
 cargo install --git https://github.com/BaranDev/claude-code-launcher
 ```
 
-You need Claude Code 2.1.335 or newer with `claude` on your PATH. If yours is older, the launcher offers to update it. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It looks best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
+You need Claude Code 2.1.335 or newer with `claude` on your PATH. If yours is older, the launcher offers to update it. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It works best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2 or GNOME Terminal. The terminal inside a code editor keeps some shortcuts for the editor and can feel slow, so the launcher offers to open in a better one you already have. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
 
 ## First run
 
