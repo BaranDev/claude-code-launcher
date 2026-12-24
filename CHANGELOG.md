@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.1
+## 1.2.2
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
@@ -25,6 +25,7 @@
 - The launcher fills the window to its edges
 - Synthwave now shows its picture behind your chats too
 - Bubblegum is now called Bubblegum Light
+- The README is short now, and a new guide has every detail
 - Skins load faster and use less memory
 - The skill that makes skins is now called `ccl:create-ccl-skin`. If you have the older `ccl-skin`, the launcher asks before it updates it, and you can keep yours
 ### Agent manager mode
@@ -33,6 +34,8 @@
 - See up to four chats side by side
 - A pop-up with a sound tells you when a chat needs you or is done, click it to go there
 - Close the launcher and your chats can keep working in the background
+- When your open chats do not fit in the tab row, a counter such as `+3` shows how many are hidden. It gets a mark when one of them is done or needs you. Click it to see them all
+- Tab names stay long enough to read when many chats are open
 - Undo what Claude did to your files. Go back to before any message, and undo the undo
 - Read a whole chat as one page, and search every word in every chat
 - Save a chat as a document, or continue it in a new chat or on a copy of your files
@@ -46,11 +49,15 @@
 - `Ctrl+E` everything you can do with a chat (Agent manager mode)
 - `Alt+1` to `Alt+9` go to a chat, `Alt+0` goes Home (Agent manager mode)
 - `F2` menu for tabs and side by side (Agent manager mode)
+- `F2` then `L` list all your open chats (Agent manager mode)
 ### Fixes
 - Chats no longer start with a Settings Warning when your Claude is an older version
 - The messages you send now have the color of your skin behind them, not a black or gray bar
 - Gray text in chats is easy to read on light skins
 - With no chats yet, `Enter` starts your first one in the folder you opened the launcher from
+- Going Home before you type in your first chat no longer shows an empty screen where `Enter` does nothing
+- The tab row on Home shows the right chats as soon as you come back
+- The `F2` keys no longer disappear in a normal sized window when Vex is on
 - You can update the launcher again from the same window without an error
 - Updating also works from the Claude Launcher profile in Windows Terminal when you installed with npm
 

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use super::report::needs_answer;
+use super::report::{needs_answer, rank_urgency};
 use crate::color::{Rgb, mix};
 use crate::features::panel::{measure_keys, push_keys};
 use crate::features::tab_status::hook::TabState;
@@ -23,6 +23,7 @@ pub struct BarTab {
 pub enum BarTarget {
     Home,
     Tab(u64),
+    Hidden,
     Key(char),
 }
 
@@ -135,20 +136,46 @@ fn measure_labels(labels: &[Label]) -> usize {
     labels.iter().map(|label| label.width() + 1).sum()
 }
 
+fn build_counter(hidden: &[&BarTab], colors: &Colors, painter: &Painter) -> Option<Label> {
+    let waiting = hidden
+        .iter()
+        .map(|tab| (rank_urgency(&tab.state, tab.is_seen), tab))
+        .filter(|(urgency, _)| matches!(urgency, 1 | 3))
+        .max_by_key(|(urgency, _)| *urgency);
+    let part = Part {
+        target: BarTarget::Hidden,
+        mark: waiting.and_then(|(_, tab)| find_mark(tab, colors, painter)),
+        name: format!("+{}", hidden.len()),
+    };
+    (!hidden.is_empty()).then(|| Label {
+        numbers: String::new(),
+        parts: vec![part],
+    })
+}
+
 fn fit_labels(view: &BarView, cells: usize, colors: &Colors, painter: &Painter) -> Vec<Label> {
-    let mut labels = (6..=28)
+    let shortest_name = if cells < 40 { 6 } else { 10 };
+    let mut labels = (shortest_name..=28)
         .rev()
         .map(|name_cells| list_labels(view, name_cells, colors, painter))
         .find(|labels| measure_labels(labels) <= cells)
-        .unwrap_or_else(|| list_labels(view, 6, colors, painter));
-    while measure_labels(&labels) > cells && labels.len() > 2 {
-        let is_second_selected = labels[1].contains(view.selected);
-        match is_second_selected {
-            true => labels.pop(),
-            false => Some(labels.remove(1)),
+        .unwrap_or_else(|| list_labels(view, shortest_name, colors, painter));
+    let mut tabs: Vec<&Vec<BarTab>> = view.tabs.iter().collect();
+    let mut hidden: Vec<&BarTab> = Vec::new();
+    loop {
+        let counter = build_counter(&hidden, colors, painter);
+        let counter_cells = measure_labels(counter.as_slice());
+        if measure_labels(&labels) + counter_cells <= cells || tabs.len() < 2 {
+            labels.extend(counter);
+            return labels;
+        }
+        let place = match labels[1].contains(view.selected) {
+            true => tabs.len() - 1,
+            false => 0,
         };
+        labels.remove(place + 1);
+        hidden.extend(tabs.remove(place));
     }
-    labels
 }
 
 pub fn pick_split_color(colors: &Colors) -> Rgb {
@@ -179,7 +206,8 @@ impl BarPainter<'_> {
     }
 
     fn paint_part(&mut self, part: &Part, background: &str) {
-        let name_style = match part.target == self.selected {
+        let is_alarm = part.target == BarTarget::Hidden && part.mark.is_some();
+        let name_style = match is_alarm || part.target == self.selected {
             true => format!("{background}{}{BOLD}", self.painter.fg(self.colors.accent)),
             false => format!("{background}{}", self.painter.fg(self.colors.dim)),
         };
@@ -227,18 +255,27 @@ fn list_key_zones(keys: &str, first: usize, painter: &Painter) -> Vec<(Range<usi
     zones
 }
 
+fn count_gap(face: &str, keys: &str) -> usize {
+    match face.is_empty() || keys.is_empty() {
+        true => 1,
+        false => 4,
+    }
+}
+
+fn pick_side<'a>(view: &'a BarView, width: usize, painter: &Painter) -> Option<(&'a str, usize)> {
+    let key_cells = measure_keys(painter, &view.keys);
+    [view.face.as_str(), ""]
+        .into_iter()
+        .map(|face| {
+            let gap = count_gap(face, &view.keys);
+            (face, text::width(face) + gap + key_cells)
+        })
+        .find(|(_, cells)| *cells > 1 && width >= cells + 30)
+}
+
 pub fn paint_bar(view: &BarView, width: usize, colors: &Colors, painter: &Painter) -> PaintedBar {
-    let gap = if view.keys.is_empty() || view.face.is_empty() {
-        1
-    } else {
-        4
-    };
-    let side_cells = text::width(&view.face) + gap + measure_keys(painter, &view.keys);
-    let has_side = side_cells > 1 && width >= side_cells + 20;
-    let cells = match has_side {
-        true => width - side_cells - 1,
-        false => width,
-    };
+    let side = pick_side(view, width, painter);
+    let cells = side.map_or(width, |(_, side_cells)| width - side_cells - 1);
     let strip = mix(colors.highlight_bg, colors.background, 0.5);
     let mut bar = BarPainter {
         line: Line::new(painter, width).on_background(strip),
@@ -250,9 +287,10 @@ pub fn paint_bar(view: &BarView, width: usize, colors: &Colors, painter: &Painte
     for label in fit_labels(view, cells, colors, painter) {
         bar.paint_label(&label);
     }
-    if has_side {
+    if let Some((face, side_cells)) = side {
         bar.line.pad_to(width - side_cells);
-        bar.line.push(&painter.fg(colors.accent), &view.face);
+        bar.line.push(&painter.fg(colors.accent), face);
+        let gap = count_gap(face, &view.keys);
         bar.line.push("", &" ".repeat(gap - 1));
         let first = bar.line.count_used_cells();
         push_keys(&mut bar.line, painter, colors, &view.keys);

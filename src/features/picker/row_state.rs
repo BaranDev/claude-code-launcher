@@ -30,6 +30,15 @@ impl Picker {
         self.reveal_pages();
     }
 
+    pub(super) fn refresh_after_visit(&mut self, chats: &[Chat], opened: Option<RowKey>) {
+        if chats.is_empty() {
+            self.open_folder_view(chats);
+            return;
+        }
+        self.refresh_hits(chats);
+        self.refresh_rows(chats, opened);
+    }
+
     pub(super) fn show_every_chat(&mut self, chats: &[Chat], opened: Option<&str>) {
         self.reset_query(chats);
         self.selected = opened

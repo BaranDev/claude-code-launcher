@@ -12,7 +12,7 @@ use super::bar::{BarTab, BarTarget, BarView};
 use super::front::FrontEvent;
 use super::panes::{has_room_for, place_panes};
 use super::reopen::SavedChat;
-use super::report::{needs_answer, rank_urgency};
+use super::report::{describe_state, needs_answer, rank_urgency};
 use super::sessions::SessionLookup;
 use super::split::find_shown;
 use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
@@ -263,13 +263,7 @@ impl TabHost {
             let Some(chat_id) = &tab.start.chat_id else {
                 continue;
             };
-            let state = tab.live().state.clone();
-            let note = match state {
-                TabState::Working => "working",
-                TabState::Failed => "stopped with an error",
-                _ if needs_answer(&state) => "needs your answer",
-                _ => "open",
-            };
+            let note = describe_state(&tab.live().state);
             notes.insert(chat_id.clone(), note.to_string());
         }
         notes

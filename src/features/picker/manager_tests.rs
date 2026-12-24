@@ -126,6 +126,20 @@ fn a_new_chat_asks_where_to_start() {
 }
 
 #[test]
+fn home_still_offers_a_folder_while_the_first_chat_has_no_message() {
+    let mut picker = open_manager(&[]);
+    picker.show_every_chat(&[], None);
+    picker.refresh_after_visit(&[], None);
+    let text = shown(&picker, &[], (120, 40));
+    assert!(text.contains("Where should the new chat start?"), "{text}");
+    let chats = sample_chats();
+    picker.show_every_chat(&chats, None);
+    picker.refresh_after_visit(&chats, None);
+    let text = shown(&picker, &chats, (120, 40));
+    assert!(text.contains(&chats[0].title), "{text}");
+}
+
+#[test]
 fn the_new_home_fits_every_window() {
     let chats = sample_chats();
     let mut picker = open_manager(&chats);

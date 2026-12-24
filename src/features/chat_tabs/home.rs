@@ -18,6 +18,7 @@ pub enum HomeStep {
     NotMine,
     Redraw,
     ShowChats,
+    AskList,
     AskClose(u64),
     Quit,
 }
@@ -87,6 +88,7 @@ impl TabHost {
     fn click_home_bar(&mut self, col: u16) -> HomeStep {
         match find_bar_target(&self.home_zones, usize::from(col)) {
             Some(BarTarget::Tab(id)) => self.show_from_home(Some(id)),
+            Some(BarTarget::Hidden) => HomeStep::AskList,
             Some(BarTarget::Key('F')) => self.take_home_input(&Input::Key(KeyCode::F(2).into())),
             Some(BarTarget::Key(letter)) => {
                 self.take_home_input(&Input::Key(KeyCode::Char(letter).into()))
@@ -129,6 +131,7 @@ impl TabHost {
                 HomeStep::ShowChats
             }
             TabCommand::Close => self.selected.map_or(HomeStep::Redraw, HomeStep::AskClose),
+            TabCommand::ShowList => HomeStep::AskList,
             TabCommand::Quit => HomeStep::Quit,
             TabCommand::ShowHome
             | TabCommand::FocusNextPane
@@ -153,7 +156,7 @@ impl TabHost {
         }
         let hint = match (self.tabs.is_empty(), self.is_after_starter) {
             (true, _) => "",
-            (false, true) => "1-9 chat   n waiting   s split   x close   q quit",
+            (false, true) => "1-9 chat   l list   n waiting   s split   x close   q quit",
             (false, false) => "F2 menu",
         };
         let face = self.build_companion_face(is_away);
@@ -304,17 +307,19 @@ impl TabHost {
             session.pause();
             let end = run_front(self);
             session.resume();
+            self.draw_home_bar(session, false);
             match end {
                 Ok(FrontEnd::Home) => return VisitEnd::Home,
+                Ok(FrontEnd::AskList) => {
+                    self.pick_from_list(session);
+                }
                 Ok(FrontEnd::AskClose(id)) => {
-                    self.draw_home_bar(session, false);
                     self.close_with_question(session, id);
                     if self.find(id).is_none() {
                         return VisitEnd::Home;
                     }
                 }
                 Ok(FrontEnd::AskQuit) => {
-                    self.draw_home_bar(session, false);
                     if self.may_quit(session) {
                         return VisitEnd::Quit;
                     }

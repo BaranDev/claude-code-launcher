@@ -37,8 +37,7 @@ fn visit(
     reload_chats(chats, launcher_dir);
     refresh_expiring(chats, launcher_dir);
     picker.organization = load_organization(launcher_dir, chats);
-    picker.refresh_hits(chats);
-    picker.refresh_rows(chats, opened);
+    picker.refresh_after_visit(chats, opened);
     show_notice(picker, tabs);
     TabsStep::Restart
 }
@@ -59,6 +58,10 @@ pub(super) fn take_tab_input(
         HomeStep::NotMine => TabsStep::NotMine,
         HomeStep::Redraw => TabsStep::Redraw,
         HomeStep::ShowChats => visit(session, picker, chats, launcher_dir, tabs),
+        HomeStep::AskList => match tabs.pick_from_list(session) {
+            true => visit(session, picker, chats, launcher_dir, tabs),
+            false => TabsStep::Redraw,
+        },
         HomeStep::AskClose(id) => {
             tabs.close_with_question(session, id);
             show_notice(picker, tabs);
