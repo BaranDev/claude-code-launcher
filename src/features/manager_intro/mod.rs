@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -14,6 +15,7 @@ use crate::open_url::open_url;
 use crate::settings::{Settings, describe_save_failure};
 use crate::skin::{Colors, Skin};
 use crate::term::Painter;
+use crate::term::input::poll_input;
 use crate::term::session::Session;
 use crate::text;
 
@@ -137,6 +139,13 @@ pub fn should_introduce(settings: &Settings, (columns, rows): (usize, usize)) ->
     settings.new_view && !settings.manager_intro_done && columns >= 60 && rows >= 24
 }
 
+fn ignore_keys_for(pause: Duration) {
+    let end = Instant::now() + pause;
+    while let Some(left) = end.checked_duration_since(Instant::now()) {
+        poll_input(left);
+    }
+}
+
 pub fn introduce_manager_once(
     session: &mut Session,
     settings: &mut Settings,
@@ -158,6 +167,7 @@ pub fn introduce_manager_once(
     );
     if answer == IntroAnswer::OpenVideo {
         open_url(TUTORIAL_URL);
+        ignore_keys_for(Duration::from_millis(1500));
     }
     log_event(launcher_dir, &format!("manager_intro {answer:?}"));
     settings.manager_intro_done = true;

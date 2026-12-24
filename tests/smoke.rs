@@ -1099,15 +1099,16 @@ fn an_updated_launcher_introduces_the_manager_once_and_enter_opens_the_tutorial(
     )
     .unwrap();
     let card = "Introducing Agent manager mode";
-    fixture.run(
+    let (_, started) = fixture.run(
         &[
             INTRO_KEY,
-            (Wait::Text("What's new"), ENTER),
-            (Wait::Text(card), ENTER),
+            (Wait::Text("What's new"), b"\r\r\r\r"),
+            (Wait::Text(card), b"\r\r"),
             (MANAGER_DRAWN, ESC),
         ],
         &[],
     );
+    assert_eq!(started, None);
     let page = fs::read_to_string(&opened).unwrap();
     assert_eq!(
         page.trim(),
