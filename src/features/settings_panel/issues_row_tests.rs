@@ -75,7 +75,7 @@ fn the_issues_row_is_last_in_the_help_group() {
     assert_eq!(model.list_panel_rows().last(), Some(&SetupRow::ReportIssue));
     let rows = rendered_panel(&model);
     let heading = rows.iter().position(|row| row.contains("HELP")).unwrap();
-    assert!(rows[heading + 2].contains("Report a bug"), "{rows:?}");
+    assert!(rows[heading + 3].contains("Report a bug"), "{rows:?}");
 }
 
 #[test]

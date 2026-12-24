@@ -119,7 +119,12 @@ impl Fixture {
         let launcher = self.home().join(".claude/launcher");
         fs::create_dir_all(&launcher).unwrap();
         let version = env!("CARGO_PKG_VERSION");
-        let text = format!("{text}last_run_version = \"{version}\"\n");
+        let view = match text.contains("new_view") {
+            true => "",
+            false => "new_view = false\n",
+        };
+        let text =
+            format!("{text}{view}manager_intro_done = true\nlast_run_version = \"{version}\"\n");
         fs::write(launcher.join("settings.toml"), text).unwrap();
     }
 
@@ -195,6 +200,11 @@ impl Fixture {
     }
 
     fn run(&self, steps: Steps, env: Env) -> (String, Option<String>) {
+        let (text, result) = self.run_with_colors(steps, env);
+        (remove_colors(&text), result)
+    }
+
+    fn run_with_colors(&self, steps: Steps, env: Env) -> (String, Option<String>) {
         let _ = fs::remove_file(self.result_path());
         let pair = native_pty_system()
             .openpty(PtySize {
@@ -272,7 +282,11 @@ fn wait_for(wait: Wait, chunks: &Receiver<Vec<u8>>, output: &mut Vec<u8>, child:
         Wait::Returned => ("RECENT CHATS", Some(STUB_DONE)),
     };
     let deadline = Instant::now() + MARKER_TIMEOUT;
-    while !is_drawn_after(&String::from_utf8_lossy(output), marker, after) {
+    while !is_drawn_after(
+        &remove_colors(&String::from_utf8_lossy(output)),
+        marker,
+        after,
+    ) {
         if Instant::now() > deadline {
             let _ = child.kill();
             let _ = child.wait();
@@ -425,7 +439,7 @@ fn esc_leaves_without_starting_claude() {
 
 #[test]
 fn plain_terminal_gets_16_colors_and_ascii() {
-    let (text, result) = run(
+    let (text, result) = Fixture::new().run_with_colors(
         &[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE],
         &[
             ("TERM", "linux"),
@@ -714,6 +728,19 @@ fn describe_tail(output: &[u8]) -> String {
         "{:?}",
         String::from_utf8_lossy(&output[start..]).into_owned()
     )
+}
+
+fn remove_colors(text: &str) -> String {
+    let mut parts = text.split("\x1b[");
+    let mut plain = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let end = part.find(|character: char| !character.is_ascii_digit() && character != ';');
+        match end.filter(|end| part[*end..].starts_with('m')) {
+            Some(end) => plain.push_str(&part[end + 1..]),
+            None => plain.push_str(&format!("\x1b[{part}")),
+        }
+    }
+    plain
 }
 
 fn strip_escapes(text: &str) -> String {
@@ -1042,6 +1069,41 @@ fn leave_the_new_view(answer: &'static [u8]) -> Fixture {
 fn the_new_view_turns_off_only_after_its_chats_are_closed() {
     assert!(is_new_view_on(&leave_the_new_view(ESC)));
     assert!(!is_new_view_on(&leave_the_new_view(b"s")));
+}
+
+#[test]
+fn an_updated_launcher_introduces_the_manager_once_and_enter_opens_the_tutorial() {
+    let fixture = Fixture::new();
+    let opener = fixture.root.join("bin/xdg-open");
+    let opened = fixture.root.join("opened");
+    fs::write(
+        &opener,
+        format!("#!/bin/sh\necho \"$1\" >> {}\n", opened.display()),
+    )
+    .unwrap();
+    make_executable(&opener);
+    fs::write(
+        fixture.home().join(".claude/launcher/settings.toml"),
+        "welcome_done = true\nstar_prompt_done = true\nlast_run_version = \"1.0.0\"\n",
+    )
+    .unwrap();
+    let card = "Introducing Agent manager mode";
+    fixture.run(
+        &[
+            INTRO_KEY,
+            (Wait::Text("What's new"), ENTER),
+            (Wait::Text(card), ENTER),
+            (MANAGER_DRAWN, ESC),
+        ],
+        &[],
+    );
+    let page = fs::read_to_string(&opened).unwrap();
+    assert_eq!(
+        page.trim(),
+        "https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md"
+    );
+    let (text, _) = fixture.run(&[INTRO_KEY, (MANAGER_DRAWN, ESC)], &[]);
+    assert!(!text.contains(card));
 }
 
 #[test]

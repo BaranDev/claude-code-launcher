@@ -22,6 +22,7 @@ use crate::features::actions::actions_box::draw_actions_box;
 use crate::features::actions::{ActionsBox, ActionsStep};
 use crate::features::issues::form::build_issue_opening;
 use crate::features::issues::menu::run_issues_menu;
+use crate::features::manager_intro::TUTORIAL_URL;
 use crate::features::whats_new::show_current_whats_new;
 use crate::log::log_event;
 use crate::open_url::{open_in_text_editor, open_url};
@@ -96,6 +97,7 @@ pub enum SettingsStep {
     Apply(usize),
     CheckUpdates,
     OfferUpdate,
+    OpenTutorial,
     OpenWhatsNew,
     StartSkinChat,
     OpenEditor,
@@ -241,7 +243,9 @@ fn change_selected_row(
         SetupRow::ChatAlerts => flip_chat_alerts(state, settings, &model.env.launcher_dir),
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
         SetupRow::Skin => open_skins(state),
-        SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => SettingsStep::Stay,
+        SetupRow::CheckNow | SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => {
+            SettingsStep::Stay
+        }
         _ => change_setup_row(state, settings, model, (row, direction)),
     };
     if step == SettingsStep::Redraw {
@@ -259,6 +263,7 @@ fn press_enter_on_row(
     match (row, &state.found_update) {
         (Some(SetupRow::CheckNow), Some(_)) => SettingsStep::OfferUpdate,
         (Some(SetupRow::CheckNow), None) => SettingsStep::CheckUpdates,
+        (Some(SetupRow::Tutorial), _) => SettingsStep::OpenTutorial,
         (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
         (Some(SetupRow::ReportIssue), _) => SettingsStep::OpenIssues,
         _ => change_selected_row(state, settings, model, Direction::Forward),
@@ -430,6 +435,11 @@ pub fn run_settings(
                     updates.request_offer(latest);
                 }
                 return SettingsResult::Closed;
+            }
+            SettingsStep::OpenTutorial => {
+                open_url(TUTORIAL_URL);
+                state.message = Some("The tutorial opens in your browser.".to_string());
+                needs_draw = true;
             }
             SettingsStep::OpenWhatsNew => {
                 show_current_whats_new(session, &skin.colors, &painter);

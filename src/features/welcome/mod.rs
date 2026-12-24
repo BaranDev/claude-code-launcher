@@ -101,6 +101,7 @@ impl WelcomeScreen {
             | SetupRow::Companion
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
+            | SetupRow::Tutorial
             | SetupRow::WhatsNew
             | SetupRow::ReportIssue => self.model.change_row(row, direction),
         };

@@ -197,31 +197,31 @@ fn enter_on_skin_behind_chats_flips_and_saves() {
 }
 
 #[test]
-fn the_new_view_starts_off_and_the_choice_is_saved() {
+fn the_new_view_starts_on_and_the_choice_is_saved() {
     let mut rig = Rig::new();
     rig.select(SetupRow::NewView);
-    assert!(pointer_row(&rig).contains("off"));
+    assert!(pointer_row(&rig).contains("● on"));
     rig.press(key(KeyCode::Enter));
     let claude = tempfile::tempdir().unwrap();
-    assert!(Settings::load(&rig.launcher_dir(), claude.path()).new_view);
-    assert!(pointer_row(&rig).contains("on"));
+    assert!(!Settings::load(&rig.launcher_dir(), claude.path()).new_view);
+    assert!(pointer_row(&rig).contains("○ off"));
 }
 
 #[test]
 fn rows_of_the_new_view_show_only_while_it_is_on() {
     let mut rig = Rig::new();
-    assert!(!rig.model.list_panel_rows().contains(&SetupRow::Companion));
-    rig.select(SetupRow::NewView);
-    rig.press(key(KeyCode::Enter));
     assert!(rig.model.list_panel_rows().contains(&SetupRow::Companion));
     assert!(rig.model.list_panel_rows().contains(&SetupRow::ChatAlerts));
+    rig.select(SetupRow::NewView);
+    rig.press(key(KeyCode::Enter));
+    assert!(!rig.model.list_panel_rows().contains(&SetupRow::Companion));
+    assert!(!rig.model.list_panel_rows().contains(&SetupRow::ChatAlerts));
 }
 
 #[test]
 fn the_new_view_stays_on_while_chats_are_open() {
     let mut rig = Rig::new();
     rig.select(SetupRow::NewView);
-    rig.press(key(KeyCode::Enter));
     rig.state.open_chats = 2;
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::LeaveNewView);
     assert!(rig.settings.new_view);
@@ -271,10 +271,13 @@ fn the_rows_follow_their_groups_and_wrap_around() {
         "Show usage limits",
         "Chats per page",
         "Show on the tab when Claude waits",
-        "Agent manager mode (experimental)",
+        "Agent manager mode",
+        "Tell me when a chat needs me",
+        "Show the companion",
         "Open by typing ccl or claude-launcher",
         "Look for updates",
         "Look for an update now",
+        "Tutorial video",
         "What's new",
         "Report a bug or ask for a feature",
     ];
@@ -340,7 +343,10 @@ fn ctrl_a_still_flips_animations() {
 
 #[test]
 fn switch_rows_show_state_and_only_the_selected_hint() {
-    let mut settings = Settings::default();
+    let mut settings = Settings {
+        new_view: false,
+        ..Settings::default()
+    };
     let on = panel_text(&settings, true, None, (100, 50), 1);
     assert!(on.contains("● on"), "{on}");
     assert!(on.contains("The intro, the goodbye"), "{on}");
@@ -444,10 +450,10 @@ fn menu_skins_add_a_missing_active_skin_with_its_issues() {
         skin_issues: std::slice::from_ref(&issue),
     };
     let skins = list_menu_skins(&context);
-    assert_eq!(skins.len(), 4);
-    assert!(skins[..3].iter().all(|entry| entry.builtin));
-    assert_eq!(skins[3].name, "mine");
-    assert_eq!(skins[3].issues, vec![issue]);
+    assert_eq!(skins.len(), 5);
+    assert!(skins[..4].iter().all(|entry| entry.builtin));
+    assert_eq!(skins[4].name, "mine");
+    assert_eq!(skins[4].issues, vec![issue]);
 }
 
 #[test]
@@ -465,7 +471,10 @@ fn menu_skins_do_not_repeat_an_installed_active_skin() {
         .into_iter()
         .map(|entry| entry.name)
         .collect();
-    assert_eq!(names, ["synthwave", "bubblegum", "voyage", "mine"]);
+    assert_eq!(
+        names,
+        ["synthwave", "bubblegum", "voyage", "medieval", "mine"]
+    );
 }
 
 #[test]
@@ -609,6 +618,13 @@ fn enter_on_check_now_after_a_find_offers_the_update() {
     rig.select(SetupRow::CheckNow);
     rig.state.found_update = Some("9.9.9".to_string());
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OfferUpdate);
+}
+
+#[test]
+fn enter_on_the_tutorial_row_opens_it() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::Tutorial);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OpenTutorial);
 }
 
 #[test]

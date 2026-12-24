@@ -27,6 +27,12 @@ pub fn find_missing_part(is_chat_skin_on: bool) -> Option<&'static str> {
     (!is_wrappable_program(&claude)).then_some("needs Claude's own installer, not the npm one")
 }
 
+pub fn can_run_tabs(settings: &Settings, caps: &Caps) -> bool {
+    settings.new_view
+        && caps.colors == ColorMode::TrueColor
+        && find_missing_part(settings.chat_skin).is_none()
+}
+
 fn remove_session_variables(command: &mut CommandBuilder) {
     let names = [
         "CLAUDECODE",
@@ -99,10 +105,7 @@ impl TabHost {
         self.companion = (settings.new_view && settings.companion).then(|| skin.companion.clone());
         self.has_alerts = settings.chat_alerts;
         self.has_window_titles = settings.tab_status != TabStatus::Off;
-        let can_run = settings.new_view
-            && caps.colors == ColorMode::TrueColor
-            && find_missing_part(settings.chat_skin).is_none();
-        self.is_on = can_run || !self.tabs.is_empty();
+        self.is_on = can_run_tabs(settings, caps) || !self.tabs.is_empty();
     }
 
     pub(super) fn find_attach_id(&self, chat: &Chat) -> Option<String> {

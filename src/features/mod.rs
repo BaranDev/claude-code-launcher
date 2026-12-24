@@ -9,6 +9,7 @@ pub mod issues;
 pub mod keep_chats;
 pub mod loading;
 pub mod login_notice;
+pub mod manager_intro;
 pub mod outro;
 pub mod panel;
 pub mod picker;

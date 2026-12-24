@@ -30,6 +30,15 @@ impl Picker {
         self.reveal_pages();
     }
 
+    pub(super) fn show_every_chat(&mut self, chats: &[Chat]) {
+        let opened = match self.is_folder_view {
+            true => None,
+            false => self.selected_key(chats),
+        };
+        self.reset_query(chats);
+        self.refresh_rows(chats, opened);
+    }
+
     fn find_row_of(&self, key: &RowKey, chats: &[Chat]) -> Option<usize> {
         (0..self.rows.len()).find(|&index| self.find_row_key_at(index, chats).as_ref() == Some(key))
     }

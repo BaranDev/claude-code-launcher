@@ -87,7 +87,10 @@ pub(super) fn settle_outcome(
         Outcome::SwitchSkin(_) => TabsStep::Leave(outcome),
         _ if !tabs.is_on => TabsStep::Leave(tabs.follow_background(outcome, chats)),
         _ => match tabs.open_chat(&outcome, chats) {
-            Ok(()) => visit(session, picker, chats, launcher_dir, tabs),
+            Ok(()) => {
+                picker.show_every_chat(chats);
+                visit(session, picker, chats, launcher_dir, tabs)
+            }
             Err(message) => {
                 picker.show_error(message);
                 TabsStep::Restart

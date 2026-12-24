@@ -61,6 +61,7 @@ pub struct Settings {
     pub boot_count: u8,
     pub star_prompt_done: bool,
     pub keep_prompt_done: bool,
+    pub manager_intro_done: bool,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -100,7 +101,7 @@ impl Default for Settings {
             animations: true,
             chat_skin: true,
             usage_limits: true,
-            new_view: false,
+            new_view: true,
             chat_alerts: true,
             companion: true,
             tab_status: TabStatus::Launcher,
@@ -114,6 +115,7 @@ impl Default for Settings {
             boot_count: 0,
             star_prompt_done: false,
             keep_prompt_done: false,
+            manager_intro_done: false,
         }
     }
 }
@@ -194,7 +196,8 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(Settings::load(launcher.path(), claude.path()), expected);
-        assert!(!expected.new_view);
+        assert!(expected.new_view);
+        assert!(!expected.manager_intro_done);
     }
 
     #[test]
@@ -210,7 +213,7 @@ mod tests {
             animations: false,
             chat_skin: false,
             usage_limits: false,
-            new_view: true,
+            new_view: false,
             chat_alerts: false,
             companion: false,
             tab_status: TabStatus::Off,
@@ -224,6 +227,7 @@ mod tests {
             boot_count: 3,
             star_prompt_done: true,
             keep_prompt_done: true,
+            manager_intro_done: true,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);

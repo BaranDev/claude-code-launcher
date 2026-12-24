@@ -14,7 +14,7 @@ npx @barandev/claude-launcher
 
 ![Find any Claude chat, run many at once, undo what Claude changed, and more](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/demo.webp)
 
-Demo chats, shown in [Agent manager mode](#agent-manager-mode). Turn it on in Ctrl+O.
+New here? [Watch the tutorial video](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). It takes a minute.
 
 ## What you get
 
@@ -44,9 +44,9 @@ The header shows how much of your 5 hour and 7 day limits you have used and when
 
 ### Agent manager mode
 
-Run many chats at once, without thinking about terminals. **Agent manager mode** (experimental) is a second look for the launcher. It keeps chats open in tabs, shows which one needs you, and adds undo, search, accounts, moving to another computer and Vex.
+Run many chats at once, without thinking about terminals. **Agent manager mode** keeps chats open in tabs, shows which one needs you, and adds undo, search, accounts, moving to another computer and Vex. See it all in the [tutorial video](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md).
 
-Turn it on in Ctrl+O, and off again any time. The classic look stays exactly as it was. With chats open, switching back asks if they should keep working or stop.
+It is on from the start. Want the classic look? Turn it off in Ctrl+O, and on again any time. With chats open, switching asks if they should keep working or stop.
 
 You can do everything with the mouse. Every key you see on the screen is also a button, and every row in a menu can be clicked.
 
@@ -303,12 +303,17 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most
 
 ## Skins
 
-Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Three come built in, and you switch between them in Ctrl+O.
+Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Four come built in, all drawn as pixel art, and you switch between them in Ctrl+O.
 
-| Synthwave | Bubblegum | Voyage |
-| --- | --- | --- |
-| ![Synthwave skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-picker.webp) | ![Bubblegum skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) | ![Voyage skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp) |
-| Neon sunset over a dark city, the default | Pastel pink, light and cheerful | Night sea in navy and gold |
+| Synthwave | Voyage |
+| --- | --- |
+| ![Synthwave skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-picker.webp) | ![Voyage skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp) |
+| Neon sunset over a dark city, the default | Night sea in navy and gold |
+
+| Medieval | Bubblegum |
+| --- | --- |
+| ![Medieval skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/medieval-picker.webp) | ![Bubblegum skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) |
+| A castle, its knights and a dragon at dusk | Pastel pink, light and cheerful |
 
 Each skin opens with its own animated scene.
 
@@ -419,7 +424,6 @@ After `cargo run`, leaving with Ctrl+Q prints `error: process didn't exit succes
 The picture generators are Rust examples.
 
 ```bash
-cargo run --release --example make_assets   # terminal background and profile icon
 cargo run --release --example render_demo   # target/demo.gif
 cargo run --release --example render_demo -- target/intro-voyage.gif voyage  # one skin's intro
 cargo run --release --example render_skins  # assets/skins/*.png

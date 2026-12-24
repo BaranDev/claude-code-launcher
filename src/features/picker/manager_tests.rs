@@ -5,7 +5,7 @@ use jiff::civil::date;
 
 use super::layout::Mode;
 use super::manager_rows::describe_day;
-use super::tests::{ctrl, key, open_picker, sample_chats, truecolor, visible_text};
+use super::tests::{ctrl, key, open_picker, sample_chats, truecolor, type_text, visible_text};
 use super::{Action, FOLDER_TOKEN, Outcome, Picker, render_picker};
 use crate::chats::Chat;
 use crate::skin::builtin_skin;
@@ -261,4 +261,23 @@ fn opening_a_folder_never_moves_the_folder_itself() {
     let folder = find_column(&opened, "D:\\git clones");
     assert_eq!(find_column(&closed, "D:\\git clones"), folder);
     assert_eq!(find_column(&opened, "VEE Frontend"), folder + 2, "{opened}");
+}
+
+#[test]
+fn home_shows_every_chat_again_after_one_was_opened() {
+    let chats = sample_chats();
+    let mut picker = open_manager(&chats);
+    let layout = picker.find_layout((130, 40), true);
+    let wanted = &chats[1];
+    type_text(&mut picker, &wanted.title, &chats, &layout);
+    assert_eq!(picker.shown_count(), 1);
+    picker.show_every_chat(&chats);
+    assert_eq!(picker.shown_count(), chats.len());
+    let selected = picker.find_selected_chat().unwrap();
+    assert_eq!(chats[selected].id, wanted.id);
+    picker.handle(ctrl('n'), &chats, &layout, Path::new(""));
+    assert!(picker.is_folder_view);
+    picker.show_every_chat(&chats);
+    assert!(!picker.is_folder_view);
+    assert_eq!(picker.shown_count(), chats.len());
 }

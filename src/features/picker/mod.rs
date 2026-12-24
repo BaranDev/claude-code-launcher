@@ -393,7 +393,7 @@ impl Picker {
         Action::Redraw
     }
 
-    fn reset_query(&mut self, chats: &[Chat]) {
+    pub(super) fn reset_query(&mut self, chats: &[Chat]) {
         self.query = NAME_TOKEN.to_string();
         self.cursor = NAME_TOKEN.chars().count();
         self.last_click = None;

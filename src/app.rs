@@ -17,6 +17,7 @@ use crate::features::chat_tabs::host::TabHost;
 use crate::features::intro::{ChatLoad, play_intro};
 use crate::features::keep_chats::{is_question_ahead, show_keep_prompt_once};
 use crate::features::loading::wait_for_chats;
+use crate::features::manager_intro::{introduce_manager_once, should_introduce};
 use crate::features::outro::play_outro;
 use crate::features::panel::StatusContext;
 use crate::features::picker::{Outcome, load_header_images, run_picker};
@@ -324,11 +325,17 @@ fn run_session(
     );
     let whats_new_warning =
         show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let star_warning =
-        show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0);
+    let is_introducing = should_introduce(settings);
+    let intro_warning =
+        introduce_manager_once(&mut session, settings, &folders.launcher, &first_skin.0);
+    let star_warning = match is_introducing {
+        true => None,
+        false => show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0),
+    };
     let welcome_warning = welcome_warning
         .or(keep_warning)
         .or(whats_new_warning)
+        .or(intro_warning)
         .or(star_warning);
     let mut account = early_account.unwrap_or_else(|| start_account(settings, folders));
     let end = run_picker_until_done(

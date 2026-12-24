@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 use crate::setup::env::SetupEnv;
 
-const ROW_COUNT: usize = 16;
+const ROW_COUNT: usize = 17;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -30,6 +30,7 @@ pub enum SetupRow {
     Skin,
     AutoUpdate,
     CheckNow,
+    Tutorial,
     WhatsNew,
     ReportIssue,
 }
@@ -87,12 +88,13 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::ChatsPerPage => "Chats per page",
         SetupRow::KeepChats => "Keep old chats for",
         SetupRow::UsageLimits => "Show usage limits",
-        SetupRow::NewView => "Agent manager mode (experimental)",
+        SetupRow::NewView => "Agent manager mode",
         SetupRow::ChatAlerts => "Tell me when a chat needs me",
         SetupRow::Companion => "Show the companion",
         SetupRow::Skin => "Skin",
         SetupRow::AutoUpdate => "Look for updates",
         SetupRow::CheckNow => "Look for an update now",
+        SetupRow::Tutorial => "Tutorial video",
         SetupRow::WhatsNew => "What's new",
         SetupRow::ReportIssue => "Report a bug or ask for a feature",
     }
@@ -109,7 +111,7 @@ pub fn find_group_name(row: SetupRow) -> &'static str {
         SetupRow::Ccl | SetupRow::Profile | SetupRow::AutoUpdate | SetupRow::CheckNow => {
             "THIS COMPUTER"
         }
-        SetupRow::WhatsNew | SetupRow::ReportIssue => "HELP",
+        SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => "HELP",
     }
 }
 
@@ -133,6 +135,7 @@ pub fn find_default_hint(row: SetupRow) -> &'static str {
         SetupRow::Skin => "Colors and pictures. Pick one or make your own.",
         SetupRow::AutoUpdate => "Checks for a new version when the launcher opens.",
         SetupRow::CheckNow => "Asks right now if there is a newer version.",
+        SetupRow::Tutorial => "How Agent manager mode works. Opens in your browser.",
         SetupRow::WhatsNew => "What changed in every version.",
         SetupRow::ReportIssue => "Opens a form in your browser.",
     }
@@ -222,6 +225,7 @@ impl SetupModel {
             SetupRow::Profile,
             SetupRow::AutoUpdate,
             SetupRow::CheckNow,
+            SetupRow::Tutorial,
             SetupRow::WhatsNew,
             SetupRow::ReportIssue,
         ]
@@ -253,6 +257,7 @@ impl SetupModel {
             | SetupRow::Skin
             | SetupRow::AutoUpdate
             | SetupRow::CheckNow
+            | SetupRow::Tutorial
             | SetupRow::WhatsNew
             | SetupRow::ReportIssue => false,
         }
@@ -288,7 +293,10 @@ impl SetupModel {
             SetupRow::Ccl => RowValue::Switch(self.wanted.ccl_on),
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
-            SetupRow::CheckNow | SetupRow::WhatsNew | SetupRow::ReportIssue => RowValue::Button,
+            SetupRow::CheckNow
+            | SetupRow::Tutorial
+            | SetupRow::WhatsNew
+            | SetupRow::ReportIssue => RowValue::Button,
             SetupRow::Animations
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage
