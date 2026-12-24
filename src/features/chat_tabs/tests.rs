@@ -1,5 +1,7 @@
 use super::background::{explain_blocked_move, is_command_ready};
 use super::bar::{BarTab, BarTarget, BarView, find_bar_target, paint_bar};
+use super::front::{SINGLE_KEYS, SPLIT_KEYS};
+use super::list_box::build_open_list;
 use super::panes::{has_room_for, place_panes};
 use super::report::{build_tab_report, parse_tab_report, rank_urgency};
 use super::sessions::parse_sessions;
@@ -190,6 +192,98 @@ fn a_narrow_bar_keeps_the_selected_chat() {
             "{selected}"
         );
     }
+}
+
+#[test]
+fn a_full_bar_counts_the_hidden_chats_and_marks_one_that_waits() {
+    let mut tabs: Vec<BarTab> = (1..=12)
+        .map(|id| tab(id, "a very long chat name", TabState::Working))
+        .collect();
+    let paint = |tabs: &[BarTab], selected, width| {
+        paint_bar(
+            &view(tabs.to_vec(), selected),
+            width,
+            &Colors::default(),
+            &unicode_painter(),
+        )
+    };
+    for width in [40, 60, 80, 120, 160] {
+        for selected in [BarTarget::Home, BarTarget::Tab(1), BarTarget::Tab(7)] {
+            let bar = paint(&tabs, selected, width);
+            let text = plain(&bar.text);
+            let count = |wanted: fn(&BarTarget) -> bool| {
+                bar.zones
+                    .iter()
+                    .filter(|(_, target)| wanted(target))
+                    .count()
+            };
+            let shown = count(|target| matches!(target, BarTarget::Tab(_)));
+            assert!(
+                text.contains(&format!(" +{} ", 12 - shown)),
+                "{width} {text}"
+            );
+            assert_eq!(count(|target| *target == BarTarget::Hidden), 1, "{text}");
+            assert!(text.trim_end().ends_with(" F2  menu"), "{width} {text}");
+        }
+    }
+    assert!(!plain(&paint(&tabs, BarTarget::Home, 80).text).contains("? +"));
+    tabs[1].state = TabState::Question;
+    tabs[2].state = TabState::YourTurn;
+    assert!(plain(&paint(&tabs, BarTarget::Home, 80).text).contains("? +"));
+    let roomy = paint(&tabs[..3], BarTarget::Home, 160);
+    assert!(!plain(&roomy.text).contains(" +"));
+}
+
+#[test]
+fn the_keys_fit_a_normal_window_even_when_the_face_does_not() {
+    let tabs: Vec<BarTab> = (1..=12)
+        .map(|id| tab(id, "fix login page", TabState::Working))
+        .collect();
+    for keys in [SINGLE_KEYS, SPLIT_KEYS] {
+        let paint = |width| {
+            let view = BarView {
+                face: "( o.o )".to_string(),
+                keys: keys.to_string(),
+                ..view(tabs.clone(), BarTarget::Tab(12))
+            };
+            plain(&paint_bar(&view, width, &Colors::default(), &unicode_painter()).text)
+        };
+        let normal = paint(120);
+        assert!(normal.trim_end().ends_with(" Q  quit"), "{normal}");
+        assert!(normal.contains(" +11 "), "{normal}");
+        assert!(!normal.contains("o.o"), "{normal}");
+        let wide = paint(160);
+        assert!(wide.contains("o.o") && wide.trim_end().ends_with(" Q  quit"));
+    }
+}
+
+#[test]
+fn the_open_list_names_every_chat_and_what_it_does() {
+    let mut tabs = view(
+        vec![
+            tab(4, "fix login", TabState::Question),
+            tab(9, "docs", TabState::YourTurn),
+            tab(12, "checkout", TabState::Working),
+        ],
+        BarTarget::Home,
+    )
+    .tabs
+    .concat();
+    tabs[2].has_ended = true;
+    let shown: Vec<(String, String)> = build_open_list(&tabs)
+        .entries
+        .into_iter()
+        .map(|entry| (entry.label, entry.note))
+        .collect();
+    let wanted = [
+        ("1 fix login", "needs your answer"),
+        ("2 docs", "done"),
+        ("3 checkout", "ended"),
+    ];
+    assert_eq!(
+        shown,
+        wanted.map(|(label, note)| (label.to_string(), note.to_string()))
+    );
 }
 
 #[test]

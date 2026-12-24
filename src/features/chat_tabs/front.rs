@@ -20,6 +20,10 @@ use crate::features::chat_wrap::screen::ChatScreen;
 use crate::features::chat_wrap::session::DroppingTerminal;
 use crate::term::session::open_console_device;
 
+pub const SINGLE_KEYS: &str = "h home   1-9 chat   l list   n waiting   s split   x close   q quit";
+pub const SPLIT_KEYS: &str =
+    "h home   1-9 chat   n waiting   s split   o other side   x close   q quit";
+
 pub enum FrontEvent {
     Input(Vec<u8>),
     Output,
@@ -28,6 +32,7 @@ pub enum FrontEvent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrontEnd {
     Home,
+    AskList,
     AskClose(u64),
     AskQuit,
 }
@@ -208,6 +213,7 @@ impl<'a> Front<'a> {
         match target {
             BarTarget::Home => Some(FrontEnd::Home),
             BarTarget::Tab(id) => self.show_tab(Some(id)),
+            BarTarget::Hidden => Some(FrontEnd::AskList),
             BarTarget::Key(letter) => {
                 let bytes = match letter {
                     'F' => "\x1bOQ".to_string(),
@@ -231,6 +237,7 @@ impl<'a> Front<'a> {
         self.is_dirty = true;
         match command {
             TabCommand::ShowHome => Some(FrontEnd::Home),
+            TabCommand::ShowList => Some(FrontEnd::AskList),
             TabCommand::Quit => Some(FrontEnd::AskQuit),
             TabCommand::Close => self.close_selected(),
             TabCommand::Show(index) => self.show_tab(self.host.tabs.get(index).map(|tab| tab.id)),
@@ -330,9 +337,11 @@ impl<'a> Front<'a> {
 
     fn paint_bar_row(&mut self) -> Frame {
         let cols = self.size.0;
-        let hint = match self.filter.is_after_starter() {
-            true => "h home   1-9 chat   n waiting   s split   o other side   x close   q quit",
-            false => "F2 menu",
+        let is_split = self.host.list_panes().len() > 1;
+        let hint = match (self.filter.is_after_starter(), is_split) {
+            (false, _) => "F2 menu",
+            (true, false) => SINGLE_KEYS,
+            (true, true) => SPLIT_KEYS,
         };
         let view = self.host.view_bar(false, &self.face, hint);
         let painter = &self.host.painter;

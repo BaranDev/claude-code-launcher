@@ -59,6 +59,10 @@ pub(super) fn take_tab_input(
         HomeStep::NotMine => TabsStep::NotMine,
         HomeStep::Redraw => TabsStep::Redraw,
         HomeStep::ShowChats => visit(session, picker, chats, launcher_dir, tabs),
+        HomeStep::AskList => match tabs.pick_from_list(session) {
+            true => visit(session, picker, chats, launcher_dir, tabs),
+            false => TabsStep::Redraw,
+        },
         HomeStep::AskClose(id) => {
             tabs.close_with_question(session, id);
             show_notice(picker, tabs);

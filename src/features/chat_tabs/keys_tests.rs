@@ -50,10 +50,11 @@ fn the_starter_key_takes_one_more_key() {
 
 #[test]
 fn every_key_after_the_starter_has_its_command() {
-    let table: [(&[u8], TabCommand); 10] = [
+    let table: [(&[u8], TabCommand); 11] = [
         (b"h", TabCommand::ShowHome),
         (b"3", TabCommand::Show(2)),
         (b"n", TabCommand::ShowNextWaiting),
+        (b"l", TabCommand::ShowList),
         (b"q", TabCommand::Quit),
         (b"s", TabCommand::ToggleSplit),
         (b"o", TabCommand::FocusNextPane),

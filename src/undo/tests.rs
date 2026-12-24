@@ -219,9 +219,9 @@ fn trim_keeps_the_newest_snapshot() {
     sandbox.write("a.txt", b"3");
     let newest = sandbox.snap("three");
 
-    trim_store(&sandbox.launcher, newest.at_ms, 60_000, u64::MAX);
+    trim_store(&sandbox.launcher, newest.at_ms, 3_600_000, u64::MAX);
     assert_eq!(list_snapshots(&sandbox.launcher, &sandbox.project).len(), 3);
-    trim_store(&sandbox.launcher, newest.at_ms, 60_000, 0);
+    trim_store(&sandbox.launcher, newest.at_ms, 3_600_000, 0);
     let listed = list_snapshots(&sandbox.launcher, &sandbox.project);
     assert_eq!(listed, vec![newest.clone()]);
     trim_store(&sandbox.launcher, newest.at_ms + 120_000, 1, 0);

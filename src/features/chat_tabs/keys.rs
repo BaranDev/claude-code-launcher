@@ -8,6 +8,7 @@ const PASTE_END: &[u8] = b"\x1b[201~";
 pub enum TabCommand {
     ShowHome,
     Show(usize),
+    ShowList,
     ShowPrevious,
     ShowNext,
     ShowNextWaiting,
@@ -83,6 +84,7 @@ pub fn pick_command_after_starter(key: TabKey) -> Option<TabCommand> {
         TabKey::Right => Some(TabCommand::ShowNext),
         TabKey::Char('h') => Some(TabCommand::ShowHome),
         TabKey::Char('n') => Some(TabCommand::ShowNextWaiting),
+        TabKey::Char('l') => Some(TabCommand::ShowList),
         TabKey::Char('x') => Some(TabCommand::Close),
         TabKey::Char('q') => Some(TabCommand::Quit),
         TabKey::Char('s') => Some(TabCommand::ToggleSplit),

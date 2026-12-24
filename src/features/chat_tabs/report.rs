@@ -56,6 +56,15 @@ pub fn needs_answer(state: &TabState) -> bool {
     )
 }
 
+pub fn describe_state(state: &TabState) -> &'static str {
+    match state {
+        TabState::Working => "working",
+        TabState::Failed => "stopped with an error",
+        _ if needs_answer(state) => "needs your answer",
+        _ => "open",
+    }
+}
+
 pub fn rank_urgency(state: &TabState, is_seen: bool) -> u8 {
     match state {
         _ if needs_answer(state) => 3,
