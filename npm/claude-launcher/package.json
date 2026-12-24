@@ -1,7 +1,22 @@
 {
   "name": "@barandev/claude-launcher",
   "version": "0.0.0",
-  "description": "An animated chat picker for Claude Code",
+  "description": "Find, search and resume every Claude Code chat from every project. A session manager for your terminal that warns you before old chats are deleted. Unofficial. Windows, macOS and Linux.",
+  "keywords": [
+    "claude",
+    "claude-code",
+    "claude-code-history",
+    "claude-code-sessions",
+    "claude-code-skins",
+    "session-manager",
+    "chat-history",
+    "resume",
+    "launcher",
+    "tui",
+    "terminal",
+    "cli",
+    "windows-terminal"
+  ],
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",

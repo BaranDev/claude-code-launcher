@@ -31,7 +31,7 @@ function buildPlatformReadme(platform) {
   const name = `${SCOPE}-${platform.suffix}`;
   return `# ${name}
 
-The ${platform.suffix} program for [Claude Launcher](https://github.com/BaranDev/claude-code-launcher), an animated chat picker for Claude Code.
+The ${platform.suffix} program for [Claude Launcher](https://github.com/BaranDev/claude-code-launcher), an unofficial tool that finds and resumes every Claude Code chat.
 
 **You do not need to install this package yourself.** Install the main one and npm picks the right program for your computer.
 
@@ -53,7 +53,7 @@ GitHub Actions builds the program from the public source and publishes it with a
 npm audit signatures
 \`\`\`
 
-The [README](https://github.com/BaranDev/claude-code-launcher#readme) explains what the launcher reads, writes and sends. The [security policy](https://github.com/BaranDev/claude-code-launcher/blob/main/SECURITY.md) says how to report a problem.
+The [guide](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md#safe-by-design) explains what the launcher reads, writes and sends. The [security policy](https://github.com/BaranDev/claude-code-launcher/blob/main/SECURITY.md) says how to report a problem.
 `;
 }
 
@@ -70,7 +70,7 @@ function stagePlatformPackage(platform, version, distDir, outDir) {
   writeJson(join(target, "package.json"), {
     name: `${SCOPE}-${platform.suffix}`,
     version,
-    description: `The ${platform.suffix} binary for claude-launcher, an animated chat picker for Claude Code`,
+    description: `The ${platform.suffix} binary for claude-launcher, an unofficial tool that finds and resumes every Claude Code chat`,
     license: "SEE LICENSE IN LICENSE",
     repository: {
       type: "git",
