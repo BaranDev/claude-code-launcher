@@ -5,7 +5,8 @@ use crate::features::tab_status::choose_hook_exe;
 use crate::features::tab_status::dev_build::find_exe_to_keep;
 use crate::launch::find_on_path;
 use crate::setup::ccl::{CclState, find_install_dir, find_installed_exe, read_ccl_state};
-use crate::setup::ccl_npm::{CclHome, find_ccl_home};
+use crate::setup::ccl_npm::{CclHome, find_ccl_home, find_npm_bin_dir};
+use crate::setup::update::{InstallKind, classify_install};
 
 type AddToPath = Box<dyn Fn(&Path) -> Result<(), String>>;
 
@@ -65,6 +66,18 @@ impl SetupEnv {
         choose_hook_exe(installed, current_exe)
     }
 
+    pub fn find_starter(&self, exe: &Path) -> PathBuf {
+        if classify_install(exe, &self.find_install_dir()) != InstallKind::Npm {
+            return exe.to_path_buf();
+        }
+        let name = match self.is_windows {
+            true => "claude-launcher.cmd",
+            false => "claude-launcher",
+        };
+        find_npm_bin_dir(&CclState::Off, &self.search_path, self.is_windows)
+            .map_or_else(|| exe.to_path_buf(), |folder| folder.join(name))
+    }
+
     pub fn read_ccl_state(&self) -> CclState {
         read_ccl_state(&self.find_install_dir(), &self.search_path, self.is_windows)
     }
@@ -85,5 +98,39 @@ impl SetupEnv {
         ["pwsh.exe", "powershell.exe"]
             .into_iter()
             .find_map(|name| find_on_path(&self.search_path, &[name], &|path| path.is_file()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn an_npm_copy_is_started_through_npm_so_updates_work() {
+        let home = tempfile::tempdir().unwrap();
+        let bin = home.path().join("npm");
+        let modules = bin.join("node_modules/@barandev/claude-launcher");
+        fs::create_dir_all(&modules).unwrap();
+        fs::write(
+            bin.join("claude-launcher.cmd"),
+            "node @barandev\\claude-launcher",
+        )
+        .unwrap();
+        let env = SetupEnv {
+            is_windows: true,
+            search_path: bin.clone().into_os_string(),
+            local_app_data: Some(home.path().join("local")),
+            ..SetupEnv::detect(&home.path().join("launcher"))
+        };
+        let exe = modules.join("claude-launcher.exe");
+        assert_eq!(env.find_starter(&exe), bin.join("claude-launcher.cmd"));
+        let own = home.path().join("tools").join("claude-launcher.exe");
+        assert_eq!(env.find_starter(&own), own);
+        let hidden = SetupEnv {
+            search_path: OsString::new(),
+            ..env
+        };
+        assert_eq!(hidden.find_starter(&exe), exe);
     }
 }

@@ -9,6 +9,7 @@ use super::sessions::list_sessions;
 use super::tab::{ChatStart, TabKind};
 use crate::chats::{Chat, find_leaf};
 use crate::features::chat_wrap::session::{build_wrapped_command, is_wrappable_program};
+use crate::features::chat_wrap::theme::match_theme;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::hook::TabState;
 use crate::features::tab_status::write_chat_tab_hooks;
@@ -69,13 +70,14 @@ fn describe_start(outcome: &Outcome, chat: Option<&Chat>, folder: &str) -> ChatS
             Outcome::NewChat { dir }
             | Outcome::Resume { dir, .. }
             | Outcome::Worktree { dir }
+            | Outcome::Attach { dir, .. }
             | Outcome::Fork { dir, .. },
             None,
         ) => find_leaf(dir),
         _ => "CCL Skin Creation".to_string(),
     };
     let chat_id = match outcome {
-        Outcome::Resume { id, .. } => Some(id.clone()),
+        Outcome::Resume { id, .. } | Outcome::Attach { id, .. } => Some(id.clone()),
         _ => None,
     };
     ChatStart {
@@ -140,6 +142,9 @@ impl TabHost {
     pub fn open_chat(&mut self, outcome: &Outcome, chats: &[Chat]) -> Result<(), String> {
         let chat = match outcome {
             Outcome::Resume { id, .. } => chats.iter().find(|chat| &chat.id == id),
+            Outcome::Attach { id, .. } => {
+                chats.iter().find(|chat| list_chat_ids(chat).contains(&id))
+            }
             _ => None,
         };
         if let Some(id) = chat.and_then(|chat| self.find_tab_of(chat)) {
@@ -151,11 +156,16 @@ impl TabHost {
             .ok_or_else(|| "nothing to open".to_string())?
             .map_err(|problem| problem.message)?;
         let mut start = describe_start(outcome, chat, &command.dir);
-        if let Some(short_id) = chat.and_then(|chat| self.find_attach_id(chat)) {
+        let background_id = match outcome {
+            Outcome::Attach { background_id, .. } => Some(background_id.clone()),
+            _ => chat.and_then(|chat| self.find_attach_id(chat)),
+        };
+        if let Some(short_id) = background_id {
             command.args = vec![OsString::from("attach"), OsString::from(&short_id)];
             start.kind = TabKind::Attached;
             start.background_id = Some(short_id);
         }
+        command.args = match_theme(command.args, self.look.base, &self.launcher_dir);
         let kind = match start.kind {
             TabKind::Own => "own",
             TabKind::Attached => "attached",

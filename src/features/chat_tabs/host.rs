@@ -11,6 +11,7 @@ use portable_pty::CommandBuilder;
 use super::bar::{BarTab, BarTarget, BarView};
 use super::front::FrontEvent;
 use super::panes::{has_room_for, place_panes};
+use super::reopen::SavedChat;
 use super::report::{needs_answer, rank_urgency};
 use super::sessions::SessionLookup;
 use super::split::find_shown;
@@ -43,6 +44,7 @@ pub struct TabHost {
     pub popups: Popups,
     pub home_zones: Vec<(Range<usize>, BarTarget)>,
     pub lookup: SessionLookup,
+    pub saved: Vec<SavedChat>,
     pub(super) events: Receiver<FrontEvent>,
     pub(super) sender: Sender<FrontEvent>,
     pub(super) is_output_pending: Arc<AtomicBool>,
@@ -84,6 +86,7 @@ impl TabHost {
             popups: Popups::default(),
             home_zones: Vec::new(),
             lookup: SessionLookup::default(),
+            saved: Vec::new(),
             events,
             sender,
             is_output_pending: Arc::new(AtomicBool::new(false)),

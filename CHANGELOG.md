@@ -1,12 +1,14 @@
 # Changelog
 
-## 1.2.0
+## 1.2.1
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
-- **Agent manager mode** runs many chats at once in one window. It is on after this update. Want the classic look? Turn it off in `Ctrl+O`
-- **New pixel art for every skin**, plus a new one. Medieval has a castle, knights and a dragon
+- **Agent manager mode** runs many chats at once in one window. It is on by default. Want the classic look? Turn it off in `Ctrl+O`
+- **New pixel art for every skin**, plus two new ones. Medieval has a castle, knights and a dragon. Bubblegum Dark is night in the candy kingdom, easy on the eyes
 ### New
+- Home tells you when your Claude is outdated and updates it for you. The launcher needs Claude 2.1.335 or newer
+- Started in the terminal of a code editor or in the old Windows console? The launcher offers to open in a better terminal, such as Windows Terminal
 - A chat that is about to go says Gets auto-deleted in 5 days, in the list and in its details
 - `Ctrl+O` shows how long chats are kept, and you can raise it any time
 - Delete a chat with `Ctrl+X` and bring it back within 30 days
@@ -15,12 +17,14 @@
 - A chat you sent to the background shows once, and keeps its star and group
 - If you are not logged in to Claude, the launcher tells you what to do
 - A new version is also offered after you close a chat, not only at the start
+- Updates install behind the scenes while your chats keep working. When they are done, restart with one key and the same chats open again
 - Every menu has the same look, plain words and a short explanation for each choice
 - Click any key or menu row you see on the screen
 - Type a folder and the launcher suggests the rest, `Tab` fills it in
 - Messages slide in at the top right and leave after 3 seconds
 - The launcher fills the window to its edges
 - Synthwave now shows its picture behind your chats too
+- Bubblegum is now called Bubblegum Light
 - Skins load faster and use less memory
 - The skill that makes skins is now called `ccl:create-ccl-skin`. If you have the older `ccl-skin`, the launcher asks before it updates it, and you can keep yours
 ### Agent manager mode
@@ -42,6 +46,13 @@
 - `Ctrl+E` everything you can do with a chat (Agent manager mode)
 - `Alt+1` to `Alt+9` go to a chat, `Alt+0` goes Home (Agent manager mode)
 - `F2` menu for tabs and side by side (Agent manager mode)
+### Fixes
+- Chats no longer start with a Settings Warning when your Claude is an older version
+- The messages you send now have the color of your skin behind them, not a black or gray bar
+- Gray text in chats is easy to read on light skins
+- With no chats yet, `Enter` starts your first one in the folder you opened the launcher from
+- You can update the launcher again from the same window without an error
+- Updating also works from the Claude Launcher profile in Windows Terminal when you installed with npm
 
 ## 1.1.5
 ### New

@@ -54,8 +54,8 @@ pub use sections_model::{
 pub use active::{load_skin, try_load_skin};
 pub use base64::{decode_base64, encode_base64};
 pub use builtin::{
-    find_builtin_skin_bytes, is_builtin_skin_name, list_builtin_skins, load_builtin_skin,
-    read_builtin_author,
+    find_builtin_skin_bytes, is_builtin_skin_name, label_skin, list_builtin_skins,
+    load_builtin_skin, read_builtin_author,
 };
 pub use check::check_skin;
 pub use commands::{check_new_skin_name, list_skins, new_skin};

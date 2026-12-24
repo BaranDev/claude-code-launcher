@@ -27,11 +27,20 @@ fn write_folder_skin(launcher: &Path, name: &str, text: &str) {
 fn all_builtins_load_without_issues() {
     let skins = load_each_builtin();
     let names: Vec<&str> = skins.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names, ["synthwave", "bubblegum", "voyage", "medieval"]);
+    assert_eq!(
+        names,
+        [
+            "synthwave",
+            "bubblegum",
+            "bubblegum-dark",
+            "voyage",
+            "medieval"
+        ]
+    );
     for (name, skin) in &skins {
         assert!(!skin.layers.is_empty(), "{name} has no layers");
     }
-    let voyage = &skins[2].1;
+    let voyage = &skins[3].1;
     assert_ne!(voyage.terminal, TerminalLook::default());
     assert!(voyage.terminal.scheme.is_some());
     let icon = voyage.terminal.icon.as_ref().unwrap();
@@ -43,7 +52,7 @@ fn all_builtins_load_without_issues() {
 #[test]
 fn builtin_packages_reach_the_loader_by_name() {
     let launcher = tempfile::tempdir().unwrap();
-    for name in ["bubblegum", "voyage", "medieval"] {
+    for name in ["bubblegum", "bubblegum-dark", "voyage", "medieval"] {
         let (skin, issues) = load_skin(name, launcher.path());
         assert!(issues.is_empty(), "{name}: {issues:?}");
         assert!(skin.is_package(), "{name}");
@@ -72,10 +81,17 @@ fn builtins_listed_once() {
     let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
     assert_eq!(
         names,
-        ["synthwave", "bubblegum", "voyage", "medieval", "zeta"]
+        [
+            "synthwave",
+            "bubblegum",
+            "bubblegum-dark",
+            "voyage",
+            "medieval",
+            "zeta"
+        ]
     );
     let flags: Vec<bool> = entries.iter().map(|entry| entry.builtin).collect();
-    assert_eq!(flags, [true, false, true, true, false]);
+    assert_eq!(flags, [true, false, true, true, true, false]);
 }
 
 #[test]

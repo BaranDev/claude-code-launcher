@@ -9,6 +9,7 @@ pub mod keys;
 pub mod old_view;
 pub mod open;
 pub mod panes;
+pub mod reopen;
 pub mod report;
 pub mod sessions;
 pub mod split;

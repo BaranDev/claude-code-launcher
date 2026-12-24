@@ -69,7 +69,14 @@ fn create_row_asks_start_then_name() {
     assert_eq!(rig.state.new_skin, Some(NewSkinFlow::Start(0)));
     let flow = rig.state.new_skin.clone().unwrap();
     let text = panel_with_flow(&flow);
-    for label in ["Copy current", "Synthwave", "Bubblegum", "Voyage", "Blank"] {
+    for label in [
+        "Copy current",
+        "Synthwave",
+        "Bubblegum light",
+        "Bubblegum dark",
+        "Voyage",
+        "Blank",
+    ] {
         assert!(text.contains(label), "{label} missing:\n{text}");
     }
     rig.press(key(KeyCode::Down));

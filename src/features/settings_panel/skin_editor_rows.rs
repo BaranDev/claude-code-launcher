@@ -11,7 +11,7 @@ use crate::features::panel::{Rows, StatusContext};
 use crate::features::skin_editor::run::run_skin_editor;
 use crate::features::skin_editor::start::{StartingPoint, open_doc};
 use crate::features::skin_editor::state::EditorExit;
-use crate::skin::{Colors, Skin, check_new_skin_name, list_builtin_skins};
+use crate::skin::{Colors, Skin, check_new_skin_name, label_skin, list_builtin_skins};
 use crate::term::session::Session;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,7 +31,7 @@ fn capitalize(name: &str) -> String {
 fn list_start_choices() -> Vec<(String, StartingPoint)> {
     let builtins = list_builtin_skins().iter().map(|(name, _)| {
         (
-            capitalize(name),
+            capitalize(label_skin(name)),
             StartingPoint::Builtin((*name).to_string()),
         )
     });

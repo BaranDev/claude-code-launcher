@@ -63,7 +63,7 @@ const SAMPLE_CHATS: [(&str, &str, i64, &str, &str); 6] = [
 ];
 
 const CHAT_LINES: [&str; 20] = [
-    "\x1b[100m\x1b[97m > add a dark mode toggle to the settings page \x1b[K\x1b[0m",
+    "\x1b[48;2;50;50;50m > add a dark mode toggle to the settings page \x1b[K\x1b[0m",
     "",
     "\x1b[1m●\x1b[0m I'll add the toggle and connect it to the theme store.",
     "",
@@ -143,7 +143,13 @@ fn main() {
         .enumerate()
         .map(|(index, sample)| make_chat(index, sample, now_ms))
         .collect();
-    for name in ["synthwave", "bubblegum", "voyage", "medieval"] {
+    for name in [
+        "synthwave",
+        "bubblegum",
+        "bubblegum-dark",
+        "voyage",
+        "medieval",
+    ] {
         let (skin, _) = load_builtin_skin(name)
             .expect("unknown built-in skin")
             .expect("built-in skin failed to load");

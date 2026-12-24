@@ -190,15 +190,21 @@ fn build_settings_model(launcher: &Path) -> SetupModel {
 }
 
 fn build_skin_entries() -> Vec<SkinEntry> {
-    ["synthwave", "bubblegum", "voyage", "medieval"]
-        .iter()
-        .map(|name| SkinEntry {
-            name: name.to_string(),
-            author: "Claude Launcher".to_string(),
-            builtin: true,
-            issues: Vec::new(),
-        })
-        .collect()
+    [
+        "synthwave",
+        "bubblegum",
+        "bubblegum-dark",
+        "voyage",
+        "medieval",
+    ]
+    .iter()
+    .map(|name| SkinEntry {
+        name: name.to_string(),
+        author: "Claude Launcher".to_string(),
+        builtin: true,
+        issues: Vec::new(),
+    })
+    .collect()
 }
 
 fn build_settings_box(skin: &Skin, launcher: &Path) -> (usize, usize, Vec<String>) {

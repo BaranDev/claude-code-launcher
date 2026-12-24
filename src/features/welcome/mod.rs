@@ -236,7 +236,7 @@ pub fn skip_welcome(screen: &WelcomeScreen, settings: &mut Settings) -> Option<S
     Some(describe_save_failure(launcher_dir, &error))
 }
 
-fn build_backdrop(
+pub(crate) fn build_backdrop(
     session: &Session,
     skin: &Skin,
     painter: &Painter,

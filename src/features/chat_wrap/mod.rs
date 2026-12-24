@@ -36,5 +36,7 @@ pub mod session;
 
 pub mod launch_wrap;
 
+pub mod theme;
+
 #[cfg(test)]
 mod session_tests;

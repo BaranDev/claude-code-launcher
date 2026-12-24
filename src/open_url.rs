@@ -14,7 +14,7 @@ pub fn show_in_folder(file: &Path) -> Result<(), String> {
     spawn_quietly(build_folder_command(file))
 }
 
-fn spawn_quietly(mut command: Command) -> Result<(), String> {
+pub(crate) fn spawn_quietly(mut command: Command) -> Result<(), String> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())

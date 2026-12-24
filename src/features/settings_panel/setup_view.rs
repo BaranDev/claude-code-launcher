@@ -5,7 +5,7 @@ use crate::chats::retention::describe_keep_days;
 use crate::color::Rgb;
 use crate::features::panel::Rows;
 use crate::settings::TabStatus;
-use crate::skin::Colors;
+use crate::skin::{Colors, label_skin};
 use crate::term::{Mark, Painter};
 use crate::text;
 
@@ -84,8 +84,10 @@ fn read_summary_for(source: &SetupSource, row: SetupRow) -> RowSummary {
         SetupRow::NewView => RowValue::Switch(source.has_new_view),
         SetupRow::Companion => RowValue::Switch(source.has_companion),
         SetupRow::ChatAlerts => RowValue::Switch(source.has_chat_alerts),
-        SetupRow::Skin if source.has_skin_page => RowValue::Page(source.skin.to_string()),
-        SetupRow::Skin => RowValue::Choice(source.skin.to_string()),
+        SetupRow::Skin if source.has_skin_page => {
+            RowValue::Page(label_skin(source.skin).to_string())
+        }
+        SetupRow::Skin => RowValue::Choice(label_skin(source.skin).to_string()),
         SetupRow::AutoUpdate => RowValue::Switch(source.is_update_check),
         SetupRow::CheckNow | SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => {
             RowValue::Button

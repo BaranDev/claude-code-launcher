@@ -30,7 +30,7 @@ fn read_skin_file_bytes(name: &str, launcher_dir: &Path) -> Vec<u8> {
 
 fn build_stamp(name: &str, launcher_dir: &Path) -> String {
     let hash = fnv1a(&read_skin_file_bytes(name, launcher_dir));
-    format!("{name}\n{hash:016x}\n")
+    format!("{name}\n{hash:016x}\n{}\n", env!("CARGO_PKG_VERSION"))
 }
 
 pub fn needs_apply(launcher_dir: &Path) -> bool {
@@ -55,7 +55,7 @@ fn write_terminal_profile(launcher_dir: &Path, env: &SetupEnv) -> Result<Vec<Str
         &local_app_data,
         &launcher_dir.join("assets"),
         &shell,
-        &build_launch_expression(&exe),
+        &build_launch_expression(&env.find_starter(&exe)),
         &skin,
     )
 }

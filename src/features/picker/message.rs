@@ -1,4 +1,4 @@
-use super::Picker;
+use super::{Picker, strip_scope_tokens};
 use crate::features::popups::{Popup, PopupKind};
 
 impl Picker {
@@ -8,6 +8,11 @@ impl Picker {
         self.is_message_lasting = false;
         self.create_target = None;
         self.delete_target = None;
+    }
+
+    pub(super) fn is_busy(&self) -> bool {
+        let has_typed = !strip_scope_tokens(&self.query).is_empty();
+        has_typed || self.is_asking() || self.is_renaming() || self.is_actions_open()
     }
 
     pub(super) fn drop_questions(&mut self) -> bool {

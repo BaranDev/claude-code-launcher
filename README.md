@@ -40,7 +40,7 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 ### Your limits at the top
 
-The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription and Claude Code 2.1.317 or newer. Turn it off in Ctrl+O with **Show usage limits**.
+The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription. Turn it off in Ctrl+O with **Show usage limits**.
 
 ### Agent manager mode
 
@@ -144,7 +144,7 @@ The launcher is a small program that runs on your computer. Here is what it read
 
 **Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks and to see how long Claude Code keeps your chats.
 
-**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check, your last known limits, the folders you moved and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check, your last known limits, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
 
 Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file goes to the place you see on the screen. Opening one adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/`. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
@@ -208,7 +208,7 @@ With [Rust](https://rustup.rs) you can build it from source. This installs `clau
 cargo install --git https://github.com/BaranDev/claude-code-launcher
 ```
 
-You need Claude Code with `claude` on your PATH. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It looks best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2, GNOME Terminal or the VS Code terminal. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
+You need Claude Code 2.1.335 or newer with `claude` on your PATH. If yours is older, the launcher offers to update it. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It works best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2 or GNOME Terminal. The terminal inside a code editor keeps some shortcuts for the editor and can feel slow, so the launcher offers to open in a better one you already have. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
 
 ## First run
 
@@ -303,17 +303,22 @@ The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most
 
 ## Skins
 
-Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Four come built in, all drawn as pixel art, and you switch between them in Ctrl+O.
+Make the launcher feel like your desk. A skin changes the colors, the logo, the greeting, the tab marks, the animated scene and the picture behind your chats. Five come built in, all drawn as pixel art, and you switch between them in Ctrl+O.
 
 | Synthwave | Voyage |
 | --- | --- |
 | ![Synthwave skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-picker.webp) | ![Voyage skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/voyage-picker.webp) |
 | Neon sunset over a dark city, the default | Night sea in navy and gold |
 
-| Medieval | Bubblegum |
+| Bubblegum Light | Bubblegum Dark |
 | --- | --- |
-| ![Medieval skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/medieval-picker.webp) | ![Bubblegum skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) |
-| A castle, its knights and a dragon at dusk | Pastel pink, light and cheerful |
+| ![Bubblegum Light skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-picker.webp) | ![Bubblegum Dark skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/bubblegum-dark-picker.webp) |
+| Candy kingdom by day, pastel pink and cheerful | The same kingdom at night, calm and easy on the eyes |
+
+| Medieval |
+| --- |
+| ![Medieval skin](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/medieval-picker.webp) |
+| A castle, its knights and a dragon at dusk |
 
 Each skin opens with its own animated scene.
 
@@ -357,6 +362,8 @@ ccl skin check my-skin
 `ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A `cargo install` copy gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
 
 The launcher also looks for a new release in the background, at most every 3 hours. It talks only to GitHub or the npm registry and sends nothing about you. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
+
+With npm and one-liner installs, Update runs behind the scenes and your chats keep working. When it is done and your chats are at rest, the launcher offers to restart and opens the same chats again. A server or script that a chat left running stops with the restart. Pick Later and you get the new version the next time you open the launcher.
 
 Copies older than 1.0.2 do not know `update` yet. Run the command you installed with again, either the `npm i -g` line, the one-liner or the `cargo install` line. The one-liner also updates a `ccl` that the welcome screen put in its folder.
 

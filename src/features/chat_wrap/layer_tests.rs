@@ -24,6 +24,13 @@ fn default_background_cells_take_the_backdrop() {
 }
 
 #[test]
+fn a_gray_background_of_the_launcher_itself_is_kept() {
+    let mut layer = SkinLayer::new(flat_look(Rgb(26, 21, 40)), 8, 2);
+    let out = text_of(layer.paint(b"\x1b[1;1H\x1b[48;2;50;50;50mX", (8, 2)));
+    assert!(out.contains("48;2;50;50;50"));
+}
+
+#[test]
 fn explicit_background_is_kept() {
     let mut layer = SkinLayer::new(flat_look(Rgb(26, 21, 40)), 8, 2);
     let out = text_of(layer.paint(b"\x1b[1;1H\x1b[48;2;200;10;10mX", (8, 2)));

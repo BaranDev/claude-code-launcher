@@ -469,7 +469,7 @@ impl SetupModel {
         let needs_command = "the ccl command is needed for the Terminal profile".to_string();
         self.env
             .find_hook_exe()
-            .map(|exe| build_launch_expression(&exe))
+            .map(|exe| build_launch_expression(&self.env.find_starter(&exe)))
             .ok_or(needs_command)
     }
 

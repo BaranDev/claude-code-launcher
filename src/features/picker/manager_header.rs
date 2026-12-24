@@ -33,7 +33,7 @@ fn push_news(
         return;
     }
     let news = match (chats.len(), count_today(chats, today)) {
-        (0, _) => "Type a folder below to start your first chat".to_string(),
+        (0, _) => "Pick a folder below to start your first chat".to_string(),
         (1, _) => "You have 1 chat".to_string(),
         (all, 0) => format!("You have {all} chats"),
         (all, today) => format!("You have {all} chats, {today} from today"),

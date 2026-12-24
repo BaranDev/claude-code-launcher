@@ -10,6 +10,7 @@ use crate::chats::index::{IndexProgress, load_deleted_chats};
 use crate::chats::ready::load_ready_chats;
 use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
 use crate::features::chat_tabs::host::TabHost;
+use crate::features::claude_update::{ClaudeUpdateEnd, ask_for_claude_update};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::{StatusContext, draw_over_backdrop};
@@ -30,6 +31,7 @@ use super::home_tools::{ask_new_folder, open_tools};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use super::render::is_list_sliding;
+use super::update_steps::{InstallStep, follow_install, start_update};
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
 use crate::ui::Rect;
@@ -120,6 +122,30 @@ fn find_header_margin(limits: &LimitsView, screen_width: usize) -> usize {
     }
 }
 
+fn settle_outdated_claude(
+    session: &mut Session,
+    picker: &mut Picker,
+    (skin, painter): (&Skin, &Painter),
+    version: &str,
+    updates: &mut UpdateSession,
+) -> ClaudeUpdateEnd {
+    let end = match updates.is_old_claude_kept {
+        true => ClaudeUpdateEnd::KeptOld,
+        false => ask_for_claude_update(session, skin, painter, version),
+    };
+    updates.is_old_claude_kept = end == ClaudeUpdateEnd::KeptOld;
+    match &end {
+        ClaudeUpdateEnd::Updated(version) => {
+            picker.show_notice(&format!("Claude is now {version}."));
+        }
+        ClaudeUpdateEnd::KeptOld => picker.show_warning(format!(
+            "Your Claude {version} is outdated. Please update it in a new terminal."
+        )),
+        ClaudeUpdateEnd::Leave => {}
+    }
+    end
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn run_picker(
     session: &mut Session,
@@ -172,6 +198,10 @@ pub fn run_picker(
     picker.has_tools = settings.new_view;
     picker.is_manager = settings.new_view;
     tabs.follow_settings(settings, &session.caps, skin);
+    tabs.reopen_saved_chats(chats);
+    if let Some(notice) = tabs.notice.take() {
+        picker.show_error(notice);
+    }
     tabs.look_up_sessions();
     loop {
         if let Some(outcome) = leaving.take() {
@@ -249,6 +279,21 @@ pub fn run_picker(
                 needs_header = true;
                 continue;
             }
+            Some(AccountNews::Outdated(version)) => {
+                let look = (skin, &painter);
+                let end = settle_outdated_claude(session, &mut picker, look, &version, updates);
+                if matches!(end, ClaudeUpdateEnd::Updated(_)) {
+                    let search_path = std::env::var_os("PATH").unwrap_or_default();
+                    *account = AccountWatch::start(
+                        status.launcher_dir,
+                        &search_path,
+                        settings.usage_limits,
+                    );
+                }
+                leaving = (end == ClaudeUpdateEnd::Leave).then_some(Outcome::Leave);
+                size = (0, 0);
+                continue;
+            }
             Some(AccountNews::LoggedOut) => {
                 show_login_notice(session, &skin.colors, &painter);
                 picker.show_lasting_error(LOGIN_HELP.to_string());
@@ -256,6 +301,21 @@ pub fn run_picker(
                 continue;
             }
             None => {}
+        }
+        let mut stage = Stage {
+            session,
+            colors: &skin.colors,
+            painter: &painter,
+            path: String::new(),
+        };
+        let is_idle = last_key.elapsed() > Duration::from_secs(2);
+        match follow_install(&mut stage, &mut picker, tabs, updates, is_idle) {
+            InstallStep::Nothing => {}
+            step => {
+                leaving = (step == InstallStep::Restart).then_some(Outcome::Restart);
+                size = (0, 0);
+                continue;
+            }
         }
         updates.poll();
         let offer = updates.take_offer(
@@ -280,7 +340,7 @@ pub fn run_picker(
             session.clear();
             needs_draw = true;
             match exit {
-                PromptExit::Update => leaving = Some(Outcome::Update { latest }),
+                PromptExit::Update => leaving = start_update(&mut picker, updates, latest),
                 PromptExit::Closed(None) => {}
                 PromptExit::Closed(Some(message)) => picker.show_error(message),
             }
@@ -332,6 +392,9 @@ pub fn run_picker(
                 continue;
             }
             TabsStep::Restart => {
+                last_key = Instant::now();
+                updates.install.offer_again_when_blocked();
+                updates.check_again(status.launcher_dir, settings);
                 size = (0, 0);
                 continue;
             }

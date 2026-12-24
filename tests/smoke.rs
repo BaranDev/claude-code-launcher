@@ -145,7 +145,18 @@ impl Fixture {
         self.root.join("env_result")
     }
 
+    fn write_claude_versions(&self, now: &str, after_update: &str, update_answer: &str) {
+        for (name, text) in [
+            ("version", now),
+            ("next_version", after_update),
+            ("update_answer", update_answer),
+        ] {
+            fs::write(self.root.join(name), format!("{text}\n")).unwrap();
+        }
+    }
+
     fn write_stub_claude(&self) {
+        self.write_claude_versions("2.1.355 (Claude Code)", "2.1.355 (Claude Code)", "");
         self.write_account_answers(r#"{"loggedIn":true,"apiProvider":"firstParty"}"#, "{}");
         self.write_stub_claude_running("");
     }
@@ -154,7 +165,7 @@ impl Fixture {
         let bin = self.root.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.355 (Claude Code)'; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nagents) cat {root}/sessions 2>/dev/null || echo '[]'; exit 0;;\nstop) echo \"$2\" > {root}/stopped; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
+            "#!/bin/sh\ncase \"$1\" in\n--version) cat {root}/version; exit 0;;\nupdate) cat {root}/update_answer; cp {root}/next_version {root}/version; exit 0;;\nauth) cat {root}/auth_status; exit 0;;\n-p) cat {root}/usage; exit 0;;\nagents) cat {root}/sessions 2>/dev/null || echo '[]'; exit 0;;\nstop) echo \"$2\" > {root}/stopped; exit 0;;\nesac\necho \"args=$* pwd=$(pwd)\" > {}\necho \"title_off=$CLAUDE_CODE_DISABLE_TERMINAL_TITLE\" > {}\n{extra}\necho {STUB_DONE}\nexit ${{CLAUDE_STUB_EXIT:-0}}\n",
             self.result_path().display(),
             self.env_result_path().display(),
             root = self.root.display()
@@ -1015,6 +1026,85 @@ fn a_chat_tab_keeps_running_while_home_is_shown() {
     );
 }
 
+fn write_program(path: &Path, text: &str) {
+    fs::write(path, format!("#!/bin/sh\n{text}\n")).unwrap();
+    make_executable(path);
+}
+
+fn install_from_npm(fixture: &Fixture, seconds: u32) {
+    let folder = fixture
+        .root
+        .join("lib/node_modules/@barandev/claude-launcher/bin");
+    fs::create_dir_all(&folder).unwrap();
+    let exe = folder.join("claude-launcher").display().to_string();
+    fs::copy(env!("CARGO_BIN_EXE_claude-launcher"), &exe).unwrap();
+    let bin = fixture.root.join("bin");
+    write_program(
+        &bin.join("claude-launcher"),
+        &format!("exec '{exe}' \"$@\""),
+    );
+    let next = fixture.root.join("next");
+    write_program(
+        &next,
+        &format!(
+            "[ \"$1\" = --version ] && echo 'claude-launcher 9.9.9' && exit 0\necho NEW-ONE-STARTS\nCLAUDE_LAUNCHER_NO_UPDATE_CHECK=1 exec '{exe}.old' \"$@\""
+        ),
+    );
+    write_program(
+        &bin.join("npm"),
+        &format!(
+            "sleep {seconds}; echo \"$*\" > {root}/npm_was_asked; mv '{exe}' '{exe}.old'; cp {next} '{exe}'",
+            root = fixture.root.display(),
+            next = next.display()
+        ),
+    );
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    fs::write(
+        fixture.home().join(".claude/launcher/update-check.json"),
+        format!(r#"{{"checked_at":{now},"latest":"9.9.9"}}"#),
+    )
+    .unwrap();
+}
+
+#[test]
+fn an_update_installs_while_a_chat_works_and_brings_the_chat_back() {
+    let fixture = Fixture::new();
+    fixture.write_settings(NEW_VIEW_SETTINGS);
+    fixture.write_stub_claude_running(&format!(
+        "echo \"$*\" >> {}/opened\nprintf '\\033]2;ccl-tab|working||Demo\\007TAB-READY\\n'\nsleep 7\nprintf '\\033]2;ccl-tab|your_turn||Demo\\007> /bg\\n/background\\n'\nsleep 60",
+        fixture.root.display()
+    ));
+    install_from_npm(&fixture, 3);
+    let (text, _) = fixture.run(
+        &[
+            INTRO_KEY,
+            (Wait::Text("9.9.9 is out"), ENTER),
+            (Wait::Secs(1.0), ENTER),
+            (Wait::Text("TAB-READY"), b"\x1b0"),
+            (Wait::Text("9.9.9 is installed"), b""),
+            (Wait::Text("9.9.9 is ready"), ENTER),
+            (Wait::Text("NEW-ONE-STARTS"), b""),
+            (Wait::Secs(4.0), b"\x11"),
+            (Wait::Secs(1.0), b"s"),
+        ],
+        &[],
+    );
+    assert!(text.contains("STATUS=10"), "{}", strip_escapes(&text));
+    let asked = fs::read_to_string(fixture.root.join("npm_was_asked")).unwrap();
+    assert_eq!(
+        asked.trim(),
+        "i -g --prefer-online @barandev/claude-launcher@9.9.9"
+    );
+    let opened = fs::read_to_string(fixture.root.join("opened")).unwrap();
+    let resumed = format!("--resume {SESSION_ID}");
+    assert_eq!(opened.matches(&resumed).count(), 2, "{opened}");
+    let new_part = text.split("NEW-ONE-STARTS").last().unwrap_or_default();
+    assert!(!is_shown(new_part, "press any key"));
+}
+
 fn close_a_background_chat(answer: &'static [u8]) -> (String, Option<String>) {
     let fixture = Fixture::new();
     fixture.write_settings("welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n");
@@ -1081,6 +1171,40 @@ fn the_new_view_turns_off_only_after_its_chats_are_closed() {
         &[quit, stop_chats]
     )));
     assert!(!is_new_view_on(&leave_the_new_view(b"s", &[quit])));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_editor_terminal_suggests_a_better_one_until_you_choose_to_stay() {
+    let fixture = Fixture::new();
+    let opened = fixture.root.join("opened");
+    let terminal = fixture.root.join("bin").join("kitty");
+    fs::write(
+        &terminal,
+        format!(
+            "#!/bin/sh\necho \"$1 in $PWD, was ${{TERM_PROGRAM:-gone}}\" > {}\n",
+            opened.display()
+        ),
+    )
+    .unwrap();
+    make_executable(&terminal);
+    let editor = [("TERM_PROGRAM", "vscode"), ("DISPLAY", ":0")];
+    let question = Wait::Text("kitty works better");
+    let (text, started) = fixture.run(&[(question, b"\r")], &editor);
+    assert_eq!(started, None);
+    assert!(text.contains("STATUS=0"), "{text}");
+    let words = fs::read_to_string(&opened).unwrap();
+    assert!(words.contains("claude-launcher in "), "{words}");
+    assert!(
+        words.contains(&format!("in {}, was gone", fixture.root.display())),
+        "{words}"
+    );
+    fs::remove_file(&opened).unwrap();
+    let stay = [(question, ESC), INTRO_KEY, (PICKER_DRAWN, ESC)];
+    fixture.run(&stay, &editor);
+    let (text, _) = fixture.run(&[INTRO_KEY, (PICKER_DRAWN, ESC)], &editor);
+    assert!(!is_shown(&text, "kitty works better"));
+    assert!(!opened.exists());
 }
 
 #[test]
@@ -1210,4 +1334,84 @@ fn run_hook_with(fixture: &Fixture, input: &str, env: Env) -> String {
         .unwrap();
     let output = child.wait_with_output().unwrap();
     String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+const OUTDATED: Wait = Wait::Text("Your Claude is outdated");
+
+#[test]
+fn an_outdated_claude_is_updated_before_a_chat_opens() {
+    let fixture = Fixture::new();
+    fixture.write_claude_versions("2.1.300 (Claude Code)", "2.1.355 (Claude Code)", "Updated");
+    let (_, result) = fixture.run(
+        &[
+            INTRO_KEY,
+            (OUTDATED, ENTER),
+            (Wait::Text("Claude is now 2.1.355"), ENTER),
+            BACK_AND_LEAVE,
+        ],
+        &[],
+    );
+    assert!(result.unwrap().contains(SESSION_ID));
+}
+
+#[test]
+fn esc_on_an_outdated_claude_closes_the_launcher() {
+    let fixture = Fixture::new();
+    fixture.write_claude_versions("2.1.300 (Claude Code)", "2.1.355 (Claude Code)", "Updated");
+    let (_, result) = fixture.run(&[INTRO_KEY, (OUTDATED, ESC)], &[]);
+    assert_eq!(result, None);
+    let version = fs::read_to_string(fixture.root.join("version")).unwrap();
+    assert!(version.starts_with("2.1.300"));
+}
+
+fn read_tab_hooks_of(version: &str, before: Steps) -> String {
+    let fixture = Fixture::new();
+    fixture.write_settings(NEW_VIEW_SETTINGS);
+    fixture.write_stub_claude_running("echo 'TABREADY'\nsleep 60");
+    fixture.write_claude_versions(version, version, "Run winget upgrade Anthropic.ClaudeCode");
+    let open_and_quit = [
+        (Wait::Secs(1.5), ENTER),
+        (Wait::Text("TABREADY"), b"\x1b0".as_slice()),
+        (Wait::Secs(1.0), b"\x11".as_slice()),
+        (Wait::Secs(1.0), b"s".as_slice()),
+    ];
+    fixture.run(&[before, &open_and_quit].concat(), &[]);
+    fs::read_to_string(fixture.home().join(".claude/launcher/chat-tab-hooks.json")).unwrap()
+}
+
+#[test]
+fn a_claude_that_cannot_update_itself_gets_only_the_hooks_it_knows() {
+    let keep_old = [
+        INTRO_KEY,
+        (OUTDATED, ENTER),
+        (
+            Wait::Text("Run winget upgrade Anthropic.ClaudeCode"),
+            b"g".as_slice(),
+        ),
+    ];
+    assert!(!read_tab_hooks_of("2.1.300 (Claude Code)", &keep_old).contains("Interrupt"));
+    let current = [INTRO_KEY, (MANAGER_DRAWN, b"".as_slice())];
+    assert!(read_tab_hooks_of("2.1.355 (Claude Code)", &current).contains("Interrupt"));
+}
+
+#[test]
+fn a_light_skin_starts_claude_with_its_light_theme() {
+    let fixture = Fixture::new();
+    fixture.write_settings(&format!("{NEW_VIEW_SETTINGS}skin = \"bubblegum\"\n"));
+    fixture.write_stub_claude_running("echo 'TABREADY'\nsleep 60");
+    let (_, result) = fixture.run(
+        &[
+            (Wait::Secs(2.0), KEY_X),
+            (MANAGER_DRAWN, ENTER),
+            (Wait::Text("TABREADY"), b"\x1b0"),
+            (Wait::Secs(1.0), b"\x11"),
+            (Wait::Secs(1.0), b"s"),
+        ],
+        &[],
+    );
+    assert!(result.unwrap().contains("chat-settings.json"));
+    let settings = fixture.home().join(".claude/launcher/chat-settings.json");
+    let settings: serde_json::Value = serde_json::from_slice(&fs::read(settings).unwrap()).unwrap();
+    assert_eq!(settings["theme"], "light");
+    assert!(settings["hooks"]["Stop"].is_array());
 }

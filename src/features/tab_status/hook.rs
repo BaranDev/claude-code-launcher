@@ -130,22 +130,22 @@ pub fn run_hook(input: &mut impl Read) -> Option<String> {
     if let Some(launcher_dir) = &launcher_dir {
         save_undo_copy(launcher_dir, &parsed);
     }
-    build_hook_answer(parsed, &marks)
+    build_hook_answer(parsed, &marks, std::env::var_os(TAB_VARIABLE).is_some())
 }
 
 #[cfg(test)]
 fn run_hook_with_marks(input: &mut impl Read, marks: &TabMarks) -> Option<String> {
-    build_hook_answer(read_hook_input(input)?, marks)
+    build_hook_answer(read_hook_input(input)?, marks, false)
 }
 
-fn build_hook_answer(parsed: HookInput, marks: &TabMarks) -> Option<String> {
+fn build_hook_answer(parsed: HookInput, marks: &TabMarks, is_in_tab: bool) -> Option<String> {
     let event = parsed.hook_event_name?;
     let state = find_tab_state(&event, parsed.tool_name.as_deref())?;
     let transcript = parsed.transcript_path.as_deref().map(Path::new);
     let name = find_chat_name(transcript, parsed.prompt.as_deref(), parsed.cwd.as_deref());
-    let sequence = match std::env::var_os(TAB_VARIABLE) {
-        Some(_) => build_tab_report(&state, &keep_printable(&name)),
-        None => build_sequence(&state, &name, marks),
+    let sequence = match is_in_tab {
+        true => build_tab_report(&state, &keep_printable(&name)),
+        false => build_sequence(&state, &name, marks),
     };
     Some(serde_json::json!({ "terminalSequence": sequence }).to_string())
 }

@@ -45,7 +45,7 @@ fn removes_file_when_off() {
 }
 
 #[test]
-fn hooks_file_parses_and_lists_all_events() {
+fn hooks_file_parses_and_lists_the_events_every_claude_knows() {
     let launcher = tempfile::tempdir().unwrap();
     write_hooks_file(launcher.path(), Path::new("/opt/l")).unwrap();
     let parsed: serde_json::Value = serde_json::from_str(&hooks_text(launcher.path())).unwrap();
@@ -55,7 +55,6 @@ fn hooks_file_parses_and_lists_all_events() {
     assert_eq!(
         events,
         [
-            "Interrupt",
             "PermissionRequest",
             "PostToolUse",
             "PreToolUse",
@@ -74,6 +73,17 @@ fn hooks_file_parses_and_lists_all_events() {
         assert_eq!(entry["type"], "command");
         assert_eq!(entry["timeout"], 5);
     }
+}
+
+#[test]
+fn interrupt_is_listed_only_for_a_claude_that_knows_it() {
+    let has_interrupt = |is_current| {
+        list_events(is_current)
+            .iter()
+            .any(|(event, _)| *event == "Interrupt")
+    };
+    assert!(has_interrupt(true));
+    assert!(!has_interrupt(false));
 }
 
 #[test]

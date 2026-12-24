@@ -57,6 +57,14 @@ pub fn palette_entry(index: u8) -> Rgb {
     Rgb(levels[cube / 36], levels[cube / 6 % 6], levels[cube % 6])
 }
 
+pub fn is_light(Rgb(red, green, blue): Rgb) -> bool {
+    299 * u32::from(red) + 587 * u32::from(green) + 114 * u32::from(blue) > 128_000
+}
+
+pub fn is_gray(Rgb(red, green, blue): Rgb) -> bool {
+    red.max(green).max(blue) - red.min(green).min(blue) <= 5
+}
+
 pub fn redmean(a: Rgb, b: Rgb) -> f32 {
     let mean_red = (f32::from(a.0) + f32::from(b.0)) / 2.0;
     let red = f32::from(a.0) - f32::from(b.0);

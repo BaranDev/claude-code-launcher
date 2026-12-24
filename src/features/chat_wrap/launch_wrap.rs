@@ -6,6 +6,7 @@ use super::look::build_chat_look;
 use super::session::{
     WrapEnd, build_wrapped_command, is_wrappable_program, run_wrapped_chat, should_wrap_chat,
 };
+use super::theme::match_theme;
 use crate::app::read_active_skin_name;
 use crate::settings::Settings;
 use crate::skin::load_skin;
@@ -33,6 +34,8 @@ pub fn try_run_wrapped_chat(
     }
     let skin_name = read_active_skin_name(launcher_dir);
     let (skin, _) = load_skin(&skin_name, launcher_dir);
-    let command = build_wrapped_command(claude, args, dir, has_hooks);
-    Some(run_wrapped_chat(command, build_chat_look(&skin)))
+    let look = build_chat_look(&skin);
+    let args = match_theme(args.to_vec(), look.base, launcher_dir);
+    let command = build_wrapped_command(claude, &args, dir, has_hooks);
+    Some(run_wrapped_chat(command, look))
 }

@@ -44,13 +44,10 @@ function installVersion(version) {
   return result.status ?? 1;
 }
 
-const RESTARTED_MARKER = "CLAUDE_LAUNCHER_RESTARTED";
-
 function spawnRestarted(command, commandArgs) {
   const result = spawnSync(command, commandArgs, {
     stdio: "inherit",
     shell: process.platform === "win32" && command === "npx",
-    env: { ...process.env, [RESTARTED_MARKER]: "1" },
   });
   if (result.error) {
     throw result.error;
@@ -70,10 +67,6 @@ function restartAfterUpdate(binary, args) {
     startOld: () => spawnRestarted(binary, args),
     printError: (line) => process.stderr.write(`${line}\n`),
   });
-}
-
-function failUpdateLoop() {
-  fail("claude-launcher: the update did not take, run npm i -g @barandev/claude-launcher@latest");
 }
 
 function isRunningFromNpx() {
@@ -112,9 +105,6 @@ function main() {
   }
   if (result.status !== 11) {
     process.exit(result.status ?? 1);
-  }
-  if (process.env[RESTARTED_MARKER]) {
-    failUpdateLoop();
   }
   restartAfterUpdate(binary, args)
     .then((code) => process.exit(code))

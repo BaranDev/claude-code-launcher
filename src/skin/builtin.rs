@@ -7,9 +7,21 @@ pub fn list_builtin_skins() -> &'static [(&'static str, &'static [u8])] {
             include_bytes!("../../skins/synthwave.cclskin"),
         ),
         ("bubblegum", include_bytes!("../../skins/bubblegum.cclskin")),
+        (
+            "bubblegum-dark",
+            include_bytes!("../../skins/bubblegum-dark.cclskin"),
+        ),
         ("voyage", include_bytes!("../../skins/voyage.cclskin")),
         ("medieval", include_bytes!("../../skins/medieval.cclskin")),
     ]
+}
+
+pub fn label_skin(name: &str) -> &str {
+    match name {
+        "bubblegum" => "bubblegum light",
+        "bubblegum-dark" => "bubblegum dark",
+        _ => name,
+    }
 }
 
 pub fn find_builtin_skin_bytes(name: &str) -> Option<&'static [u8]> {

@@ -1,14 +1,26 @@
 use std::path::{MAIN_SEPARATOR_STR, Path};
 
-use super::folders::find_dir_key;
+use super::folders::{FolderRow, find_dir_key};
 use super::{Action, FOLDER_TOKEN, Outcome, Picker, strip_scope_tokens};
 use crate::chats::Chat;
 use crate::search::{Hit, Via};
+
+fn find_start_folder() -> Option<FolderRow> {
+    let dir = std::env::current_dir().ok()?;
+    Some(FolderRow {
+        dir: dir.to_string_lossy().into_owned(),
+        chats: 0,
+        last_ms: None,
+    })
+}
 
 impl Picker {
     pub(super) fn search_folders(&mut self, chats: &[Chat]) -> Vec<Hit> {
         let typed = strip_scope_tokens(&self.query);
         self.folders.refresh(chats, &typed, &self.home);
+        if self.folders.rows.is_empty() && typed.is_empty() {
+            self.folders.rows.extend(find_start_folder());
+        }
         (0..self.folders.rows.len())
             .map(|index| Hit {
                 index,

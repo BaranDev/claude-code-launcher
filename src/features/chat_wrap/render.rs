@@ -1,6 +1,6 @@
 use super::look::ChatLook;
 use super::screen::{CellColor, CellText, ChatScreen, ScreenCell, extended_color};
-use crate::color::{Rgb, mix};
+use crate::color::{Rgb, is_gray, mix};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaintedCell {
@@ -63,7 +63,27 @@ fn paint_cell(cell: ScreenCell, look: &ChatLook, backdrop_color: Rgb) -> Painted
     }
 }
 
+fn is_message_background(color: CellColor) -> bool {
+    let CellColor::Rgb(rgb) = color else {
+        return false;
+    };
+    is_gray(rgb) && (20..=252).contains(&rgb.0)
+}
+
+fn resolve_text_on_message(color: CellColor, look: &ChatLook) -> Rgb {
+    match color {
+        CellColor::Rgb(rgb) if is_gray(rgb) => look.foreground,
+        _ => resolve_color(color, look, look.foreground),
+    }
+}
+
 fn resolve_cell_colors(cell: &ScreenCell, look: &ChatLook, default_bg: Rgb) -> (Rgb, Rgb) {
+    let message_background = look
+        .message_background
+        .filter(|_| !cell.is_inverse && is_message_background(cell.bg));
+    if let Some(bg) = message_background {
+        return (resolve_text_on_message(cell.fg, look), bg);
+    }
     let mut fg = resolve_color(cell.fg, look, look.foreground);
     let mut bg = resolve_color(cell.bg, look, default_bg);
     if cell.is_inverse {

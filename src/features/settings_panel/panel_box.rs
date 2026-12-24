@@ -12,7 +12,7 @@ use crate::features::chat_tabs::open::find_missing_part;
 use crate::features::panel::{
     Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
 };
-use crate::skin::SkinEntry;
+use crate::skin::{SkinEntry, label_skin};
 use crate::term::Mark;
 
 struct PanelBuilder<'a> {
@@ -89,7 +89,7 @@ impl<'a> PanelBuilder<'a> {
     fn push_skin(&mut self, row: usize, entry: &SkinEntry) {
         let colors = self.input.colors;
         let mut line = self.rows.start_choice(row == self.selected);
-        line.push(&self.style(colors.text), &entry.name);
+        line.push(&self.style(colors.text), label_skin(&entry.name));
         if !entry.author.is_empty() {
             line.push(&self.style(colors.dim), &format!("  by {}", entry.author));
         }
