@@ -89,7 +89,10 @@ fn is_label_at(cells: &[char], label: &[char], col: usize) -> bool {
 pub fn parse_key(name: &str) -> Option<KeyEvent> {
     let name = name.to_lowercase();
     if let Some(letter) = name.strip_prefix("ctrl+") {
-        let code = KeyCode::Char(letter.chars().next()?);
+        let code = match letter {
+            "enter" => KeyCode::Enter,
+            _ => KeyCode::Char(letter.chars().next()?),
+        };
         return Some(KeyEvent::new(code, KeyModifiers::CONTROL));
     }
     let mut letters = name.chars();
@@ -141,6 +144,7 @@ mod tests {
     fn key_names_become_keys() {
         for (name, code, modifiers) in [
             ("Enter", KeyCode::Enter, KeyModifiers::NONE),
+            ("Ctrl+Enter", KeyCode::Enter, KeyModifiers::CONTROL),
             ("esc", KeyCode::Esc, KeyModifiers::NONE),
             ("Ctrl+E", KeyCode::Char('e'), KeyModifiers::CONTROL),
             ("F1", KeyCode::F(1), KeyModifiers::NONE),

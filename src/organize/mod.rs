@@ -9,8 +9,11 @@ use serde::{Deserialize, Serialize};
 
 const FILE_NAME: &str = "groups.toml";
 
+mod tab_sets;
 #[cfg(test)]
 mod tests;
+
+pub use tab_sets::{SavedChat, TabSet, TabSets};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

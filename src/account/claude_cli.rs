@@ -5,6 +5,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use crate::app::find_home_dir;
 use crate::launch::find_claude;
 use crate::profiles::find_chosen_dir;
 
@@ -27,6 +28,9 @@ pub fn ask_claude(search_path: &OsStr, args: &[&str]) -> Option<Output> {
     let claude = find_claude(search_path, cfg!(windows), &|path: &Path| path.is_file())?;
     let mut command = Command::new(claude);
     command.args(args).stdin(Stdio::null());
+    if let Some(home) = find_home_dir().filter(|home| home.is_dir()) {
+        command.current_dir(home);
+    }
     if let Some(dir) = find_chosen_dir() {
         command.env("CLAUDE_CONFIG_DIR", dir);
     }

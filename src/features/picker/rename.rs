@@ -18,6 +18,7 @@ pub(super) enum RenameTarget {
     Chat(usize),
     Group(String),
     NewGroup,
+    TabSet(String),
 }
 
 fn describe_rename_failure(error: &std::io::Error) -> String {
@@ -43,7 +44,9 @@ impl Picker {
         let state = self.rename.as_ref()?;
         match state.target {
             RenameTarget::NewGroup => Some(" GROUP "),
-            RenameTarget::Chat(_) | RenameTarget::Group(_) => Some(" RENAME "),
+            RenameTarget::Chat(_) | RenameTarget::Group(_) | RenameTarget::TabSet(_) => {
+                Some(" RENAME ")
+            }
         }
     }
 
@@ -54,6 +57,7 @@ impl Picker {
         match self.selected_key(chats) {
             Some(RowKey::Chat(_)) => self.start_chat_rename(chats),
             Some(RowKey::Group(group_id)) => self.start_group_rename(&group_id),
+            Some(RowKey::TabSet(name)) => self.start_set_rename(name),
             _ => Action::None,
         }
     }
@@ -130,6 +134,7 @@ impl Picker {
             RenameTarget::Chat(index) => self.save_chat_title(chats, index, &state.text),
             RenameTarget::Group(group_id) => self.save_group_name(&group_id, &state.text, chats),
             RenameTarget::NewGroup => self.save_new_group(&state.text, chats),
+            RenameTarget::TabSet(name) => self.save_set_name(&name, &state.text, chats),
         }
     }
 

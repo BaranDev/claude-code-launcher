@@ -38,10 +38,15 @@ function repeatSignal(signal) {
   process.exit(128 + os.constants.signals[signal]);
 }
 
+function buildSafeEnv() {
+  return { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" };
+}
+
 function installVersion(version) {
   const result = spawnSync("npm", buildInstallArgs(version), {
     stdio: "inherit",
     shell: process.platform === "win32",
+    env: buildSafeEnv(),
   });
   return result.status ?? 1;
 }
@@ -54,6 +59,7 @@ function spawnRestarted(command, commandArgs) {
   const result = spawnSync(command, commandArgs, {
     stdio: "inherit",
     shell: process.platform === "win32" && command === "npx",
+    env: buildSafeEnv(),
   });
   if (result.error) {
     throw result.error;

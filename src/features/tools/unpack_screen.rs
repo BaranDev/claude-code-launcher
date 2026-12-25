@@ -10,8 +10,8 @@ use crate::features::chat_tabs::sessions::list_sessions;
 use crate::features::picker::folders::FolderList;
 use crate::features::popups::{Popup, PopupKind};
 use crate::pack::{
-    Change, Manifest, PackSource, UnpackItem, UnpackPlan, apply_unpack, build_checklist, name_item,
-    plan_unpack, read_manifest,
+    Change, Manifest, PackSource, UnpackItem, UnpackPlan, apply_unpack, build_checklist,
+    is_network_path, name_item, plan_unpack, read_manifest,
 };
 
 const TITLE: &str = "Open a transfer file";
@@ -64,10 +64,14 @@ fn ask_folders(
     )];
     for folder in &manifest.project_folders {
         let guess = guess_folder(folder, &manifest.source_home, home);
-        if Path::new(&guess).is_dir() {
-            pairs.push((folder.clone(), guess));
-            continue;
-        }
+        let guess = match is_network_path(&guess) {
+            true => home.to_string_lossy().into_owned(),
+            false if Path::new(&guess).is_dir() => {
+                pairs.push((folder.clone(), guess));
+                continue;
+            }
+            false => guess,
+        };
         let lines = [
             format!("Chats in this file belong to {folder}."),
             "Where is that project on this computer? Keep the suggestion if you will copy it there later.".to_string(),
@@ -194,7 +198,10 @@ fn unpack(
         report.kept.len()
     )];
     if let Some(backup) = &report.backup_dir {
-        lines.push(format!("Old files are in {}", backup.display()));
+        lines.push(format!(
+            "Old files stay in {} for 30 days",
+            backup.display()
+        ));
     }
     lines.push("What is left to do".to_string());
     lines.extend(

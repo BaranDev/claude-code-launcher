@@ -3,6 +3,7 @@ mod aside;
 pub mod ccl;
 pub mod ccl_npm;
 pub mod ccl_startup;
+pub mod claude_folder;
 pub mod claude_settings;
 pub mod env;
 pub mod path_env;

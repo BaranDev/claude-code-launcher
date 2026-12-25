@@ -2,7 +2,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 
 use crate::account::limits::{LimitWindow, describe_reset};
-use crate::chats::Chat;
+use crate::chats::{Chat, format_size};
 use crate::features::intro::greeting;
 use crate::scene::ImageSet;
 use crate::skin::{Colors, Skin};
@@ -42,6 +42,10 @@ fn push_news(
         (all, today) => format!("You have {all} chats, {today} from today"),
     };
     line.push(&painter.fg(colors.text), &news);
+    let size = format!(", {}", format_size(view.chats_bytes));
+    if !chats.is_empty() && view.chats_bytes > 0 && line.count_free_cells() >= size.len() {
+        line.push(&painter.fg(colors.text), &size);
+    }
 }
 
 fn push_window(
@@ -143,6 +147,28 @@ pub(super) fn manager_header_lines(
 mod tests {
     use super::*;
     use crate::term::ColorMode;
+
+    #[test]
+    fn the_total_chat_size_shows_once_it_is_known_and_where_it_fits() {
+        let painter = Painter::new(ColorMode::TrueColor, true);
+        let colors = Colors::default();
+        let draw = |room: usize, chats_bytes: u64, chats: &[Chat]| {
+            let mut line = Line::new(&painter, room);
+            let view = LimitsView {
+                chats_bytes,
+                ..LimitsView::default()
+            };
+            let today = Date::constant(2026, 12, 25);
+            push_news(&mut line, chats, today, &view, (&colors, &painter));
+            line.finish()
+        };
+        let chats = [Chat::default(), Chat::default()];
+        let gigabytes = 3 * 1024 * 1024 * 1024 / 2;
+        assert!(draw(60, gigabytes, &chats).contains(", 1.5 GB"));
+        assert!(!draw(60, 0, &chats).contains(','));
+        assert!(!draw(20, gigabytes, &chats).contains("GB"));
+        assert!(!draw(60, gigabytes, &[]).contains("GB"));
+    }
 
     #[test]
     fn a_long_chat_name_leaves_room_for_what_it_waits_for() {

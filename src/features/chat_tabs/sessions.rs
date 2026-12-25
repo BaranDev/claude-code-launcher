@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::account::claude_cli::{ask_claude_quickly, ask_claude_within};
+use crate::account::claude_cli::ask_claude_within;
 use crate::features::tab_status::hook::TabState;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,7 +60,8 @@ pub fn parse_sessions(json: &[u8]) -> Option<Vec<ClaudeSession>> {
 }
 
 pub fn list_sessions(search_path: &OsStr) -> Option<Vec<ClaudeSession>> {
-    let output = ask_claude_quickly(search_path, &["agents", "--json", "--all"])?;
+    let limit = Duration::from_secs(15);
+    let output = ask_claude_within(limit, search_path, &["agents", "--json", "--all"])?;
     output.status.success().then_some(())?;
     parse_sessions(&output.stdout)
 }
@@ -126,9 +127,21 @@ impl SessionLookup {
             .collect()
     }
 
+    pub fn has_answer(&self) -> bool {
+        self.known.lock().is_ok_and(|known| known.is_some())
+    }
+
     pub fn may_be_in_background(&self, chat_ids: &[&String]) -> bool {
-        let is_unknown = self.known.lock().is_ok_and(|known| known.is_none());
-        is_unknown || self.find_background(chat_ids).is_some()
+        !self.has_answer() || self.find_background(chat_ids).is_some()
+    }
+
+    pub fn is_in_other_window(&self, chat_ids: &[&String]) -> bool {
+        let is_there = |session: &ClaudeSession| {
+            session.background_id.is_none()
+                && session.process_id.is_some()
+                && chat_ids.contains(&&session.session_id)
+        };
+        self.find(is_there).is_some()
     }
 
     pub fn find_background(&self, chat_ids: &[&String]) -> Option<ClaudeSession> {

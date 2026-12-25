@@ -38,9 +38,12 @@ impl Picker {
             return None;
         }
         if letter == 'd' {
-            return Some(self.toggle_directory_view(chats));
+            return Some(self.show_next_view(chats));
         }
-        if self.view == PickerView::Directory {
+        if self.view == PickerView::SavedTabs && letter == 'x' {
+            return Some(self.press_delete_key(chats));
+        }
+        if self.view != PickerView::Chats {
             return None;
         }
         match letter {
@@ -67,7 +70,7 @@ impl Picker {
                 self.organization.toggle_favorite_group(id);
                 log_event(&self.launcher_dir, "favorite group");
             }
-            RowKey::Branch(_) => return Action::None,
+            RowKey::Branch(_) | RowKey::TabSet(_) => return Action::None,
         }
         self.save_organization();
         self.refresh_rows(chats, Some(key));

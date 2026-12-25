@@ -1,6 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent};
 
 use super::rows::RowKey;
+use super::saved_tabs::RemoveTarget;
 use super::{Action, Outcome, Picker, is_control_shortcut};
 use crate::chats::Chat;
 use crate::chats::running::is_chat_open;
@@ -19,6 +20,7 @@ impl Picker {
         match self.selected_key(chats) {
             Some(RowKey::Group(group_id)) => self.remove_group(&group_id, chats),
             Some(RowKey::Chat(_)) => self.ask_to_delete(),
+            Some(RowKey::TabSet(name)) => self.ask_to_remove_set(name),
             _ => Action::None,
         }
     }
@@ -29,7 +31,7 @@ impl Picker {
             "Delete this chat? Enter deletes it, Esc keeps it. You can restore it for 30 days."
                 .to_string(),
         );
-        self.delete_target = self.find_selected_chat();
+        self.delete_target = self.find_selected_chat().map(RemoveTarget::Chat);
         Action::Redraw
     }
 
@@ -40,7 +42,10 @@ impl Picker {
             return Action::Done(Outcome::Leave);
         }
         match (key.code, target) {
-            (KeyCode::Enter, Some(index)) => self.delete_unless_open(index, chats, is_chat_open),
+            (KeyCode::Enter, Some(RemoveTarget::Chat(index))) => {
+                self.delete_unless_open(index, chats, is_chat_open)
+            }
+            (KeyCode::Enter, Some(RemoveTarget::TabSet(name))) => self.remove_set(&name, chats),
             _ => Action::Redraw,
         }
     }

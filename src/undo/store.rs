@@ -86,7 +86,7 @@ impl Store {
     }
 
     pub(super) fn prepare_repository(&self, deadline: Instant) -> Result<(), GitError> {
-        let ready = self.dir.join("ready");
+        let ready = self.dir.join("ready-2");
         if ready.is_file() {
             return Ok(());
         }
@@ -96,6 +96,10 @@ impl Store {
         fs::write(
             self.dir.join("info").join("attributes"),
             "* -text !eol -filter -ident -working-tree-encoding\n",
+        )?;
+        fs::write(
+            self.dir.join("info").join("exclude"),
+            "node_modules/\n.venv/\n__pycache__/\n.gradle/\n.next/\n.dart_tool/\n",
         )?;
         fs::write(ready, "")?;
         Ok(())

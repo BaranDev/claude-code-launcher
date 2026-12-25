@@ -33,6 +33,7 @@ pub fn find_on_path(
     is_file: &dyn Fn(&Path) -> bool,
 ) -> Option<PathBuf> {
     std::env::split_paths(search_path)
+        .filter(|directory| !directory.as_os_str().is_empty())
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .find(|candidate| is_file(candidate))
 }
@@ -274,6 +275,16 @@ mod tests {
                 "abc".into()
             ]
         );
+    }
+
+    #[test]
+    fn an_empty_path_entry_never_means_the_current_folder() {
+        let (path, expected) = match cfg!(windows) {
+            true => (";C:\\a;", "C:\\a\\claude.exe"),
+            false => (":/a:", "/a/claude"),
+        };
+        let found = find_claude(OsStr::new(path), cfg!(windows), &|_| true);
+        assert_eq!(found, Some(PathBuf::from(expected)));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use super::close_box::{CloseAnswer, CloseQuestion};
 use super::home::{describe_open_chats, warn_about_work};
 use super::host::TabHost;
-use super::open::list_chat_ids;
+use super::open::{list_chat_ids, pick_resumed_part};
 use super::sessions::list_sessions;
 use super::tab::TabKind;
 use crate::chats::Chat;
@@ -28,7 +28,9 @@ impl TabHost {
                 id: id.clone(),
                 background_id,
             },
-            None => outcome,
+            None => chat
+                .and_then(|chat| pick_resumed_part(&outcome, chat))
+                .unwrap_or(outcome),
         }
     }
 

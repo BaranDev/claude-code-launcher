@@ -12,6 +12,7 @@ pub enum PickerView {
     #[default]
     Chats,
     Directory,
+    SavedTabs,
 }
 
 #[derive(Clone, Copy)]
@@ -229,7 +230,7 @@ impl Picker {
     pub(super) fn show_view(&mut self, view: PickerView, chats: &[Chat]) -> Action {
         match self.view == view {
             true => Action::None,
-            false => self.toggle_directory_view(chats),
+            false => self.switch_view(view, chats),
         }
     }
 
@@ -240,22 +241,32 @@ impl Picker {
         }
     }
 
-    pub(super) fn toggle_directory_view(&mut self, chats: &[Chat]) -> Action {
+    pub(super) fn show_next_view(&mut self, chats: &[Chat]) -> Action {
+        let next = match self.view {
+            PickerView::Chats => PickerView::Directory,
+            PickerView::Directory if self.has_saved_tabs => PickerView::SavedTabs,
+            PickerView::Directory | PickerView::SavedTabs => PickerView::Chats,
+        };
+        self.switch_view(next, chats)
+    }
+
+    pub(super) fn switch_view(&mut self, view: PickerView, chats: &[Chat]) -> Action {
         self.clear_selection();
         let anchor = self.selected_key(chats);
-        self.view = match self.view {
-            PickerView::Chats => PickerView::Directory,
-            PickerView::Directory => PickerView::Chats,
-        };
+        self.view = view;
         if self.is_directory_view() {
             self.open_anchor_branches(anchor.as_ref(), chats);
         }
-        let shown_view = match self.is_directory_view() {
-            true => "directory",
-            false => "chats",
+        let shown_view = match view {
+            PickerView::Chats => "chats",
+            PickerView::Directory => "directory",
+            PickerView::SavedTabs => "saved tabs",
         };
         log_event(&self.launcher_dir, &format!("view {shown_view}"));
         self.refresh_rows(chats, anchor);
+        if self.is_saved_view() {
+            self.selected = 0;
+        }
         Action::Redraw
     }
 

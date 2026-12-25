@@ -20,9 +20,10 @@ use crate::features::chat_wrap::screen::ChatScreen;
 use crate::features::chat_wrap::session::DroppingTerminal;
 use crate::term::session::open_console_device;
 
-pub const SINGLE_KEYS: &str = "h home   1-9 chat   l list   n waiting   s split   x close   q quit";
+pub const SINGLE_KEYS: &str =
+    "h home   1-9 chat   l list   n waiting   s split   a save   x close   q quit";
 pub const SPLIT_KEYS: &str =
-    "h home   1-9 chat   n waiting   s split   o other side   x close   q quit";
+    "h home   1-9 chat   n waiting   s split   o other side   a save   x close   q quit";
 
 pub enum FrontEvent {
     Input(Vec<u8>),
@@ -34,6 +35,7 @@ pub enum FrontEnd {
     Home,
     AskList,
     AskClose(u64),
+    AskSave,
     AskQuit,
 }
 
@@ -71,6 +73,9 @@ pub fn run_front(host: &mut TabHost) -> io::Result<FrontEnd> {
     while host.events.try_recv().is_ok() {}
     host.is_output_pending.store(false, Ordering::SeqCst);
     host.popups.keep_only_chats();
+    if let Some(popup) = host.next_popup.take() {
+        host.popups.show(popup);
+    }
     let terminal = open_console_device()?;
     let raw_input = enter_raw_input()?;
     let input = Box::new(ChannelWriter(host.sender.clone()));
@@ -242,6 +247,7 @@ impl<'a> Front<'a> {
             TabCommand::ShowHome => Some(FrontEnd::Home),
             TabCommand::ShowList => Some(FrontEnd::AskList),
             TabCommand::Quit => Some(FrontEnd::AskQuit),
+            TabCommand::SaveTabs => Some(FrontEnd::AskSave),
             TabCommand::Close => self.close_selected(),
             TabCommand::Show(index) => self.show_tab(self.host.tabs.get(index).map(|tab| tab.id)),
             TabCommand::ShowPrevious => self.show_tab(self.host.find_neighbor(-1)),

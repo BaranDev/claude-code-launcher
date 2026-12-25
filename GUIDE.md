@@ -39,7 +39,7 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 ### Your limits at the top
 
-The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription. Turn it off in Ctrl+O with **Show usage limits**.
+The header shows how many chats you have and how much space they take on your computer. It also shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription. Turn it off in Ctrl+O with **Show usage limits**.
 
 ### Agent manager mode
 
@@ -59,7 +59,7 @@ Every chat you open gets a tab in a row at the top, and keeps working while you 
 | --- | --- |
 | Alt+0 | Home |
 | Alt+1 to Alt+9 | A chat |
-| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `x` close, `q` quit |
+| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `x` close, `q` quit |
 | F2 twice | Sends one F2 to the chat |
 
 When the row is full, a counter such as `+3` shows how many chats did not fit. It gets a mark when one of them needs you. Click it to pick from all open chats.
@@ -72,11 +72,21 @@ When you quit with chats open, the launcher asks once. Keep them working in the 
 
 Tabs need **Show the skin in chats** on, a terminal with true color, and Claude from its own installer.
 
+### Open the same chats again with one key
+
+Save all your open tabs with one name. Press Ctrl+S on Home, or F2 then `a` in a chat. The launcher keeps the chats, their order and which ones are side by side.
+
+They wait in **Saved tabs** on Home, next to **By folder**. Press Enter and all of them open again. Ctrl+R gives them another name, and Ctrl+X removes them from the list and keeps the chats.
+
+Chats you have open stay open. One that already runs is not started twice, the launcher goes to its tab or picks it up from the background. A chat that is open in another window is skipped, and a pop-up tells you so.
+
+Saved tabs change only when you save again with the same name. Text you typed and did not send is not saved.
+
 ### Undo what a chat did to your files
 
 Press Ctrl+E on a chat, pick **Undo changes**, and turn it on for the folder. From then on the launcher saves your project before each message you send. Pick a message to see which files would change, and go back to before it. Your current files are saved first, so you can undo the undo.
 
-Copies stay on your computer for 14 days, up to 2 GB. Your own git history is never touched. You need git installed. Not covered are files your `.gitignore` skips, files over 50 MB, folders with their own git, databases and websites.
+Copies stay on your computer for 14 days, up to 2 GB. If your last project alone is bigger than that, its newest copy stays. Your own git history is never touched. You need git installed. Not covered are files your `.gitignore` skips, downloaded packages such as `node_modules`, files over 50 MB, folders with their own git, databases and websites.
 
 ### Read and search every chat
 
@@ -99,7 +109,7 @@ Two skills come with the launcher. Add or remove them in the same list.
 
 ### Transfer to another computer with one file
 
-**Transfer to another computer** in Ctrl+E has two choices. **Transfer everything** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins and groups in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Open a transfer file**.
+**Transfer to another computer** in Ctrl+E has two choices. **Transfer everything** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins, groups and saved tabs in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Open a transfer file**.
 
 Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so keep the file private. Opening it keeps what is already there, copies everything it replaces, and asks before it takes anything that can run a program or tell Claude what to do, such as skills, hooks and MCP servers.
 
@@ -121,9 +131,9 @@ The launcher is a small program that runs on your computer. Here is what it read
 
 **Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks and to see how long Claude Code keeps your chats.
 
-**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, the picture cache, the chat index, the last update check, your last known limits, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, saved tabs, the picture cache, the chat index, the last update check, your last known limits, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
 
-Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file goes to the place you see on the screen. Opening one adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/`. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file goes to the place you see on the screen. Opening one adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
@@ -136,7 +146,7 @@ Things you start yourself also use the network, such as Look for an update now i
 
 **No telemetry.** The launcher has no analytics, crash reporting or tracking. Claude Code still talks to Anthropic when you chat, and the launcher does not change that.
 
-**The log stays on your computer.** `~/.claude/launcher/logs/launcher.log` notes events such as starts, settings changes and update checks. It never holds your prompts, chat titles or group names. The newest lines go into a bug report form only when you open one, and the form reaches GitHub only when you submit it.
+**The log stays on your computer.** `~/.claude/launcher/logs/launcher.log` notes events such as starts, settings changes and update checks. It never holds your prompts, chat titles, or the names of groups and saved tabs. The newest lines go into a bug report form only when you open one, and the form reaches GitHub only when you submit it.
 
 **Open source, built in public.** The code and the MIT license with attribution are public. CI runs the tests on Linux, Windows and macOS for every pull request into a release branch and before each release. Release binaries are built by GitHub Actions from a tagged commit.
 
@@ -211,6 +221,7 @@ The settings panel (Ctrl+O) also has **Show the skin in chats**. It shows the sk
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search |
 | Enter or double-click | Resume the chat in its folder. On a group or folder row, open or close it. While picking chats for a group, select the chat |
+| Ctrl+Enter | Open it in a tab and stay on Home, so you can open several in a row. Some terminals send this key as Enter, press Ctrl+J there |
 | Ctrl+N | Start a new chat in a folder |
 | Ctrl+R | Rename the chat, or the group on a group row. A chat's new name shows in Claude Code and `claude --resume` too |
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
@@ -218,7 +229,8 @@ The settings panel (Ctrl+O) also has **Show the skin in chats**. It shows the sk
 | Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
 | Ctrl+E | The chat menu, in Agent manager mode. Read, undo changes, try something else, save or transfer, search all chats |
 | Ctrl+T | Show deleted chats. Enter brings one back |
-| Ctrl+D | Switch between the All Chats and Folder View tabs |
+| Ctrl+D | Switch between the All Chats and Folder View tabs. In Agent manager mode also Saved tabs |
+| Ctrl+S | Save all open tabs with a name, in Agent manager mode |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
 | Ctrl+O | Settings, skins, chats per page, how long chats are kept, and a bug report or feature request |
@@ -333,14 +345,15 @@ Copies older than 1.0.2 do not know `update` yet. Run the command you installed 
 
 ### Reset
 
-`ccl reset` explains what it does and asks first. It sets skin, animations and tab status back to the defaults, clears the picture cache, removes the launcher hooks from `~/.claude/settings.json` and shows the welcome screen again on the next start. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
+`ccl reset` explains what it does and asks first. It sets skin, animations and tab status back to the defaults, clears the picture cache, removes the launcher hooks from `~/.claude/settings.json` and shows the welcome screen again on the next start. Your groups, saved tabs and deleted chats stay. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
 
 ### Uninstall
 
 Run `ccl uninstall` before you remove the package. It lists what it found and asks first, then removes
 
 - the launcher hooks in `~/.claude/settings.json`, the `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` entry if the launcher added it, and `settings.json.launcher-backup`
-- `~/.claude/launcher/` with your settings, skins, cache and the deleted chats you could still bring back
+- `~/.claude/launcher/` with your settings, skins, saved tabs, cache and the deleted chats you could still bring back
+- the same files in every other profile folder, such as `~/.claude-work`. The chats and the login in there stay
 - the Windows Terminal profile
 - the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
 
@@ -374,7 +387,7 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 
 ## Logs and bug reports
 
-The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, group names, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
+The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, names of groups or saved tabs, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
 
 To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or ask for a feature and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. To attach the whole log, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
 

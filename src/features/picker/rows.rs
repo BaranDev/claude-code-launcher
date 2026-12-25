@@ -22,6 +22,9 @@ pub enum ListRow {
         is_open: bool,
         count: usize,
     },
+    TabSet {
+        name: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +32,7 @@ pub enum RowKey {
     Chat(String),
     Group(String),
     Branch(String),
+    TabSet(String),
 }
 
 struct Block {

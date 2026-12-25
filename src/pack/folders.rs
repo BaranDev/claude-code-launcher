@@ -8,6 +8,10 @@ fn is_windows_path(path: &str) -> bool {
     path.as_bytes().get(1) == Some(&b':') || path.starts_with("\\\\") || path.starts_with("//")
 }
 
+pub fn is_network_path(path: &str) -> bool {
+    normalize_path(path).starts_with("//")
+}
+
 fn match_prefix<'a>(path: &'a str, old: &str, ignores_case: bool) -> Option<&'a str> {
     let head = path.get(..old.len())?;
     let is_same = match ignores_case {

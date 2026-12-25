@@ -6,13 +6,14 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::folders::{copy_translated, translate_folder_name};
+use super::folders::{copy_translated, is_network_path, translate_folder_name, translate_path};
 use super::merge::{
-    KeyChange, compare_servers, compare_settings, merge_organization, read_local_json,
+    KeyChange, compare_servers, compare_settings, merge_organization, merge_saved_tabs,
+    read_local_json,
 };
 use super::open::{read_manifest, read_small_entry, walk_pack};
 use super::{Manifest, PackSource, names};
-use crate::organize::Organization;
+use crate::organize::{Organization, TabSets};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -158,13 +159,26 @@ pub(super) fn digest_file(path: &Path) -> Option<Digest> {
     Some(digest)
 }
 
+fn is_wanted_history(line: &[u8], folder_map: &[(String, String)]) -> bool {
+    let Ok(line) = serde_json::from_slice::<Value>(line) else {
+        return false;
+    };
+    let folder = line["project"].as_str().unwrap_or_default();
+    !is_network_path(folder) || translate_path(folder, folder_map).is_some()
+}
+
 pub(super) fn find_new_history(
     bytes: &[u8],
     target: &Path,
     folder_map: &[(String, String)],
 ) -> io::Result<Vec<u8>> {
+    let wanted: Vec<&[u8]> = bytes
+        .split(|byte| *byte == b'\n')
+        .filter(|line| is_wanted_history(line, folder_map))
+        .collect();
+    let wanted = wanted.join(&b'\n');
     let mut translated = Vec::new();
-    copy_translated(&mut &bytes[..], &mut translated, "project", folder_map)?;
+    copy_translated(&mut &wanted[..], &mut translated, "project", folder_map)?;
     let mut missing: Vec<&[u8]> = translated
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
@@ -244,6 +258,15 @@ impl Unpacker<'_> {
                 let added = find_new_history(&bytes, &target, self.folder_map)
                     .map_err(|error| format!("Could not read your history. {error}"))?;
                 items.push(whole(match added.is_empty() {
+                    true => Change::Same,
+                    false => Change::Added,
+                }));
+            }
+            names::SAVED_TABS => {
+                let bytes = read_small_entry(body, size)?;
+                let local = TabSets::load(&self.source.launcher_dir);
+                let merged = merge_saved_tabs(&local, &bytes, self.folder_map)?;
+                items.push(whole(match merged == local {
                     true => Change::Same,
                     false => Change::Added,
                 }));

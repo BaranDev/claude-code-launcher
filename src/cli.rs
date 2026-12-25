@@ -8,6 +8,8 @@ use crate::cli_tools::{
 use crate::features::tab_status::hook::{run_hook, run_only_undo_hook};
 use crate::maintenance::{run_reset, run_uninstall, run_update};
 use crate::skin::{check_skin, find_size_warning, new_skin, pack_skin, unpack_skin, use_skin};
+use crate::text::remove_control_chars;
+use crate::undo::trim_old_copies;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -20,6 +22,7 @@ pub enum Command {
     UseSkin(String),
     Hook,
     UndoHook,
+    TrimUndo,
     PackAll(bool, String),
     Unpack(String, bool),
     Search(Vec<String>, bool),
@@ -44,6 +47,7 @@ pub fn parse_args(args: &[String]) -> Command {
         ["skin", "use", name] => Command::UseSkin(name.to_string()),
         ["hook"] => Command::Hook,
         ["hook", "undo"] => Command::UndoHook,
+        ["hook", "trim"] => Command::TrimUndo,
         ["pack", file] => Command::PackAll(false, file.to_string()),
         ["pack", "--chats", file] => Command::PackAll(true, file.to_string()),
         ["unpack", "--trust", file] => Command::Unpack(file.to_string(), true),
@@ -77,14 +81,19 @@ fn run_skin_check(name: Option<String>) -> i32 {
     exit_code
 }
 
+fn clean_lines(text: &str) -> String {
+    let lines: Vec<_> = text.split('\n').map(remove_control_chars).collect();
+    lines.join("\n")
+}
+
 fn print_result(result: Result<String, String>) -> i32 {
     match result {
         Ok(line) => {
-            println!("{line}");
+            println!("{}", clean_lines(&line));
             0
         }
         Err(message) => {
-            eprintln!("claude-launcher: {message}");
+            eprintln!("claude-launcher: {}", clean_lines(&message));
             1
         }
     }
@@ -166,6 +175,12 @@ pub fn run_command(command: Command) -> i32 {
         Command::Hook => run_hook_command(),
         Command::UndoHook => {
             run_only_undo_hook(&mut io::stdin().lock());
+            0
+        }
+        Command::TrimUndo => {
+            find_launcher_dir()
+                .iter()
+                .for_each(|dir| trim_old_copies(dir));
             0
         }
         Command::PackAll(is_everything, file) => run_with_launcher_dir(|launcher_dir| {
@@ -275,6 +290,12 @@ mod tests {
     fn hook_takes_no_arguments() {
         assert_eq!(parse(&["hook"]), Command::Hook);
         assert_eq!(parse(&["hook", "x"]), Command::Usage);
+    }
+
+    #[test]
+    fn printed_text_cannot_steer_the_terminal() {
+        let hostile = "a\u{1b}]0;title\u{7}\nb\u{9b}2J";
+        assert_eq!(clean_lines(hostile), "a ]0;title \nb 2J");
     }
 
     #[test]

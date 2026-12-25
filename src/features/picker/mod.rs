@@ -32,6 +32,7 @@ mod row_notes;
 mod row_state;
 mod rows;
 mod run;
+mod saved_tabs;
 mod selection_mode;
 mod suggestion_keys;
 mod tabs;
@@ -44,10 +45,11 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
+use crate::chats::total_size::TotalSize;
 use crate::features::actions::ActionsBox;
 use crate::features::popups::PopupKind;
 use crate::log::{log_event, shorten_id};
-use crate::organize::Organization;
+use crate::organize::{Organization, TabSets};
 use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
 use crate::settings::PAGE_SIZES;
@@ -71,6 +73,7 @@ pub use layout::{Layout, Mode, layout_for};
 use rename::RenameState;
 pub use render::render_picker;
 pub use run::{load_header_images, run_picker};
+use saved_tabs::RemoveTarget;
 
 const NAME_TOKEN: &str = "@name ";
 const FOLDER_TOKEN: &str = "@folder ";
@@ -119,6 +122,8 @@ pub enum Action {
     OpenSettings,
     OpenDeleted,
     OpenTools,
+    SaveTabs,
+    OpenTabSet(String),
     SearchInside(String),
     AskNewFolder(usize),
     ReplayIntro,
@@ -136,6 +141,9 @@ pub struct Picker {
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
     pub has_tools: bool,
+    pub has_saved_tabs: bool,
+    pub should_stay_home: bool,
+    pub total_size: TotalSize,
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
@@ -144,6 +152,7 @@ pub struct Picker {
     pub opened_at: Instant,
     pub launcher_dir: PathBuf,
     pub organization: Organization,
+    pub tab_sets: TabSets,
     pub page_size: usize,
     pub live_notes: BTreeMap<String, String>,
     rows: Vec<ListRow>,
@@ -155,7 +164,7 @@ pub struct Picker {
     shown_rows: usize,
     rename: Option<RenameState>,
     create_target: Option<PathBuf>,
-    delete_target: Option<usize>,
+    delete_target: Option<RemoveTarget>,
     removed_chat: Option<usize>,
     restorable: BTreeSet<usize>,
     saved_title: Option<(usize, String)>,
@@ -189,6 +198,17 @@ pub(super) fn is_control_shortcut(key: &KeyEvent) -> bool {
     key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT)
 }
 
+impl Picker {
+    pub(super) fn measure_chats(&self) {
+        let claude_dir = self.launcher_dir.parent().unwrap_or(&self.launcher_dir);
+        self.total_size.measure(claude_dir);
+    }
+}
+
+fn is_stay_home_key(key: &KeyEvent) -> bool {
+    is_control_shortcut(key) && matches!(key.code, KeyCode::Enter | KeyCode::Char('j'))
+}
+
 fn strip_scope_tokens(query: &str) -> String {
     let kept: Vec<&str> = query
         .split(' ')
@@ -211,6 +231,9 @@ impl Picker {
             last_click: None,
             has_animations: true,
             has_tools: true,
+            has_saved_tabs: false,
+            should_stay_home: false,
+            total_size: TotalSize::default(),
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
@@ -219,6 +242,7 @@ impl Picker {
             opened_at: Instant::now(),
             launcher_dir: PathBuf::new(),
             organization: Organization::default(),
+            tab_sets: TabSets::default(),
             page_size: PAGE_SIZES[0],
             live_notes: BTreeMap::new(),
             rows: Vec::new(),
@@ -261,9 +285,15 @@ impl Picker {
         if let Some(action) = self.handle_actions_input(&input, !chats.is_empty(), layout.h) {
             return action;
         }
+        self.should_stay_home =
+            self.has_saved_tabs && matches!(&input, Input::Key(key) if is_stay_home_key(key));
         let action = match input {
             Input::Key(key) => {
                 let is_popup_open = self.is_popup_visible(layout);
+                let key = match self.should_stay_home {
+                    true => KeyEvent::from(KeyCode::Enter),
+                    false => key,
+                };
                 self.handle_key(key, chats, home, is_popup_open)
             }
             Input::Click { col, row } => {
@@ -343,6 +373,7 @@ impl Picker {
             _ if self.is_deleted_view => Action::None,
             'o' => Action::OpenSettings,
             'e' if self.has_tools => Action::OpenTools,
+            's' if self.has_saved_tabs => Action::SaveTabs,
             'l' => self.request_intro_replay(),
             'n' => self.toggle_folder_view(chats),
             'r' if is_popup_open => Action::None,
@@ -423,6 +454,7 @@ impl Picker {
         match self.rows.get(self.selected).cloned() {
             Some(ListRow::Group { group_id, .. }) => self.toggle_open_group(&group_id, chats),
             Some(ListRow::Branch { key, .. }) => self.toggle_open_branch(&key, chats),
+            Some(ListRow::TabSet { name }) => Action::OpenTabSet(name),
             Some(ListRow::Chat { .. }) if self.is_selecting() => self.toggle_chat_selection(chats),
             Some(ListRow::Chat { .. }) => match self.find_selected_chat() {
                 Some(index) => self.resume_chat(index, chats),

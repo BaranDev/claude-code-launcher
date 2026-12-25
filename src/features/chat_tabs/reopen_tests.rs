@@ -5,7 +5,7 @@ fn chat(chat_id: Option<&str>, background_id: Option<&str>) -> SavedChat {
         folder: "/work".to_string(),
         chat_id: chat_id.map(str::to_string),
         background_id: background_id.map(str::to_string),
-        is_side_by_side: false,
+        ..SavedChat::default()
     }
 }
 

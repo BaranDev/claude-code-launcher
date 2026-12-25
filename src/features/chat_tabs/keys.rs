@@ -16,6 +16,7 @@ pub enum TabCommand {
     Quit,
     ToggleSplit,
     FocusNextPane,
+    SaveTabs,
     WaitForKey,
     Cancel,
     SendStarterKey,
@@ -89,6 +90,7 @@ pub fn pick_command_after_starter(key: TabKey) -> Option<TabCommand> {
         TabKey::Char('q') => Some(TabCommand::Quit),
         TabKey::Char('s') => Some(TabCommand::ToggleSplit),
         TabKey::Char('o') => Some(TabCommand::FocusNextPane),
+        TabKey::Char('a') => Some(TabCommand::SaveTabs),
         TabKey::Char(_) => Some(pick_direct_command(key).unwrap_or(TabCommand::Cancel)),
         TabKey::Escape | TabKey::Other => Some(TabCommand::Cancel),
     }

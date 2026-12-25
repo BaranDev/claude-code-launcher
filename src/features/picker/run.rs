@@ -27,11 +27,13 @@ use crate::term::input::{Input, poll_input};
 
 use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
-use super::home_tabs::{TabsStep, settle_outcome, take_tab_input};
+use super::home_tabs::{TabsStep, run_set_action, settle_outcome, take_tab_input};
 use super::home_tools::{ask_new_folder, open_tools};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use super::render::is_list_sliding;
+use super::row_state::list_notes_by_chat;
+use super::saved_tabs::load_tab_sets;
 use super::update_steps::{InstallStep, follow_install, start_update};
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
@@ -112,6 +114,7 @@ fn view_limits(
             .then(|| pick_spinner_frame(skin, painter.is_unicode(), frame)),
         waiting,
         is_manager: settings.new_view,
+        chats_bytes: 0,
     }
 }
 
@@ -168,6 +171,7 @@ pub fn run_picker(
     picker.page_size = settings.page_size;
     status.launcher_dir.clone_into(&mut picker.launcher_dir);
     picker.organization = load_organization(status.launcher_dir, chats);
+    picker.tab_sets = load_tab_sets(status.launcher_dir, chats);
     home.clone_into(&mut picker.home);
     picker.open(chats);
     if let Some(failure) = updates.failure.clone() {
@@ -199,12 +203,14 @@ pub fn run_picker(
     picker.has_tools = settings.new_view;
     picker.is_manager = settings.new_view;
     tabs.follow_settings(settings, &session.caps, skin);
+    picker.follow_tabs(tabs.is_on, chats);
     tabs.reopen_saved_chats(chats);
     if let Some(notice) = tabs.notice.take() {
         picker.show_error(notice);
     }
     tabs.look_up_sessions();
     let mut sessions_at = Instant::now() + EDGE_REPEAT;
+    let (mut measured_chats, mut shown_bytes) = (usize::MAX, 0);
     loop {
         if let Some(outcome) = leaving.take() {
             let mut stage = Stage {
@@ -239,9 +245,17 @@ pub fn run_picker(
             tabs.refresh_sessions();
         }
         tabs.follow_sessions();
-        let live_notes = tabs.list_live_notes();
+        let live_notes = list_notes_by_chat(tabs.list_live_notes(), chats);
         if live_notes != picker.live_notes {
             picker.live_notes = live_notes;
+            needs_header = true;
+        }
+        if chats.len() != measured_chats {
+            measured_chats = chats.len();
+            picker.measure_chats();
+        }
+        if picker.total_size.read() != shown_bytes {
+            shown_bytes = picker.total_size.read();
             needs_header = true;
         }
         let current_size = session.size();
@@ -251,11 +265,12 @@ pub fn run_picker(
             needs_header = true;
         }
         if needs_header {
-            header = build_header(
-                chats,
-                &view_limits(account, skin, &painter, settings, tabs.find_waiting_name()),
-                size.0,
-            );
+            let waiting = tabs.find_waiting_name();
+            let limits = LimitsView {
+                chats_bytes: shown_bytes,
+                ..view_limits(account, skin, &painter, settings, waiting)
+            };
+            header = build_header(chats, &limits, size.0);
             needs_header = false;
             needs_draw = true;
         }
@@ -430,6 +445,7 @@ pub fn run_picker(
                     spinner: None,
                     waiting: None,
                     is_manager: settings.new_view,
+                    chats_bytes: shown_bytes,
                 };
                 let end = run_deleted_view(
                     session,
@@ -466,6 +482,14 @@ pub fn run_picker(
                     words,
                 );
             }
+            action @ (Action::SaveTabs | Action::OpenTabSet(_)) => {
+                size = (0, 0);
+                let launcher_dir = status.launcher_dir;
+                let step = run_set_action(session, &mut picker, chats, launcher_dir, tabs, &action);
+                if let TabsStep::Leave(outcome) = step {
+                    return outcome;
+                }
+            }
             Action::AskNewFolder(index) => {
                 size = (0, 0);
                 let look = (&skin.colors, &painter);
@@ -495,6 +519,7 @@ pub fn run_picker(
                 let search_path = std::env::var_os("PATH").unwrap_or_default();
                 account.follow_setting(status.launcher_dir, &search_path, settings.usage_limits);
                 tabs.follow_settings(settings, &session.caps, skin);
+                picker.follow_tabs(tabs.is_on, chats);
                 session.clear();
                 size = (0, 0);
                 leaving = match end {

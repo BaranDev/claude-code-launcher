@@ -11,14 +11,20 @@ const TABS: [(&str, PickerView); 2] = [
     ("All Chats", PickerView::Chats),
     ("Folder View", PickerView::Directory),
 ];
-pub(super) const MANAGER_TABS: [(&str, PickerView); 2] = [
+pub(super) const MANAGER_TABS: [(&str, PickerView); 3] = [
     ("Your chats", PickerView::Chats),
     ("By folder", PickerView::Directory),
+    ("Saved tabs", PickerView::SavedTabs),
 ];
 
-pub(super) fn find_manager_tab_rects(x: usize, y: usize) -> [Rect; 2] {
+pub(super) fn find_manager_tab_rects(x: usize, y: usize) -> [Rect; 3] {
     let w = text::width(MANAGER_TABS[0].0);
-    [x, x + w + 3].map(|x| Rect { x, y, w, h: 2 })
+    [0, 1, 2].map(|slot| Rect {
+        x: x + slot * (w + 3),
+        y,
+        w,
+        h: 2,
+    })
 }
 
 struct TabGlyphs {
@@ -54,12 +60,12 @@ fn pick_tab_glyphs(painter: &Painter) -> TabGlyphs {
     }
 }
 
-pub(super) fn find_tab_rects(list: Rect) -> Option<[Rect; 2]> {
+pub(super) fn find_tab_rects(list: Rect) -> Option<[Rect; 3]> {
     if list.h < TAB_HEIGHT + 5 {
         return None;
     }
     let mut x = list.x + 1;
-    let mut rects = [Rect::default(); 2];
+    let mut rects = [Rect::default(); 3];
     for (slot, (label, _)) in TABS.iter().enumerate() {
         let w = text::width(label) + 4;
         rects[slot] = Rect {
@@ -82,16 +88,16 @@ pub(super) fn lift_list_below_tabs(list: Rect) -> Rect {
     }
 }
 
-pub(super) fn view_at(rects: Option<[Rect; 2]>, col: usize, row: usize) -> Option<PickerView> {
+pub(super) fn view_at(rects: Option<[Rect; 3]>, col: usize, row: usize) -> Option<PickerView> {
     let rects = rects?;
     let slot = rects.iter().position(|rect| rect.contains(col, row))?;
-    Some(TABS[slot].1)
+    Some(MANAGER_TABS[slot].1)
 }
 
 pub(super) fn draw_tabs(
     screen: &mut Screen,
     view: &View,
-    rects: [Rect; 2],
+    rects: [Rect; 3],
     list: Rect,
     title: &str,
 ) {
@@ -121,7 +127,7 @@ pub(super) fn draw_tabs(
     draw_junction(screen, view, rects, list, title);
 }
 
-fn draw_junction(screen: &mut Screen, view: &View, rects: [Rect; 2], list: Rect, title: &str) {
+fn draw_junction(screen: &mut Screen, view: &View, rects: [Rect; 3], list: Rect, title: &str) {
     let glyphs = pick_tab_glyphs(view.painter);
     let border = view.fg(view.colors.border_list);
     let inner_x = list.x + 1;

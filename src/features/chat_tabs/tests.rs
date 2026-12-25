@@ -278,8 +278,10 @@ fn the_keys_fit_a_normal_window_even_when_the_face_does_not() {
         assert!(normal.trim_end().ends_with(" Q  quit"), "{normal}");
         assert!(normal.contains(" +11 "), "{normal}");
         assert!(!normal.contains("o.o"), "{normal}");
+        assert!(!normal.contains(" A  save"), "{normal}");
         let wide = paint(160);
         assert!(wide.contains("o.o") && wide.trim_end().ends_with(" Q  quit"));
+        assert!(wide.contains(" A  save"), "{wide}");
     }
 }
 

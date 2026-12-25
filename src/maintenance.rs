@@ -100,6 +100,9 @@ pub fn run_uninstall() -> i32 {
     }
     let removal = targets.remove_leftovers(&remove_from_user_path);
     let code = report_removal(&targets, &removal.busy, &removal.errors);
+    for line in targets.describe_kept_folders() {
+        println!("{line}");
+    }
     print_npm_hint();
     code
 }
@@ -110,7 +113,8 @@ fn ask_to_reset() -> bool {
     println!("  the welcome screen shows again on the next start");
     println!("  the picture cache is cleared");
     println!("  the launcher's tab status hooks leave ~/.claude/settings.json");
-    println!("The ccl command, your PATH and the Windows Terminal profile stay.");
+    println!("Your groups, saved tabs and deleted chats stay.");
+    println!("The ccl command, your PATH and the Windows Terminal profile stay too.");
     is_yes(&ask("Close other launcher windows first. Reset? [y/N] "))
 }
 

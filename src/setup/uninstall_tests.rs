@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use super::claude_folder::list_other_folders;
 use super::profile::find_fragment_path;
 use super::uninstall::{Targets, build_cleanup_script};
 use crate::chats::trash::list_trashed_chats;
@@ -27,6 +28,7 @@ fn make_targets(root: &Path, is_windows: bool) -> Targets {
         should_remove_title_env: true,
         has_path_entry: is_windows,
         npm_bin_dir: None,
+        other_folders: Vec::new(),
     }
 }
 
@@ -79,7 +81,7 @@ fn everything_is_listed_before_removal() {
     for expected in [
         "tab status hooks in",
         "settings.json.launcher-backup",
-        "(settings, skins, cache)",
+        "(settings, skins, saved tabs, cache)",
         "Windows Terminal profile",
         "claude-launcher.exe",
         "ccl.exe.old",
@@ -323,4 +325,55 @@ fn deleted_chats_survive_a_reset_and_are_named_before_an_uninstall() {
     assert_eq!(list_trashed_chats(&targets.launcher_dir).len(), 1);
     let listed = targets.list_leftovers().join("\n");
     assert!(listed.contains("1 deleted chat you could still bring back"));
+}
+
+#[test]
+fn an_uninstall_also_cleans_the_folders_of_other_profiles() {
+    let root = TempDir::new().unwrap();
+    let mut targets = make_targets(root.path(), true);
+    set_up_everything(&targets);
+    let home = root.path().join("home");
+    let (work, unused) = (home.join(".claude-work"), home.join(".claude-unused"));
+    write(&work.join("settings.json"), r#"{"model": "opus"}"#);
+    write_global_hooks(&work, HOOK).unwrap();
+    write(
+        &work.join("launcher/settings.toml"),
+        "added_title_env = true",
+    );
+    write(&work.join("projects/a/b.jsonl"), "a chat");
+    write(&unused.join("launcher/settings.toml"), "");
+    write(&home.join(".claude-other-tool/data.txt"), "not ours");
+    write(&home.join("launcher/settings.toml"), "not ours");
+    targets.other_folders = list_other_folders(&home, &targets.claude_dir);
+    let listed = targets.list_leftovers().join("\n");
+    for folder in [&work, &unused] {
+        let line = folder.join("launcher").display().to_string();
+        assert!(listed.contains(&line), "{line} missing from:\n{listed}");
+    }
+    let removal = targets.remove_leftovers(&|_| Ok(()));
+    assert!(removal.errors.is_empty(), "{:?}", removal.errors);
+    assert_eq!(
+        list_names(&home),
+        [".claude", ".claude-other-tool", ".claude-work", "launcher"]
+    );
+    assert_eq!(list_names(&work), ["projects", "settings.json"]);
+    assert_eq!(
+        read_json(&work.join("settings.json")),
+        json!({"model": "opus"})
+    );
+    let kept = targets.describe_kept_folders();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert!(kept[0].starts_with(&work.display().to_string()));
+}
+
+#[test]
+fn a_reset_keeps_groups_saved_tabs_and_moved_folders() {
+    let root = TempDir::new().unwrap();
+    let targets = make_targets(root.path(), true);
+    let kept = ["groups.toml", "moved-folders.toml", "saved-tabs.toml"];
+    for name in kept.iter().chain(&["settings.toml", "tab-marks.toml"]) {
+        write(&targets.launcher_dir.join(name), "");
+    }
+    assert!(targets.reset_launcher(false).is_empty());
+    assert_eq!(list_names(&targets.launcher_dir), kept);
 }

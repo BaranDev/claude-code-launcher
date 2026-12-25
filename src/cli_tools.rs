@@ -8,8 +8,8 @@ use crate::chats::ready::load_ready_chats;
 use crate::chats::{Chat, format_size};
 use crate::features::tools::{guess_folder, is_any_chat_open};
 use crate::pack::{
-    Change, PackSource, PackWhat, apply_unpack, build_checklist, plan_pack, plan_unpack,
-    read_manifest, write_pack,
+    Change, PackSource, PackWhat, apply_unpack, build_checklist, is_network_path, plan_pack,
+    plan_unpack, read_manifest, write_pack,
 };
 use crate::profiles::has_own_config_dir;
 use crate::transcript::reader::Role;
@@ -109,6 +109,7 @@ pub fn unpack_from_command_line(
             let guess = guess_folder(folder, &manifest.source_home, &source.home);
             (folder.clone(), guess)
         }))
+        .filter(|(_, guess)| !is_network_path(guess))
         .collect();
     let plan = plan_unpack(&pack, &source, &folders)?;
     let taken: BTreeSet<String> = plan

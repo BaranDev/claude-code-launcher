@@ -12,6 +12,9 @@ use super::folder_rows::split_leaf;
 use super::folders::find_dir_key;
 use super::manager_rows::pick_dot;
 use super::render::View;
+use super::saved_tabs::describe_set_size;
+use crate::features::chat_tabs::saved_tabs::find_saved_chat;
+use crate::organize::{SavedChat, TabSet};
 
 struct Pane<'v, 'a> {
     view: &'v View<'a>,
@@ -115,31 +118,38 @@ impl<'v, 'a> Pane<'v, 'a> {
     }
 
     fn push_choices(&mut self, most_lines: usize) {
+        let shown_count = match self.view.picker.is_directory_view() {
+            true => 3,
+            false => 6,
+        };
+        let choices = [
+            ("Open it", "Enter"),
+            ("Open it, stay here", "Ctrl+Enter"),
+            ("Read, undo, transfer", "Ctrl+E"),
+            ("Mark as favorite", "Ctrl+F"),
+            ("Give it a name", "Ctrl+R"),
+            ("Delete it", "Ctrl+X"),
+        ];
+        self.push_choice_list(&choices[..shown_count], most_lines);
+    }
+
+    fn push_choice_list(&mut self, choices: &[(&str, &str)], most_lines: usize) {
         let picker = self.view.picker;
         let has_other_keys = picker.is_deleted_view
             || picker.is_selecting()
             || picker.is_asking()
             || picker.is_renaming();
-        if has_other_keys || self.lines.len() + 7 > most_lines {
+        let choices: Vec<_> = choices
+            .iter()
+            .filter(|(_, key)| picker.has_saved_tabs || *key != "Ctrl+Enter")
+            .collect();
+        if has_other_keys || self.lines.len() + choices.len() + 2 > most_lines {
             return;
         }
         let colors = self.view.colors;
-        let shown_count = match picker.is_directory_view() {
-            true => 2,
-            false => 5,
-        };
         self.push_blank();
         self.push(&self.view.fg(colors.dim), "You can");
-        for (words, key) in [
-            ("Open it", "Enter"),
-            ("Read, undo, transfer", "Ctrl+E"),
-            ("Mark as favorite", "Ctrl+F"),
-            ("Give it a name", "Ctrl+R"),
-            ("Delete it", "Ctrl+X"),
-        ]
-        .into_iter()
-        .take(shown_count)
-        {
+        for (words, key) in choices {
             let mut line = Line::new(self.view.painter, self.width);
             let words = format!("{words:<22}");
             remember_key(&format!("{words}{key}"), key);
@@ -173,6 +183,60 @@ pub(super) fn draw_manager_details(screen: &mut Screen, view: &View, area: Rect)
         _ => pane.push_last_message(chat),
     }
     pane.push_choices(area.h);
+    pane.draw(screen, area);
+}
+
+fn push_set_chat(pane: &mut Pane, number: usize, saved: &SavedChat) {
+    let view = pane.view;
+    let colors = view.colors;
+    let chat = find_saved_chat(view.chats, saved);
+    let name = match (chat, &saved.chat_id) {
+        (Some(chat), _) => chat.title.clone(),
+        (None, Some(_)) => "A chat that is no longer here".to_string(),
+        (None, None) => format!("New chat in {}", split_leaf(&saved.folder).1),
+    };
+    let name_color = match (chat, &saved.chat_id) {
+        (None, Some(_)) => colors.dim,
+        _ => colors.text,
+    };
+    let rule = match (saved.is_side_by_side, view.painter.is_unicode()) {
+        (false, _) => " ",
+        (true, true) => "│",
+        (true, false) => "|",
+    };
+    let note = chat.and_then(|chat| view.picker.live_notes.get(&chat.id));
+    let note = note.map(|note| format!("  {} {note}", pick_dot(view.painter)));
+    let note = note.unwrap_or_default();
+    let mut line = Line::new(view.painter, pane.width);
+    line.push(&view.fg(colors.dim), &format!("{number:>2} {rule} "));
+    let room = line.count_free_cells().saturating_sub(text::width(&note));
+    line.push_within(&view.fg(name_color), &name, room);
+    line.push(&view.fg(colors.label), &note);
+    pane.lines.push(line.finish());
+}
+
+pub(super) fn draw_manager_set(screen: &mut Screen, view: &View, area: Rect, set: &TabSet) {
+    let mut pane = Pane::new(view, area);
+    let title_style = format!("{}{BOLD}", view.fg(view.colors.accent));
+    let dim = view.fg(view.colors.dim);
+    pane.push_wrapped(&title_style, &set.name, 2);
+    let age = format_age_phrase(view.now_ms, set.saved_ms);
+    pane.push(&dim, &format!("{}, saved {age}", describe_set_size(set)));
+    pane.push_blank();
+    let most_chats = area.h.saturating_sub(pane.lines.len() + 7).max(1);
+    for (index, saved) in set.chats.iter().enumerate().take(most_chats) {
+        push_set_chat(&mut pane, index + 1, saved);
+    }
+    if set.chats.len() > most_chats {
+        pane.push(&dim, &format!("and {} more", set.chats.len() - most_chats));
+    }
+    let choices = [
+        ("Open them all", "Enter"),
+        ("Open, stay here", "Ctrl+Enter"),
+        ("Change the name", "Ctrl+R"),
+        ("Remove, chats stay", "Ctrl+X"),
+    ];
+    pane.push_choice_list(&choices, area.h);
     pane.draw(screen, area);
 }
 

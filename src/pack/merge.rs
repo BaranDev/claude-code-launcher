@@ -2,10 +2,10 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use super::folders::translate_path;
+use super::folders::{is_network_path, translate_path};
 use super::secrets::{Strictness, scrub_text};
 use super::unpack::Change;
-use crate::organize::Organization;
+use crate::organize::{Organization, TabSets};
 
 const SPLIT_KEYS: [&str; 4] = [
     "env",
@@ -198,6 +198,30 @@ pub(super) fn read_local_json(path: &Path) -> Result<Value, String> {
                 path.display()
             )
         })
+}
+
+pub(super) fn merge_saved_tabs(
+    local: &TabSets,
+    bytes: &[u8],
+    folder_map: &[(String, String)],
+) -> Result<TabSets, String> {
+    let mut incoming: TabSets = std::str::from_utf8(bytes)
+        .ok()
+        .and_then(|text| toml::from_str(text).ok())
+        .ok_or_else(|| "This pack holds a damaged saved tabs file.".to_string())?;
+    for set in &mut incoming.sets {
+        set.chats.retain_mut(|chat| {
+            let Some(folder) = translate_path(&chat.folder, folder_map) else {
+                return !is_network_path(&chat.folder);
+            };
+            chat.folder = folder;
+            true
+        });
+    }
+    incoming.sets.retain(|set| !set.chats.is_empty());
+    let mut merged = local.clone();
+    merged.add_missing(&incoming);
+    Ok(merged)
 }
 
 pub(super) fn merge_organization(local: &Organization, incoming: &Organization) -> Organization {

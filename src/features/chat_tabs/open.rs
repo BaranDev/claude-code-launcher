@@ -90,7 +90,7 @@ fn describe_start(outcome: &Outcome, chat: Option<&Chat>, folder: &str) -> ChatS
     }
 }
 
-fn is_same_folder(left: &Path, right: &Path) -> bool {
+pub(super) fn is_same_folder(left: &Path, right: &Path) -> bool {
     let normal = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     normal(left) == normal(right)
 }
@@ -100,6 +100,24 @@ pub(super) fn list_chat_ids(chat: &Chat) -> Vec<&String> {
         .chain(&chat.previous_ids)
         .chain(&chat.continued_in)
         .collect()
+}
+
+pub(super) fn pick_resumed_part(outcome: &Outcome, chat: &Chat) -> Option<Outcome> {
+    let Outcome::Resume { dir, .. } = outcome else {
+        return None;
+    };
+    Some(Outcome::Resume {
+        dir: dir.clone(),
+        id: chat.find_id_with_messages().to_string(),
+    })
+}
+
+fn find_picked_chat<'c>(outcome: &Outcome, chats: &'c [Chat]) -> Option<&'c Chat> {
+    match outcome {
+        Outcome::Resume { id, .. } => chats.iter().find(|chat| &chat.id == id),
+        Outcome::Attach { id, .. } => chats.iter().find(|chat| list_chat_ids(chat).contains(&id)),
+        _ => None,
+    }
 }
 
 impl TabHost {
@@ -143,32 +161,40 @@ impl TabHost {
             .map(|session| session.name.unwrap_or_else(|| "Another chat".to_string()))
     }
 
-    pub fn open_chat(&mut self, outcome: &Outcome, chats: &[Chat]) -> Result<(), String> {
-        let chat = match outcome {
-            Outcome::Resume { id, .. } => chats.iter().find(|chat| &chat.id == id),
-            Outcome::Attach { id, .. } => {
-                chats.iter().find(|chat| list_chat_ids(chat).contains(&id))
-            }
-            _ => None,
-        };
-        let has_fresh_list = chat.is_some() && self.has_unnamed_chat();
+    pub fn open_chat(&mut self, outcome: &Outcome, chats: &[Chat]) -> Result<u64, String> {
+        let is_known = find_picked_chat(outcome, chats).is_some();
+        let has_fresh_list = is_known && self.has_unnamed_chat();
         if has_fresh_list {
             self.learn_from_sessions_now();
         }
+        self.open_with_list(outcome, chats, has_fresh_list)
+    }
+
+    pub(super) fn open_with_list(
+        &mut self,
+        outcome: &Outcome,
+        chats: &[Chat],
+        has_fresh_list: bool,
+    ) -> Result<u64, String> {
+        let chat = find_picked_chat(outcome, chats);
         if let Some(id) = chat.and_then(|chat| self.find_tab_of(chat)) {
             self.select(id);
-            return Ok(());
+            return Ok(id);
         }
-        let hooks = write_chat_tab_hooks(&self.launcher_dir).ok();
-        let mut command = prepare_chat(outcome, Some(&self.launcher_dir), hooks.as_deref())
-            .ok_or_else(|| "nothing to open".to_string())?
-            .map_err(|problem| problem.message)?;
-        let mut start = describe_start(outcome, chat, &command.dir);
         let background_id = match outcome {
             Outcome::Attach { background_id, .. } => Some(background_id.clone()),
             _ if has_fresh_list => chat.and_then(|chat| self.find_known_attach_id(chat)),
             _ => chat.and_then(|chat| self.find_attach_id(chat)),
         };
+        let resumed = chat
+            .filter(|_| background_id.is_none())
+            .and_then(|chat| pick_resumed_part(outcome, chat));
+        let outcome = resumed.as_ref().unwrap_or(outcome);
+        let hooks = write_chat_tab_hooks(&self.launcher_dir).ok();
+        let mut command = prepare_chat(outcome, Some(&self.launcher_dir), hooks.as_deref())
+            .ok_or_else(|| "nothing to open".to_string())?
+            .map_err(|problem| problem.message)?;
+        let mut start = describe_start(outcome, chat, &command.dir);
         if let Some(short_id) = background_id {
             command.args = vec![OsString::from("attach"), OsString::from(&short_id)];
             start.kind = TabKind::Attached;
@@ -179,11 +205,11 @@ impl TabHost {
             TabKind::Own => "own",
             TabKind::Attached => "attached",
         };
-        self.open(start, build_tab_command(&command))?;
+        let id = self.open(start, build_tab_command(&command))?;
         log_event(
             &self.launcher_dir,
             &format!("tab_open kind={kind} open={}", self.count_open()),
         );
-        Ok(())
+        Ok(id)
     }
 }

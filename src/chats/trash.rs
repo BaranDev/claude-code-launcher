@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Chat, find_leaf};
+use super::{Chat, find_leaf, is_safe_chat_id};
 use crate::settings::save_toml;
 
 pub const TRASH_DAYS: i64 = 30;
@@ -52,13 +52,6 @@ fn find_trash_dir(launcher_dir: &Path, id: &str) -> PathBuf {
     launcher_dir.join("trash").join(id)
 }
 
-fn is_plain_id(id: &str) -> bool {
-    !id.is_empty()
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-}
-
 fn move_pair(from: &Path, to: &Path) -> io::Result<()> {
     let (from_logs, to_logs) = (from.with_extension(""), to.with_extension(""));
     fs::rename(from, to)?;
@@ -84,7 +77,7 @@ fn move_parts_to_trash(parts: &[Part]) -> io::Result<()> {
 }
 
 pub fn move_to_trash(launcher_dir: &Path, chat: &Chat, now_ms: i64) -> io::Result<()> {
-    if !is_plain_id(&chat.id) {
+    if !is_safe_chat_id(&chat.id) {
         return Err(io::Error::other("this chat has an unusual id"));
     }
     let folder = find_trash_dir(launcher_dir, &chat.id);
@@ -172,13 +165,22 @@ fn touch(path: &Path) {
     let _ = file.set_modified(std::time::SystemTime::now());
 }
 
+fn read_modified_ms(folder: &Path) -> i64 {
+    let modified = fs::metadata(folder).and_then(|meta| meta.modified());
+    let time = modified.map_or(jiff::Timestamp::now(), |time| {
+        jiff::Timestamp::try_from(time).unwrap_or_else(|_| jiff::Timestamp::now())
+    });
+    time.as_millisecond()
+}
+
 pub fn empty_old_trash(launcher_dir: &Path, now_ms: i64) {
     let Ok(folders) = fs::read_dir(launcher_dir.join("trash")) else {
         return;
     };
     for folder in folders.flatten() {
-        let is_old = read_note(&folder.path())
-            .is_some_and(|note| now_ms - note.deleted_ms > TRASH_DAYS * 86_400_000);
+        let deleted_ms = read_note(&folder.path())
+            .map_or_else(|| read_modified_ms(&folder.path()), |note| note.deleted_ms);
+        let is_old = now_ms - deleted_ms > TRASH_DAYS * 86_400_000;
         if is_old {
             let _ = fs::remove_dir_all(folder.path());
         }

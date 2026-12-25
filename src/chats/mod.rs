@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::color::Rgb;
+use crate::transcript::reader::for_each_message;
 
 pub mod continued;
 pub mod index;
@@ -14,6 +15,7 @@ pub mod ready;
 pub mod rename;
 pub mod retention;
 pub mod running;
+pub mod total_size;
 pub mod trash;
 
 const UNTITLED: &str = "(untitled)";
@@ -192,6 +194,11 @@ fn read_transcript_tail(path: &Path) -> Option<TranscriptTail> {
     })
 }
 
+pub fn is_safe_chat_id(id: &str) -> bool {
+    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
+    !id.is_empty() && !id.starts_with('-') && id.bytes().all(is_plain)
+}
+
 fn find_transcripts(claude_dir: &Path) -> HashMap<String, PathBuf> {
     let mut transcripts = HashMap::new();
     let Ok(projects) = fs::read_dir(claude_dir.join("projects")) else {
@@ -207,6 +214,7 @@ fn find_transcripts(claude_dir: &Path) -> HashMap<String, PathBuf> {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .and_then(|name| name.strip_suffix(".jsonl"))
+                .filter(|id| is_safe_chat_id(id))
             else {
                 continue;
             };
@@ -214,6 +222,37 @@ fn find_transcripts(claude_dir: &Path) -> HashMap<String, PathBuf> {
         }
     }
     transcripts
+}
+
+fn find_transcript(claude_dir: &Path, id: &str) -> Option<PathBuf> {
+    fs::read_dir(claude_dir.join("projects"))
+        .ok()?
+        .flatten()
+        .map(|project| project.path().join(format!("{id}.jsonl")))
+        .find(|path| path.is_file())
+}
+
+pub fn has_empty_transcript(claude_dir: &Path, id: &str) -> bool {
+    find_transcript(claude_dir, id).is_some_and(|path| has_no_messages(&path))
+}
+
+fn has_no_messages(transcript: &Path) -> bool {
+    let mut is_empty = true;
+    let read = for_each_message(transcript, &mut |_| {
+        is_empty = false;
+        false
+    });
+    read.is_ok() && is_empty
+}
+
+impl Chat {
+    pub fn find_id_with_messages(&self) -> &str {
+        let older = self.previous_ids.iter().zip(&self.previous_transcripts);
+        std::iter::once((&self.id, &self.transcript))
+            .chain(older)
+            .find(|(_, transcript)| !has_no_messages(transcript))
+            .map_or(&self.id, |(id, _)| id)
+    }
 }
 
 fn extract_session_id(line: &str) -> Option<&str> {
