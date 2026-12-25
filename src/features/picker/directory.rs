@@ -264,6 +264,9 @@ impl Picker {
         };
         log_event(&self.launcher_dir, &format!("view {shown_view}"));
         self.refresh_rows(chats, anchor);
+        if self.is_saved_view() {
+            self.selected = 0;
+        }
         Action::Redraw
     }
 

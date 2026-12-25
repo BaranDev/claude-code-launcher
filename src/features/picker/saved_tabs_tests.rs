@@ -61,6 +61,10 @@ fn enter_opens_the_newest_saved_tabs() {
     assert_eq!(press(&mut picker, &chats, key(KeyCode::Enter)), open("New"));
     press(&mut picker, &chats, key(KeyCode::Down));
     assert_eq!(press(&mut picker, &chats, key(KeyCode::Enter)), open("Old"));
+    picker.switch_view(PickerView::Chats, &chats);
+    picker.selected = 1;
+    picker.switch_view(PickerView::SavedTabs, &chats);
+    assert_eq!(press(&mut picker, &chats, key(KeyCode::Enter)), open("New"));
 }
 
 #[test]
