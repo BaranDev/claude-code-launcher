@@ -13,7 +13,7 @@ mod tab_sets;
 #[cfg(test)]
 mod tests;
 
-pub use tab_sets::{SavedChat, TabSet};
+pub use tab_sets::{SavedChat, TabSet, TabSets};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -29,7 +29,6 @@ pub struct Group {
 pub struct Organization {
     pub favorite_chats: BTreeSet<String>,
     pub groups: Vec<Group>,
-    pub tab_sets: Vec<TabSet>,
 }
 
 impl Organization {
@@ -64,9 +63,6 @@ impl Organization {
         for group in &mut self.groups {
             let mut seen = HashSet::new();
             group.members.retain(|member| seen.insert(member.clone()));
-        }
-        for set in &mut self.tab_sets {
-            set.replace_chat_ids(old_ids, new_id);
         }
     }
 

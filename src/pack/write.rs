@@ -33,8 +33,9 @@ fn build_manifest(source: &PackSource, plan: &PackPlan) -> Manifest {
         .iter()
         .filter_map(|file| describe_part(&file.name))
         .collect();
+    let has_saved_tabs = plan.files.iter().any(|file| file.name == names::SAVED_TABS);
     Manifest {
-        format_version: 1,
+        format_version: if has_saved_tabs { 2 } else { 1 },
         launcher_version: env!("CARGO_PKG_VERSION").to_string(),
         source_os: std::env::consts::OS.to_string(),
         source_home: source.home.display().to_string(),

@@ -87,7 +87,7 @@ fn parse_manifest(bytes: &[u8]) -> Result<Manifest, String> {
     let manifest: Manifest = serde_json::from_slice(bytes)
         .map_err(|_| "This file is not a launcher pack.".to_string())?;
     match manifest.format_version {
-        1 => Ok(manifest),
+        1 | 2 => Ok(manifest),
         0 => Err("This file is not a launcher pack.".to_string()),
         _ => Err("This pack is from a newer launcher. Update the launcher first.".to_string()),
     }

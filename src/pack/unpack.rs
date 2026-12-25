@@ -8,11 +8,12 @@ use serde_json::Value;
 
 use super::folders::{copy_translated, translate_folder_name};
 use super::merge::{
-    KeyChange, compare_servers, compare_settings, merge_organization, read_local_json,
+    KeyChange, compare_servers, compare_settings, merge_organization, merge_saved_tabs,
+    read_local_json,
 };
 use super::open::{read_manifest, read_small_entry, walk_pack};
 use super::{Manifest, PackSource, names};
-use crate::organize::Organization;
+use crate::organize::{Organization, TabSets};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -244,6 +245,15 @@ impl Unpacker<'_> {
                 let added = find_new_history(&bytes, &target, self.folder_map)
                     .map_err(|error| format!("Could not read your history. {error}"))?;
                 items.push(whole(match added.is_empty() {
+                    true => Change::Same,
+                    false => Change::Added,
+                }));
+            }
+            names::SAVED_TABS => {
+                let bytes = read_small_entry(body, size)?;
+                let local = TabSets::load(&self.source.launcher_dir);
+                let merged = merge_saved_tabs(&local, &bytes, self.folder_map)?;
+                items.push(whole(match merged == local {
                     true => Change::Same,
                     false => Change::Added,
                 }));

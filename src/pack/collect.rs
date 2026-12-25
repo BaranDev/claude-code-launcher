@@ -210,7 +210,7 @@ fn add_setup(plan: &mut PackPlan, source: &PackSource) {
     add_plugin_lists(plan, claude);
     add_mcp_servers(plan, &source.claude_json);
     let launcher = &source.launcher_dir;
-    for file in ["settings.toml", "groups.toml"] {
+    for file in ["settings.toml", "groups.toml", "saved-tabs.toml"] {
         add_file(plan, format!("launcher/{file}"), &launcher.join(file));
     }
     add_tree(plan, "launcher/skins", &launcher.join("skins"), 0);

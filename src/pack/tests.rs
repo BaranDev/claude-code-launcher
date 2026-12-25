@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use super::folders::{encode_folder, translate_line, translate_path};
 use super::*;
 use crate::chats::Chat;
+use crate::organize::{SavedChat, TabSet, TabSets};
 
 const ID: &str = "aaaaaaaa-0000-0000-0000-000000000001";
 const OLD_DIR: &str = "D:\\İş\\demo";
@@ -392,6 +393,44 @@ fn a_longer_chat_is_never_replaced_by_a_shorter_one() {
     unpack(&pack, &new, &[&name]);
     assert_eq!(read(&local), long);
     assert!(!new.source.claude_dir.join("CLAUDE.md").exists());
+}
+
+#[test]
+fn saved_tabs_arrive_with_their_folders_and_never_replace_your_own() {
+    let (old, new) = (new_computer(), new_computer());
+    let set = |name: &str, folder: &str| TabSet {
+        name: name.to_string(),
+        saved_ms: 1,
+        chats: vec![SavedChat {
+            folder: folder.to_string(),
+            chat_id: Some(ID.to_string()),
+            ..SavedChat::default()
+        }],
+    };
+    let mut theirs = TabSets::default();
+    theirs.put(set("Morning", OLD_DIR));
+    theirs.put(set("Shop", OLD_DIR));
+    theirs.save(&old.source.launcher_dir).unwrap();
+    let mut mine = TabSets::default();
+    mine.put(set("Morning", "/mine"));
+    mine.save(&new.source.launcher_dir).unwrap();
+    let pack = make_pack(&old, PackWhat::Setup);
+    assert_eq!(read_manifest(&pack).unwrap().format_version, 2);
+    for _ in 0..2 {
+        unpack(&pack, &new, &[]);
+        let sets = TabSets::load(&new.source.launcher_dir).sets;
+        assert_eq!(sets.len(), 2);
+        assert_eq!(sets[0], set("Morning", "/mine"));
+        let folder = sets[1].chats[0].folder.replace('\\', "/");
+        assert!(folder.ends_with("work/demo"), "{folder}");
+    }
+}
+
+#[test]
+fn a_pack_without_saved_tabs_opens_in_an_older_launcher() {
+    let old = new_computer();
+    let pack = make_pack(&old, PackWhat::Setup);
+    assert_eq!(read_manifest(&pack).unwrap().format_version, 1);
 }
 
 #[test]

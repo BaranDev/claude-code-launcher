@@ -86,6 +86,7 @@ fn a_chat_claude_did_not_name_yet_stops_the_save() {
 fn chats_that_are_open_already_are_used_again_in_the_saved_order() {
     let folder = tempfile::tempdir().unwrap();
     let mut host = open_host(folder.path(), 4);
+    host.lookup.remember(Some(Vec::new()));
     host.tabs[0].live().enter_state(TabState::Working);
     let chats: Vec<Chat> = ["1", "2", "3", "4"]
         .map(|id| chat(id, folder.path()))
@@ -104,6 +105,7 @@ fn a_set_without_sides_leaves_the_open_ones_together() {
     let folder = tempfile::tempdir().unwrap();
     let mut host = open_host(folder.path(), 3);
     host.merged = vec![2, 3];
+    host.lookup.remember(Some(Vec::new()));
     let chats = [chat("1", folder.path())];
     assert!(host.open_set_chats(&[saved("1", None)], &chats));
     assert_eq!(host.merged, [2, 3]);
@@ -178,4 +180,15 @@ fn many_skipped_chats_are_counted_not_listed() {
     assert_eq!(popup.title, "3 chats did not open");
     assert_eq!(popup.text, "3 chats are no longer here.");
     assert_eq!(describe_skipped(&[]), None);
+}
+
+#[test]
+fn nothing_opens_while_claude_does_not_say_what_runs() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut host = open_host(folder.path(), 2);
+    let chats = [chat("1", folder.path())];
+    assert!(!host.open_set_chats(&[saved("1", None)], &chats));
+    let popup = host.next_popup.take().unwrap();
+    assert!(popup.text.contains("Try again in a moment"));
+    assert_eq!(list_ids(&host), [1, 2]);
 }

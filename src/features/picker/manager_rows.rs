@@ -82,7 +82,7 @@ fn find_row_day(view: &View, today: Date, index: usize) -> Option<String> {
             (group.is_favorite, newest?)
         }
         ListRow::TabSet { name } => {
-            let set = view.picker.organization.find_tab_set(name)?;
+            let set = view.picker.tab_sets.find(name)?;
             (false, set.saved_ms)
         }
         ListRow::Branch { .. } => return None,
@@ -318,7 +318,7 @@ fn build_folded_line<'a>(
 
 fn build_set_line<'a>(view: &View<'a>, columns: &Columns, index: usize, name: &str) -> Line<'a> {
     let mut line = start_row(view, columns, index, false, 0);
-    let set = view.picker.organization.find_tab_set(name);
+    let set = view.picker.tab_sets.find(name);
     let count = format!("   {}", set.map(describe_set_size).unwrap_or_default());
     let room = line.count_free_cells().saturating_sub(text::width(&count));
     let style = pick_name_style(view, index == view.picker.selected);

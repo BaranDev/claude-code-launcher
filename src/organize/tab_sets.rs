@@ -1,8 +1,13 @@
 use std::collections::HashSet;
+use std::fs;
+use std::io;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::Organization;
+use crate::settings::save_toml;
+
+const FILE_NAME: &str = "saved-tabs.toml";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -22,8 +27,14 @@ pub struct TabSet {
     pub chats: Vec<SavedChat>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabSets {
+    pub sets: Vec<TabSet>,
+}
+
 impl TabSet {
-    pub(super) fn replace_chat_ids(&mut self, old_ids: &[String], new_id: &str) {
+    fn replace_chat_ids(&mut self, old_ids: &[String], new_id: &str) {
         for chat in &mut self.chats {
             let is_old = chat.chat_id.as_ref().is_some_and(|id| old_ids.contains(id));
             if is_old {
@@ -36,28 +47,53 @@ impl TabSet {
     }
 }
 
-impl Organization {
-    pub fn find_tab_set(&self, name: &str) -> Option<&TabSet> {
-        self.tab_sets.iter().find(|set| set.name == name)
+impl TabSets {
+    pub fn load(launcher_dir: &Path) -> TabSets {
+        fs::read_to_string(launcher_dir.join(FILE_NAME))
+            .ok()
+            .and_then(|text| toml::from_str(&text).ok())
+            .unwrap_or_default()
     }
 
-    pub fn save_tab_set(&mut self, set: TabSet) {
-        self.remove_tab_set(&set.name);
-        self.tab_sets.push(set);
+    pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
+        save_toml(launcher_dir, FILE_NAME, self)
     }
 
-    pub fn rename_tab_set(&mut self, name: &str, new_name: &str) -> bool {
-        if name != new_name && self.find_tab_set(new_name).is_some() {
+    pub fn find(&self, name: &str) -> Option<&TabSet> {
+        self.sets.iter().find(|set| set.name == name)
+    }
+
+    pub fn put(&mut self, set: TabSet) {
+        self.remove(&set.name);
+        self.sets.push(set);
+    }
+
+    pub fn rename(&mut self, name: &str, new_name: &str) -> bool {
+        if name != new_name && self.find(new_name).is_some() {
             return false;
         }
-        if let Some(set) = self.tab_sets.iter_mut().find(|set| set.name == name) {
+        if let Some(set) = self.sets.iter_mut().find(|set| set.name == name) {
             set.name = new_name.to_string();
         }
         true
     }
 
-    pub fn remove_tab_set(&mut self, name: &str) {
-        self.tab_sets.retain(|set| set.name != name);
+    pub fn remove(&mut self, name: &str) {
+        self.sets.retain(|set| set.name != name);
+    }
+
+    pub fn replace_chat_ids(&mut self, old_ids: &[String], new_id: &str) {
+        for set in &mut self.sets {
+            set.replace_chat_ids(old_ids, new_id);
+        }
+    }
+
+    pub fn add_missing(&mut self, incoming: &TabSets) {
+        for set in &incoming.sets {
+            if self.find(&set.name).is_none() {
+                self.sets.push(set.clone());
+            }
+        }
     }
 }
 
@@ -81,6 +117,10 @@ mod tests {
         }
     }
 
+    fn list_names(sets: &TabSets) -> Vec<&str> {
+        sets.sets.iter().map(|set| set.name.as_str()).collect()
+    }
+
     #[test]
     fn a_set_keeps_its_order_and_sides_through_a_save_and_load() {
         let launcher = tempfile::tempdir().unwrap();
@@ -92,63 +132,55 @@ mod tests {
             folder: "/new".to_string(),
             ..SavedChat::default()
         });
-        let mut organization = Organization::default();
-        organization.toggle_favorite_chat("a");
-        organization.move_to_group(&["b".to_string()], "group");
-        organization.save_tab_set(morning.clone());
-        organization.save(launcher.path()).unwrap();
-        let loaded = Organization::load(launcher.path());
-        assert_eq!(loaded, organization);
-        assert_eq!(loaded.tab_sets, [morning]);
+        let mut sets = TabSets::default();
+        sets.put(morning.clone());
+        sets.put(set("Shop", &["d"]));
+        sets.save(launcher.path()).unwrap();
+        let loaded = TabSets::load(launcher.path());
+        assert_eq!(loaded, sets);
+        assert_eq!(loaded.find("Morning"), Some(&morning));
     }
 
     #[test]
     fn saving_under_the_same_name_replaces_only_that_set() {
-        let mut organization = Organization::default();
-        organization.save_tab_set(set("Morning", &["a", "b"]));
-        organization.save_tab_set(set("Shop", &["c"]));
-        organization.save_tab_set(set("Morning", &["d"]));
-        let names: Vec<&str> = organization
-            .tab_sets
-            .iter()
-            .map(|set| set.name.as_str())
-            .collect();
-        assert_eq!(names, ["Shop", "Morning"]);
-        assert_eq!(
-            organization.find_tab_set("Morning"),
-            Some(&set("Morning", &["d"]))
-        );
+        let mut sets = TabSets::default();
+        sets.put(set("Morning", &["a", "b"]));
+        sets.put(set("Shop", &["c"]));
+        sets.put(set("Morning", &["d"]));
+        assert_eq!(list_names(&sets), ["Shop", "Morning"]);
+        assert_eq!(sets.find("Morning"), Some(&set("Morning", &["d"])));
     }
 
     #[test]
     fn a_rename_never_swallows_another_set() {
-        let mut organization = Organization::default();
-        organization.save_tab_set(set("Morning", &["a"]));
-        organization.save_tab_set(set("Shop", &["b"]));
-        assert!(!organization.rename_tab_set("Morning", "Shop"));
-        assert!(organization.rename_tab_set("Morning", "Morning"));
-        assert!(organization.rename_tab_set("Morning", "Evening"));
-        assert_eq!(
-            organization.find_tab_set("Evening").unwrap().chats,
-            [saved("a")]
-        );
-        organization.remove_tab_set("Shop");
-        assert_eq!(organization.tab_sets.len(), 1);
+        let mut sets = TabSets::default();
+        sets.put(set("Morning", &["a"]));
+        sets.put(set("Shop", &["b"]));
+        assert!(!sets.rename("Morning", "Shop"));
+        assert!(sets.rename("Morning", "Morning"));
+        assert!(sets.rename("Morning", "Evening"));
+        assert_eq!(sets.find("Evening").unwrap().chats, [saved("a")]);
+        sets.remove("Shop");
+        assert_eq!(list_names(&sets), ["Evening"]);
     }
 
     #[test]
     fn a_set_follows_a_chat_that_got_a_new_id() {
-        let mut organization = Organization::default();
-        organization.save_tab_set(set("Morning", &["old", "b", "new"]));
-        organization.replace_chat_ids(&["old".to_string()], "new");
-        assert_eq!(organization.tab_sets[0].chats, [saved("new"), saved("b")]);
+        let mut sets = TabSets::default();
+        sets.put(set("Morning", &["old", "b", "new"]));
+        sets.replace_chat_ids(&["old".to_string()], "new");
+        assert_eq!(sets.sets[0].chats, [saved("new"), saved("b")]);
     }
 
     #[test]
-    fn a_missing_chat_stays_in_its_set() {
-        let mut organization = Organization::default();
-        organization.save_tab_set(set("Morning", &["gone"]));
-        organization.forget_missing(&HashSet::new());
-        assert_eq!(organization.tab_sets.len(), 1);
+    fn sets_from_another_computer_never_replace_your_own() {
+        let mut sets = TabSets::default();
+        sets.put(set("Morning", &["mine"]));
+        let mut incoming = TabSets::default();
+        incoming.put(set("Morning", &["theirs"]));
+        incoming.put(set("Shop", &["b"]));
+        sets.add_missing(&incoming);
+        assert_eq!(list_names(&sets), ["Morning", "Shop"]);
+        assert_eq!(sets.find("Morning"), Some(&set("Morning", &["mine"])));
     }
 }

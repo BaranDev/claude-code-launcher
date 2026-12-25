@@ -23,15 +23,12 @@ fn set(name: &str, saved_ms: i64, chat_ids: &[&str]) -> TabSet {
 }
 
 fn open_saved_view(launcher: &Path, chats: &[Chat], sets: Vec<TabSet>) -> Picker {
-    let organization = Organization {
-        tab_sets: sets,
-        ..Organization::default()
-    };
-    organization.save(launcher).unwrap();
+    let sets = TabSets { sets };
+    sets.save(launcher).unwrap();
     let mut picker = Picker::new();
     picker.is_manager = true;
     picker.launcher_dir = launcher.to_path_buf();
-    picker.organization = organization;
+    picker.tab_sets = sets;
     picker.follow_tabs(true, chats);
     picker.update_hits(chats);
     picker.switch_view(PickerView::SavedTabs, chats);
@@ -51,7 +48,7 @@ fn press(picker: &mut Picker, chats: &[Chat], input: Input) -> Action {
 }
 
 fn list_names(launcher: &Path) -> Vec<String> {
-    let sets = Organization::load(launcher).tab_sets;
+    let sets = TabSets::load(launcher).sets;
     sets.into_iter().map(|set| set.name).collect()
 }
 
@@ -191,11 +188,27 @@ fn a_favorite_never_drops_tabs_another_window_saved() {
     let (launcher, chats) = (tempfile::tempdir().unwrap(), sample_chats());
     let mut picker = open_saved_view(launcher.path(), &chats, Vec::new());
     picker.switch_view(PickerView::Chats, &chats);
-    let mut stored = Organization::load(launcher.path());
-    stored.save_tab_set(set("From elsewhere", 1, &["a"]));
+    let mut stored = TabSets::load(launcher.path());
+    stored.put(set("From elsewhere", 1, &["a"]));
     stored.save(launcher.path()).unwrap();
     press(&mut picker, &chats, ctrl('f'));
     assert_eq!(list_names(launcher.path()), ["From elsewhere"]);
     let leave = press(&mut picker, &chats, key(KeyCode::Esc));
     assert_eq!(leave, Action::Done(Outcome::Leave));
+}
+
+#[test]
+fn a_chat_with_a_new_id_is_stored_under_it() {
+    let launcher = tempfile::tempdir().unwrap();
+    let mut sets = TabSets::default();
+    sets.put(set("Shop", 1, &["old"]));
+    sets.save(launcher.path()).unwrap();
+    let renewed = Chat {
+        id: "new".to_string(),
+        previous_ids: vec!["old".to_string()],
+        ..Chat::default()
+    };
+    let loaded = load_tab_sets(launcher.path(), &[renewed]);
+    assert_eq!(loaded.sets[0].chats[0].chat_id.as_deref(), Some("new"));
+    assert_eq!(TabSets::load(launcher.path()), loaded);
 }

@@ -126,9 +126,12 @@ impl SessionLookup {
             .collect()
     }
 
+    pub fn has_answer(&self) -> bool {
+        self.known.lock().is_ok_and(|known| known.is_some())
+    }
+
     pub fn may_be_in_background(&self, chat_ids: &[&String]) -> bool {
-        let is_unknown = self.known.lock().is_ok_and(|known| known.is_none());
-        is_unknown || self.find_background(chat_ids).is_some()
+        !self.has_answer() || self.find_background(chat_ids).is_some()
     }
 
     pub fn is_in_other_window(&self, chat_ids: &[&String]) -> bool {

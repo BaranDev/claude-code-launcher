@@ -10,13 +10,9 @@ use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 
 pub(super) fn load_organization(launcher_dir: &Path, chats: &[Chat]) -> Organization {
-    let stored = Organization::load(launcher_dir);
-    let mut organization = stored.clone();
+    let mut organization = Organization::load(launcher_dir);
     for chat in chats {
         organization.replace_chat_ids(&chat.previous_ids, &chat.id);
-    }
-    if organization != stored {
-        let _ = organization.save(launcher_dir);
     }
     let trashed = list_trashed_chats(launcher_dir);
     let trashed_ids = trashed
@@ -145,11 +141,10 @@ impl Picker {
         Action::Redraw
     }
 
-    pub(super) fn save_organization(&mut self) {
+    pub(super) fn save_organization(&self) {
         if self.launcher_dir.as_os_str().is_empty() {
             return;
         }
-        self.organization.tab_sets = Organization::load(&self.launcher_dir).tab_sets;
         let _ = self.organization.save(&self.launcher_dir);
     }
 }

@@ -13,6 +13,7 @@ pub(super) const HISTORY: &str = "history.jsonl";
 pub(super) const MCP: &str = "mcp-servers.json";
 pub(super) const SETTINGS: &str = "claude/settings.json";
 pub(super) const GROUPS: &str = "launcher/groups.toml";
+pub(super) const SAVED_TABS: &str = "launcher/saved-tabs.toml";
 
 pub(super) fn is_denied_file(name: &str) -> bool {
     let lower = name.to_lowercase();
@@ -121,7 +122,7 @@ fn is_claude_place(rest: &str) -> bool {
 }
 
 fn is_launcher_place(rest: &str) -> bool {
-    if ["settings.toml", "groups.toml"].contains(&rest) {
+    if ["settings.toml", "groups.toml", "saved-tabs.toml"].contains(&rest) {
         return true;
     }
     let parts: Vec<&str> = rest.split('/').collect();

@@ -10,7 +10,7 @@ use crate::features::popups::{Popup, PopupKind};
 use crate::features::tools::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use crate::features::tools::text_input::ask_text;
 use crate::log::log_event;
-use crate::organize::{Organization, SavedChat, TabSet};
+use crate::organize::{SavedChat, TabSet, TabSets};
 use crate::term::session::Session;
 use crate::text::has_tab_or_line_break;
 
@@ -126,7 +126,7 @@ impl TabHost {
         .collect()
     }
 
-    fn ask_set_name(&self, session: &mut Session, stored: &Organization) -> Option<String> {
+    fn ask_set_name(&self, session: &mut Session, stored: &TabSets) -> Option<String> {
         let lines = [format!(
             "{} with their order. Give them a name.",
             describe_chat_count(self.count_open())
@@ -137,10 +137,11 @@ impl TabHost {
             painter: &self.painter,
             path: String::new(),
         };
-        let mut typed = self.set_name.clone();
+        let last_set = stored.find(&self.set_name);
+        let mut typed = last_set.map(|set| set.name.clone()).unwrap_or_default();
         loop {
             typed = ask_text(&mut stage, "Save the open tabs", &lines, &typed)?;
-            let Some(set) = stored.find_tab_set(&typed) else {
+            let Some(set) = stored.find(&typed) else {
                 return Some(typed);
             };
             let title = format!("Replace {typed}?");
@@ -163,11 +164,11 @@ impl TabHost {
             Ok(chats) => chats,
             Err(reason) => return refuse(&format!("{reason}. Try again in a moment.")),
         };
-        let stored = Organization::load(&self.launcher_dir);
+        let stored = TabSets::load(&self.launcher_dir);
         let name = self.ask_set_name(session, &stored)?;
         let count = chats.len();
-        let mut stored = Organization::load(&self.launcher_dir);
-        stored.save_tab_set(TabSet {
+        let mut stored = TabSets::load(&self.launcher_dir);
+        stored.put(TabSet {
             name: name.clone(),
             saved_ms: jiff::Timestamp::now().as_millisecond(),
             chats,
@@ -278,6 +279,13 @@ impl TabHost {
     }
 
     pub(super) fn open_set_chats(&mut self, wanted: &[SavedChat], chats: &[Chat]) -> bool {
+        if !self.lookup.has_answer() {
+            self.next_popup = Some(Popup::new(
+                PopupKind::Problem,
+                "Claude did not say which chats run already. Try again in a moment.",
+            ));
+            return false;
+        }
         let mut opened: Vec<(u64, SavedChat)> = Vec::new();
         let mut skipped = Vec::new();
         for saved in wanted {

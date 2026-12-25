@@ -32,6 +32,7 @@ use super::home_tools::{ask_new_folder, open_tools};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use super::render::is_list_sliding;
+use super::saved_tabs::load_tab_sets;
 use super::update_steps::{InstallStep, follow_install, start_update};
 use crate::term::session::Session;
 use crate::term::{ColorMode, Painter};
@@ -168,6 +169,7 @@ pub fn run_picker(
     picker.page_size = settings.page_size;
     status.launcher_dir.clone_into(&mut picker.launcher_dir);
     picker.organization = load_organization(status.launcher_dir, chats);
+    picker.tab_sets = load_tab_sets(status.launcher_dir, chats);
     home.clone_into(&mut picker.home);
     picker.open(chats);
     if let Some(failure) = updates.failure.clone() {

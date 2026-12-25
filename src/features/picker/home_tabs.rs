@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::organize_keys::load_organization;
 use super::run::{refresh_expiring, reload_chats};
+use super::saved_tabs::load_tab_sets;
 use super::{Action, Outcome, Picker};
 use crate::chats::Chat;
 use crate::features::chat_tabs::home::{HomeStep, VisitEnd};
@@ -37,6 +38,7 @@ fn visit(
     reload_chats(chats, launcher_dir);
     refresh_expiring(chats, launcher_dir);
     picker.organization = load_organization(launcher_dir, chats);
+    picker.tab_sets = load_tab_sets(launcher_dir, chats);
     picker.refresh_after_visit(chats, opened);
     show_notice(picker, tabs);
     TabsStep::Restart
@@ -52,7 +54,7 @@ fn save_tabs(
     let opened = picker.selected_key(chats);
     let popup = tabs.save_open_tabs(session);
     popup.into_iter().for_each(|popup| tabs.popups.show(popup));
-    picker.organization = load_organization(launcher_dir, chats);
+    picker.tab_sets = load_tab_sets(launcher_dir, chats);
     picker.refresh_rows(chats, opened);
     TabsStep::Restart
 }
@@ -65,7 +67,7 @@ fn open_set(
     tabs: &mut TabHost,
     name: &str,
 ) -> TabsStep {
-    let Some(set) = picker.organization.find_tab_set(name) else {
+    let Some(set) = picker.tab_sets.find(name) else {
         return TabsStep::Redraw;
     };
     if tabs.open_tab_set(session, set, chats) {

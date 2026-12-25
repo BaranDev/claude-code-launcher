@@ -48,7 +48,7 @@ use crate::chats::Chat;
 use crate::features::actions::ActionsBox;
 use crate::features::popups::PopupKind;
 use crate::log::{log_event, shorten_id};
-use crate::organize::Organization;
+use crate::organize::{Organization, TabSets};
 use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
 use crate::settings::PAGE_SIZES;
@@ -149,6 +149,7 @@ pub struct Picker {
     pub opened_at: Instant,
     pub launcher_dir: PathBuf,
     pub organization: Organization,
+    pub tab_sets: TabSets,
     pub page_size: usize,
     pub live_notes: BTreeMap<String, String>,
     rows: Vec<ListRow>,
@@ -225,6 +226,7 @@ impl Picker {
             opened_at: Instant::now(),
             launcher_dir: PathBuf::new(),
             organization: Organization::default(),
+            tab_sets: TabSets::default(),
             page_size: PAGE_SIZES[0],
             live_notes: BTreeMap::new(),
             rows: Vec::new(),
