@@ -1077,6 +1077,12 @@ fn an_update_installs_while_a_chat_works_and_brings_the_chat_back() {
         "echo \"$*\" >> {}/opened\nprintf '\\033]2;ccl-tab|working||Demo\\007TAB-READY\\n'\nsleep 7\nprintf '\\033]2;ccl-tab|your_turn||Demo\\007> /bg\\n/background\\n'\nsleep 60",
         fixture.root.display()
     ));
+    let transcript = fixture
+        .home()
+        .join(format!(".claude/projects/proj/{SESSION_ID}.jsonl"));
+    let message = r#"{"type":"user","message":{"role":"user","content":"fix the login bug"}}"#;
+    let text = fs::read_to_string(&transcript).unwrap();
+    fs::write(&transcript, format!("{text}{message}\n")).unwrap();
     install_from_npm(&fixture, 3);
     let (text, _) = fixture.run(
         &[
