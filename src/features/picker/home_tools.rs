@@ -1,7 +1,9 @@
 use std::path::Path;
 
 use super::folders::FolderList;
+use super::organize_keys::load_organization;
 use super::run::reload_chats;
+use super::saved_tabs::load_tab_sets;
 use super::{Outcome, Picker};
 use crate::chats::Chat;
 use crate::features::chat_tabs::host::TabHost;
@@ -50,6 +52,8 @@ pub(super) fn open_tools(
         ToolsEnd::Reload(text) => {
             picker.show_notice(&text);
             reload_chats(chats, launcher_dir);
+            picker.organization = load_organization(launcher_dir, chats);
+            picker.tab_sets = load_tab_sets(launcher_dir, chats);
             picker.refresh_hits(chats);
         }
         ToolsEnd::Start(outcome) => return Some(outcome),
