@@ -31,6 +31,7 @@ fn make_targets(root: &Path) -> Targets {
         should_remove_title_env: false,
         has_path_entry: false,
         npm_bin_dir: None,
+        other_folders: Vec::new(),
     }
 }
 
