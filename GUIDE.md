@@ -78,7 +78,7 @@ Save all your open tabs with one name. Press Ctrl+S on Home, or F2 then `a` in a
 
 They wait in **Saved tabs** on Home, next to **By folder**. Press Enter and all of them open again. Ctrl+R gives them another name, and Ctrl+X removes them from the list and keeps the chats.
 
-Chats you have open stay open. One that already runs is not started twice, the launcher goes to its tab or picks it up from the background. A chat that is open in another window is skipped, and a pop-up tells you which one.
+Chats you have open stay open. One that already runs is not started twice, the launcher goes to its tab or picks it up from the background. A chat that is open in another window is skipped, and a pop-up tells you so.
 
 Saved tabs change only when you save again with the same name. Text you typed and did not send is not saved.
 
