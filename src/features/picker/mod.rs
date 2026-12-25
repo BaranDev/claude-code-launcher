@@ -45,6 +45,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
+use crate::chats::total_size::TotalSize;
 use crate::features::actions::ActionsBox;
 use crate::features::popups::PopupKind;
 use crate::log::{log_event, shorten_id};
@@ -142,6 +143,7 @@ pub struct Picker {
     pub has_tools: bool,
     pub has_saved_tabs: bool,
     pub should_stay_home: bool,
+    pub total_size: TotalSize,
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
@@ -196,6 +198,13 @@ pub(super) fn is_control_shortcut(key: &KeyEvent) -> bool {
     key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT)
 }
 
+impl Picker {
+    pub(super) fn measure_chats(&self) {
+        let claude_dir = self.launcher_dir.parent().unwrap_or(&self.launcher_dir);
+        self.total_size.measure(claude_dir);
+    }
+}
+
 fn is_stay_home_key(key: &KeyEvent) -> bool {
     is_control_shortcut(key) && matches!(key.code, KeyCode::Enter | KeyCode::Char('j'))
 }
@@ -224,6 +233,7 @@ impl Picker {
             has_tools: true,
             has_saved_tabs: false,
             should_stay_home: false,
+            total_size: TotalSize::default(),
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,

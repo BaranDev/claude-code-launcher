@@ -15,6 +15,7 @@ pub mod ready;
 pub mod rename;
 pub mod retention;
 pub mod running;
+pub mod total_size;
 pub mod trash;
 
 const UNTITLED: &str = "(untitled)";

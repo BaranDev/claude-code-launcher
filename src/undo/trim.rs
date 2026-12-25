@@ -7,6 +7,7 @@ use super::Snapshot;
 use super::git::hide_window;
 use super::snapshot::find_deadline;
 use super::store::{Store, find_undo_dir};
+use crate::chats::total_size::measure_dir;
 use crate::launch::find_own_exe;
 
 struct Candidate {
@@ -163,18 +164,4 @@ fn drop_snapshots(store: &Store, ids: &[String], deadline: Instant) {
 
 fn measure_stores(stores: &[Store]) -> u64 {
     stores.iter().map(|store| measure_dir(&store.dir)).sum()
-}
-
-fn measure_dir(dir: &Path) -> u64 {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .map(|entry| match entry.metadata() {
-            Ok(meta) if meta.is_dir() => measure_dir(&entry.path()),
-            Ok(meta) => meta.len(),
-            Err(_) => 0,
-        })
-        .sum()
 }

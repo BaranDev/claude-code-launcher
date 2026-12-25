@@ -39,7 +39,7 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 ### Your limits at the top
 
-The header shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription. Turn it off in Ctrl+O with **Show usage limits**.
+The header shows how many chats you have and how much space they take on your computer. It also shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription. Turn it off in Ctrl+O with **Show usage limits**.
 
 ### Agent manager mode
 

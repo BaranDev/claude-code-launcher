@@ -114,6 +114,7 @@ fn view_limits(
             .then(|| pick_spinner_frame(skin, painter.is_unicode(), frame)),
         waiting,
         is_manager: settings.new_view,
+        chats_bytes: 0,
     }
 }
 
@@ -209,6 +210,7 @@ pub fn run_picker(
     }
     tabs.look_up_sessions();
     let mut sessions_at = Instant::now() + EDGE_REPEAT;
+    let (mut measured_chats, mut shown_bytes) = (usize::MAX, 0);
     loop {
         if let Some(outcome) = leaving.take() {
             let mut stage = Stage {
@@ -248,6 +250,14 @@ pub fn run_picker(
             picker.live_notes = live_notes;
             needs_header = true;
         }
+        if chats.len() != measured_chats {
+            measured_chats = chats.len();
+            picker.measure_chats();
+        }
+        if picker.total_size.read() != shown_bytes {
+            shown_bytes = picker.total_size.read();
+            needs_header = true;
+        }
         let current_size = session.size();
         if current_size != size {
             size = current_size;
@@ -255,11 +265,12 @@ pub fn run_picker(
             needs_header = true;
         }
         if needs_header {
-            header = build_header(
-                chats,
-                &view_limits(account, skin, &painter, settings, tabs.find_waiting_name()),
-                size.0,
-            );
+            let waiting = tabs.find_waiting_name();
+            let limits = LimitsView {
+                chats_bytes: shown_bytes,
+                ..view_limits(account, skin, &painter, settings, waiting)
+            };
+            header = build_header(chats, &limits, size.0);
             needs_header = false;
             needs_draw = true;
         }
@@ -434,6 +445,7 @@ pub fn run_picker(
                     spinner: None,
                     waiting: None,
                     is_manager: settings.new_view,
+                    chats_bytes: shown_bytes,
                 };
                 let end = run_deleted_view(
                     session,
