@@ -21,6 +21,7 @@ New here? [Watch the tutorial video](https://github.com/BaranDev/claude-code-lau
 - **Every chat in one list.** Search by name or by what you typed, star the ones you need, group the rest
 - **No lost chats.** See which ones Claude Code is about to delete and keep them all with one key. Deleted chats come back for 30 days
 - **Many chats in one window.** They keep working in tabs or side by side, and a pop-up tells you when one needs you
+- **Open the same chats again with one key.** Save your open tabs with a name, and Enter brings them all back in the same order
 - **Undo.** Turn it on for a folder, then go back to how your files were before any message, also when a shell command changed them
 - **Your limits at the top.** See your 5 hour and 7 day limits and when they reset
 - **Transfer to another computer.** Chats, skills and settings in one file, your login stays out

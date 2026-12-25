@@ -12,6 +12,7 @@ pub mod open;
 pub mod panes;
 pub mod reopen;
 pub mod report;
+pub mod saved_tabs;
 pub mod sessions;
 pub mod split;
 pub mod tab;

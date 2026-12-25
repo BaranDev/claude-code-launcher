@@ -145,7 +145,7 @@ fn build_list_line<'a>(
             count,
             ..
         }) => build_branch_line(view, label, *depth, *is_open, *count, is_selected, row_w),
-        None => Line::new(view.painter, row_w),
+        Some(ListRow::TabSet { .. }) | None => Line::new(view.painter, row_w),
     }
 }
 

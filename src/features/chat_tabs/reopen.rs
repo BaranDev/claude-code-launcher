@@ -2,24 +2,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
-
 use super::background::has_empty_box;
 use super::close_box::show_progress;
 use super::host::TabHost;
 use super::tab::{ChatTab, TabKind};
 use crate::chats::Chat;
 use crate::features::picker::Outcome;
+use crate::organize::SavedChat;
 use crate::profiles::find_chosen_dir;
 use crate::term::session::Session;
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SavedChat {
-    pub folder: String,
-    pub chat_id: Option<String>,
-    pub background_id: Option<String>,
-    pub is_side_by_side: bool,
-}
 
 fn find_saved_file(launcher_dir: &Path) -> PathBuf {
     launcher_dir.join("reopen.json")
@@ -79,27 +70,17 @@ impl TabHost {
                 .all(|tab| tab.live().is_at_rest())
     }
 
-    fn describe_open_tab(&self, tab: &ChatTab) -> Result<SavedChat, String> {
-        let is_empty = tab.has_nothing_to_keep();
-        let chat_id = tab.start.chat_id.clone().filter(|_| !is_empty);
-        if chat_id.is_none() && !is_empty {
-            return Err(format!(
-                "No restart yet, Claude did not say which chat {} is.",
-                tab.find_name()
-            ));
-        }
+    fn describe_for_restart(&self, tab: &ChatTab) -> Result<SavedChat, String> {
+        let saved = self
+            .describe_open_tab(tab)
+            .map_err(|reason| format!("No restart yet, {reason}."))?;
         if tab.start.kind == TabKind::Own && !has_empty_box(tab) {
             return Err(format!(
                 "No restart yet, {} has a message you did not send.",
                 tab.find_name()
             ));
         }
-        Ok(SavedChat {
-            folder: tab.start.folder.clone(),
-            chat_id,
-            background_id: tab.start.background_id.clone(),
-            is_side_by_side: self.merged.contains(&tab.id),
-        })
+        Ok(saved)
     }
 
     pub fn close_for_restart(&mut self, session: &mut Session) -> Result<(), String> {
@@ -108,7 +89,7 @@ impl TabHost {
         self.learn_from_sessions_now();
         let saved: Vec<SavedChat> = self
             .list_open()
-            .map(|tab| self.describe_open_tab(tab))
+            .map(|tab| self.describe_for_restart(tab))
             .collect::<Result<_, _>>()?;
         if !self.can_restart() {
             return Err("No restart yet, a chat started working again.".to_string());
@@ -125,14 +106,16 @@ impl TabHost {
         if !self.is_on {
             return;
         }
-        for chat in &saved {
-            if let Err(problem) = self.open_chat(&chat.to_outcome(), chats) {
-                self.notice = Some(format!("A chat did not open again, {problem}."));
-                continue;
+        let mut opened = Vec::new();
+        for chat in saved {
+            match self.open_chat(&chat.to_outcome(), chats) {
+                Ok(id) => opened.push((id, chat)),
+                Err(problem) => {
+                    self.notice = Some(format!("A chat did not open again, {problem}."));
+                }
             }
-            self.merged
-                .extend(self.selected.filter(|_| chat.is_side_by_side));
         }
+        self.show_side_by_side(&opened);
     }
 }
 

@@ -226,5 +226,10 @@ pub(super) fn merge_organization(local: &Organization, incoming: &Organization) 
             }),
         }
     }
+    let new_sets = incoming
+        .tab_sets
+        .iter()
+        .filter(|set| local.find_tab_set(&set.name).is_none());
+    merged.tab_sets.extend(new_sets.cloned());
     merged
 }

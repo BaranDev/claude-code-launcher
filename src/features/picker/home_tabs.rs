@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::organize_keys::load_organization;
 use super::run::{refresh_expiring, reload_chats};
-use super::{Outcome, Picker};
+use super::{Action, Outcome, Picker};
 use crate::chats::Chat;
 use crate::features::chat_tabs::home::{HomeStep, VisitEnd};
 use crate::features::chat_tabs::host::TabHost;
@@ -42,6 +42,54 @@ fn visit(
     TabsStep::Restart
 }
 
+fn save_tabs(
+    session: &mut Session,
+    picker: &mut Picker,
+    chats: &[Chat],
+    launcher_dir: &Path,
+    tabs: &mut TabHost,
+) -> TabsStep {
+    let opened = picker.selected_key(chats);
+    let popup = tabs.save_open_tabs(session);
+    popup.into_iter().for_each(|popup| tabs.popups.show(popup));
+    picker.organization = load_organization(launcher_dir, chats);
+    picker.refresh_rows(chats, opened);
+    TabsStep::Restart
+}
+
+fn open_set(
+    session: &mut Session,
+    picker: &mut Picker,
+    chats: &mut Vec<Chat>,
+    launcher_dir: &Path,
+    tabs: &mut TabHost,
+    name: &str,
+) -> TabsStep {
+    let Some(set) = picker.organization.find_tab_set(name) else {
+        return TabsStep::Redraw;
+    };
+    if tabs.open_tab_set(session, set, chats) {
+        return visit(session, picker, chats, launcher_dir, tabs);
+    }
+    let popup = tabs.next_popup.take();
+    popup.into_iter().for_each(|popup| tabs.popups.show(popup));
+    TabsStep::Restart
+}
+
+pub(super) fn run_set_action(
+    session: &mut Session,
+    picker: &mut Picker,
+    chats: &mut Vec<Chat>,
+    launcher_dir: &Path,
+    tabs: &mut TabHost,
+    action: &Action,
+) -> TabsStep {
+    match action {
+        Action::OpenTabSet(name) => open_set(session, picker, chats, launcher_dir, tabs, name),
+        _ => save_tabs(session, picker, chats, launcher_dir, tabs),
+    }
+}
+
 pub(super) fn take_tab_input(
     session: &mut Session,
     picker: &mut Picker,
@@ -62,6 +110,7 @@ pub(super) fn take_tab_input(
             true => visit(session, picker, chats, launcher_dir, tabs),
             false => TabsStep::Redraw,
         },
+        HomeStep::AskSave => save_tabs(session, picker, chats, launcher_dir, tabs),
         HomeStep::AskClose(id) => {
             tabs.close_with_question(session, id);
             show_notice(picker, tabs);
@@ -106,7 +155,7 @@ pub(super) fn settle_outcome(
         Outcome::SwitchSkin(_) => TabsStep::Leave(outcome),
         _ if !tabs.is_on => TabsStep::Leave(tabs.follow_background(outcome, chats)),
         _ => match tabs.open_chat(&outcome, chats) {
-            Ok(()) => {
+            Ok(_) => {
                 picker.show_every_chat(chats, outcome.find_chat_id());
                 visit(session, picker, chats, launcher_dir, tabs)
             }

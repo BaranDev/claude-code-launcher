@@ -30,7 +30,7 @@ pub struct Layout {
     pub search: Rect,
     pub scope: Rect,
     pub list: Rect,
-    pub tabs: Option<[Rect; 2]>,
+    pub tabs: Option<[Rect; 3]>,
     pub details: Option<Rect>,
     pub message: Option<Rect>,
     pub footer: Rect,
@@ -114,7 +114,12 @@ impl Picker {
             return compute_layout(has_message, size, has_chats, has_no_tabs);
         }
         let shows_tabs = has_chats && !has_no_tabs && !self.is_selecting();
-        let layout = build_open_layout(size.0, size.1, has_chats, shows_tabs);
+        let mut layout = build_open_layout(size.0, size.1, has_chats, shows_tabs);
+        if let Some([_, _, saved_tabs]) = &mut layout.tabs
+            && !self.has_saved_tabs
+        {
+            *saved_tabs = Rect::default();
+        }
         match has_message {
             true => layout.with_message_row(),
             false => layout,

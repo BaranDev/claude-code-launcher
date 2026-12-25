@@ -34,6 +34,7 @@ fn organization_with(groups: Vec<Group>, favorites: &[&Chat]) -> Organization {
     Organization {
         favorite_chats: favorites.iter().map(|item| item.id.clone()).collect(),
         groups,
+        ..Organization::default()
     }
 }
 

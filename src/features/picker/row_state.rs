@@ -1,4 +1,5 @@
 use super::Picker;
+use super::directory::PickerView;
 use super::rows::{ListRow, RowKey, build_chat_rows, flat_chat_rows};
 use crate::chats::Chat;
 use crate::search::{Hit, parse_query};
@@ -9,10 +10,11 @@ impl Picker {
     }
 
     pub(super) fn rebuild_rows(&mut self, chats: &[Chat]) {
-        self.rows = match (self.is_folder_view, self.is_directory_view()) {
+        self.rows = match (self.is_folder_view, self.current_view()) {
             (true, _) => flat_chat_rows(self.hits.len()),
-            (false, true) => self.directory_rows(chats),
-            (false, false) => build_chat_rows(
+            (false, PickerView::Directory) => self.directory_rows(chats),
+            (false, PickerView::SavedTabs) => self.list_tab_set_rows(chats),
+            (false, PickerView::Chats) => build_chat_rows(
                 &self.hits,
                 chats,
                 &self.organization,
@@ -70,6 +72,7 @@ impl Picker {
             }
             ListRow::Group { group_id, .. } => Some(RowKey::Group(group_id.clone())),
             ListRow::Branch { key, .. } => Some(RowKey::Branch(key.clone())),
+            ListRow::TabSet { name } => Some(RowKey::TabSet(name.clone())),
         }
     }
 

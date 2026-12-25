@@ -27,7 +27,7 @@ use crate::term::input::{Input, poll_input};
 
 use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
-use super::home_tabs::{TabsStep, settle_outcome, take_tab_input};
+use super::home_tabs::{TabsStep, run_set_action, settle_outcome, take_tab_input};
 use super::home_tools::{ask_new_folder, open_tools};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
@@ -199,6 +199,7 @@ pub fn run_picker(
     picker.has_tools = settings.new_view;
     picker.is_manager = settings.new_view;
     tabs.follow_settings(settings, &session.caps, skin);
+    picker.follow_tabs(tabs.is_on, chats);
     tabs.reopen_saved_chats(chats);
     if let Some(notice) = tabs.notice.take() {
         picker.show_error(notice);
@@ -466,6 +467,14 @@ pub fn run_picker(
                     words,
                 );
             }
+            action @ (Action::SaveTabs | Action::OpenTabSet(_)) => {
+                size = (0, 0);
+                let launcher_dir = status.launcher_dir;
+                let step = run_set_action(session, &mut picker, chats, launcher_dir, tabs, &action);
+                if let TabsStep::Leave(outcome) = step {
+                    return outcome;
+                }
+            }
             Action::AskNewFolder(index) => {
                 size = (0, 0);
                 let look = (&skin.colors, &painter);
@@ -495,6 +504,7 @@ pub fn run_picker(
                 let search_path = std::env::var_os("PATH").unwrap_or_default();
                 account.follow_setting(status.launcher_dir, &search_path, settings.usage_limits);
                 tabs.follow_settings(settings, &session.caps, skin);
+                picker.follow_tabs(tabs.is_on, chats);
                 session.clear();
                 size = (0, 0);
                 leaving = match end {

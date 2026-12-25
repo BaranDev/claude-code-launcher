@@ -11,7 +11,6 @@ use portable_pty::CommandBuilder;
 use super::bar::{BarTab, BarTarget, BarView};
 use super::front::FrontEvent;
 use super::panes::{has_room_for, place_panes};
-use super::reopen::SavedChat;
 use super::report::{describe_state, needs_answer, rank_urgency};
 use super::sessions::{SessionLookup, list_sessions};
 use super::split::find_shown;
@@ -19,8 +18,9 @@ use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
 use crate::chats::Chat;
 use crate::features::chat_wrap::look::{ChatLook, build_chat_look};
 use crate::features::companion::{find_mood, pick_face};
-use crate::features::popups::Popups;
+use crate::features::popups::{Popup, Popups};
 use crate::features::tab_status::hook::TabState;
+use crate::organize::SavedChat;
 use crate::skin::{Colors, Companion, Skin, TabMarks};
 use crate::term::Painter;
 use crate::ui::Rect;
@@ -42,6 +42,8 @@ pub struct TabHost {
     pub started: Instant,
     pub notice: Option<String>,
     pub popups: Popups,
+    pub next_popup: Option<Popup>,
+    pub set_name: String,
     pub home_zones: Vec<(Range<usize>, BarTarget)>,
     pub lookup: SessionLookup,
     pub saved: Vec<SavedChat>,
@@ -84,6 +86,8 @@ impl TabHost {
             started: Instant::now(),
             notice: None,
             popups: Popups::default(),
+            next_popup: None,
+            set_name: String::new(),
             home_zones: Vec::new(),
             lookup: SessionLookup::default(),
             saved: Vec::new(),

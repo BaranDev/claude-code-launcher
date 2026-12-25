@@ -9,7 +9,7 @@ use crate::term::{ColorMode, Painter};
 use crossterm::event::KeyCode;
 use portable_pty::CommandBuilder;
 
-fn open_host(folder: &std::path::Path, count: usize) -> TabHost {
+pub(super) fn open_host(folder: &std::path::Path, count: usize) -> TabHost {
     let painter = Painter::new(ColorMode::TrueColor, true);
     let mut host = TabHost::new(folder, &builtin_skin(), painter);
     for index in 1..=count {

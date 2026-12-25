@@ -131,6 +131,15 @@ impl SessionLookup {
         is_unknown || self.find_background(chat_ids).is_some()
     }
 
+    pub fn is_in_other_window(&self, chat_ids: &[&String]) -> bool {
+        let is_there = |session: &ClaudeSession| {
+            session.background_id.is_none()
+                && session.process_id.is_some()
+                && chat_ids.contains(&&session.session_id)
+        };
+        self.find(is_there).is_some()
+    }
+
     pub fn find_background(&self, chat_ids: &[&String]) -> Option<ClaudeSession> {
         self.find(|session| session.is_in_background() && chat_ids.contains(&&session.session_id))
     }

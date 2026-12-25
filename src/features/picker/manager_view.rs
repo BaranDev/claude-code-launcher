@@ -9,7 +9,7 @@ use super::complete::Suggestions;
 use super::folder_rows::pick_ghost_text;
 use super::folders::looks_like_path;
 use super::layout::Layout;
-use super::manager_details::{draw_manager_details, draw_manager_folder};
+use super::manager_details::{draw_manager_details, draw_manager_folder, draw_manager_set};
 use super::query_window::find_query_window;
 use super::render::{View, draw_message};
 use super::render_rows::draw_list_rows;
@@ -100,6 +100,7 @@ fn pick_ghost(view: &View, room: usize) -> String {
         (true, _) => "Search deleted chats".to_string(),
         (false, true) => "Pick a folder below, or type a path".to_string(),
         (false, false) if view.chats.is_empty() => pick_ghost_text(false, false),
+        (false, false) if view.picker.is_saved_view() => "Search your saved tabs".to_string(),
         (false, false) => [
             "Search your chats, or type a folder to start a new one",
             "Search your chats, or type a folder",
@@ -204,7 +205,8 @@ fn draw_heading(screen: &mut Screen, view: &View, layout: &Layout) {
         screen.put_line(layout.list.x + 3, y, line);
         return;
     };
-    for (rect, (label, tab_view)) in tabs.iter().zip(super::tabs::MANAGER_TABS) {
+    let tabs = tabs.iter().filter(|rect| rect.w > 0);
+    for (rect, (label, tab_view)) in tabs.zip(super::tabs::MANAGER_TABS) {
         let is_active = tab_view == view.picker.current_view();
         let mut name = Line::new(view.painter, rect.w);
         let mut mark = Line::new(view.painter, rect.w);
@@ -232,9 +234,42 @@ fn draw_side(screen: &mut Screen, view: &View, layout: &Layout, area: Rect) {
         }
         false => put_rule(screen, view, area.x, area.y - 1, area.w),
     }
-    match view.is_folder_view() {
-        true => draw_manager_folder(screen, view, area),
-        false => draw_manager_details(screen, view, area),
+    match (view.is_folder_view(), view.picker.find_selected_set()) {
+        (true, _) => draw_manager_folder(screen, view, area),
+        (false, Some(set)) => draw_manager_set(screen, view, area, set),
+        (false, None) => draw_manager_details(screen, view, area),
+    }
+}
+
+fn draw_no_sets_yet(screen: &mut Screen, view: &View, area: Rect) {
+    let words = [
+        "Nothing saved yet",
+        "Open the chats you use together, then save them all with one name.",
+        "Next time, one Enter opens them again.",
+    ];
+    let bold = format!("{}{BOLD}", view.fg(view.colors.text));
+    let dim = view.fg(view.colors.dim);
+    let width = area.w.saturating_sub(4);
+    let mut lines: Vec<Line> = Vec::new();
+    for (index, words) in words.into_iter().enumerate() {
+        let style = if index == 0 { &bold } else { &dim };
+        for part in text::wrap(words, width, 3) {
+            let mut line = Line::new(view.painter, width);
+            line.push(style, &part);
+            lines.push(line);
+        }
+    }
+    lines.push(Line::new(view.painter, width));
+    let mut keys = Line::new(view.painter, width);
+    push_keys(
+        &mut keys,
+        view.painter,
+        view.colors,
+        "Ctrl+S save the open tabs",
+    );
+    lines.push(keys);
+    for (row, line) in lines.into_iter().enumerate().take(area.h) {
+        screen.put_line(area.x + 3, area.y + row, line);
     }
 }
 
@@ -245,6 +280,10 @@ fn draw_nothing_found(screen: &mut Screen, view: &View, area: Rect) {
         (false, true) => (
             "There is no folder called",
             looks_like_path(typed).then_some("Enter make it and start a chat there"),
+        ),
+        (false, false) if view.picker.is_saved_view() => (
+            "No saved tabs have",
+            Some("Enter look inside every chat for it"),
         ),
         (false, false) => (
             "No chat is called",
@@ -280,9 +319,13 @@ pub(super) fn draw_manager(screen: &mut Screen, view: &View, layout: &Layout, he
     }
     draw_search(screen, view, layout.search);
     draw_heading(screen, view, layout);
-    match view.picker.shown_count() == 0 && view.picker.has_typed_words() {
-        true => draw_nothing_found(screen, view, layout.list_area()),
-        false => draw_list_rows(screen, view, layout.list_area()),
+    let is_empty = view.picker.shown_count() == 0;
+    match (is_empty, view.picker.has_typed_words()) {
+        (true, true) => draw_nothing_found(screen, view, layout.list_area()),
+        (true, false) if view.picker.is_saved_view() => {
+            draw_no_sets_yet(screen, view, layout.list_area());
+        }
+        _ => draw_list_rows(screen, view, layout.list_area()),
     }
     if let Some(area) = layout.details {
         draw_side(screen, view, layout, area);

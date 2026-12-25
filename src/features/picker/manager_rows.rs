@@ -18,6 +18,7 @@ use super::render_rows::{
     list_member_times,
 };
 use super::rows::ListRow;
+use super::saved_tabs::describe_set_size;
 use super::strip_scope_tokens;
 use crate::search::Searcher;
 
@@ -79,6 +80,10 @@ fn find_row_day(view: &View, today: Date, index: usize) -> Option<String> {
             let group = find_group(view, group_id)?;
             let newest = list_member_times(group, view.chats).into_iter().max();
             (group.is_favorite, newest?)
+        }
+        ListRow::TabSet { name } => {
+            let set = view.picker.organization.find_tab_set(name)?;
+            (false, set.saved_ms)
         }
         ListRow::Branch { .. } => return None,
     };
@@ -311,6 +316,17 @@ fn build_folded_line<'a>(
     line
 }
 
+fn build_set_line<'a>(view: &View<'a>, columns: &Columns, index: usize, name: &str) -> Line<'a> {
+    let mut line = start_row(view, columns, index, false, 0);
+    let set = view.picker.organization.find_tab_set(name);
+    let count = format!("   {}", set.map(describe_set_size).unwrap_or_default());
+    let room = line.count_free_cells().saturating_sub(text::width(&count));
+    let style = pick_name_style(view, index == view.picker.selected);
+    line.push_within(&style, name, room);
+    line.push(&view.fg(view.colors.dim), &count);
+    line
+}
+
 fn build_folder_line<'a>(view: &View<'a>, columns: &Columns, index: usize) -> Line<'a> {
     let (colors, picker) = (view.colors, view.picker);
     let hit = picker.hits.get(index);
@@ -362,6 +378,7 @@ fn build_line<'a>(
             count,
             ..
         }) => build_folded_line(view, columns, (index, *depth), *is_open, (label, *count)),
+        Some(ListRow::TabSet { name }) => build_set_line(view, columns, index, name),
         None => Line::new(view.painter, columns.width),
     }
 }

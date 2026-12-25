@@ -10,9 +10,13 @@ use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
 
 pub(super) fn load_organization(launcher_dir: &Path, chats: &[Chat]) -> Organization {
-    let mut organization = Organization::load(launcher_dir);
+    let stored = Organization::load(launcher_dir);
+    let mut organization = stored.clone();
     for chat in chats {
         organization.replace_chat_ids(&chat.previous_ids, &chat.id);
+    }
+    if organization != stored {
+        let _ = organization.save(launcher_dir);
     }
     let trashed = list_trashed_chats(launcher_dir);
     let trashed_ids = trashed
@@ -38,9 +42,12 @@ impl Picker {
             return None;
         }
         if letter == 'd' {
-            return Some(self.toggle_directory_view(chats));
+            return Some(self.show_next_view(chats));
         }
-        if self.view == PickerView::Directory {
+        if self.view == PickerView::SavedTabs && letter == 'x' {
+            return Some(self.press_delete_key(chats));
+        }
+        if self.view != PickerView::Chats {
             return None;
         }
         match letter {
@@ -67,7 +74,7 @@ impl Picker {
                 self.organization.toggle_favorite_group(id);
                 log_event(&self.launcher_dir, "favorite group");
             }
-            RowKey::Branch(_) => return Action::None,
+            RowKey::Branch(_) | RowKey::TabSet(_) => return Action::None,
         }
         self.save_organization();
         self.refresh_rows(chats, Some(key));
@@ -138,10 +145,11 @@ impl Picker {
         Action::Redraw
     }
 
-    pub(super) fn save_organization(&self) {
+    pub(super) fn save_organization(&mut self) {
         if self.launcher_dir.as_os_str().is_empty() {
             return;
         }
+        self.organization.tab_sets = Organization::load(&self.launcher_dir).tab_sets;
         let _ = self.organization.save(&self.launcher_dir);
     }
 }

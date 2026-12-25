@@ -287,20 +287,31 @@ fn count_gap(face: &str, keys: &str) -> usize {
     }
 }
 
-fn pick_side<'a>(view: &'a BarView, width: usize, painter: &Painter) -> Option<(&'a str, usize)> {
-    let key_cells = measure_keys(painter, &view.keys);
-    [view.face.as_str(), ""]
-        .into_iter()
-        .map(|face| {
-            let gap = count_gap(face, &view.keys);
-            (face, text::width(face) + gap + key_cells)
-        })
-        .find(|(_, cells)| *cells > 1 && width >= cells + 30)
+struct Side<'a> {
+    face: &'a str,
+    keys: String,
+    cells: usize,
+}
+
+fn pick_side<'a>(view: &'a BarView, width: usize, painter: &Painter) -> Option<Side<'a>> {
+    let fewer_keys = view.keys.replace("   a save", "");
+    [
+        (view.face.as_str(), &view.keys),
+        ("", &view.keys),
+        ("", &fewer_keys),
+    ]
+    .into_iter()
+    .map(|(face, keys)| Side {
+        face,
+        keys: keys.clone(),
+        cells: text::width(face) + count_gap(face, keys) + measure_keys(painter, keys),
+    })
+    .find(|side| side.cells > 1 && width >= side.cells + 30)
 }
 
 pub fn paint_bar(view: &BarView, width: usize, colors: &Colors, painter: &Painter) -> PaintedBar {
     let side = pick_side(view, width, painter);
-    let cells = side.map_or(width, |(_, side_cells)| width - side_cells - 1);
+    let cells = side.as_ref().map_or(width, |side| width - side.cells - 1);
     let strip = mix(colors.highlight_bg, colors.background, 0.5);
     let mut bar = BarPainter {
         line: Line::new(painter, width).on_background(strip),
@@ -312,14 +323,14 @@ pub fn paint_bar(view: &BarView, width: usize, colors: &Colors, painter: &Painte
     for label in fit_labels(view, cells, colors, painter) {
         bar.paint_label(&label);
     }
-    if let Some((face, side_cells)) = side {
-        bar.line.pad_to(width - side_cells);
-        bar.line.push(&painter.fg(colors.accent), face);
-        let gap = count_gap(face, &view.keys);
+    if let Some(side) = side {
+        bar.line.pad_to(width - side.cells);
+        bar.line.push(&painter.fg(colors.accent), side.face);
+        let gap = count_gap(side.face, &side.keys);
         bar.line.push("", &" ".repeat(gap - 1));
         let first = bar.line.count_used_cells();
-        push_keys(&mut bar.line, painter, colors, &view.keys);
-        bar.zones.extend(list_key_zones(&view.keys, first, painter));
+        push_keys(&mut bar.line, painter, colors, &side.keys);
+        bar.zones.extend(list_key_zones(&side.keys, first, painter));
     }
     PaintedBar {
         text: bar.line.finish(),

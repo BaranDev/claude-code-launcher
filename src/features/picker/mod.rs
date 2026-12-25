@@ -32,6 +32,7 @@ mod row_notes;
 mod row_state;
 mod rows;
 mod run;
+mod saved_tabs;
 mod selection_mode;
 mod suggestion_keys;
 mod tabs;
@@ -71,6 +72,7 @@ pub use layout::{Layout, Mode, layout_for};
 use rename::RenameState;
 pub use render::render_picker;
 pub use run::{load_header_images, run_picker};
+use saved_tabs::RemoveTarget;
 
 const NAME_TOKEN: &str = "@name ";
 const FOLDER_TOKEN: &str = "@folder ";
@@ -119,6 +121,8 @@ pub enum Action {
     OpenSettings,
     OpenDeleted,
     OpenTools,
+    SaveTabs,
+    OpenTabSet(String),
     SearchInside(String),
     AskNewFolder(usize),
     ReplayIntro,
@@ -136,6 +140,7 @@ pub struct Picker {
     pub last_click: Option<(Instant, usize)>,
     pub has_animations: bool,
     pub has_tools: bool,
+    pub has_saved_tabs: bool,
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
@@ -155,7 +160,7 @@ pub struct Picker {
     shown_rows: usize,
     rename: Option<RenameState>,
     create_target: Option<PathBuf>,
-    delete_target: Option<usize>,
+    delete_target: Option<RemoveTarget>,
     removed_chat: Option<usize>,
     restorable: BTreeSet<usize>,
     saved_title: Option<(usize, String)>,
@@ -211,6 +216,7 @@ impl Picker {
             last_click: None,
             has_animations: true,
             has_tools: true,
+            has_saved_tabs: false,
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
@@ -343,6 +349,7 @@ impl Picker {
             _ if self.is_deleted_view => Action::None,
             'o' => Action::OpenSettings,
             'e' if self.has_tools => Action::OpenTools,
+            's' if self.has_saved_tabs => Action::SaveTabs,
             'l' => self.request_intro_replay(),
             'n' => self.toggle_folder_view(chats),
             'r' if is_popup_open => Action::None,
@@ -423,6 +430,7 @@ impl Picker {
         match self.rows.get(self.selected).cloned() {
             Some(ListRow::Group { group_id, .. }) => self.toggle_open_group(&group_id, chats),
             Some(ListRow::Branch { key, .. }) => self.toggle_open_branch(&key, chats),
+            Some(ListRow::TabSet { name }) => Action::OpenTabSet(name),
             Some(ListRow::Chat { .. }) if self.is_selecting() => self.toggle_chat_selection(chats),
             Some(ListRow::Chat { .. }) => match self.find_selected_chat() {
                 Some(index) => self.resume_chat(index, chats),

@@ -20,6 +20,7 @@ pub enum HomeStep {
     ShowChats,
     AskList,
     AskClose(u64),
+    AskSave,
     Quit,
 }
 
@@ -143,6 +144,7 @@ impl TabHost {
             }
             TabCommand::Close => self.selected.map_or(HomeStep::Redraw, HomeStep::AskClose),
             TabCommand::ShowList => HomeStep::AskList,
+            TabCommand::SaveTabs => HomeStep::AskSave,
             TabCommand::Quit => HomeStep::Quit,
             TabCommand::ShowHome
             | TabCommand::FocusNextPane
@@ -167,7 +169,7 @@ impl TabHost {
         }
         let hint = match (self.tabs.is_empty(), self.is_after_starter) {
             (true, _) => "",
-            (false, true) => "1-9 chat   l list   n waiting   s split   x close   q quit",
+            (false, true) => "1-9 chat   l list   n waiting   s split   a save   x close   q quit",
             (false, false) => "F2 menu",
         };
         let face = self.build_companion_face(is_away);
@@ -324,6 +326,7 @@ impl TabHost {
                 Ok(FrontEnd::AskList) => {
                     self.pick_from_list(session);
                 }
+                Ok(FrontEnd::AskSave) => self.next_popup = self.save_open_tabs(session),
                 Ok(FrontEnd::AskClose(id)) => {
                     self.close_with_question(session, id);
                     if self.find(id).is_none() {
