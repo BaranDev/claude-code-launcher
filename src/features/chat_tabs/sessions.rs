@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::account::claude_cli::{ask_claude_quickly, ask_claude_within};
+use crate::account::claude_cli::ask_claude_within;
 use crate::features::tab_status::hook::TabState;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,7 +60,8 @@ pub fn parse_sessions(json: &[u8]) -> Option<Vec<ClaudeSession>> {
 }
 
 pub fn list_sessions(search_path: &OsStr) -> Option<Vec<ClaudeSession>> {
-    let output = ask_claude_quickly(search_path, &["agents", "--json", "--all"])?;
+    let limit = Duration::from_secs(15);
+    let output = ask_claude_within(limit, search_path, &["agents", "--json", "--all"])?;
     output.status.success().then_some(())?;
     parse_sessions(&output.stdout)
 }
