@@ -146,18 +146,28 @@ fn build_npm_command(latest: &str, search_path: &OsStr) -> Result<Command, Strin
     Ok(command)
 }
 
+fn read_installer_reason(output: &str) -> Option<String> {
+    let mut lines = output.lines();
+    let mut reason = lines
+        .find_map(|line| line.strip_prefix("install failed: "))?
+        .to_string();
+    while reason.ends_with(' ')
+        && let Some(line) = lines.next()
+    {
+        reason.push_str(line);
+    }
+    Some(reason)
+}
+
 pub fn pick_error_line(output: &str) -> String {
+    if let Some(reason) = read_installer_reason(output) {
+        return reason;
+    }
     let lines: Vec<&str> = output
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .collect();
-    let own_words = lines
-        .iter()
-        .find_map(|line| line.strip_prefix("install failed: "));
-    if let Some(words) = own_words {
-        return words.to_string();
-    }
     let is_error = |line: &&&str| line.to_ascii_lowercase().contains("error");
     let line = lines.iter().find(is_error).or(lines.last());
     line.map_or("it gave no reason", |line| line).to_string()

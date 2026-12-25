@@ -1148,7 +1148,7 @@ fn home_notices_when_a_background_chat_starts_waiting() {
     let sessions = fixture.root.join("sessions");
     fs::write(&sessions, describe("working")).unwrap();
     fixture.write_stub_claude_running(&format!(
-        "echo 'ATTACHED'\nsleep 4\necho '{}' > {}\nsleep 60",
+        "echo 'ATTACHED'\nsleep 2\necho '{}' > {}\nsleep 60",
         describe("waiting"),
         sessions.display()
     ));

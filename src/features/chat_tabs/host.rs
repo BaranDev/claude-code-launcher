@@ -228,11 +228,15 @@ impl TabHost {
             tab.exit.is_none()
                 && (tab.start.chat_id.is_none() || tab.start.kind == TabKind::Attached)
         });
-        if !needs_list {
-            return;
+        if needs_list {
+            self.lookup.refresh();
         }
-        self.learn_from_sessions();
-        self.lookup.refresh();
+    }
+
+    pub fn follow_sessions(&mut self) {
+        if self.lookup.take_news() {
+            self.learn_from_sessions();
+        }
     }
 
     pub(super) fn learn_from_sessions_now(&mut self) {
@@ -247,7 +251,7 @@ impl TabHost {
             .any(|tab| tab.exit.is_none() && tab.start.chat_id.is_none())
     }
 
-    pub fn learn_from_sessions(&mut self) {
+    fn learn_from_sessions(&mut self) {
         for tab in &mut self.tabs {
             let found = match tab.start.kind {
                 TabKind::Own => tab

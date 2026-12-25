@@ -238,6 +238,7 @@ pub fn run_picker(
         if is_due(&mut sessions_at, EDGE_REPEAT) {
             tabs.refresh_sessions();
         }
+        tabs.follow_sessions();
         let live_notes = tabs.list_live_notes();
         if live_notes != picker.live_notes {
             picker.live_notes = live_notes;

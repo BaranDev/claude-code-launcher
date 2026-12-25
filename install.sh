@@ -45,9 +45,21 @@ verify_files() {
   "$work/claude-launcher" --version 2>/dev/null | grep -q '^claude-launcher ' || fail "the downloaded file does not run"
 }
 
+is_foreign() {
+  [ -e "$1" ] || [ -L "$1" ] || return 1
+  case "$(readlink "$1")" in
+    claude-launcher | */claude-launcher) return 1 ;;
+  esac
+  ! grep -qs "claude-launcher" "$1"
+}
+
 place_files() {
   mkdir -p "$bin_dir"
   mv -f "$work/claude-launcher" "$bin_dir/claude-launcher"
+  if is_foreign "$bin_dir/ccl"; then
+    echo "warning: left $bin_dir/ccl alone because it is not ours. Use claude-launcher" >&2
+    return 0
+  fi
   ln -sf claude-launcher "$bin_dir/ccl"
 }
 

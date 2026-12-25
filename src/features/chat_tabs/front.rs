@@ -272,6 +272,7 @@ impl<'a> Front<'a> {
 
     fn check_tabs(&mut self) -> io::Result<bool> {
         self.follow_resize()?;
+        self.host.follow_sessions();
         let selected = self.host.selected;
         let ended = self.host.note_exits();
         let is_selected_gone = ended.iter().any(|id| Some(*id) == selected);
