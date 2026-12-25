@@ -1,4 +1,5 @@
 use std::ffi::OsStr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -74,18 +75,24 @@ pub fn stop_background_chat(background_id: &str) -> bool {
 #[derive(Clone, Default)]
 pub struct SessionLookup {
     known: Arc<Mutex<Option<Vec<ClaudeSession>>>>,
+    has_news: Arc<AtomicBool>,
 }
 
 impl SessionLookup {
     pub fn refresh(&self) {
-        let known = self.known.clone();
+        let (known, has_news) = (self.known.clone(), self.has_news.clone());
         let search_path = std::env::var_os("PATH").unwrap_or_default();
         thread::spawn(move || {
             let sessions = list_sessions(&search_path);
             if let Ok(mut slot) = known.lock() {
                 *slot = sessions;
+                has_news.store(true, Ordering::SeqCst);
             }
         });
+    }
+
+    pub fn take_news(&self) -> bool {
+        self.has_news.swap(false, Ordering::SeqCst)
     }
 
     pub fn remember(&self, sessions: Option<Vec<ClaudeSession>>) {

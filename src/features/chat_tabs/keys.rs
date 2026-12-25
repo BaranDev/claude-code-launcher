@@ -161,6 +161,10 @@ impl KeyFilter {
         self.is_after_starter
     }
 
+    pub fn forget_starter(&mut self) -> bool {
+        std::mem::take(&mut self.is_after_starter)
+    }
+
     fn find_token_length(&self, bytes: &[u8], is_pasting: bool) -> Option<usize> {
         let first = *bytes.first()?;
         if is_pasting {

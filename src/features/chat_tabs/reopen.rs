@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use super::background::has_empty_box;
 use super::close_box::show_progress;
 use super::host::TabHost;
-use super::sessions::list_sessions;
 use super::tab::{ChatTab, TabKind};
 use crate::chats::Chat;
 use crate::features::picker::Outcome;
@@ -106,9 +105,7 @@ impl TabHost {
     pub fn close_for_restart(&mut self, session: &mut Session) -> Result<(), String> {
         let line = "Getting your chats ready...".to_string();
         show_progress(session, &self.colors, &self.painter, line);
-        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
-        self.lookup.remember(sessions);
-        self.learn_from_sessions();
+        self.learn_from_sessions_now();
         let saved: Vec<SavedChat> = self
             .list_open()
             .map(|tab| self.describe_open_tab(tab))

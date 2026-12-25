@@ -49,6 +49,15 @@ fn the_starter_key_takes_one_more_key() {
 }
 
 #[test]
+fn a_forgotten_menu_lets_the_next_letter_through() {
+    let mut filter = KeyFilter::default();
+    assert!(!filter.forget_starter());
+    filter.feed(b"\x1bOQ");
+    assert!(filter.forget_starter());
+    assert_eq!(filter.feed(b"x"), pass(b"x"));
+}
+
+#[test]
 fn every_key_after_the_starter_has_its_command() {
     let table: [(&[u8], TabCommand); 11] = [
         (b"h", TabCommand::ShowHome),

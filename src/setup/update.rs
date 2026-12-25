@@ -123,7 +123,7 @@ pub fn build_installer_command(is_windows: bool) -> Command {
             "sh",
             &[
                 "-c",
-                "curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/install.sh | sh",
+                "script=$(curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/install.sh) && sh -c \"$script\"",
             ],
         ),
     };

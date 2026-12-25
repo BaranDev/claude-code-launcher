@@ -13,7 +13,7 @@ use super::front::FrontEvent;
 use super::panes::{has_room_for, place_panes};
 use super::reopen::SavedChat;
 use super::report::{describe_state, needs_answer, rank_urgency};
-use super::sessions::SessionLookup;
+use super::sessions::{SessionLookup, list_sessions};
 use super::split::find_shown;
 use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
 use crate::chats::Chat;
@@ -140,17 +140,26 @@ impl TabHost {
         order.get(next).copied()
     }
 
-    pub fn find_most_urgent(&self) -> Option<u64> {
+    pub fn find_most_urgent(&self, is_home: bool) -> Option<u64> {
         let rank = |tab: &ChatTab| {
             let live = tab.live();
             rank_urgency(&live.state, live.is_seen)
         };
-        self.tabs
+        let is_selected = |tab: &ChatTab| Some(tab.id) == self.selected;
+        let after_selected = self
+            .tabs
             .iter()
-            .filter(|tab| Some(tab.id) != self.selected)
+            .position(is_selected)
+            .map_or(0, |at| at + 1);
+        let (before, after) = self.tabs.split_at(after_selected);
+        after
+            .iter()
+            .chain(before)
+            .rev()
+            .filter(|tab| is_home || !is_selected(tab))
             .map(|tab| (rank(tab), tab.id))
             .filter(|(urgency, _)| matches!(urgency, 1 | 3))
-            .max_by_key(|(urgency, id)| (*urgency, std::cmp::Reverse(*id)))
+            .max_by_key(|(urgency, _)| *urgency)
             .map(|(_, id)| id)
     }
 
@@ -219,14 +228,30 @@ impl TabHost {
             tab.exit.is_none()
                 && (tab.start.chat_id.is_none() || tab.start.kind == TabKind::Attached)
         });
-        if !needs_list {
-            return;
+        if needs_list {
+            self.lookup.refresh();
         }
-        self.learn_from_sessions();
-        self.lookup.refresh();
     }
 
-    pub fn learn_from_sessions(&mut self) {
+    pub fn follow_sessions(&mut self) {
+        if self.lookup.take_news() {
+            self.learn_from_sessions();
+        }
+    }
+
+    pub(super) fn learn_from_sessions_now(&mut self) {
+        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
+        self.lookup.remember(sessions);
+        self.learn_from_sessions();
+    }
+
+    pub(super) fn has_unnamed_chat(&self) -> bool {
+        self.tabs
+            .iter()
+            .any(|tab| tab.exit.is_none() && tab.start.chat_id.is_none())
+    }
+
+    fn learn_from_sessions(&mut self) {
         for tab in &mut self.tabs {
             let found = match tab.start.kind {
                 TabKind::Own => tab
@@ -298,7 +323,7 @@ impl TabHost {
     fn build_bar_tab(&self, id: u64) -> Option<BarTab> {
         let index = self.tabs.iter().position(|tab| tab.id == id)?;
         let tab = &self.tabs[index];
-        let name = tab.find_name();
+        let name = tab.find_name().replace(['\u{fe0f}', '\u{200d}'], "");
         let live = tab.live();
         Some(BarTab {
             id,

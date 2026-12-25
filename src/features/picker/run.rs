@@ -10,6 +10,7 @@ use crate::chats::index::{IndexProgress, load_deleted_chats};
 use crate::chats::ready::load_ready_chats;
 use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
 use crate::features::chat_tabs::host::TabHost;
+use crate::features::chat_wrap::look::{EDGE_REPEAT, is_due};
 use crate::features::claude_update::{ClaudeUpdateEnd, ask_for_claude_update};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
@@ -203,6 +204,7 @@ pub fn run_picker(
         picker.show_error(notice);
     }
     tabs.look_up_sessions();
+    let mut sessions_at = Instant::now() + EDGE_REPEAT;
     loop {
         if let Some(outcome) = leaving.take() {
             let mut stage = Stage {
@@ -233,6 +235,10 @@ pub fn run_picker(
             continue;
         }
         tabs.draw_home_bar(session, last_key.elapsed() > Duration::from_secs(120));
+        if is_due(&mut sessions_at, EDGE_REPEAT) {
+            tabs.refresh_sessions();
+        }
+        tabs.follow_sessions();
         let live_notes = tabs.list_live_notes();
         if live_notes != picker.live_notes {
             picker.live_notes = live_notes;

@@ -25,7 +25,15 @@ async function fetchLatestVersion() {
   return (await response.json()).version;
 }
 
-async function updateFromNpm({ current, isNpx, fetchLatest, installVersion, print, printError }) {
+async function updateFromNpm({
+  current,
+  isNpx,
+  fetchLatest,
+  installVersion,
+  readInstalled,
+  print,
+  printError,
+}) {
   if (isNpx) {
     print("npx @barandev/claude-launcher@latest always runs the newest version.");
     return 0;
@@ -45,6 +53,12 @@ async function updateFromNpm({ current, isNpx, fetchLatest, installVersion, prin
   const status = installVersion(latest);
   if (status !== 0) {
     printError("claude-launcher: npm could not update it, see its message above");
+    return 1;
+  }
+  if (readInstalled() !== latest) {
+    printError(
+      `claude-launcher: npm put ${latest} in another place, this copy is still ${current}. Update it with the tool you installed it with.`,
+    );
     return 1;
   }
   print(`Updated to claude-launcher ${latest}.`);

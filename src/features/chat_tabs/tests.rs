@@ -195,6 +195,32 @@ fn a_narrow_bar_keeps_the_selected_chat() {
 }
 
 #[test]
+fn the_counter_stays_in_view_next_to_a_split_in_a_narrow_window() {
+    let numbered = |id: usize, state| BarTab {
+        number: id,
+        ..tab(id as u64, "a very long chat name", state)
+    };
+    let quiet = |id| numbered(id, TabState::Quiet);
+    for (merged, width) in [(1, 24), (2, 34), (2, 40), (3, 52)] {
+        let bar = paint_bar(
+            &BarView {
+                tabs: vec![
+                    (1..=merged).map(quiet).collect(),
+                    vec![numbered(merged + 1, TabState::Question)],
+                ],
+                ..view(Vec::new(), BarTarget::Tab(1))
+            },
+            width,
+            &Colors::default(),
+            &unicode_painter(),
+        );
+        let text = plain(&bar.text);
+        assert!(text.contains("? +1 "), "{merged} {width} {text}");
+        assert_eq!(crate::text::width(&text), width);
+    }
+}
+
+#[test]
 fn a_full_bar_counts_the_hidden_chats_and_marks_one_that_waits() {
     let mut tabs: Vec<BarTab> = (1..=12)
         .map(|id| tab(id, "a very long chat name", TabState::Working))

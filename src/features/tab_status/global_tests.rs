@@ -37,6 +37,9 @@ fn recognizes_our_hook_commands() {
         "\"C:/x/claude-launcher.exe\" hook"
     ));
     assert!(is_launcher_hook_command("\"/x/claude-launcher\" hook"));
+    assert!(is_launcher_hook_command(
+        "\"/x/.claude-launcher-a1/bin/claude-launcher (deleted)\" hook"
+    ));
     assert!(!is_launcher_hook_command("my-script"));
     assert!(!is_launcher_hook_command("\"/x/claude-launcher\" other"));
 }

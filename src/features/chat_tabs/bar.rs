@@ -153,6 +153,28 @@ fn build_counter(hidden: &[&BarTab], colors: &Colors, painter: &Painter) -> Opti
     })
 }
 
+fn shorten_last_label(
+    mut labels: Vec<Label>,
+    tabs: &[&Vec<BarTab>],
+    counter: Option<Label>,
+    cells: usize,
+    (colors, painter): (&Colors, &Painter),
+) -> Vec<Label> {
+    let taken = measure_labels(&labels[..1]) + measure_labels(counter.as_slice());
+    let shorter = tabs.first().map(|last| {
+        let build = |name_cells| build_label(last, name_cells, colors, painter);
+        (2..10)
+            .rev()
+            .map(build)
+            .find(|label| taken + label.width() < cells)
+            .unwrap_or_else(|| build(1))
+    });
+    labels.truncate(1);
+    labels.extend(shorter);
+    labels.extend(counter);
+    labels
+}
+
 fn fit_labels(view: &BarView, cells: usize, colors: &Colors, painter: &Painter) -> Vec<Label> {
     let shortest_name = if cells < 40 { 6 } else { 10 };
     let mut labels = (shortest_name..=28)
@@ -165,9 +187,12 @@ fn fit_labels(view: &BarView, cells: usize, colors: &Colors, painter: &Painter) 
     loop {
         let counter = build_counter(&hidden, colors, painter);
         let counter_cells = measure_labels(counter.as_slice());
-        if measure_labels(&labels) + counter_cells <= cells || tabs.len() < 2 {
+        if measure_labels(&labels) + counter_cells <= cells {
             labels.extend(counter);
             return labels;
+        }
+        if tabs.len() < 2 {
+            return shorten_last_label(labels, &tabs, counter, cells, (colors, painter));
         }
         let place = match labels[1].contains(view.selected) {
             true => tabs.len() - 1,

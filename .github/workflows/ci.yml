@@ -113,6 +113,14 @@ jobs:
           "$HOME/.local/bin/ccl" --version | grep -q '^claude-launcher '
           ! grep -q 'claude-launcher.sh' "$HOME/.bashrc"
           grep -q 'export B=2' "$HOME/.bashrc"
+      - name: Leave a foreign ccl alone
+        run: |
+          export HOME=$(mktemp -d)
+          mkdir -p "$HOME/.local/bin"
+          echo 'my own tool' > "$HOME/.local/bin/ccl"
+          CLAUDE_LAUNCHER_BASE_URL="file://$PWD/fixture" sh install.sh
+          "$HOME/.local/bin/claude-launcher" --version | grep -q '^claude-launcher '
+          grep -qx 'my own tool' "$HOME/.local/bin/ccl"
       - name: Reject a tampered checksum list
         run: |
           export HOME=$(mktemp -d)

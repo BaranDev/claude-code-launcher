@@ -10,7 +10,13 @@ use crate::setup::claude_settings::{
 const TITLE_ENV: &str = "CLAUDE_CODE_DISABLE_TERMINAL_TITLE";
 
 pub fn is_launcher_hook_command(command: &str) -> bool {
-    command.ends_with("claude-launcher\" hook") || command.ends_with("claude-launcher.exe\" hook")
+    [
+        "claude-launcher\" hook",
+        "claude-launcher.exe\" hook",
+        "claude-launcher (deleted)\" hook",
+    ]
+    .iter()
+    .any(|end| command.ends_with(end))
 }
 
 fn is_launcher_hook(hook: &Value) -> bool {

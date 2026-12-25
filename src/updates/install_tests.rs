@@ -31,6 +31,22 @@ fn the_first_error_line_explains_a_failure() {
 }
 
 #[test]
+fn an_installer_failure_is_told_in_its_own_words() {
+    let powershell = "install failed: checksum mismatch\r\nAt line:1 char:29\r\n    \
+        + FullyQualifiedErrorId : install failed: checksum mismatch\r\n";
+    assert_eq!(pick_error_line(powershell), "checksum mismatch");
+    let wrapped = "install failed: could not replace C:\\ccl.exe \r\n\
+        (Access to the path is \r\ndenied.)\r\nAt line:4 char:13\r\n+     catch\r\n";
+    assert_eq!(
+        pick_error_line(wrapped),
+        "could not replace C:\\ccl.exe (Access to the path is denied.)"
+    );
+    let shell = "curl: (22) The requested URL returned error: 404\n\
+        install failed: could not download the binary\n";
+    assert_eq!(pick_error_line(shell), "could not download the binary");
+}
+
+#[test]
 fn a_missing_npm_and_a_second_window_are_explained() {
     let root = tempfile::tempdir().unwrap();
     let plan = plan(root.path(), InstallKind::Npm);

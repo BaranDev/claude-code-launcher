@@ -17,6 +17,8 @@ pub mod split;
 pub mod tab;
 
 #[cfg(test)]
+mod host_tests;
+#[cfg(test)]
 mod keys_tests;
 #[cfg(test)]
 mod tests;

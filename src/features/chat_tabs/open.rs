@@ -113,6 +113,10 @@ impl TabHost {
     pub(super) fn find_attach_id(&self, chat: &Chat) -> Option<String> {
         let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
         self.lookup.remember(sessions);
+        self.find_known_attach_id(chat)
+    }
+
+    fn find_known_attach_id(&self, chat: &Chat) -> Option<String> {
         self.lookup
             .find_background(&list_chat_ids(chat))?
             .background_id
@@ -147,6 +151,10 @@ impl TabHost {
             }
             _ => None,
         };
+        let has_fresh_list = chat.is_some() && self.has_unnamed_chat();
+        if has_fresh_list {
+            self.learn_from_sessions_now();
+        }
         if let Some(id) = chat.and_then(|chat| self.find_tab_of(chat)) {
             self.select(id);
             return Ok(());
@@ -158,6 +166,7 @@ impl TabHost {
         let mut start = describe_start(outcome, chat, &command.dir);
         let background_id = match outcome {
             Outcome::Attach { background_id, .. } => Some(background_id.clone()),
+            _ if has_fresh_list => chat.and_then(|chat| self.find_known_attach_id(chat)),
             _ => chat.and_then(|chat| self.find_attach_id(chat)),
         };
         if let Some(short_id) = background_id {

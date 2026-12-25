@@ -3,6 +3,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use crate::app;
 use crate::features::chat_wrap::launch_wrap::try_run_wrapped_chat;
@@ -15,6 +16,16 @@ use crate::settings::TabStatus;
 use crate::skin::skill::build_skin_chat_args;
 use crate::term::session::write_to_console;
 use crate::undo::UndoSettings;
+
+static OWN_EXE: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn find_own_exe() -> io::Result<PathBuf> {
+    if let Some(exe) = OWN_EXE.get() {
+        return Ok(exe.clone());
+    }
+    let exe = std::env::current_exe()?;
+    Ok(OWN_EXE.get_or_init(|| exe).clone())
+}
 
 pub fn find_on_path(
     search_path: &OsStr,

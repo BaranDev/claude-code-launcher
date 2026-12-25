@@ -179,12 +179,15 @@ impl<'a> Front<'a> {
             usize::from(report.row.max(1)) - 1,
         );
         let is_click = report.is_press && report.button == 0;
+        let target = find_bar_target(&self.zones, col).filter(|_| row == 0);
+        if is_click && !matches!(target, Some(BarTarget::Key(_))) {
+            self.is_dirty |= self.filter.forget_starter();
+        }
         if is_click && let Some(popup) = self.host.popups.take_click(col, row) {
             return self.show_tab(popup.tab);
         }
         if row == 0 {
-            let target = find_bar_target(&self.zones, col).filter(|_| is_click)?;
-            return self.show_target(target);
+            return self.show_target(target.filter(|_| is_click)?);
         }
         let (id, pane) = self
             .host
@@ -243,7 +246,7 @@ impl<'a> Front<'a> {
             TabCommand::Show(index) => self.show_tab(self.host.tabs.get(index).map(|tab| tab.id)),
             TabCommand::ShowPrevious => self.show_tab(self.host.find_neighbor(-1)),
             TabCommand::ShowNext => self.show_tab(self.host.find_neighbor(1)),
-            TabCommand::ShowNextWaiting => self.show_tab(self.host.find_most_urgent()),
+            TabCommand::ShowNextWaiting => self.show_tab(self.host.find_most_urgent(false)),
             TabCommand::ToggleSplit => {
                 self.host.toggle_split();
                 self.host.fit_tabs();
@@ -269,6 +272,7 @@ impl<'a> Front<'a> {
 
     fn check_tabs(&mut self) -> io::Result<bool> {
         self.follow_resize()?;
+        self.host.follow_sessions();
         let selected = self.host.selected;
         let ended = self.host.note_exits();
         let is_selected_gone = ended.iter().any(|id| Some(*id) == selected);

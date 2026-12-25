@@ -28,8 +28,11 @@ fn push_news(
 ) {
     let (colors, painter) = look;
     if let Some(name) = &view.waiting {
-        line.push(&format!("{}{BOLD}", painter.fg(colors.text)), name);
-        line.push(&painter.fg(colors.accent), " is waiting for your answer");
+        let words = " is waiting for your answer";
+        let name_cells = line.count_free_cells().saturating_sub(words.len());
+        let style = format!("{}{BOLD}", painter.fg(colors.text));
+        line.push_within(&style, name, name_cells);
+        line.push(&painter.fg(colors.accent), words);
         return;
     }
     let news = match (chats.len(), count_today(chats, today)) {
@@ -134,4 +137,35 @@ pub(super) fn manager_header_lines(
             line.finish()
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::term::ColorMode;
+
+    #[test]
+    fn a_long_chat_name_leaves_room_for_what_it_waits_for() {
+        let painter = Painter::new(ColorMode::TrueColor, true);
+        let colors = Colors::default();
+        let view = LimitsView {
+            waiting: Some("a chat with a name of about forty cells".to_string()),
+            ..LimitsView::default()
+        };
+        for room in [30, 40, 60] {
+            let mut line = Line::new(&painter, room);
+            push_news(
+                &mut line,
+                &[],
+                Date::constant(2026, 12, 25),
+                &view,
+                (&colors, &painter),
+            );
+            let text = line.finish();
+            assert!(
+                text.contains(" is waiting for your answer"),
+                "{room} {text}"
+            );
+        }
+    }
 }
