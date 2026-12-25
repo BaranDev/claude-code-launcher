@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use super::{Chat, UNTITLED};
+use super::{Chat, UNTITLED, is_safe_chat_id};
 
 pub(super) fn find_continued_id(tail: &str) -> Option<String> {
     for line in tail.lines().rev() {
@@ -12,7 +12,8 @@ pub(super) fn find_continued_id(tail: &str) -> Option<String> {
         };
         match value["type"].as_str() {
             Some("continued-in") => {
-                return value["continuedInSessionId"].as_str().map(str::to_string);
+                let id = value["continuedInSessionId"].as_str();
+                return id.filter(|id| is_safe_chat_id(id)).map(str::to_string);
             }
             Some("user" | "assistant") => return None,
             _ => {}

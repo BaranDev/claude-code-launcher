@@ -8,7 +8,7 @@ use crate::app::{find_launcher_dir, uses_new_view};
 use crate::features::chat_tabs::report::{TAB_VARIABLE, build_tab_report};
 use crate::skin::{TabMarks, read_tab_marks};
 use crate::text::{self, clip};
-use crate::undo::run_undo_hook;
+use crate::undo::{run_undo_hook, start_daily_trim};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TabState {
@@ -111,6 +111,9 @@ fn save_undo_copy(launcher_dir: &Path, input: &HookInput) {
         chat_id,
         input.prompt.as_deref(),
     );
+    if event == "SessionStart" {
+        start_daily_trim(launcher_dir);
+    }
 }
 
 pub fn run_only_undo_hook(input: &mut impl Read) {

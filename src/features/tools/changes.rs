@@ -9,7 +9,13 @@ use crate::chats::Chat;
 fn run_git(dir: &Path, args: &[&str]) -> Option<String> {
     let mut command = Command::new("git");
     command
-        .args(["-c", "core.quotePath=false", "-C"])
+        .args([
+            "-c",
+            "core.quotePath=false",
+            "-c",
+            "core.fsmonitor=false",
+            "-C",
+        ])
         .arg(dir)
         .args(args)
         .env("GIT_OPTIONAL_LOCKS", "0")
@@ -97,9 +103,23 @@ pub fn show_changes(stage: &mut Stage, chat: &Chat) -> ToolsEnd {
     let Some(new_files) = run_git(dir, &["ls-files", "--others", "--exclude-standard"]) else {
         return ToolsEnd::Problem("this folder has no git history to compare with".to_string());
     };
-    let diff = run_git(dir, &["diff", "HEAD", "--no-color", "--no-ext-diff"])
-        .or_else(|| run_git(dir, &["diff", "--no-color", "--no-ext-diff"]))
-        .unwrap_or_default();
+    let diff = run_git(
+        dir,
+        &[
+            "diff",
+            "HEAD",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+        ],
+    )
+    .or_else(|| {
+        run_git(
+            dir,
+            &["diff", "--no-color", "--no-ext-diff", "--no-textconv"],
+        )
+    })
+    .unwrap_or_default();
     if new_files.trim().is_empty() && diff.trim().is_empty() {
         return ToolsEnd::Notice("Nothing changed since the last commit.".to_string());
     }

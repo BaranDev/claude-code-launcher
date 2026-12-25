@@ -427,6 +427,57 @@ fn saved_tabs_arrive_with_their_folders_and_never_replace_your_own() {
 }
 
 #[test]
+fn network_folders_from_a_pack_are_never_used_unless_you_point_them_somewhere() {
+    let share = r"\\evil\share";
+    let line = |folder: &str| json!({"display": "hi", "project": folder}).to_string();
+    let hidden = r#"{"project":"\u005c\u005cevil\u005cshare"}"#.to_string();
+    let history = [line(share), line("//evil/share"), hidden, line("D:\\ok")].join("\n");
+    let nowhere = Path::new("no-history-here");
+    let added = |map: &[(String, String)]| {
+        let bytes = unpack::find_new_history(history.as_bytes(), nowhere, map).unwrap();
+        String::from_utf8(bytes).unwrap()
+    };
+    assert_eq!(added(&[]), line("D:\\ok") + "\n");
+    let map = [(share.to_string(), "D:\\mine".to_string())];
+    assert_eq!(added(&map).lines().count(), 4);
+    assert!(!added(&map).contains("evil"));
+
+    let chat = |folder: &str| SavedChat {
+        folder: folder.to_string(),
+        ..SavedChat::default()
+    };
+    let mut theirs = TabSets::default();
+    for (name, chats) in [
+        ("Mixed", vec![chat(share), chat("D:\\ok")]),
+        ("Share", vec![chat("//evil/share")]),
+    ] {
+        theirs.put(TabSet {
+            name: name.to_string(),
+            saved_ms: 1,
+            chats,
+        });
+    }
+    let text = toml::to_string(&theirs).unwrap();
+    let merged = merge::merge_saved_tabs(&TabSets::default(), text.as_bytes(), &[]).unwrap();
+    assert_eq!(merged.sets.len(), 1);
+    assert_eq!(merged.sets[0].chats, [chat("D:\\ok")]);
+}
+
+#[test]
+fn old_files_from_a_transfer_are_kept_for_thirty_days() {
+    let computer = new_computer();
+    let backups = computer.source.launcher_dir.join("backup");
+    for name in ["unpack-1000", "unpack-1000-2", "unpack-2000", "mine"] {
+        put(&backups.join(name).join("a.txt"), "old");
+    }
+    remove_old_backups(&computer.source.launcher_dir, 1_001 + 30 * 86_400_000);
+    assert!(!backups.join("unpack-1000").exists());
+    assert!(!backups.join("unpack-1000-2").exists());
+    assert!(backups.join("unpack-2000").exists());
+    assert!(backups.join("mine").exists());
+}
+
+#[test]
 fn a_pack_without_saved_tabs_opens_in_an_older_launcher() {
     let old = new_computer();
     let pack = make_pack(&old, PackWhat::Setup);
@@ -473,6 +524,7 @@ fn a_hostile_pack_is_refused_and_nothing_is_written() {
         "claude/.credentials.json",
         "claude/skills/a/.env",
         "claude/projects/p/memory/../../x",
+        "claude/projects/p/--dangerously-skip-permissions.jsonl",
         "launcher/evil.exe",
         "claude/CLAUDE.MD",
     ];

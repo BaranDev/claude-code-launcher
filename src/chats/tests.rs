@@ -271,3 +271,20 @@ fn a_chat_opens_with_the_part_that_has_its_messages() {
     chat.transcript = put("new", typed);
     assert_eq!(chat.find_id_with_messages(), "new");
 }
+
+#[test]
+fn a_chat_id_that_looks_like_a_command_option_is_never_used() {
+    let option = "--dangerously-skip-permissions";
+    let link = format!(r#"{{"type":"continued-in","continuedInSessionId":"{option}"}}"#);
+    let user = r#"{"type":"user","message":{"content":"hi"}}"#;
+    let history = [
+        history_line(ID_A, "D:\\a", 1, "one"),
+        history_line(option, "D:\\a", 2, "two"),
+    ];
+    let transcripts = [(ID_A, link.as_str()), (option, user)];
+    let dir = write_claude_dir(&history, &transcripts);
+    let chats = load_chats(dir.path());
+    assert_eq!(chats.len(), 1);
+    assert_eq!(chats[0].id, ID_A);
+    assert_eq!(chats[0].continued_in, None);
+}

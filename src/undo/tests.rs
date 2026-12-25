@@ -5,8 +5,11 @@ use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
 
-use super::folder::check_folder_is_allowed;
+use super::folder::{check_folder_is_allowed, resolve_path};
 use super::git::{Git, GitError};
+use super::snapshot::find_deadline;
+use super::store::Store;
+use super::trim::trim_store;
 use super::*;
 
 struct Sandbox {
@@ -224,7 +227,6 @@ fn trim_keeps_the_newest_snapshot() {
     trim_store(&sandbox.launcher, newest.at_ms, 3_600_000, 0);
     let listed = list_snapshots(&sandbox.launcher, &sandbox.project);
     assert_eq!(listed, vec![newest.clone()]);
-    trim_store(&sandbox.launcher, newest.at_ms + 120_000, 1, 0);
     sandbox.write("a.txt", b"4");
     sandbox.undo_to(&newest);
     assert_eq!(sandbox.read("a.txt"), b"3");
@@ -291,4 +293,52 @@ fn over_the_limit_the_whole_process_tree_is_killed() {
     let ran = git.run(&["-c", "alias.wait=!sleep 30", "wait"], Vec::new());
     assert!(matches!(ran, Err(GitError::TimedOut)));
     assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn copies_of_a_folder_nobody_uses_anymore_go_away() {
+    let sandbox = Sandbox::create();
+    sandbox.write("a.txt", b"1");
+    let only = sandbox.snap("one");
+    let store = Store::find(&sandbox.launcher, &resolve_path(&sandbox.project));
+    trim_store(&sandbox.launcher, only.at_ms + 1_000, 1_000, u64::MAX);
+    assert!(store.dir.is_dir());
+    trim_store(&sandbox.launcher, only.at_ms + 1_001, 1_000, u64::MAX);
+    assert!(!store.dir.exists());
+    sandbox.snap("again");
+    assert_eq!(list_snapshots(&sandbox.launcher, &sandbox.project).len(), 1);
+}
+
+#[test]
+fn over_the_size_limit_only_the_folder_used_last_keeps_a_copy() {
+    let sandbox = Sandbox::create();
+    let other = sandbox.project.with_file_name("other");
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("b.txt"), "b").unwrap();
+    let limit = Duration::from_secs(60);
+    take_snapshot(&sandbox.launcher, &other, "chat-2", "old", limit).unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    sandbox.write("a.txt", b"1");
+    let newest = sandbox.snap("new");
+    trim_store(&sandbox.launcher, newest.at_ms, 3_600_000, 0);
+    assert!(list_snapshots(&sandbox.launcher, &other).is_empty());
+    assert_eq!(list_snapshots(&sandbox.launcher, &sandbox.project).len(), 1);
+}
+
+#[test]
+fn downloaded_packages_are_never_copied() {
+    let sandbox = Sandbox::create();
+    sandbox.write("a.txt", b"1");
+    sandbox.write("web/node_modules/big/index.js", b"package");
+    let before = sandbox.snap("one");
+    let store = Store::find(&sandbox.launcher, &resolve_path(&sandbox.project));
+    let git = store.open_git(None, find_deadline(Duration::from_secs(60)));
+    let files = git
+        .read_paths(&["ls-tree", "-r", "-z", "--name-only", &before.tree])
+        .unwrap_or_default();
+    assert_eq!(files, ["a.txt"]);
+    sandbox.write("a.txt", b"2");
+    sandbox.undo_to(&before);
+    assert_eq!(sandbox.read("a.txt"), b"1");
+    assert!(sandbox.has("web/node_modules/big/index.js"));
 }

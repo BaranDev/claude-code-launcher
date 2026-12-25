@@ -193,6 +193,11 @@ fn read_transcript_tail(path: &Path) -> Option<TranscriptTail> {
     })
 }
 
+pub fn is_safe_chat_id(id: &str) -> bool {
+    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
+    !id.is_empty() && !id.starts_with('-') && id.bytes().all(is_plain)
+}
+
 fn find_transcripts(claude_dir: &Path) -> HashMap<String, PathBuf> {
     let mut transcripts = HashMap::new();
     let Ok(projects) = fs::read_dir(claude_dir.join("projects")) else {
@@ -208,6 +213,7 @@ fn find_transcripts(claude_dir: &Path) -> HashMap<String, PathBuf> {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .and_then(|name| name.strip_suffix(".jsonl"))
+                .filter(|id| is_safe_chat_id(id))
             else {
                 continue;
             };

@@ -31,6 +31,7 @@ use crate::features::welcome::run_welcome;
 use crate::features::whats_new::once::show_whats_new_once;
 use crate::log::log_event;
 use crate::organize::SavedChat;
+use crate::pack::remove_old_backups;
 use crate::profiles::choose::describe_active;
 use crate::profiles::{Profiles, find_chosen_dir};
 use crate::scene::ImageSet;
@@ -41,7 +42,7 @@ use crate::setup::env::SetupEnv;
 use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
 use crate::term::{Painter, detect_caps, is_pseudo_console};
-use crate::undo::trim_store;
+use crate::undo::trim_old_copies;
 use crate::updates::offer::UpdateSession;
 
 struct Folders {
@@ -102,12 +103,23 @@ fn build_greeting_name(folders: &Folders) -> String {
     }
 }
 
+#[cfg(unix)]
+fn keep_private(launcher_dir: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::create_dir_all(launcher_dir);
+    let _ = std::fs::set_permissions(launcher_dir, std::fs::Permissions::from_mode(0o700));
+}
+
+#[cfg(not(unix))]
+fn keep_private(_launcher_dir: &Path) {}
+
 fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiver<Vec<Chat>> {
     let (sender, receiver) = mpsc::channel();
     let claude_dir = folders.claude.clone();
     let cache_dir = folders.cache.clone();
     let launcher_dir = folders.launcher.clone();
     thread::spawn(move || {
+        keep_private(&launcher_dir);
         let started = Instant::now();
         let chats = load_ready_chats(&claude_dir, &launcher_dir, &cache_dir, &progress);
         log_event(
@@ -122,7 +134,8 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
         let _ = sender.send(chats);
         let now_ms = jiff::Timestamp::now().as_millisecond();
         empty_old_trash(&launcher_dir, now_ms);
-        trim_store(&launcher_dir, now_ms, 14 * 86_400_000, 2 << 30);
+        remove_old_backups(&launcher_dir, now_ms);
+        trim_old_copies(&launcher_dir);
     });
     receiver
 }

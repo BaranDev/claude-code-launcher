@@ -14,9 +14,10 @@ mod tar;
 mod unpack;
 mod write;
 
-pub use apply::{UnpackReport, apply_unpack};
+pub use apply::{UnpackReport, apply_unpack, remove_old_backups};
 pub use checklist::{build_checklist, name_item};
 pub use collect::plan_pack;
+pub use folders::is_network_path;
 pub use open::read_manifest;
 pub use unpack::{Change, UnpackItem, UnpackPlan, plan_unpack};
 pub use write::write_pack;

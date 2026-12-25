@@ -246,14 +246,13 @@ impl TabHost {
             WayToOpen::Start(outcome) => outcome,
         };
         let name = find_saved_chat(chats, saved).map_or("A new chat", |chat| &chat.title);
-        self.open_with_list(&outcome, chats, true)
-            .map_err(|problem| {
-                log_event(&self.launcher_dir, &format!("error tab_set_open {problem}"));
-                Skipped {
-                    name: name.to_string(),
-                    reason: SkipReason::NotStarted,
-                }
-            })
+        self.open_with_list(&outcome, chats, true).map_err(|_| {
+            log_event(&self.launcher_dir, "error tab_set_open");
+            Skipped {
+                name: name.to_string(),
+                reason: SkipReason::NotStarted,
+            }
+        })
     }
 
     pub(super) fn show_side_by_side(&mut self, opened: &[(u64, SavedChat)]) {

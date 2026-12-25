@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::folders::translate_path;
+use super::folders::{is_network_path, translate_path};
 use super::merge::{merge_organization, merge_saved_tabs, read_local_json, set_key};
 use super::open::{read_small_entry, walk_pack};
 use super::unpack::{
@@ -283,6 +283,21 @@ fn find_backup_dir(launcher_dir: &Path, now_ms: i64) -> PathBuf {
     candidate
 }
 
+pub fn remove_old_backups(launcher_dir: &Path, now_ms: i64) {
+    let Ok(folders) = fs::read_dir(launcher_dir.join("backup")) else {
+        return;
+    };
+    for folder in folders.flatten() {
+        let name = folder.file_name().to_string_lossy().into_owned();
+        let made_ms = name
+            .strip_prefix("unpack-")
+            .and_then(|rest| rest.split('-').next()?.parse::<i64>().ok());
+        if made_ms.is_some_and(|made_ms| now_ms - made_ms > 30 * 86_400_000) {
+            let _ = fs::remove_dir_all(folder.path());
+        }
+    }
+}
+
 pub fn apply_unpack(
     pack: &Path,
     source: &PackSource,
@@ -318,8 +333,13 @@ pub fn apply_unpack(
         .manifest
         .project_folders
         .iter()
-        .map(|folder| translate_path(folder, folder_map).unwrap_or_else(|| folder.clone()))
-        .filter(|folder| !Path::new(folder).is_dir())
+        .filter_map(|folder| {
+            let is_missing = |folder: &str| !Path::new(folder).is_dir();
+            match translate_path(folder, folder_map) {
+                Some(new) => is_missing(&new).then_some(new),
+                None => (is_network_path(folder) || is_missing(folder)).then(|| folder.clone()),
+            }
+        })
         .collect();
     Ok(report)
 }

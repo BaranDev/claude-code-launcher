@@ -57,13 +57,13 @@ fn build_bare_command() -> Command {
 }
 
 #[cfg(windows)]
-fn hide_window(command: &mut Command) {
+pub(super) fn hide_window(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     command.creation_flags(0x0800_0000);
 }
 
 #[cfg(unix)]
-fn hide_window(command: &mut Command) {
+pub(super) fn hide_window(command: &mut Command) {
     use std::os::unix::process::CommandExt;
     command.process_group(0);
 }

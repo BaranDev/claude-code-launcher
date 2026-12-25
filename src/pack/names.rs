@@ -1,3 +1,5 @@
+use crate::chats::is_safe_chat_id;
+
 const TREES: [&str; 5] = ["rules", "skills", "agents", "commands", "output-styles"];
 
 const CLAUDE_FILES: [&str; 5] = [
@@ -44,7 +46,7 @@ pub(super) fn needs_trust(name: &str) -> bool {
     let has_memory = inner
         .split('/')
         .any(|part| part.eq_ignore_ascii_case("memory"));
-    is_in_tree || inner == "CLAUDE.md" || has_memory
+    is_in_tree || ["CLAUDE.md", "keybindings.json"].contains(&inner) || has_memory
 }
 
 pub(super) fn is_denied_folder(name: &str) -> bool {
@@ -86,13 +88,6 @@ pub(super) fn is_safe_name(name: &str) -> bool {
     name.split('/').all(is_safe_part)
 }
 
-fn is_chat_id(id: &str) -> bool {
-    !id.is_empty()
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-}
-
 fn has_allowed_parts(parts: &[&str]) -> bool {
     let Some((file, folders)) = parts.split_last() else {
         return false;
@@ -103,8 +98,8 @@ fn has_allowed_parts(parts: &[&str]) -> bool {
 fn is_project_place(parts: &[&str]) -> bool {
     match parts {
         [_, "memory", _, ..] => true,
-        [_, file] => file.strip_suffix(".jsonl").is_some_and(is_chat_id),
-        [_, id, _, ..] => is_chat_id(id),
+        [_, file] => file.strip_suffix(".jsonl").is_some_and(is_safe_chat_id),
+        [_, id, _, ..] => is_safe_chat_id(id),
         _ => false,
     }
 }
@@ -152,5 +147,5 @@ pub(super) fn split_project_name(name: &str) -> Option<(&str, &str)> {
 
 pub(super) fn find_transcript_id(name: &str) -> Option<&str> {
     let (_, rest) = split_project_name(name)?;
-    rest.strip_suffix(".jsonl").filter(|id| is_chat_id(id))
+    rest.strip_suffix(".jsonl").filter(|id| is_safe_chat_id(id))
 }
