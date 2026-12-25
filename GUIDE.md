@@ -86,7 +86,7 @@ Saved tabs change only when you save again with the same name. Text you typed an
 
 Press Ctrl+E on a chat, pick **Undo changes**, and turn it on for the folder. From then on the launcher saves your project before each message you send. Pick a message to see which files would change, and go back to before it. Your current files are saved first, so you can undo the undo.
 
-Copies stay on your computer for 14 days, up to 2 GB. Your own git history is never touched. You need git installed. Not covered are files your `.gitignore` skips, files over 50 MB, folders with their own git, databases and websites.
+Copies stay on your computer for 14 days, up to 2 GB. If your last project alone is bigger than that, its newest copy stays. Your own git history is never touched. You need git installed. Not covered are files your `.gitignore` skips, downloaded packages such as `node_modules`, files over 50 MB, folders with their own git, databases and websites.
 
 ### Read and search every chat
 
@@ -133,7 +133,7 @@ The launcher is a small program that runs on your computer. Here is what it read
 
 **Writes** its own files under `~/.claude/launcher/`, such as settings, skins, saved tabs, the picture cache, the chat index, the last update check, your last known limits, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
 
-Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file goes to the place you see on the screen. Opening one adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/`. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file goes to the place you see on the screen. Opening one adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
@@ -344,14 +344,15 @@ Copies older than 1.0.2 do not know `update` yet. Run the command you installed 
 
 ### Reset
 
-`ccl reset` explains what it does and asks first. It sets skin, animations and tab status back to the defaults, clears the picture cache, removes the launcher hooks from `~/.claude/settings.json` and shows the welcome screen again on the next start. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
+`ccl reset` explains what it does and asks first. It sets skin, animations and tab status back to the defaults, clears the picture cache, removes the launcher hooks from `~/.claude/settings.json` and shows the welcome screen again on the next start. Your groups, saved tabs and deleted chats stay. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
 
 ### Uninstall
 
 Run `ccl uninstall` before you remove the package. It lists what it found and asks first, then removes
 
 - the launcher hooks in `~/.claude/settings.json`, the `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` entry if the launcher added it, and `settings.json.launcher-backup`
-- `~/.claude/launcher/` with your settings, skins, cache and the deleted chats you could still bring back
+- `~/.claude/launcher/` with your settings, skins, saved tabs, cache and the deleted chats you could still bring back
+- the same files in every other profile folder, such as `~/.claude-work`. The chats and the login in there stay
 - the Windows Terminal profile
 - the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
 
