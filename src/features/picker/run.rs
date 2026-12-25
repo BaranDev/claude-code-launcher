@@ -32,6 +32,7 @@ use super::home_tools::{ask_new_folder, open_tools};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use super::render::is_list_sliding;
+use super::row_state::list_notes_by_chat;
 use super::saved_tabs::load_tab_sets;
 use super::update_steps::{InstallStep, follow_install, start_update};
 use crate::term::session::Session;
@@ -242,7 +243,7 @@ pub fn run_picker(
             tabs.refresh_sessions();
         }
         tabs.follow_sessions();
-        let live_notes = tabs.list_live_notes();
+        let live_notes = list_notes_by_chat(tabs.list_live_notes(), chats);
         if live_notes != picker.live_notes {
             picker.live_notes = live_notes;
             needs_header = true;

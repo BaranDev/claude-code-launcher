@@ -1,6 +1,5 @@
 use super::super::host_tests::open_host;
 use super::super::sessions::ClaudeSession;
-use super::super::tab::TabKind;
 use super::*;
 use crate::features::tab_status::hook::TabState;
 

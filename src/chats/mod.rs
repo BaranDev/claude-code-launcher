@@ -226,15 +226,26 @@ fn find_transcript(claude_dir: &Path, id: &str) -> Option<PathBuf> {
 }
 
 pub fn has_empty_transcript(claude_dir: &Path, id: &str) -> bool {
-    let Some(path) = find_transcript(claude_dir, id) else {
-        return false;
-    };
+    find_transcript(claude_dir, id).is_some_and(|path| has_no_messages(&path))
+}
+
+fn has_no_messages(transcript: &Path) -> bool {
     let mut is_empty = true;
-    let read = for_each_message(&path, &mut |_| {
+    let read = for_each_message(transcript, &mut |_| {
         is_empty = false;
         false
     });
     read.is_ok() && is_empty
+}
+
+impl Chat {
+    pub fn find_id_with_messages(&self) -> &str {
+        let older = self.previous_ids.iter().zip(&self.previous_transcripts);
+        std::iter::once((&self.id, &self.transcript))
+            .chain(older)
+            .find(|(_, transcript)| !has_no_messages(transcript))
+            .map_or(&self.id, |(id, _)| id)
+    }
 }
 
 fn extract_session_id(line: &str) -> Option<&str> {

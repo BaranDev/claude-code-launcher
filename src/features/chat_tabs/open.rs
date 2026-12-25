@@ -102,6 +102,16 @@ pub(super) fn list_chat_ids(chat: &Chat) -> Vec<&String> {
         .collect()
 }
 
+pub(super) fn pick_resumed_part(outcome: &Outcome, chat: &Chat) -> Option<Outcome> {
+    let Outcome::Resume { dir, .. } = outcome else {
+        return None;
+    };
+    Some(Outcome::Resume {
+        dir: dir.clone(),
+        id: chat.find_id_with_messages().to_string(),
+    })
+}
+
 fn find_picked_chat<'c>(outcome: &Outcome, chats: &'c [Chat]) -> Option<&'c Chat> {
     match outcome {
         Outcome::Resume { id, .. } => chats.iter().find(|chat| &chat.id == id),
@@ -171,16 +181,20 @@ impl TabHost {
             self.select(id);
             return Ok(id);
         }
-        let hooks = write_chat_tab_hooks(&self.launcher_dir).ok();
-        let mut command = prepare_chat(outcome, Some(&self.launcher_dir), hooks.as_deref())
-            .ok_or_else(|| "nothing to open".to_string())?
-            .map_err(|problem| problem.message)?;
-        let mut start = describe_start(outcome, chat, &command.dir);
         let background_id = match outcome {
             Outcome::Attach { background_id, .. } => Some(background_id.clone()),
             _ if has_fresh_list => chat.and_then(|chat| self.find_known_attach_id(chat)),
             _ => chat.and_then(|chat| self.find_attach_id(chat)),
         };
+        let resumed = chat
+            .filter(|_| background_id.is_none())
+            .and_then(|chat| pick_resumed_part(outcome, chat));
+        let outcome = resumed.as_ref().unwrap_or(outcome);
+        let hooks = write_chat_tab_hooks(&self.launcher_dir).ok();
+        let mut command = prepare_chat(outcome, Some(&self.launcher_dir), hooks.as_deref())
+            .ok_or_else(|| "nothing to open".to_string())?
+            .map_err(|problem| problem.message)?;
+        let mut start = describe_start(outcome, chat, &command.dir);
         if let Some(short_id) = background_id {
             command.args = vec![OsString::from("attach"), OsString::from(&short_id)];
             start.kind = TabKind::Attached;

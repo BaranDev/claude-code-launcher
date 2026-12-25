@@ -3,7 +3,7 @@ use std::path::Path;
 use super::close_box::show_progress;
 use super::host::TabHost;
 use super::open::{is_same_folder, list_chat_ids};
-use super::tab::ChatTab;
+use super::tab::{ChatTab, TabKind};
 use crate::chats::{Chat, has_empty_transcript};
 use crate::features::picker::Outcome;
 use crate::features::popups::{Popup, PopupKind};
@@ -98,7 +98,9 @@ impl TabHost {
     fn is_cleared(&self, tab: &ChatTab) -> bool {
         let claude_dir = self.launcher_dir.parent().unwrap_or(&self.launcher_dir);
         let chat_id = tab.start.chat_id.as_ref();
-        tab.live().is_at_rest() && chat_id.is_some_and(|id| has_empty_transcript(claude_dir, id))
+        tab.start.kind == TabKind::Own
+            && tab.live().is_at_rest()
+            && chat_id.is_some_and(|id| has_empty_transcript(claude_dir, id))
     }
 
     pub(super) fn describe_open_tab(&self, tab: &ChatTab) -> Result<SavedChat, String> {

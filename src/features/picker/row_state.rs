@@ -1,8 +1,23 @@
+use std::collections::BTreeMap;
+
 use super::Picker;
 use super::directory::PickerView;
 use super::rows::{ListRow, RowKey, build_chat_rows, flat_chat_rows};
 use crate::chats::Chat;
 use crate::search::{Hit, parse_query};
+
+pub(super) fn list_notes_by_chat(
+    mut notes: BTreeMap<String, String>,
+    chats: &[Chat],
+) -> BTreeMap<String, String> {
+    for chat in chats {
+        let older = chat.previous_ids.iter().find_map(|id| notes.get(id));
+        if let Some(note) = older.cloned() {
+            notes.entry(chat.id.clone()).or_insert(note);
+        }
+    }
+    notes
+}
 
 impl Picker {
     pub(super) fn is_searching(&self) -> bool {
@@ -102,5 +117,26 @@ impl Picker {
         while self.selected + 1 >= self.shown_rows && self.shown_rows < self.rows.len() {
             self.shown_rows += self.page_size;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chat_open_under_its_older_id_still_shows_its_note() {
+        let chat = |id: &str, older: &[&str]| Chat {
+            id: id.to_string(),
+            previous_ids: older.iter().map(|id| id.to_string()).collect(),
+            ..Chat::default()
+        };
+        let chats = [chat("new", &["old"]), chat("b", &["a"]), chat("c", &[])];
+        let notes = [("old", "open"), ("a", "open"), ("b", "working")]
+            .map(|(id, note)| (id.to_string(), note.to_string()));
+        let notes = list_notes_by_chat(BTreeMap::from(notes), &chats);
+        assert_eq!(notes.get("new").unwrap(), "open");
+        assert_eq!(notes.get("b").unwrap(), "working");
+        assert_eq!(notes.get("c"), None);
     }
 }

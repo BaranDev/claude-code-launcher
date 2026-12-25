@@ -247,3 +247,27 @@ fn line_endings_do_not_change_the_result() {
         assert_eq!(describe(&chats), describe(&expected));
     }
 }
+
+#[test]
+fn a_chat_opens_with_the_part_that_has_its_messages() {
+    let project = tempfile::tempdir().unwrap();
+    let put = |id: &str, line: &str| {
+        let path = project.path().join(format!("{id}.jsonl"));
+        std::fs::write(&path, line).unwrap();
+        path
+    };
+    let title = r#"{"type":"ai-title","aiTitle":"say two"}"#;
+    let typed = r#"{"type":"user","message":{"content":"say two"}}"#;
+    let mut chat = Chat {
+        id: "new".to_string(),
+        transcript: put("new", title),
+        previous_ids: vec!["middle".to_string(), "first".to_string()],
+        previous_transcripts: vec![put("middle", title), put("first", typed)],
+        ..Chat::default()
+    };
+    assert_eq!(chat.find_id_with_messages(), "first");
+    chat.previous_transcripts[1] = put("first", title);
+    assert_eq!(chat.find_id_with_messages(), "new");
+    chat.transcript = put("new", typed);
+    assert_eq!(chat.find_id_with_messages(), "new");
+}
