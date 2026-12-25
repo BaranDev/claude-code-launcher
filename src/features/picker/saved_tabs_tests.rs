@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crossterm::event::KeyCode;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::tests::{ctrl, key, sample_chats, truecolor, type_text, visible_text};
 use super::super::{Outcome, render_picker};
@@ -215,4 +215,26 @@ fn a_chat_with_a_new_id_is_stored_under_it() {
     let loaded = load_tab_sets(launcher.path(), &[renewed]);
     assert_eq!(loaded.sets[0].chats[0].chat_id.as_deref(), Some("new"));
     assert_eq!(TabSets::load(launcher.path()), loaded);
+}
+
+#[test]
+fn ctrl_enter_chooses_like_enter_and_asks_to_stay_home() {
+    let (launcher, chats) = (tempfile::tempdir().unwrap(), sample_chats());
+    let mut picker = open_saved_view(launcher.path(), &chats, vec![set("Mine", 1, &["a"])]);
+    let open = Action::OpenTabSet("Mine".to_string());
+    let ctrl_enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL);
+    let stay_keys = [Input::Key(ctrl_enter), ctrl('j')];
+    for stay_key in stay_keys {
+        assert_eq!(press(&mut picker, &chats, stay_key), open);
+        assert!(picker.should_stay_home);
+    }
+    assert!(shown(&picker, &chats, (130, 40)).contains("Open, stay here"));
+    assert_eq!(press(&mut picker, &chats, key(KeyCode::Enter)), open);
+    assert!(!picker.should_stay_home);
+    picker.follow_tabs(false, &chats);
+    for stay_key in stay_keys {
+        assert_eq!(press(&mut picker, &chats, stay_key), Action::None);
+        assert!(!picker.should_stay_home);
+    }
+    assert!(!shown(&picker, &chats, (130, 40)).contains("stay here"));
 }

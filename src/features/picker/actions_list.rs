@@ -106,6 +106,7 @@ fn folder_actions(has_chats: bool) -> Vec<ActionGroup> {
             "Folder",
             vec![
                 bar("enter", "new chat here"),
+                item("ctrl+enter", "new chat here"),
                 bar("tab", "open folder"),
                 bar("esc", leave),
             ],
@@ -149,6 +150,7 @@ fn open_or_close(is_open: bool) -> &'static str {
 fn row_items_of_chat() -> Vec<ActionItem> {
     vec![
         bar("enter", "resume"),
+        item("ctrl+enter", "resume"),
         bar("ctrl+f", "favorite"),
         bar("ctrl+g", "group"),
         item("ctrl+r", "rename"),
@@ -222,6 +224,7 @@ fn tab_set_actions(picker: &Picker, has_set: bool) -> Vec<ActionGroup> {
     let selected = match has_set {
         true => vec![
             bar("enter", "open all"),
+            item("ctrl+enter", "open all"),
             bar("ctrl+r", "rename"),
             bar("ctrl+x", "remove"),
         ],
@@ -257,6 +260,13 @@ fn enter_label_of_branch(row: &ListRow) -> &'static str {
     }
 }
 
+fn directory_row_items(row: &ListRow) -> Vec<ActionItem> {
+    let mut items = vec![bar("enter", enter_label_of_branch(row))];
+    let is_chat = !matches!(row, ListRow::Branch { .. });
+    items.extend(is_chat.then(|| item("ctrl+enter", "resume")));
+    items
+}
+
 fn directory_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
     let next_view = match picker.has_saved_tabs {
         true => "saved tabs",
@@ -264,7 +274,7 @@ fn directory_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
     };
     vec![
         move_group(),
-        ActionGroup::new("Selected", vec![bar("enter", enter_label_of_branch(row))]),
+        ActionGroup::new("Selected", directory_row_items(row)),
         ActionGroup::new(
             "Screen",
             vec![
@@ -298,25 +308,23 @@ pub(super) fn list_picker_actions(picker: &Picker, has_chats: bool) -> Vec<Actio
     if picker.is_deleted_view {
         return deleted_view_actions(picker);
     }
-    if picker.is_folder_view {
-        return folder_actions(has_chats);
-    }
     if picker.is_selecting() {
         return selection_actions(picker);
     }
     let mut groups = match (has_chats, picker.rows.get(picker.selected)) {
+        _ if picker.is_folder_view => folder_actions(has_chats),
         (true, row) if picker.is_saved_view() => tab_set_actions(picker, row.is_some()),
         (false, _) | (true, None) => start_actions(picker.has_animations),
         (true, Some(row)) if picker.is_directory_view() => directory_actions(picker, row),
         (true, Some(row)) => chats_actions(picker, row),
     };
+    let is_available = |item: &ActionItem| match item.key.as_str() {
+        "ctrl+e" => picker.has_tools,
+        "ctrl+s" | "ctrl+enter" => picker.has_saved_tabs,
+        _ => true,
+    };
     for group in &mut groups {
-        group
-            .items
-            .retain(|item| picker.has_tools || item.key != "ctrl+e");
-        group
-            .items
-            .retain(|item| picker.has_saved_tabs || item.key != "ctrl+s");
+        group.items.retain(is_available);
     }
     groups.retain(|group| !group.items.is_empty());
     groups
@@ -328,6 +336,7 @@ fn name_plainly(item: ActionItem) -> ActionItem {
         ("enter", "open") => "show the chats inside",
         ("enter", "open all") => "open all its chats in tabs",
         ("enter", "close") => "hide the chats inside",
+        ("ctrl+enter", _) => "open in a tab and stay here",
         ("ctrl+f", _) => "add to favorites, or remove",
         ("ctrl+g", "group") => "make a group",
         ("ctrl+r", _) => "rename it",

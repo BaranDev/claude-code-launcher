@@ -70,7 +70,7 @@ fn open_set(
     let Some(set) = picker.tab_sets.find(name) else {
         return TabsStep::Redraw;
     };
-    if tabs.open_tab_set(session, set, chats) {
+    if tabs.open_tab_set(session, set, chats) && !picker.should_stay_home {
         return visit(session, picker, chats, launcher_dir, tabs);
     }
     let popup = tabs.next_popup.take();
@@ -157,6 +157,13 @@ pub(super) fn settle_outcome(
         Outcome::SwitchSkin(_) => TabsStep::Leave(outcome),
         _ if !tabs.is_on => TabsStep::Leave(tabs.follow_background(outcome, chats)),
         _ => match tabs.open_chat(&outcome, chats) {
+            Ok(_) if picker.should_stay_home => {
+                if picker.is_folder_view {
+                    picker.show_every_chat(chats, None);
+                }
+                tabs.refresh_sessions();
+                TabsStep::Restart
+            }
             Ok(_) => {
                 picker.show_every_chat(chats, outcome.find_chat_id());
                 visit(session, picker, chats, launcher_dir, tabs)

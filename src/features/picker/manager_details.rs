@@ -119,11 +119,12 @@ impl<'v, 'a> Pane<'v, 'a> {
 
     fn push_choices(&mut self, most_lines: usize) {
         let shown_count = match self.view.picker.is_directory_view() {
-            true => 2,
-            false => 5,
+            true => 3,
+            false => 6,
         };
         let choices = [
             ("Open it", "Enter"),
+            ("Open it, stay here", "Ctrl+Enter"),
             ("Read, undo, transfer", "Ctrl+E"),
             ("Mark as favorite", "Ctrl+F"),
             ("Give it a name", "Ctrl+R"),
@@ -138,7 +139,11 @@ impl<'v, 'a> Pane<'v, 'a> {
             || picker.is_selecting()
             || picker.is_asking()
             || picker.is_renaming();
-        if has_other_keys || self.lines.len() + 7 > most_lines {
+        let choices: Vec<_> = choices
+            .iter()
+            .filter(|(_, key)| picker.has_saved_tabs || *key != "Ctrl+Enter")
+            .collect();
+        if has_other_keys || self.lines.len() + choices.len() + 2 > most_lines {
             return;
         }
         let colors = self.view.colors;
@@ -227,6 +232,7 @@ pub(super) fn draw_manager_set(screen: &mut Screen, view: &View, area: Rect, set
     }
     let choices = [
         ("Open them all", "Enter"),
+        ("Open, stay here", "Ctrl+Enter"),
         ("Change the name", "Ctrl+R"),
         ("Remove, chats stay", "Ctrl+X"),
     ];

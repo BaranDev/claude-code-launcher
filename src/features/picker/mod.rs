@@ -141,6 +141,7 @@ pub struct Picker {
     pub has_animations: bool,
     pub has_tools: bool,
     pub has_saved_tabs: bool,
+    pub should_stay_home: bool,
     pub suggestions: Option<Suggestions>,
     pub folders: FolderList,
     pub is_folder_view: bool,
@@ -195,6 +196,10 @@ pub(super) fn is_control_shortcut(key: &KeyEvent) -> bool {
     key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT)
 }
 
+fn is_stay_home_key(key: &KeyEvent) -> bool {
+    is_control_shortcut(key) && matches!(key.code, KeyCode::Enter | KeyCode::Char('j'))
+}
+
 fn strip_scope_tokens(query: &str) -> String {
     let kept: Vec<&str> = query
         .split(' ')
@@ -218,6 +223,7 @@ impl Picker {
             has_animations: true,
             has_tools: true,
             has_saved_tabs: false,
+            should_stay_home: false,
             suggestions: None,
             folders: FolderList::new(),
             is_folder_view: false,
@@ -269,9 +275,15 @@ impl Picker {
         if let Some(action) = self.handle_actions_input(&input, !chats.is_empty(), layout.h) {
             return action;
         }
+        self.should_stay_home =
+            self.has_saved_tabs && matches!(&input, Input::Key(key) if is_stay_home_key(key));
         let action = match input {
             Input::Key(key) => {
                 let is_popup_open = self.is_popup_visible(layout);
+                let key = match self.should_stay_home {
+                    true => KeyEvent::from(KeyCode::Enter),
+                    false => key,
+                };
                 self.handle_key(key, chats, home, is_popup_open)
             }
             Input::Click { col, row } => {

@@ -221,6 +221,7 @@ The settings panel (Ctrl+O) also has **Show the skin in chats**. It shows the sk
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search |
 | Enter or double-click | Resume the chat in its folder. On a group or folder row, open or close it. While picking chats for a group, select the chat |
+| Ctrl+Enter | Open it in a tab and stay on Home, so you can open several in a row. Some terminals send this key as Enter, press Ctrl+J there |
 | Ctrl+N | Start a new chat in a folder |
 | Ctrl+R | Rename the chat, or the group on a group row. A chat's new name shows in Claude Code and `claude --resume` too |
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
