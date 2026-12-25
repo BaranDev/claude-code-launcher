@@ -74,6 +74,40 @@ fn a_new_chat_with_nothing_typed_is_saved_as_its_folder() {
 }
 
 #[test]
+fn a_cleared_chat_is_saved_as_its_folder_and_a_used_one_is_not() {
+    let claude = tempfile::tempdir().unwrap();
+    let launcher = claude.path().join("launcher");
+    let project = claude.path().join("projects").join("demo");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::create_dir_all(&launcher).unwrap();
+    let cleared = r#"{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}"#;
+    let used = r#"{"type":"user","message":{"content":"fix the login"}}"#;
+    std::fs::write(project.join("1.jsonl"), cleared).unwrap();
+    std::fs::write(project.join("2.jsonl"), [cleared, used].join("\n")).unwrap();
+    std::fs::write(project.join("3.jsonl"), cleared).unwrap();
+    let host = open_host(&launcher, 4);
+    for (tab, state) in host.tabs.iter().zip([
+        TabState::YourTurn,
+        TabState::YourTurn,
+        TabState::Working,
+        TabState::YourTurn,
+    ]) {
+        let mut live = tab.live();
+        live.has_report = true;
+        live.has_messages = true;
+        live.state = state;
+    }
+    let ids: Vec<Option<String>> = host
+        .list_for_set()
+        .unwrap()
+        .into_iter()
+        .map(|chat| chat.chat_id)
+        .collect();
+    let kept = |id: &str| Some(id.to_string());
+    assert_eq!(ids, [None, kept("2"), kept("3"), kept("4")]);
+}
+
+#[test]
 fn a_chat_claude_did_not_name_yet_stops_the_save() {
     let folder = tempfile::tempdir().unwrap();
     let mut host = open_host(folder.path(), 2);

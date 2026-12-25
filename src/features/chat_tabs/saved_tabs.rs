@@ -4,7 +4,7 @@ use super::close_box::show_progress;
 use super::host::TabHost;
 use super::open::{is_same_folder, list_chat_ids};
 use super::tab::ChatTab;
-use crate::chats::Chat;
+use crate::chats::{Chat, has_empty_transcript};
 use crate::features::picker::Outcome;
 use crate::features::popups::{Popup, PopupKind};
 use crate::features::tools::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
@@ -95,8 +95,14 @@ fn build_replace_screen<'a>(title: &'a str, set: &TabSet) -> ListScreen<'a> {
 }
 
 impl TabHost {
+    fn is_cleared(&self, tab: &ChatTab) -> bool {
+        let claude_dir = self.launcher_dir.parent().unwrap_or(&self.launcher_dir);
+        let chat_id = tab.start.chat_id.as_ref();
+        tab.live().is_at_rest() && chat_id.is_some_and(|id| has_empty_transcript(claude_dir, id))
+    }
+
     pub(super) fn describe_open_tab(&self, tab: &ChatTab) -> Result<SavedChat, String> {
-        let is_empty = tab.has_nothing_to_keep();
+        let is_empty = tab.has_nothing_to_keep() || self.is_cleared(tab);
         let chat_id = tab.start.chat_id.clone().filter(|_| !is_empty);
         if chat_id.is_none() && !is_empty {
             return Err(format!(
@@ -127,10 +133,10 @@ impl TabHost {
     }
 
     fn ask_set_name(&self, session: &mut Session, stored: &TabSets) -> Option<String> {
-        let lines = [format!(
-            "{} with their order. Give them a name.",
-            describe_chat_count(self.count_open())
-        )];
+        let lines = [match self.count_open() {
+            1 => "1 chat is open. Give it a name.".to_string(),
+            count => format!("{count} chats are open. Give them one name."),
+        }];
         let mut stage = Stage {
             session,
             colors: &self.colors,

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::color::Rgb;
+use crate::transcript::reader::for_each_message;
 
 pub mod continued;
 pub mod index;
@@ -214,6 +215,26 @@ fn find_transcripts(claude_dir: &Path) -> HashMap<String, PathBuf> {
         }
     }
     transcripts
+}
+
+fn find_transcript(claude_dir: &Path, id: &str) -> Option<PathBuf> {
+    fs::read_dir(claude_dir.join("projects"))
+        .ok()?
+        .flatten()
+        .map(|project| project.path().join(format!("{id}.jsonl")))
+        .find(|path| path.is_file())
+}
+
+pub fn has_empty_transcript(claude_dir: &Path, id: &str) -> bool {
+    let Some(path) = find_transcript(claude_dir, id) else {
+        return false;
+    };
+    let mut is_empty = true;
+    let read = for_each_message(&path, &mut |_| {
+        is_empty = false;
+        false
+    });
+    read.is_ok() && is_empty
 }
 
 fn extract_session_id(line: &str) -> Option<&str> {

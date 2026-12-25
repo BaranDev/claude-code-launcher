@@ -227,7 +227,7 @@ pub(super) fn draw_manager_set(screen: &mut Screen, view: &View, area: Rect, set
     }
     let choices = [
         ("Open them all", "Enter"),
-        ("Give them a name", "Ctrl+R"),
+        ("Change the name", "Ctrl+R"),
         ("Remove, chats stay", "Ctrl+X"),
     ];
     pane.push_choice_list(&choices, area.h);

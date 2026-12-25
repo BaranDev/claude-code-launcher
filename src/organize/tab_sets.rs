@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::log::log_event;
 use crate::settings::save_toml;
 
 const FILE_NAME: &str = "saved-tabs.toml";
@@ -49,10 +50,16 @@ impl TabSet {
 
 impl TabSets {
     pub fn load(launcher_dir: &Path) -> TabSets {
-        fs::read_to_string(launcher_dir.join(FILE_NAME))
-            .ok()
-            .and_then(|text| toml::from_str(&text).ok())
-            .unwrap_or_default()
+        let path = launcher_dir.join(FILE_NAME);
+        let Ok(bytes) = fs::read(&path) else {
+            return TabSets::default();
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        toml::from_str(&text).unwrap_or_else(|_| {
+            let _ = fs::rename(&path, launcher_dir.join(format!("{FILE_NAME}.bak")));
+            log_event(launcher_dir, "error saved tabs file damaged");
+            TabSets::default()
+        })
     }
 
     pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
@@ -139,6 +146,20 @@ mod tests {
         let loaded = TabSets::load(launcher.path());
         assert_eq!(loaded, sets);
         assert_eq!(loaded.find("Morning"), Some(&morning));
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_next_to_the_new_one() {
+        let launcher = tempfile::tempdir().unwrap();
+        let path = launcher.path().join(FILE_NAME);
+        fs::write(&path, "[[sets]]\nname = = 1").unwrap();
+        let mut sets = TabSets::load(launcher.path());
+        assert_eq!(sets, TabSets::default());
+        sets.put(set("Morning", &["a"]));
+        sets.save(launcher.path()).unwrap();
+        assert_eq!(TabSets::load(launcher.path()), sets);
+        let backup = launcher.path().join("saved-tabs.toml.bak");
+        assert_eq!(fs::read_to_string(backup).unwrap(), "[[sets]]\nname = = 1");
     }
 
     #[test]
