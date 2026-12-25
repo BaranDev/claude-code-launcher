@@ -1,10 +1,11 @@
 # Changelog
 
-## 1.2.3
+## 1.2.4
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
 - **Agent manager mode** runs many chats at once in one window. It is on by default. Want the classic look? Turn it off in `Ctrl+O`
+- **Open the same chats again with one key.** Save all your open tabs with a name, and `Enter` brings them back in the same order and side by side
 - **New pixel art for every skin**, plus two new ones. Medieval has a castle, knights and a dragon. Bubblegum Dark is night in the candy kingdom, easy on the eyes
 ### New
 - Home tells you when your Claude is outdated and updates it for you. The launcher needs Claude 2.1.335 or newer
@@ -31,6 +32,9 @@
 ### Agent manager mode
 - A short card shows you how it works after the update, with a one minute tutorial video. Find the video again in `Ctrl+O`
 - Open chats in tabs. They keep working while you look at another one
+- `Ctrl+Enter` opens a chat in a tab and you stay on Home, so you can open several in a row
+- Saved tabs is a view next to By folder. `Ctrl+R` gives saved tabs another name, `Ctrl+X` removes them and keeps the chats
+- When you open saved tabs, chats that are open already or work in the background are not started twice
 - See up to four chats side by side
 - A pop-up with a sound tells you when a chat needs you or is done, click it to go there
 - Close the launcher and your chats can keep working in the background
@@ -40,9 +44,10 @@
 - Read a whole chat as one page, and search every word in every chat
 - Save a chat as a document, or continue it in a new chat or on a copy of your files
 - See every skill Claude has, and add `ccl:create-ccl-skin` and `ccl:search-chats` from the launcher
-- Transfer your chats, skills and settings to another computer in one file. Your login stays out
+- Transfer your chats, saved tabs, skills and settings to another computer in one file. Your login stays out
 - Keep work and home accounts apart, each with its own chats and settings
 - Vex, a small companion, shows what your chats are doing
+- The top of Home shows how much space your chats take
 ### Keys
 - `Ctrl+X` delete the chat, or remove the group on a group row (chat list)
 - `Ctrl+T` show deleted chats (chat list)
@@ -50,6 +55,11 @@
 - `Alt+1` to `Alt+9` go to a chat, `Alt+0` goes Home (Agent manager mode)
 - `F2` menu for tabs and side by side (Agent manager mode)
 - `F2` then `L` list all your open chats (Agent manager mode)
+- `Ctrl+S` save your open tabs with a name (Agent manager mode)
+- `F2` then `A` save your open tabs while you are in a chat (Agent manager mode)
+- `Ctrl+Enter` open a chat in a tab and stay on Home (Agent manager mode)
+- `Ctrl+J` the same, for terminals that send `Ctrl+Enter` as `Enter` (Agent manager mode)
+- `Ctrl+D` also goes to Saved tabs (Agent manager mode)
 ### Fixes
 - Chats no longer start with a Settings Warning when your Claude is an older version
 - The messages you send now have the color of your skin behind them, not a black or gray bar
@@ -70,6 +80,17 @@
 - On Linux, chats keep their tab status after an update, and broken entries from older updates are repaired
 - `ccl update` tells you when the update did not work, and why
 - The one-line install for macOS and Linux leaves your own `ccl` command alone
+- A chat you stopped in the background opens again
+- After an update, chats side by side come back in the order you had them
+- Your groups show right after you open a transfer file
+- `ccl uninstall` also cleans the folders of your other accounts. The chats and logins in them stay
+- `ccl reset` keeps your groups
+- Undo copies go away after 14 days, also for projects you stopped using, and leave out downloaded packages such as `node_modules`
+- Files that a transfer replaced are kept for 30 days, not forever
+### Safety
+- Transfer files are checked more strictly before the launcher uses anything in them
+- Claude and npm always start from where you installed them, never from the project folder you are in
+- On Linux and macOS, only you can read the launcher's own files
 
 ## 1.1.5
 ### New
