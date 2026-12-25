@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.2
+## 1.2.3
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
@@ -60,6 +60,16 @@
 - The `F2` keys no longer disappear in a normal sized window when Vex is on
 - You can update the launcher again from the same window without an error
 - Updating also works from the Claude Launcher profile in Windows Terminal when you installed with npm
+- Clicking after `F2` no longer turns the next letter you type into a command
+- Home tells you when a chat in the background starts waiting for you
+- `Enter` on Home goes to the chat that is already open, also when you only just started it
+- `F2` then `N` visits every chat that waits for you
+- A long chat name no longer hides that the chat waits for your answer
+- The counter of hidden chats stays visible in narrow windows
+- Clicks land on the right tab when a chat name has emoji in it
+- On Linux, chats keep their tab status after an update, and broken entries from older updates are repaired
+- `ccl update` tells you when the update did not work, and why
+- The one-line install for macOS and Linux leaves your own `ccl` command alone
 
 ## 1.1.5
 ### New
