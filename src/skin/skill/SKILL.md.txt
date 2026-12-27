@@ -10,7 +10,7 @@ metadata:
 
 ## What claude-launcher is
 
-claude-launcher is a terminal program that opens before Claude Code. It lists the user's past chats and starts or resumes one. A skin changes how it looks. That covers the colors, the title and logo, the greeting, the animated backdrop, the marks shown on the terminal tab while Claude works, and optionally the Claude profile of Windows Terminal.
+claude-launcher is a terminal program that opens before Claude Code. It lists the user's past chats and starts or resumes one. A skin changes how it looks. That covers the colors, the title and logo, the greeting, the animated backdrop, the marks shown on the terminal tab while Claude works, the picture and colors behind Claude's text in chats, and the Claude Launcher profile of Windows Terminal.
 
 The launcher binary is at `{launcher}`. Always call it by this exact path in the commands below. Do not rely on a `ccl` command existing.
 
@@ -32,7 +32,7 @@ Ask these 8 questions one at a time and wait for each answer. Keep every questio
 4. Title text, brand line, and whether they want a picture logo. If they do, ask for the path of the picture they want to use.
 5. Greeting tone, and the language for the greetings. Ask it as an open question, such as "Which language should the greetings be in?", and never suggest a particular language.
 6. Marks to show while Claude works, waits, needs approval or hits an error.
-7. Whether the Claude terminal profile should use the skin too. If it should, ask whether they have a picture for its background (the path) or want the skin colors only.
+7. What to show behind Claude's text in chats. Ask whether they have a picture for it (the path) or want the skin colors only. It goes in `background` of `[terminal]`, and the Windows Terminal profile uses it too.
 8. Skin name and author.
 
 If the user answers with "you decide" or similar, pick something on theme yourself and say in one line what you picked. When all answers are in, say in two or three lines what you will build, then build it.
@@ -69,11 +69,12 @@ fps = 8
 
 3. Copy the pictures the user gave by path into the draft folder under plain file names, and use only those. Never create, draw or generate pictures, and never suggest image generators or AI tools. Without a picture, build the backdrop from layers that need no files (see the layer types in `reference.md`). If a given path is missing, or `skin check` reports a picture over the limits, show the message and ask for another picture.
 
-4. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
-5. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder. If that file already exists and the user wants it replaced, run the same command with `--force` added.
-6. Run `{launcher_sh} skin use <name>` to switch to it.
-7. Delete the draft folder `<name>/` so only the packed file stays.
-8. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O.
+4. If the user wants a creature of their own on Home, add a `[companion]` section. `reference.md` does not list it. `name` is up to 16 characters. `awake`, `asleep` and `happy` are one face each, `working` and `needs_you` are lists of up to 8 faces. A face is up to 12 characters, and all faces have the same width.
+5. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
+6. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder. If that file already exists and the user wants it replaced, run the same command with `--force` added.
+7. Run `{launcher_sh} skin use <name>` to switch to it.
+8. Delete the draft folder `<name>/` so only the packed file stays.
+9. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O.
 
 ## Limits
 

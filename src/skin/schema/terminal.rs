@@ -11,7 +11,7 @@ pub(super) const FIELDS: &[Field] = &[
         "terminal.background",
         "Profile background",
         FieldKind::Image,
-        "A PNG used as the profile background picture. Used on Windows only.",
+        "A PNG shown behind every chat, on any system, and behind the Windows Terminal profile.",
     ),
     field(
         "terminal.background_opacity",

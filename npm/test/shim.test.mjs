@@ -13,13 +13,13 @@ test("unsupported platform names the fallback", () => {
   assert.equal(findPlatformPackage("linux", "arm64"), null);
   const message = describeUnsupported("linux", "arm64");
   assert.match(message, /linux-arm64/);
-  assert.match(message, /cargo install --git https:\/\/github.com\/BaranDev\/claude-code-launcher/);
+  assert.match(message, /cargo install claude-code-launcher/);
 });
 
 test("a supported platform with a missing package asks for optional dependencies", () => {
   const message = describeMissingPackage("@barandev/claude-launcher-win32-x64");
   assert.match(message, /@barandev\/claude-launcher-win32-x64/);
   assert.match(message, /--omit=optional/);
-  assert.match(message, /cargo install --git https:\/\/github.com\/BaranDev\/claude-code-launcher/);
+  assert.match(message, /cargo install claude-code-launcher/);
   assert.doesNotMatch(message, /no prebuilt binary/);
 });

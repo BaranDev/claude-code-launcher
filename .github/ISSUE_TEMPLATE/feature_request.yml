@@ -25,4 +25,4 @@ body:
     attributes:
       label: Launcher version
       description: Output of `claude-launcher --version`
-      placeholder: claude-launcher 1.1.3
+      placeholder: claude-launcher 1.2.6

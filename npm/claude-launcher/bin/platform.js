@@ -17,7 +17,7 @@ function describeUnsupported(platform, arch) {
   return [
     `claude-launcher has no prebuilt binary for ${platform}-${arch}.`,
     "Build it from source instead:",
-    `  cargo install --git ${REPOSITORY}`,
+    "  cargo install claude-code-launcher",
     `See the install section of ${REPOSITORY}#readme for the one-line installers.`,
   ].join("\n");
 }
@@ -27,7 +27,7 @@ function describeMissingPackage(packageName) {
     `claude-launcher is installed, but its binary package ${packageName} is not.`,
     "Reinstall with optional dependencies enabled (do not pass --omit=optional).",
     "Or build it from source instead:",
-    `  cargo install --git ${REPOSITORY}`,
+    "  cargo install claude-code-launcher",
   ].join("\n");
 }
 

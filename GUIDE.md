@@ -7,6 +7,7 @@ Everything the launcher does, with every key, command and setting. For a quick l
 - [Install](#install)
 - [First run](#first-run)
 - [Keys](#keys)
+- [Settings](#settings)
 - [Tab status](#tab-status)
 - [Skins](#skins)
 - [Commands](#commands)
@@ -25,13 +26,13 @@ Ctrl+D shows your chats by folder. Open a folder to see the chats inside it.
 
 The first start reads your chats once. Later starts only read the chats that changed.
 
-Ctrl+O sets how many chats a page shows and picks a skin. **Report a bug or ask for a feature** opens a GitHub form with the details filled in for you.
+Ctrl+O opens the [settings](#settings). **Report a bug or ask for a feature** in there opens a GitHub form with the details filled in for you.
 
 Your skin's picture sits behind every chat too. See [Skins](#skins) below.
 
 ### Never lose a chat
 
-Claude Code deletes chats you have not used for 30 days, and it does not tell you. The launcher asks once if you want to keep them for 10 years instead. A chat that is about to go says **Gets auto-deleted in 5 days** in the list.
+Claude Code deletes chats you have not used for 30 days, and it does not tell you. The launcher asks once if you want to keep them for 10 years instead, and **Keep old chats for** in Ctrl+O raises it any time. A chat that is about to go says **Gets auto-deleted in 5 days** in the list.
 
 Ctrl+X deletes a chat you do not need. You can bring it back for 30 days with Ctrl+T, which also lists the chats Claude Code already removed and shows what you typed in them.
 
@@ -39,7 +40,7 @@ Moved a project? Open one of its chats, type where the folder is now, and all it
 
 ### Your limits at the top
 
-The header shows how many chats you have and how much space they take on your computer. It also shows how much of your 5 hour and 7 day limits you have used and when they reset. It needs a Claude subscription. Turn it off in Ctrl+O with **Show usage limits**.
+The header shows how many chats you have, and in Agent manager mode also how much space they take on your computer. It also shows how much of your 5 hour and 7 day limits you have used and when they reset. The limits need a Claude subscription. Turn them off in Ctrl+O with **Show usage limits**.
 
 ### Agent manager mode
 
@@ -66,11 +67,11 @@ When the row is full, a counter such as `+3` shows how many chats did not fit. I
 
 Chats side by side share one tab, such as `1+2 Fix login │ Checkout`, in the same order as on the screen. Open another chat and the pair waits in its tab until you come back.
 
-A mark shows what each chat is doing. `●` is working, `?` needs your answer, `!` stopped with an error, `✓` is done. When a hidden chat needs you or finishes, a pop-up slides in at the top right, over whatever you are doing. Click it or press F2 then `n` to go there. It also makes a sound and sends a notification, if your terminal shows them. One setting turns all of that off.
+A mark shows what each chat is doing. `●` is working, `?` needs your answer, `!` stopped with an error, `✓` is done. `■` means Claude closed with an error or right after it started, so you can read why. Any key takes you Home from there. When a hidden chat needs you or finishes, a pop-up slides in at the top right, over whatever you are doing. Click it or press F2 then `n` to go there. It also makes a sound and sends a notification, if your terminal shows them. **Tell me when a chat needs me** in Ctrl+O turns all of that off.
 
 When you quit with chats open, the launcher asks once. Keep them working in the background, stop them, or stay. Chats in the background show it in the list, and Enter opens them again. Closing one asks if it should go on in the background or stop. If you close the window directly, open chats stop. Their history is saved.
 
-Tabs need **Show the skin in chats** on, a terminal with true color, and Claude from its own installer.
+Tabs need **Show the skin in chats** on and a terminal with true color. On Windows they also need Claude from its own installer, not from npm.
 
 ### Open the same chats again with one key
 
@@ -84,21 +85,23 @@ Saved tabs change only when you save again with the same name. Text you typed an
 
 ### Undo what a chat did to your files
 
-Press Ctrl+E on a chat, pick **Undo changes**, and turn it on for the folder. From then on the launcher saves your project before each message you send. Pick a message to see which files would change, and go back to before it. Your current files are saved first, so you can undo the undo.
+Press Ctrl+E on a chat, pick **Undo changes**, and turn it on for this folder or for every folder. From then on the launcher saves your project before each message you send in a chat you opened with it. Pick a message to see which files would change, and go back to before it. Your current files are saved first, so you can undo the undo. Press `o` in the same list to turn it off for the folder.
 
 Copies stay on your computer for 14 days, up to 2 GB. If your last project alone is bigger than that, its newest copy stays. Your own git history is never touched. You need git installed. Not covered are files your `.gitignore` skips, downloaded packages such as `node_modules`, files over 50 MB, folders with their own git, databases and websites.
 
 ### Read and search every chat
 
-**Read it** in Ctrl+E opens the whole chat as a page. Jump between your messages, find words, see the files Claude changed, or press Enter to go on with it. **Save or transfer** makes a document you can open anywhere, copies the text, or puts the chat in one file for another computer.
+**Read it** in Ctrl+E opens the whole chat as a page. Jump between your messages, find words, see the files Claude changed, or press Enter to go on with it. **Save or transfer** puts a document in your Documents folder that you can open anywhere, copies the text, or puts the chat in one file for another computer.
 
 **Search all chats** looks through your messages, Claude's answers and the files a chat changed. Typing a word on Home that no chat is named after offers the same search.
+
+**Send a message** writes to a chat that is open in a tab, without leaving Home. It shows up when that chat is done or waits for your next message.
 
 **Try something else** continues in a new chat, or on a copy of your files, so the original stays as it is. **See what changed** shows every file since your last commit. **What did it cost?** estimates tokens and cost, and **Show details** has the folder, branch and model.
 
 ### See everything Claude knows how to do
 
-A skill teaches Claude one job. **Skills** in Ctrl+E lists every skill you have, from your own folder, the current project and your plugins, with what each one does. Copy a name, paste it into a chat, done.
+A skill teaches Claude one job. **Skills** in Ctrl+E lists every skill you have, from your own folder, the current project and your plugins, with what each one does. Press `f` to find one. Copy a name, paste it into a chat, done. You can also open the file of a skill and read what it tells Claude.
 
 Two skills come with the launcher. Add or remove them in the same list.
 
@@ -109,13 +112,15 @@ Two skills come with the launcher. Add or remove them in the same list.
 
 ### Transfer to another computer with one file
 
-**Transfer to another computer** in Ctrl+E has two choices. **Transfer everything** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins, groups and saved tabs in one file. Add your chats if you want them too. On the other computer, open the launcher and pick **Open a transfer file**.
+**Transfer to another computer** in Ctrl+E has two choices. **Transfer everything** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins, groups and saved tabs in one file in your Documents folder. Add your chats if you want them too, all of them or the ones from the last 30 days. On the other computer, close your open chats and pick **Open a transfer file**. It finds a file in your Documents or Downloads folder by itself.
 
 Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so keep the file private. Opening it keeps what is already there, copies everything it replaces, and asks before it takes anything that can run a program or tell Claude what to do, such as skills, hooks and MCP servers.
 
+At the end you get a list of what is left to do. Sign in to Claude, fill in the keys, and install your plugins again. Deleted chats and undo copies stay on the old computer.
+
 ### Several accounts, side by side
 
-**Accounts** in Ctrl+E gives each account its own login, settings and chats, for work and home. Add one, sign in once through Claude, and switch in two keys. Press `f` to make new chats in a folder always use one account.
+**Accounts** in Ctrl+E gives each account its own login, settings and chats, for work and home. Add one, sign in once through Claude, and switch in two keys. Open it from a chat and press `f` to make new chats in that folder always use one account. `x` takes an account off the list, and its files stay on your computer.
 
 There is an experimental choice for when an account reaches its usage limit. The launcher can ask to continue with your next account, or do it by itself. It is off until you turn it on, and it shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms. A folder with its own account never moves.
 
@@ -123,26 +128,26 @@ The launcher only picks the folder a chat starts with. It never reads, copies or
 
 ### Vex, your companion
 
-A small creature lives on Home and in the tab row. It naps when nothing runs, types along while a chat works, and waves when a chat needs you. It costs no tokens and sends nothing anywhere. A skin can bring its own creature, see [SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md). Turn it off in Ctrl+O with **Show the companion**.
+A small creature lives on Home and in the tab row. It naps when nothing runs and you are away, types along while a chat works, and waves when a chat needs you. It costs no tokens and sends nothing anywhere. A skin can bring its own creature, see [SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md). Turn it off in Ctrl+O with **Show the companion**.
 
 ## Safe by design
 
 The launcher is a small program that runs on your computer. Here is what it reads, writes and sends, so you can check it yourself.
 
-**Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks and to see how long Claude Code keeps your chats.
+**Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks, to see how long Claude Code keeps your chats, and to pick a matching light or dark theme for them. If your company manages Claude Code, it also reads the company settings for how long chats are kept. **Skills** and **Transfer** read your skills, plugins, memory, `CLAUDE.md` and the MCP servers in `~/.claude.json`, and only when you open them.
 
-**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, saved tabs, the picture cache, the chat index, the last update check, your last known limits, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. On Windows, the welcome screen can also add a Windows Terminal profile and a user PATH entry, and only when you pick those rows.
+**Writes** its own files under `~/.claude/launcher/`, such as settings, skins, saved tabs, the picture cache, the chat index, the last update check, your last known limits, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. The welcome screen can also add the `ccl` command, and on Windows a Windows Terminal profile and a user PATH entry. Those rows start switched on. Nothing is added before you press Enter, and Esc skips all of it.
 
-Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file goes to the place you see on the screen. Opening one adds to `~/.claude` and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. A profile is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file or a saved chat goes to the place you see on the screen. Opening a transfer file adds to `~/.claude`, and to `~/.claude.json` for MCP servers you take, and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. The two skills from the launcher go to `~/.claude/skills/ccl/`. An account is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
 - The update check, on by default. It asks GitHub for the newest release, the npm registry for npm installs or Chocolatey for its installs, at most every 3 hours. It sends no personal data.
 - Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
 
-It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
+It also runs short Claude Code commands in the background. `claude --version`, `claude auth status` to see if you are logged in, `claude agents` to see which chats are open or work in the background, and `claude -p "/usage"` for your limits, at most every 5 minutes. `claude update` and `claude stop` run only when you pick them. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
 
-Things you start yourself also use the network, such as Look for an update now in Ctrl+O, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Look for updates**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
+Things you start yourself also use the network, such as **Look for an update now** in Ctrl+O, an update you accept, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Look for updates**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
 
 **No telemetry.** The launcher has no analytics, crash reporting or tracking. Claude Code still talks to Anthropic when you chat, and the launcher does not change that.
 
@@ -189,22 +194,28 @@ curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/
 
 On Windows the one-liner installs to `%LOCALAPPDATA%\Programs\claude-launcher` and adds that folder to your user PATH, leaving the rest of your PATH as it is. On Linux and macOS it installs to `~/.local/bin` and warns when that folder is not on your PATH. Open a new terminal afterwards. It also removes the `source` line an old version added to `~/.bashrc` or `~/.zshrc`.
 
-These stores have it too. They install `claude-launcher` only, and the welcome screen can add `ccl`.
+These stores have it too. They install `claude-launcher` only, and the welcome screen can add `ccl`. Every `ccl` command in this guide also works as `claude-launcher`.
+
+Homebrew, on macOS and Linux.
 
 ```bash
 brew install barandev/tap/claude-code-launcher
 ```
 
-```bash
+Scoop, on Windows.
+
+```powershell
 scoop bucket add barandev https://github.com/BaranDev/homebrew-tap
 scoop install barandev/claude-code-launcher
 ```
 
-```bash
+Chocolatey, on Windows. Open the terminal as administrator first.
+
+```powershell
 choco install claude-code-launcher
 ```
 
-winget is coming soon.
+A new version can take a few days to show up in Chocolatey, because a person checks each one. winget is coming soon.
 
 With [Rust](https://rustup.rs) you can build it from source.
 
@@ -212,23 +223,23 @@ With [Rust](https://rustup.rs) you can build it from source.
 cargo install claude-code-launcher
 ```
 
-You need Claude Code 2.1.335 or newer with `claude` on your PATH. If yours is older, the launcher offers to update it. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It works best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2 or GNOME Terminal. The terminal inside a code editor keeps some shortcuts for the editor and can feel slow, so the launcher offers to open in a better one you already have. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
+You need Claude Code 2.1.335 or newer with `claude` on your PATH. If yours is older, the launcher offers to update it. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It works best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2 or GNOME Terminal. The terminal inside a code editor keeps some shortcuts for the editor and can feel slow. The old Windows console, Git Bash and the Terminal app on a Mac have limits too. In those the launcher offers to open in a better one you already have, until you say no. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
 
 ## First run
 
-The first start shows a welcome screen after the intro. Turn on what you want and press Enter, or press Esc to skip it. It shows only once, and every row except Skin is in the settings panel later (Ctrl+O).
+The first start shows a welcome screen after the intro. `ccl` and the Windows Terminal menu are already on. Change what you want and press Enter, or press Esc to skip it. It shows only once, and every row is in the settings later (Ctrl+O).
 
 | Row | What it does |
 | --- | --- |
 | Open by typing ccl | Installs a copy with the short `ccl` next to it, in the same folder the one-liners use. On Windows that folder goes on your user PATH. The `ccl` from `npm i -g` counts as yours and the row switches only that alias. The row is locked when a different `ccl` is already on your PATH |
-| Show in the Windows Terminal menu | Windows only. Adds a **Claude** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
+| Show in the Windows Terminal menu | Windows only. Adds a **Claude Launcher** profile to Windows Terminal as a fragment, so your own `settings.json` stays untouched. Restart Windows Terminal to see it |
 | Show on the tab when Claude waits | Launcher chats, every Claude chat, or off. See [Tab status](#tab-status) |
 | Animations | The intro, the outro and the sun |
 | Skin | Left and Right pick a skin |
 
 Up and Down move between rows. Space, Left or Right change a row.
 
-The settings panel (Ctrl+O) also has **Show the skin in chats**. It shows the skin's picture and terminal colors behind Claude's text in any terminal and tab, and it is on by default. Plain `claude` runs instead when it is off, the terminal lacks truecolor, or `claude` is an npm `claude.cmd` shim on Windows.
+After that a few questions come once, such as keeping your chats for longer. If your Claude is too old or you are not logged in, the launcher tells you what to do.
 
 ## Keys
 
@@ -238,7 +249,7 @@ The settings panel (Ctrl+O) also has **Show the skin in chats**. It shows the sk
 | Up, Down, mouse wheel | Move through chats |
 | Typing | Search |
 | Enter or double-click | Resume the chat in its folder. On a group or folder row, open or close it. While picking chats for a group, select the chat |
-| Ctrl+Enter | Open it in a tab and stay on Home, so you can open several in a row. Some terminals send this key as Enter, press Ctrl+J there |
+| Ctrl+Enter | Open it in a tab and stay on Home, in Agent manager mode, so you can open several in a row. Some terminals send this key as Enter, press Ctrl+J there |
 | Ctrl+N | Start a new chat in a folder |
 | Ctrl+R | Rename the chat, or the group on a group row. A chat's new name shows in Claude Code and `claude --resume` too |
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
@@ -246,11 +257,11 @@ The settings panel (Ctrl+O) also has **Show the skin in chats**. It shows the sk
 | Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
 | Ctrl+E | The chat menu, in Agent manager mode. Read, undo changes, try something else, save or transfer, search all chats |
 | Ctrl+T | Show deleted chats. Enter brings one back |
-| Ctrl+D | Switch between the All Chats and Folder View tabs. In Agent manager mode also Saved tabs |
+| Ctrl+D | Switch between your chats and the same chats by folder. In Agent manager mode also Saved tabs |
 | Ctrl+S | Save all open tabs with a name, in Agent manager mode |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | Settings, skins, chats per page, how long chats are kept, and a bug report or feature request |
+| Ctrl+O | [Settings](#settings), skins, what's new, and a bug report or feature request |
 | Ctrl+A | Animations on or off |
 | Ctrl+L | Play the intro again |
 | Esc or Ctrl+C | Leave to the shell. In Agent manager mode Esc clears the search first |
@@ -281,6 +292,28 @@ The chat list comes back, ready for your next pick. Esc leaves to the shell, sti
 bash -ic 'claude-launcher; [ $? -eq 10 ] || exec bash'
 ```
 
+## Settings
+
+Press Ctrl+O. Enter or Space changes a row, and Left and Right go through its choices.
+
+| Setting | What it does | At the start |
+| --- | --- | --- |
+| Skin | Pick a skin, make a new one or have Claude make it | Synthwave |
+| Animations | The intro, the goodbye and the moving sun | On |
+| Show the skin in chats | Your skin's picture and colors behind Claude's text. Plain `claude` runs when it is off, when the terminal has no true color, or when `claude` comes from npm on Windows | On |
+| Keep old chats for | How long Claude Code keeps chats you do not use. Raise it to 90 days, 1 year or 10 years. The launcher never lowers it. If your company manages Claude Code, its number stays | 30 days, from Claude Code |
+| Show usage limits | Your 5 hour and 7 day limits in the header | On |
+| Chats per page | From 50 to 200 | 50 |
+| Show on the tab when Claude waits | See [Tab status](#tab-status) | Launcher chats |
+| Agent manager mode | See [Agent manager mode](#agent-manager-mode) | On |
+| Tell me when a chat needs me | The pop-up, the sound and the notification. Only in Agent manager mode | On |
+| Show the companion | See [Vex](#vex-your-companion). Only in Agent manager mode | On |
+| Open by typing ccl | Adds or removes the `ccl` command | Your choice on the welcome screen |
+| Show in the Windows Terminal menu | Adds or removes the **Claude Launcher** profile. Windows only | Your choice on the welcome screen |
+| Look for updates | The check in the background | On |
+
+The other rows look for an update now, play the tutorial video, show what's new in every version, and report a bug or ask for a feature.
+
 ## Tab status
 
 The terminal tab shows what Claude is doing, so you can work in another tab and still see when Claude needs you.
@@ -303,7 +336,7 @@ Pick which chats get it in the welcome screen or the settings panel (Ctrl+O).
 
 Launcher chats get their hooks through `claude --settings`, so your own `settings.json` and hooks stay untouched. Every Claude chat merges the same hooks into `~/.claude/settings.json` after a one-time backup, and switching to another setting removes them again. Both set `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` so Claude Code does not overwrite the title, and the launcher removes that key from your `settings.json` only if it added it. The hook is the launcher binary itself. It takes a few milliseconds and never fails a Claude session. When the launcher's own path contains a quote, backtick, dollar sign or backslash, it skips the hooks and F1 says why.
 
-The chat name is the title from Ctrl+R or `/rename`, else your first prompt, else the folder name.
+The chat name is the title from Ctrl+R or `/rename`, else your first prompt, else the folder name. With several chats open in one window, the ring shows the chat that needs you most and the title shows the chat you look at. On Home the title is **Claude Launcher**.
 
 The ring is the `OSC 9;4` progress sequence. Windows Terminal shows it, and most other terminals ignore it. A few terminals, older iTerm2 versions for example, show `OSC 9` as a desktop notification, so pick launcher chats or off there.
 
@@ -313,11 +346,15 @@ Make the launcher feel like your desk. A skin changes the colors, the logo, the 
 
 [See all five in the README](https://github.com/BaranDev/claude-code-launcher#skins).
 
-Each skin opens with its own animated scene.
+Each skin opens with its own animated scene. This is Voyage.
+
+![The Voyage intro, a ship on a night sea](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/intro/voyage.webp)
 
 ### Your skin follows you into every chat
 
-Claude Code runs inside the launcher, so the skin's picture and colors stay behind Claude's text in any terminal tab. No terminal profile and no restart needed, and a new skin shows up in your next chat.
+Claude Code runs inside the launcher, so the skin's picture and colors stay behind Claude's text in any terminal tab. No terminal profile and no restart needed, and a new skin shows up in your next chat. With a light skin such as Bubblegum Light, these chats use Claude's light theme. Your own Claude settings stay as they are.
+
+![A chat with the Synthwave picture behind it](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/skins/synthwave-chat.webp)
 
 ### Make your own
 
@@ -339,7 +376,7 @@ ccl skin check my-skin
 | `ccl reset` | Go back to the default settings |
 | `ccl uninstall` | Remove everything the launcher set up |
 | `ccl search <words> [--json]` | Search inside every chat |
-| `ccl pack [--chats] <file>` | Save your setup in one file, with every chat if you add `--chats` |
+| `ccl pack [--chats] <file>` | Save a transfer file with your setup, and with every chat if you add `--chats` |
 | `ccl unpack [--trust] <file>` | Open a transfer file. `--trust` also takes skills, hooks and everything else that can run programs, for a file you made yourself |
 | `ccl skin new <name>` | Create a skin to edit |
 | `ccl skin pack <folder> [--force]` | Pack a skin folder into one `.cclskin` file |
@@ -348,11 +385,11 @@ ccl skin check my-skin
 | `ccl skin check [name\|folder\|file]` | Check a skin, the active one by default |
 | `ccl --version` | Print the version |
 
-`ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`. You can turn the `ccl` alias off in the ccl command row of Ctrl+O, and it stays off after updates.
+`ccl` and `claude-launcher` are the same program. `npx ccl` is an unrelated package, so the try-it command is the full `npx @barandev/claude-launcher`. If Clozure Common Lisp owns `ccl` on your machine, use `claude-launcher`. You can turn the `ccl` alias off with **Open by typing ccl** in Ctrl+O, and it stays off after updates.
 
 ### Update
 
-`ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A copy from winget, Homebrew, Scoop, Chocolatey or `cargo install` gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
+`ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A copy from winget, Homebrew, Scoop, Chocolatey or `cargo install` gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release, and with `npx` the update prompt starts it right away.
 
 The launcher also looks for a new release in the background, at most every 3 hours. It talks only to GitHub, the npm registry or Chocolatey and sends nothing about you. A winget or Chocolatey copy waits until its store has the new release. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
 
@@ -362,15 +399,16 @@ Copies older than 1.0.2 do not know `update` yet. Run the command you installed 
 
 ### Reset
 
-`ccl reset` explains what it does and asks first. It sets skin, animations and tab status back to the defaults, clears the picture cache, removes the launcher hooks from `~/.claude/settings.json` and shows the welcome screen again on the next start. Your groups, saved tabs and deleted chats stay. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
+`ccl reset` explains what it does and asks first. It sets every setting back to the default, clears the picture cache and the log, removes the launcher hooks from `~/.claude/settings.json` and the two launcher skills, and shows the welcome screen again on the next start. Your groups, saved tabs, accounts, moved folders, undo copies and deleted chats stay. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
 
 ### Uninstall
 
 Run `ccl uninstall` before you remove the package. It lists what it found and asks first, then removes
 
 - the launcher hooks in `~/.claude/settings.json`, the `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` entry if the launcher added it, and `settings.json.launcher-backup`
-- `~/.claude/launcher/` with your settings, skins, saved tabs, cache and the deleted chats you could still bring back
-- the same files in every other profile folder, such as `~/.claude-work`. The chats and the login in there stay
+- `~/.claude/launcher/` with your settings, skins, saved tabs, cache, undo copies and the deleted chats you could still bring back
+- the skills `ccl:create-ccl-skin` and `ccl:search-chats`, if you added them
+- the same files in every other account folder, such as `~/.claude-work`. The chats and the login in there stay
 - the Windows Terminal profile
 - the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
 
@@ -406,11 +444,11 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 
 The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, names of groups or saved tabs, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
 
-To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or ask for a feature and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. To attach the whole log, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
+To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or ask for a feature and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. The whole log opens in your text editor next to it. To attach it, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
 
 ## How it works
 
-One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. Nothing about you leaves your machine.
+One Rust binary draws the intro, reads `~/.claude/history.jsonl` and your chat transcripts, and runs the picker. When you pick a chat or a folder, it starts `claude` itself in that folder, with no shell wrappers. In Agent manager mode it runs many of them at once and draws the one you look at.
 
 ## Building from source
 
@@ -422,7 +460,7 @@ cargo run --release
 
 After `cargo run`, leaving with Ctrl+Q prints `error: process didn't exit successfully ... (exit code: 10)`. That is expected and not a bug. Ctrl+Q leaves with exit code 10 on purpose so a terminal tab that runs the launcher can close itself, and cargo reports any code other than 0 this way. Esc leaves with code 0 and prints nothing.
 
-The picture generators are Rust examples.
+The picture generators are Rust examples. The last two lines need ImageMagick and ffmpeg.
 
 ```bash
 cargo run --release --example render_demo   # target/demo.gif

@@ -222,7 +222,7 @@ fn skill_names_the_launcher_path_and_all_questions() {
         "Title text",
         "Greeting tone",
         "Marks to show",
-        "terminal profile",
+        "behind Claude's text",
         "Skin name and author",
     ] {
         assert!(text.contains(topic), "{topic}");

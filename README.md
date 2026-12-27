@@ -64,15 +64,15 @@ ccl
 
 No Node.js? Use a store you already have.
 
-| Store | Command |
-| --- | --- |
-| Homebrew | `brew install barandev/tap/claude-code-launcher` |
-| Scoop | `scoop bucket add barandev https://github.com/BaranDev/homebrew-tap` then `scoop install barandev/claude-code-launcher` |
-| Chocolatey | `choco install claude-code-launcher` |
-| Cargo | `cargo install claude-code-launcher` |
-| winget | Coming soon |
+| Store | For | Command |
+| --- | --- | --- |
+| Homebrew | macOS, Linux | `brew install barandev/tap/claude-code-launcher` |
+| Scoop | Windows | `scoop bucket add barandev https://github.com/BaranDev/homebrew-tap` then `scoop install barandev/claude-code-launcher` |
+| Chocolatey | Windows, as administrator | `choco install claude-code-launcher` |
+| Cargo | Any, with Rust | `cargo install claude-code-launcher` |
+| winget | Windows | Coming soon |
 
-These install `claude-launcher`, and its welcome screen can add `ccl`.
+These install `claude-launcher`, and its welcome screen can add `ccl`. Both names do the same.
 
 Or use a one-liner. It downloads the release binary and checks its SHA256 sum before installing.
 
@@ -92,7 +92,7 @@ It runs on Windows x64, Linux x64, macOS arm64 and macOS x64, and needs Claude C
 
 ### Uninstall
 
-Run `ccl uninstall` first, then `npm rm -g @barandev/claude-launcher` if you used npm. Your chats stay. [What it removes](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md#uninstall)
+Run `ccl uninstall` first, then remove the package the way you installed it, such as `npm rm -g @barandev/claude-launcher`. Your chats stay. [What it removes](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md#uninstall)
 
 ## Safe by design
 
@@ -110,9 +110,7 @@ Press Ctrl+O and pick **Report a bug or ask for a feature**. It opens a GitHub f
 
 ## License
 
-MIT, plus one rule. Keep the barandev credit visible in the app.
-
-[MIT with attribution](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE). Use it, change it and share it freely, as long as the barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
+[MIT with attribution](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE). Use it, change it and share it freely, with one rule. The barandev credit stays visible in the app. Made by [Barandev](https://github.com/BaranDev).
 
 Claude and Claude Code are trademarks of Anthropic.
 

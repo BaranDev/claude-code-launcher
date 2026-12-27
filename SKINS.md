@@ -101,13 +101,31 @@ A scene made only of `image` layers works too. Delete the built-in layers you do
 
 Two color keys sit on the built-in layers. A `meteors` layer takes `trail`, the color the tail of each meteor fades to. A `mountains` layer takes `shade`, the color the mountain body darkens to near its base.
 
+The layer types that need no picture are `sky`, `stars`, `meteors`, `sun`, `mountains`, `horizon`, `grid` and `title`. The comments of an unpacked `skin.toml` show what each one takes.
+
 ## More sections
 
 Every section is optional and falls back to the defaults.
 
+### `[text]` for the title and the greetings
+
+`title` is the big title, one or two lines of up to 24 letters. `title_image` shows a PNG instead of it. `brand` is the small signature next to the logo, up to 10 letters. The four greetings change with the time of day, and `{name}` becomes your name.
+
+```toml
+[text]
+title = "NIGHT\nHARBOR"
+brand = "by Sam"
+greeting_morning = "good morning, {name}"
+greeting_afternoon = "good afternoon, {name}"
+greeting_evening = "good evening, {name}"
+greeting_night = "still up, {name}?"
+```
+
+`image` in `[header]` puts a PNG at the top of Home instead of the small scene, and `horizon` in `[scene]` (0 to 1) sets where the sky ends and the floor starts.
+
 ### `[tab]` for the tab status marks
 
-The marks put before the chat name in the terminal tab title. `working`, `your_turn`, `approval`, `question` and `error` are short text (24 cells at most). `separator` sits between the mark and the name, and `progress = true` shows the Windows Terminal progress ring.
+The marks put before the chat name in the terminal tab title. `working`, `your_turn`, `approval`, `question` and `error` are short text (24 characters at most). `separator` sits between the mark and the name, and `progress = true` shows the Windows Terminal progress ring.
 
 ```toml
 [tab]
@@ -119,7 +137,7 @@ progress = true
 
 ### `[companion]` for the creature on Home
 
-A small creature that shows what your chats are doing. `name` is up to 16 cells. `awake`, `asleep` and `happy` are one face each, `working` and `needs_you` are lists of up to 8 faces that play one after the other. A face is up to 12 cells. Give every face the same width so nothing moves around it.
+A small creature that shows what your chats are doing. The editor in Ctrl+O does not have it, so write it by hand. `name` is up to 16 characters. `awake`, `asleep` and `happy` are one face each, `working` and `needs_you` are lists of up to 8 faces that play one after the other. A face is up to 12 characters. Give every face the same width so nothing moves around it.
 
 ```toml
 [companion]
@@ -154,11 +172,11 @@ greeting = ["#FF4FD8", "#6C5CE7", "#00E5FF"]
 
 ### `[terminal]` for the profile and for chats
 
-The Windows Terminal profile uses every key here, on Windows only and only when you turn the Claude profile on in the settings panel. Keys are `icon` and `background` (PNGs), `background_opacity` (0 to 1), `opacity` (0 to 100), `acrylic`, `font` and `font_size`. `[terminal.scheme]` sets a color scheme with `background`, `foreground`, `cursor`, `selection` and the 16 ANSI colors from `black` to `bright_white`. Missing scheme colors are derived from the skin colors.
+The Windows Terminal profile uses every key here, on Windows only and only when **Show in the Windows Terminal menu** is on in Ctrl+O. Keys are `icon` and `background` (PNGs), `background_opacity` (0 to 1), `opacity` (0 to 100), `acrylic`, `font` and `font_size`. `[terminal.scheme]` sets a color scheme with `background`, `foreground`, `cursor`, `selection` and the 16 ANSI colors from `black` to `bright_white`. Missing scheme colors are derived from the skin colors.
 
-The `background` picture and the scheme colors also show behind every chat the launcher starts, in any terminal and tab, on any system. `background_opacity` sets how strong the picture is. The `Show the skin in chats` switch in Ctrl+O turns this off. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
+The `background` picture and the scheme colors also show behind every chat the launcher starts, in any terminal and tab, on any system. `background_opacity` sets how strong the picture is. **Show the skin in chats** in Ctrl+O turns this off. Chat history scrolls into the terminal's own scroll-back, plain and without the picture.
 
-Every key of every section, with its range, is listed in the `reference.md` that the `ccl:create-ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
+Every other key, with its range, is listed in the `reference.md` that the `ccl:create-ccl-skin` skill carries, and in the comments of an unpacked `skin.toml`.
 
 ## Check the skin
 

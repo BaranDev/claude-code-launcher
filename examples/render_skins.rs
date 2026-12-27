@@ -1,13 +1,19 @@
 use std::path::{Path, PathBuf};
 
+use claude_launcher::account::limits::{LimitWindow, UsageLimits};
 use claude_launcher::chats::Chat;
+use claude_launcher::features::chat_tabs::bar::paint_bar;
+use claude_launcher::features::chat_tabs::host::TabHost;
 use claude_launcher::features::chat_wrap::look::build_chat_look;
 use claude_launcher::features::picker::{
-    Picker, header_lines, layout_for, load_header_images, render_picker,
+    LimitsView, Picker, header_lines_with_limits, load_header_images, render_picker,
 };
 use claude_launcher::skin::Skin;
 use claude_launcher::skin::load_builtin_skin;
 use claude_launcher::term::{ColorMode, Painter};
+use jiff::ToSpan;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 
 #[path = "support/raster.rs"]
 mod raster;
@@ -104,24 +110,58 @@ fn make_chat(index: usize, sample: &(&str, &str, i64, &str, &str), now_ms: i64) 
     }
 }
 
+fn build_limits(today: Date) -> LimitsView {
+    let build_window = |used_percent, days: i64, hour| {
+        let day = today.saturating_add(days.days());
+        let resets = day.at(hour, 20, 0, 0).to_zoned(TimeZone::system());
+        LimitWindow {
+            used_percent,
+            resets_ms: resets.ok().map(|at| at.timestamp().as_millisecond()),
+        }
+    };
+    LimitsView {
+        limits: UsageLimits {
+            five_hour: Some(build_window(34, 0, 17)),
+            seven_day: Some(build_window(41, 3, 9)),
+        },
+        is_manager: true,
+        chats_bytes: 52_000_000,
+        ..LimitsView::default()
+    }
+}
+
+fn render_tab_row(skin: &Skin, painter: Painter) -> String {
+    let mut tabs = TabHost::new(Path::new(""), skin, painter);
+    tabs.companion = Some(skin.companion.clone());
+    let face = tabs.build_companion_face(false);
+    let view = tabs.view_bar(true, &face, "");
+    paint_bar(&view, usize::from(COLUMNS), &skin.colors, &painter).text
+}
+
 fn render_picker_bytes(skin: &Skin, chats: &[Chat], cache: &Path) -> Vec<u8> {
+    let today = jiff::Zoned::now().date();
     let painter = Painter::new(ColorMode::TrueColor, true);
     let (images, _) = load_header_images(skin, ColorMode::TrueColor, cache);
-    let header = header_lines(
+    let header = header_lines_with_limits(
         chats,
         skin,
         &images,
         &painter,
-        usize::from(COLUMNS) - 4,
+        usize::from(COLUMNS) - 6,
         "Ada",
         15,
-        jiff::civil::date(2026, 12, 21),
+        today,
+        &build_limits(today),
     );
-    let layout = layout_for(usize::from(COLUMNS), usize::from(ROWS), true);
     let mut picker = Picker::new();
+    picker.is_manager = true;
+    picker.has_saved_tabs = true;
     picker.update_hits(chats);
-    render_picker(&picker, chats, skin, &header, &layout, &painter)
-        .iter()
+    let size = (usize::from(COLUMNS), usize::from(ROWS) - 1);
+    let layout = picker.find_layout(size, true);
+    let rows = render_picker(&picker, chats, skin, &header, &layout, &painter);
+    std::iter::once(render_tab_row(skin, painter))
+        .chain(rows)
         .enumerate()
         .map(|(row, line)| format!("\x1b[{};1H{line}", row + 1))
         .collect::<String>()
