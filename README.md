@@ -12,7 +12,7 @@ An unofficial community tool, not affiliated with or endorsed by Anthropic.
 npx @barandev/claude-launcher
 ```
 
-![Find any Claude chat, run many at once, undo what Claude changed, and more](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/demo.webp)
+https://github.com/user-attachments/assets/2677292a-ad06-44f4-a16d-1d695fe57a99
 
 New here? [Watch the tutorial video](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). It takes a minute.
 
