@@ -88,6 +88,59 @@ jobs:
       - name: Test the shim and the staging script
         run: node --test npm/test/*.test.mjs stores/*.test.mjs
 
+  first-start:
+    name: First start with npx (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, package: win32-x64, target: x86_64-pc-windows-msvc.exe, program: claude-launcher.exe, tools: Scripts, reader: pywinpty==3.1.2 }
+          - { os: macos-latest, package: darwin-arm64, target: aarch64-apple-darwin, program: claude-launcher, tools: bin, reader: ptyprocess==0.7.0 }
+          - { os: ubuntu-latest, package: linux-x64, target: x86_64-unknown-linux-musl, program: claude-launcher, tools: bin, reader: ptyprocess==0.7.0 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Install Claude Code and the terminal reader
+        run: |
+          npm i -g @anthropic-ai/claude-code
+          python -m venv .reader || python3 -m venv .reader
+          .reader/${{ matrix.tools }}/pip install pyte==0.8.2 ${{ matrix.reader }}
+      - name: Build the npm packages
+        run: |
+          cargo build --release --locked
+          mkdir dist
+          for target in x86_64-pc-windows-msvc.exe x86_64-unknown-linux-musl aarch64-apple-darwin x86_64-apple-darwin; do
+            cp "target/release/${{ matrix.program }}" "dist/claude-launcher-$target"
+          done
+          node npm/stage.mjs 0.0.0-test dist npm-out
+          npm pack --pack-destination npm-out ./npm-out/claude-launcher ./npm-out/claude-launcher-${{ matrix.package }}
+      - name: Use it like a new user
+        env:
+          PYTHONUTF8: 1
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          folder=$(node -p "process.cwd().split('\\\\').join('/')")/npm-out
+          main=$folder/barandev-claude-launcher-0.0.0-test.tgz
+          program=$folder/barandev-claude-launcher-${{ matrix.package }}-0.0.0-test.tgz
+          .reader/${{ matrix.tools }}/python tests/first_start.py "npx -y --package=$main --package=$program claude-launcher" --version "$version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: first-start-screens-${{ matrix.os }}
+          path: screens
+
   install-fixture:
     name: Install script fixture
     runs-on: ubuntu-latest
