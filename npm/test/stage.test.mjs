@@ -78,3 +78,10 @@ test("unix binaries are executable", { skip: process.platform === "win32" }, () 
   const mode = statSync(join(out, "claude-launcher-linux-x64", "bin", "claude-launcher")).mode;
   assert.ok(mode & 0o100);
 });
+
+test("the npm page shows a picture where the README has the film", () => {
+  const out = stageFakeRelease("1.2.3");
+  const readme = readFileSync(join(out, "claude-launcher", "README.md"), "utf8");
+  assert.doesNotMatch(readme, /<\/?video/);
+  assert.match(readme, /<img src="https:\/\/raw\.githubusercontent\.com\/[^"]+\/assets\/preview\.png"/);
+});

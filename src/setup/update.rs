@@ -10,6 +10,10 @@ pub enum InstallKind {
     Npx,
     Npm,
     Cargo,
+    Winget,
+    Homebrew,
+    Scoop,
+    Chocolatey,
     Other,
 }
 
@@ -35,6 +39,12 @@ fn is_same_folder(first: &Path, second: &Path) -> bool {
     }
 }
 
+fn is_inside(exe: &Path, folders: &[&str]) -> bool {
+    let real = exe.canonicalize().unwrap_or_else(|_| exe.to_path_buf());
+    let parts: Vec<_> = real.iter().collect();
+    parts.windows(folders.len()).any(|window| window == folders)
+}
+
 pub fn classify_install(exe: &Path, install_dir: &Path) -> InstallKind {
     let text = exe.to_string_lossy();
     let is_in_install_dir = exe
@@ -51,6 +61,18 @@ pub fn classify_install(exe: &Path, install_dir: &Path) -> InstallKind {
     }
     if text.contains(".cargo") {
         return InstallKind::Cargo;
+    }
+    if text.contains("WinGet") {
+        return InstallKind::Winget;
+    }
+    if is_inside(exe, &["Cellar"]) {
+        return InstallKind::Homebrew;
+    }
+    if is_inside(exe, &["scoop", "apps"]) {
+        return InstallKind::Scoop;
+    }
+    if is_inside(exe, &["lib", "claude-code-launcher", "tools"]) {
+        return InstallKind::Chocolatey;
     }
     InstallKind::Other
 }
@@ -102,9 +124,49 @@ pub fn fetch_npm_version() -> Result<String, String> {
     read_npm_version(&json).ok_or_else(|| "npm sent no usable version".to_string())
 }
 
+pub fn read_winget_version(json: &str) -> Option<String> {
+    let folders: Vec<serde_json::Value> = serde_json::from_str(json).ok()?;
+    folders
+        .iter()
+        .filter_map(|folder| folder["name"].as_str())
+        .filter(|name| parse_version(name).is_some())
+        .max_by_key(|name| parse_version(name))
+        .map(str::to_string)
+}
+
+fn fetch_winget_version() -> Result<String, String> {
+    let json = run_and_capture(Command::new("curl").args([
+        "-fsSL",
+        "--max-time",
+        "10",
+        "-H",
+        "Accept: application/vnd.github+json",
+        "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/b/BaranDev/ClaudeCodeLauncher",
+    ]))?;
+    read_winget_version(&json).ok_or_else(|| "winget has no usable version".to_string())
+}
+
+pub fn read_chocolatey_version(xml: &str) -> Option<String> {
+    let (_, rest) = xml.split_once("<d:Version>")?;
+    let (version, _) = rest.split_once("</d:Version>")?;
+    parse_version(version).map(|_| version.to_string())
+}
+
+fn fetch_chocolatey_version() -> Result<String, String> {
+    let xml = run_and_capture(Command::new("curl").args([
+        "-fsSL",
+        "--max-time",
+        "10",
+        "https://community.chocolatey.org/api/v2/Packages()?$filter=Id%20eq%20%27claude-code-launcher%27%20and%20IsLatestVersion&$select=Version",
+    ]))?;
+    read_chocolatey_version(&xml).ok_or_else(|| "Chocolatey has no usable version".to_string())
+}
+
 pub fn fetch_latest_for(kind: InstallKind) -> Result<String, String> {
     match kind {
         InstallKind::Npm | InstallKind::Npx => fetch_npm_version(),
+        InstallKind::Winget => fetch_winget_version(),
+        InstallKind::Chocolatey => fetch_chocolatey_version(),
         _ => fetch_latest_version(),
     }
 }
@@ -174,15 +236,27 @@ pub fn run_installer_and_clean_up(exe: &Path, install_dir: &Path) -> InstallRun 
     }
 }
 
-pub fn describe_manual_update(kind: InstallKind) -> &'static str {
+pub fn find_store_command(kind: InstallKind) -> Option<&'static str> {
     match kind {
+        InstallKind::Cargo => Some("cargo install --force claude-code-launcher"),
+        InstallKind::Winget => Some("winget upgrade BaranDev.ClaudeCodeLauncher"),
+        InstallKind::Homebrew => Some("brew upgrade claude-code-launcher"),
+        InstallKind::Scoop => Some("scoop update claude-code-launcher"),
+        InstallKind::Chocolatey => Some("choco upgrade claude-code-launcher"),
+        _ => None,
+    }
+}
+
+pub fn describe_manual_update(kind: InstallKind) -> String {
+    if let Some(command) = find_store_command(kind) {
+        return format!("Update it with: {command}");
+    }
+    let text = match kind {
         InstallKind::Npx => "npx @barandev/claude-launcher@latest always runs the newest version.",
         InstallKind::Npm => "Update it with: npm i -g @barandev/claude-launcher@latest",
-        InstallKind::Cargo => {
-            "Update it with: cargo install --git https://github.com/BaranDev/claude-code-launcher"
-        }
-        InstallKind::Installer | InstallKind::Other => {
+        _ => {
             "Update it the way you installed it: https://github.com/BaranDev/claude-code-launcher#update"
         }
-    }
+    };
+    text.to_string()
 }

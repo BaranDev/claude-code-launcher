@@ -6,7 +6,7 @@ use crate::launch::find_own_exe;
 use crate::setup::env::SetupEnv;
 use crate::setup::uninstall::{Targets, remove_from_user_path, schedule_cleanup};
 use crate::setup::update::{
-    InstallKind, classify_install, describe_manual_update, fetch_latest_version, is_newer,
+    InstallKind, classify_install, describe_manual_update, fetch_latest_for, is_newer,
     run_installer_and_clean_up,
 };
 
@@ -177,7 +177,7 @@ pub fn run_update() -> i32 {
         println!("{}", describe_manual_update(kind));
         return 0;
     }
-    let latest = match fetch_latest_version() {
+    let latest = match fetch_latest_for(kind) {
         Ok(latest) => latest,
         Err(error) => {
             eprintln!("claude-launcher: could not check for updates: {error}");

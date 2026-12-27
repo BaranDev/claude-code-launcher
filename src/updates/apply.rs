@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::setup::uninstall::schedule_cleanup;
-use crate::setup::update::{InstallKind, find_aside_copies_to_clean};
+use crate::setup::update::{InstallKind, find_aside_copies_to_clean, find_store_command};
 
 #[derive(Debug, PartialEq)]
 pub enum UpdateEnd {
@@ -26,13 +26,12 @@ pub fn start_new_version(exe: &Path) -> Result<i32, String> {
 }
 
 pub fn apply_update(kind: InstallKind) -> UpdateEnd {
+    if let Some(command) = find_store_command(kind) {
+        return UpdateEnd::Failed(format!("update it with {command}"));
+    }
     match kind {
         InstallKind::Npm | InstallKind::Npx => UpdateEnd::HandedOff,
-        InstallKind::Cargo => UpdateEnd::Failed(
-            "update it with cargo install --git https://github.com/BaranDev/claude-code-launcher"
-                .to_string(),
-        ),
-        InstallKind::Installer | InstallKind::Other => UpdateEnd::Failed(
+        _ => UpdateEnd::Failed(
             "update it the way you installed it, see https://github.com/BaranDev/claude-code-launcher#update"
                 .to_string(),
         ),

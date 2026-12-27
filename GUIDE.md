@@ -137,7 +137,7 @@ Features you turn on or start write more. Undo keeps copies of the folders you t
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
-- The update check, on by default. It asks GitHub for the newest release, or the npm registry for npm installs, at most every 3 hours. It sends no personal data.
+- The update check, on by default. It asks GitHub for the newest release, the npm registry for npm installs or Chocolatey for its installs, at most every 3 hours. It sends no personal data.
 - Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
 
 It also runs three short Claude Code commands in the background when the list opens. `claude --version`, `claude auth status` to see if you are logged in, and `claude -p "/usage"` for your limits, at most every 5 minutes. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
@@ -189,10 +189,21 @@ curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/
 
 On Windows the one-liner installs to `%LOCALAPPDATA%\Programs\claude-launcher` and adds that folder to your user PATH, leaving the rest of your PATH as it is. On Linux and macOS it installs to `~/.local/bin` and warns when that folder is not on your PATH. Open a new terminal afterwards. It also removes the `source` line an old version added to `~/.bashrc` or `~/.zshrc`.
 
-With [Rust](https://rustup.rs) you can build it from source. This installs `claude-launcher` only, and the welcome screen can add `ccl`.
+These stores have it too. They install `claude-launcher` only, and the welcome screen can add `ccl`.
 
 ```bash
-cargo install --git https://github.com/BaranDev/claude-code-launcher
+brew install barandev/tap/claude-code-launcher
+```
+
+```bash
+scoop bucket add barandev https://github.com/BaranDev/homebrew-tap
+scoop install barandev/claude-code-launcher
+```
+
+With [Rust](https://rustup.rs) you can build it from source.
+
+```bash
+cargo install claude-code-launcher
 ```
 
 You need Claude Code 2.1.335 or newer with `claude` on your PATH. If yours is older, the launcher offers to update it. Release binaries cover Windows x64, Linux x64, macOS arm64 and macOS x64. It works best in a truecolor terminal such as Windows Terminal, kitty, WezTerm, iTerm2 or GNOME Terminal. The terminal inside a code editor keeps some shortcuts for the editor and can feel slow, so the launcher offers to open in a better one you already have. Other terminals get 256 or 16 colors, and plain ASCII without a UTF-8 locale.
@@ -335,9 +346,9 @@ ccl skin check my-skin
 
 ### Update
 
-`ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A `cargo install` copy gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
+`ccl update` checks for a newer release and installs it the way you installed the launcher. An npm install updates through npm, and a one-liner or welcome screen copy reruns the one-liner. A copy from winget, Homebrew, Scoop, Chocolatey or `cargo install` gets the command to run. `npx @barandev/claude-launcher@latest` always runs the newest release.
 
-The launcher also looks for a new release in the background, at most every 3 hours. It talks only to GitHub or the npm registry and sends nothing about you. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
+The launcher also looks for a new release in the background, at most every 3 hours. It talks only to GitHub, the npm registry or Chocolatey and sends nothing about you. A winget or Chocolatey copy waits until its store has the new release. When one is out, a prompt offers Update, Read changelog, Later or Skip. Turn the check off in Ctrl+O, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`.
 
 With npm and one-liner installs, Update runs behind the scenes and your chats keep working. When it is done and your chats are at rest, the launcher offers to restart and opens the same chats again. A server or script that a chat left running stops with the restart. Pick Later and you get the new version the next time you open the launcher.
 
@@ -357,7 +368,7 @@ Run `ccl uninstall` before you remove the package. It lists what it found and as
 - the Windows Terminal profile
 - the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
 
-Your chats and everything else in `~/.claude` stay, and so does the time you chose to keep chats. Close other launcher windows first. If it prints the usage text instead, your copy is older than 1.0.1, so [update](#update) it first. A theme or profile you added by hand to Windows Terminal stays, so remove it there. Then remove the package if you installed one, with `npm rm -g @barandev/claude-launcher` or `cargo uninstall claude-launcher`.
+Your chats and everything else in `~/.claude` stay, and so does the time you chose to keep chats. Close other launcher windows first. If it prints the usage text instead, your copy is older than 1.0.1, so [update](#update) it first. A theme or profile you added by hand to Windows Terminal stays, so remove it there. Then remove the package if you installed one, with `npm rm -g @barandev/claude-launcher`, `brew uninstall claude-code-launcher`, `scoop uninstall claude-code-launcher` or `cargo uninstall claude-code-launcher`. If you built it with Cargo from GitHub, the last one is `cargo uninstall claude-launcher`.
 
 ## Configuration
 

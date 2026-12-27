@@ -86,7 +86,7 @@ jobs:
         with:
           node-version: 24
       - name: Test the shim and the staging script
-        run: node --test npm/test/*.test.mjs
+        run: node --test npm/test/*.test.mjs stores/*.test.mjs
 
   install-fixture:
     name: Install script fixture
