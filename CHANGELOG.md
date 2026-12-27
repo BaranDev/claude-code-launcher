@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.5
+## 1.2.6
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
@@ -63,6 +63,7 @@
 - `Ctrl+J` the same, for terminals that send `Ctrl+Enter` as `Enter` (Agent manager mode)
 - `Ctrl+D` also goes to Saved tabs (Agent manager mode)
 ### Fixes
+- The first start with `npx` goes past the welcome screen on Windows, and installs `ccl` on every system
 - Chats no longer start with a Settings Warning when your Claude is an older version
 - The messages you send now have the color of your skin behind them, not a black or gray bar
 - Gray text in chats is easy to read on light skins

@@ -8,7 +8,7 @@ use tempfile::TempDir;
 use super::setup_rows::{Direction, RowValue, SetupChoices, SetupModel, SetupRow, list_setup_rows};
 use crate::settings::{Settings, TabStatus};
 use crate::setup::ccl::find_install_dir;
-use crate::setup::env::SetupEnv;
+use crate::setup::env::{SetupEnv, drop_npx_folders};
 use crate::setup::profile::{find_fragment_path, is_profile_on};
 
 struct Rig {
@@ -264,6 +264,27 @@ fn applying_the_profile_writes_the_fragment_for_the_installed_copy() {
         "{hints}"
     );
     assert!(rig.launcher_dir().join("assets").join("icon.png").is_file());
+}
+
+#[test]
+fn a_first_start_with_npx_installs_ccl_and_the_profile() {
+    let rig = Rig::new();
+    let shell = rig.make_file("shell", "pwsh.exe");
+    let cached = "npm-cache/_npx/1a2b3c/node_modules/.bin";
+    let bin = rig.make_file(cached, "claude-launcher.cmd");
+    fs::write(bin.join("ccl.cmd"), "node @barandev\\claude-launcher").unwrap();
+    let exe = rig.make_file("npm-cache/_npx/1a2b3c/package", "claude-launcher.exe");
+    let search = std::env::join_paths([&bin, &shell]).unwrap();
+    let env = SetupEnv {
+        search_path: drop_npx_folders(&search),
+        current_exe: Some(exe_in(&exe)),
+        ..rig.env(&[])
+    };
+    let mut model = SetupModel::open(env, &Settings::default(), true);
+    assert!(model.apply_changes(&mut Settings::default()));
+    assert!(rig.install_dir().join("ccl.exe").is_file());
+    assert!(exe_in(&rig.install_dir()).is_file());
+    assert!(is_profile_on(&rig.local_app_data()));
 }
 
 #[test]
