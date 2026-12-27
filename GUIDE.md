@@ -200,6 +200,12 @@ scoop bucket add barandev https://github.com/BaranDev/homebrew-tap
 scoop install barandev/claude-code-launcher
 ```
 
+```bash
+choco install claude-code-launcher
+```
+
+winget is coming soon.
+
 With [Rust](https://rustup.rs) you can build it from source.
 
 ```bash
@@ -368,7 +374,7 @@ Run `ccl uninstall` before you remove the package. It lists what it found and as
 - the Windows Terminal profile
 - the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
 
-Your chats and everything else in `~/.claude` stay, and so does the time you chose to keep chats. Close other launcher windows first. If it prints the usage text instead, your copy is older than 1.0.1, so [update](#update) it first. A theme or profile you added by hand to Windows Terminal stays, so remove it there. Then remove the package if you installed one, with `npm rm -g @barandev/claude-launcher`, `brew uninstall claude-code-launcher`, `scoop uninstall claude-code-launcher` or `cargo uninstall claude-code-launcher`. If you built it with Cargo from GitHub, the last one is `cargo uninstall claude-launcher`.
+Your chats and everything else in `~/.claude` stay, and so does the time you chose to keep chats. Close other launcher windows first. If it prints the usage text instead, your copy is older than 1.0.1, so [update](#update) it first. A theme or profile you added by hand to Windows Terminal stays, so remove it there. Then remove the package if you installed one, with `npm rm -g @barandev/claude-launcher`, `brew uninstall claude-code-launcher`, `scoop uninstall claude-code-launcher`, `choco uninstall claude-code-launcher` or `cargo uninstall claude-code-launcher`. If you built it with Cargo from GitHub before 1.2.5, the last one is `cargo uninstall claude-launcher`.
 
 ## Configuration
 
