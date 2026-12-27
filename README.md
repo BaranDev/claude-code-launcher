@@ -68,7 +68,9 @@ No Node.js? Use a store you already have.
 | --- | --- |
 | Homebrew | `brew install barandev/tap/claude-code-launcher` |
 | Scoop | `scoop bucket add barandev https://github.com/BaranDev/homebrew-tap` then `scoop install barandev/claude-code-launcher` |
+| Chocolatey | `choco install claude-code-launcher` |
 | Cargo | `cargo install claude-code-launcher` |
+| winget | Coming soon |
 
 These install `claude-launcher`, and its welcome screen can add `ccl`.
 
