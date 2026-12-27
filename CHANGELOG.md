@@ -24,6 +24,7 @@
 - Click any key or menu row you see on the screen
 - Type a folder and the launcher suggests the rest, `Tab` fills it in
 - Messages slide in at the top right and leave after 3 seconds
+- A new logo, a chat bubble cat that winks. You see it on the tab of your terminal
 - The launcher fills the window to its edges
 - Synthwave now shows its picture behind your chats too
 - Bubblegum is now called Bubblegum Light
