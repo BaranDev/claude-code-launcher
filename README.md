@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/logo.webp" width="96" alt="The Claude Launcher logo, a chat bubble shaped like a winking cat">
+
 # claude-code-launcher
 
 [![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher) [![license](https://img.shields.io/badge/license-MIT%20%2B%20Attribution-blue)](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BaranDev/claude-code-launcher/badge)](https://scorecard.dev/viewer/?uri=github.com/BaranDev/claude-code-launcher)
@@ -12,7 +14,7 @@ An unofficial community tool, not affiliated with or endorsed by Anthropic.
 npx @barandev/claude-launcher
 ```
 
-<video src="https://github.com/user-attachments/assets/2677292a-ad06-44f4-a16d-1d695fe57a99" controls>
+<video src="https://github.com/user-attachments/assets/b87aa92a-445c-4764-bce4-2bd93954b46f" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Every Claude chat from every project in one list"></a>
 </video>
 
