@@ -16,6 +16,6 @@ Many Claude chats, one window. They keep working while you do something else.
 | Undo what Claude did to your files | Ctrl+E |
 | See every key | Ctrl+K |
 
-You can also click everything. See more in the tutorial video.
+You can also click everything. [GUIDE.md](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md) has every key and setting.
 
 Want the classic look back? Press Ctrl+O and turn off **Agent manager mode**.

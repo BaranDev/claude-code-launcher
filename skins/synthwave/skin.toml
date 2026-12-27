@@ -166,6 +166,17 @@ success = "✓"
 up = "↑"
 down = "↓"
 
+# The small creature on Home. Remove the "# " in front of these lines to bring your own.
+# Every face is up to 12 characters. Give all faces the same width so nothing moves around them.
+# [companion]
+# name = "Dot"
+# awake = "(o.o) "
+# asleep = "(-.-)z"
+# happy = "(^.^) "
+# Up to 8 faces each, played one after the other.
+# working = ["(o.o)_", "(o.o)-"]
+# needs_you = ["(O.O)!", "(O.O) "]
+
 # The intro animation played when the launcher opens.
 [intro]
 # false skips the intro for this skin. It also needs the global animations switch.
@@ -198,9 +209,10 @@ resuming = "resuming"
 # Shown above the folder when a new chat starts.
 new_chat = "new chat in"
 
-# Look of the Claude Windows Terminal profile. Used on Windows only.
+# Look of the Claude Launcher profile in Windows Terminal.
 # Optional keys not listed here: icon and background (PNG files next to this file)
 # and a [terminal.scheme] table with the 20 terminal colors.
+# The background picture, its opacity and the 20 colors also show behind every chat, on any system.
 [terminal]
 # How strongly the background picture shows, from 0 to 1.
 background_opacity = 0.18

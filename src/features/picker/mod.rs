@@ -70,6 +70,7 @@ use rows::ListRow;
 use super::{Feature, Support};
 use directory::PickerView;
 pub use layout::{Layout, Mode, layout_for};
+pub use limits_line::LimitsView;
 use rename::RenameState;
 pub use render::render_picker;
 pub use run::{load_header_images, run_picker};
