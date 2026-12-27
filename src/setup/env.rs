@@ -1,4 +1,4 @@
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 use crate::features::tab_status::choose_hook_exe;
@@ -31,6 +31,12 @@ fn add_to_system_path(_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub fn drop_npx_folders(search_path: &OsStr) -> OsString {
+    let kept = std::env::split_paths(search_path)
+        .filter(|folder| !folder.iter().any(|part| part == "_npx"));
+    std::env::join_paths(kept).unwrap_or_else(|_| search_path.to_os_string())
+}
+
 impl SetupEnv {
     pub fn detect(launcher_dir: &Path) -> SetupEnv {
         let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
@@ -42,7 +48,7 @@ impl SetupEnv {
             local_app_data: std::env::var_os("LOCALAPPDATA")
                 .filter(|value| !value.is_empty())
                 .map(PathBuf::from),
-            search_path: std::env::var_os("PATH").unwrap_or_default(),
+            search_path: drop_npx_folders(&std::env::var_os("PATH").unwrap_or_default()),
             launcher_dir: launcher_dir.to_path_buf(),
             claude_dir: claude_dir.to_path_buf(),
             current_exe: find_own_exe().ok(),
