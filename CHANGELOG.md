@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.4
+## 1.2.5
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
@@ -19,10 +19,12 @@
 - If you are not logged in to Claude, the launcher tells you what to do
 - A new version is also offered after you close a chat, not only at the start
 - Updates install behind the scenes while your chats keep working. When they are done, restart with one key and the same chats open again
+- You can install the launcher from Homebrew, Scoop, Chocolatey or Cargo too, and winget is coming soon. `ccl update` shows the right command for each
 - Every menu has the same look, plain words and a short explanation for each choice
 - Click any key or menu row you see on the screen
 - Type a folder and the launcher suggests the rest, `Tab` fills it in
 - Messages slide in at the top right and leave after 3 seconds
+- A new logo, a chat bubble cat that winks. With the Synthwave skin you see it on the tab in Windows Terminal
 - The launcher fills the window to its edges
 - Synthwave now shows its picture behind your chats too
 - Bubblegum is now called Bubblegum Light
