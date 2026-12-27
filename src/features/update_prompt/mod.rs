@@ -184,7 +184,7 @@ fn build_prompt_rows(
 ) -> Vec<String> {
     let manual = match state.can_update {
         true => Vec::new(),
-        false => text::wrap(describe_manual_update(kind), BOX_WIDTH - 4, usize::MAX),
+        false => text::wrap(&describe_manual_update(kind), BOX_WIDTH - 4, usize::MAX),
     };
     let footer_row = BUTTON_ROW + 2 + manual.len();
     let height = footer_row + 2;

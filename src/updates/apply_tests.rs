@@ -16,10 +16,18 @@ fn npm_and_npx_hand_off_to_the_shell() {
 }
 
 #[test]
-fn cargo_fails_with_the_cargo_command() {
-    match apply_update(InstallKind::Cargo) {
-        UpdateEnd::Failed(reason) => assert!(reason.contains("cargo install"), "{reason}"),
-        other => panic!("expected Failed, got {other:?}"),
+fn store_copies_fail_with_the_command_of_their_store() {
+    for (kind, command) in [
+        (InstallKind::Cargo, "cargo install --force"),
+        (InstallKind::Winget, "winget upgrade"),
+        (InstallKind::Homebrew, "brew upgrade"),
+        (InstallKind::Scoop, "scoop update"),
+        (InstallKind::Chocolatey, "choco upgrade"),
+    ] {
+        match apply_update(kind) {
+            UpdateEnd::Failed(reason) => assert!(reason.contains(command), "{reason}"),
+            other => panic!("expected Failed, got {other:?}"),
+        }
     }
 }
 

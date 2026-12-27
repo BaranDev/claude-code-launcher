@@ -1,8 +1,30 @@
 [package]
-name = "claude-launcher"
+name = "claude-code-launcher"
 version = "1.2.4"
 edition = "2024"
-publish = false
+description = "Find, search and resume every Claude Code chat from every project. A session manager for your terminal that warns you before old chats are deleted. Unofficial."
+license-file = "LICENSE"
+repository = "https://github.com/BaranDev/claude-code-launcher"
+keywords = ["claude", "claude-code", "session-manager", "launcher", "tui"]
+categories = ["command-line-utilities"]
+publish = ["crates-io"]
+include = [
+    "/src",
+    "!*_tests.rs",
+    "/skins",
+    "/assets/bg.png",
+    "/assets/icon.png",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/README.md",
+]
+
+[lib]
+name = "claude_launcher"
+
+[[bin]]
+name = "claude-launcher"
+path = "src/main.rs"
 
 [dependencies]
 jiff = { version = "0.2.38", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }

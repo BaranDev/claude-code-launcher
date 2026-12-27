@@ -177,3 +177,107 @@ jobs:
             fi
             (cd "$dir" && npm publish --provenance --access public)
           done
+
+  publish-crate:
+    name: Publish to crates.io
+    needs: [check, build, release]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+      - name: Look for this version on crates.io
+        id: crate
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if curl -fsSL https://index.crates.io/cl/au/claude-code-launcher | grep -qF "\"vers\":\"$VERSION\""; then
+            echo "claude-code-launcher $VERSION is already published"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        if: steps.crate.outputs.published != 'true'
+      - name: Publish the crate
+        if: steps.crate.outputs.published != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
+
+  publish-chocolatey:
+    name: Publish to Chocolatey
+    needs: [check, build, release]
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Pack the new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$VERSION" --pattern SHA256SUMS
+          node stores/stage.mjs "$VERSION" SHA256SUMS stores-out "$(date -u +%F)"
+          choco pack stores-out/tap/chocolatey/claude-code-launcher.nuspec
+      - name: Send it to Chocolatey
+        env:
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        run: choco push "claude-code-launcher.$VERSION.nupkg" --source https://push.chocolatey.org/ --key "$CHOCO_API_KEY"
+
+  publish-stores:
+    name: Update Homebrew, Scoop and winget
+    needs: [check, build, release]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.STORES_TOKEN }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Write the store files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$VERSION" --pattern SHA256SUMS
+          node stores/stage.mjs "$VERSION" SHA256SUMS stores-out "$(date -u +%F)"
+      - name: Update the Homebrew tap and the Scoop bucket
+        run: |
+          gh auth setup-git
+          git clone --depth 1 https://github.com/BaranDev/homebrew-tap tap
+          cp -r stores-out/tap/. tap/
+          cd tap
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The tap already has $VERSION"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Claude Launcher $VERSION"
+          git push
+      - name: Send the new version to winget
+        if: ${{ !cancelled() }}
+        run: node stores/submit-winget.mjs "$VERSION" stores-out/winget

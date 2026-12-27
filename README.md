@@ -12,7 +12,9 @@ An unofficial community tool, not affiliated with or endorsed by Anthropic.
 npx @barandev/claude-launcher
 ```
 
-https://github.com/user-attachments/assets/2677292a-ad06-44f4-a16d-1d695fe57a99
+<video src="https://github.com/user-attachments/assets/2677292a-ad06-44f4-a16d-1d695fe57a99" controls>
+  <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Every Claude chat from every project in one list"></a>
+</video>
 
 New here? [Watch the tutorial video](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). It takes a minute.
 
@@ -58,7 +60,17 @@ npm i -g @barandev/claude-launcher
 ccl
 ```
 
-No Node.js? Use a one-liner. It downloads the release binary and checks its SHA256 sum before installing.
+No Node.js? Use a store you already have.
+
+| Store | Command |
+| --- | --- |
+| Homebrew | `brew install barandev/tap/claude-code-launcher` |
+| Scoop | `scoop bucket add barandev https://github.com/BaranDev/homebrew-tap` then `scoop install barandev/claude-code-launcher` |
+| Cargo | `cargo install claude-code-launcher` |
+
+These install `claude-launcher`, and its welcome screen can add `ccl`.
+
+Or use a one-liner. It downloads the release binary and checks its SHA256 sum before installing.
 
 ```powershell
 irm https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/install.ps1 | iex
@@ -72,7 +84,7 @@ It runs on Windows x64, Linux x64, macOS arm64 and macOS x64, and needs Claude C
 
 ### Update
 
-`ccl update` installs the newest release the same way you installed the launcher. A copy from `cargo install` gets the command to run. [More about updates](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md#update)
+`ccl update` installs the newest release the same way you installed the launcher. A copy from a store or `cargo install` gets the command to run. [More about updates](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md#update)
 
 ### Uninstall
 
