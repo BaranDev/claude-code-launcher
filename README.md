@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/BaranDev/claude-code-launcher/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@barandev/claude-launcher)](https://www.npmjs.com/package/@barandev/claude-launcher) [![license](https://img.shields.io/badge/license-MIT%20%2B%20Attribution-blue)](https://github.com/BaranDev/claude-code-launcher/blob/main/LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BaranDev/claude-code-launcher/badge)](https://scorecard.dev/viewer/?uri=github.com/BaranDev/claude-code-launcher)
 
+<p align="center"><a href="#what-you-get">What you get</a> · <a href="#skins">Skins</a> · <a href="#install">Install</a> · <a href="#safe-by-design">Safe by design</a> · <a href="#help">Help</a> · <a href="#license">License</a></p>
+
 **Get back into any Claude Code chat, in the right folder, in seconds.**
 
 An unofficial community tool, not affiliated with or endorsed by Anthropic.
