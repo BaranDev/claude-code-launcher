@@ -15,8 +15,11 @@
 超过 30 天没用的会话，[Claude Code](https://docs.anthropic.com/en/docs/claude-code) 会直接删掉，而且不通知你。剩下的会话散落在你用过的各个目录里。这个启动器把所有项目的所有会话放进一个列表。选中哪个，就在它自己的目录里打开。会话快被删除时，它会提前提醒你。
 
 ```bash
-npx @barandev/claude-launcher
+npm i -g @barandev/claude-launcher
+ccl
 ```
+
+<sub>只想先试试？`npx @barandev/claude-launcher`</sub>
 
 <video src="https://github.com/user-attachments/assets/6e9f99d8-69be-4633-b8be-a6a36d87ec07" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="所有项目的 Claude 会话都在一个列表里"></a>

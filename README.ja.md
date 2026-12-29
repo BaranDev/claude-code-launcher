@@ -15,8 +15,11 @@
 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)は、30日間使っていないセッションを通知なしに削除します。残ったセッションも、これまで作業したあちこちのフォルダーに散らばっています。このランチャーは、全プロジェクトの全セッションを1つの一覧にまとめます。選んだセッションは、そのセッションのフォルダーで開きます。削除されそうなセッションは、事前に知らせます。
 
 ```bash
-npx @barandev/claude-launcher
+npm i -g @barandev/claude-launcher
+ccl
 ```
+
+<sub>まず試すだけなら `npx @barandev/claude-launcher`</sub>
 
 <video src="https://github.com/user-attachments/assets/6e9f99d8-69be-4633-b8be-a6a36d87ec07" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="全プロジェクトのClaudeセッションを1つの一覧に表示"></a>

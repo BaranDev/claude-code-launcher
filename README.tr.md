@@ -15,8 +15,11 @@ Resmi olmayan bir topluluk aracı. Anthropic ile bağlantısı yok ve Anthropic 
 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 30 gün açmadığın sohbetleri sana haber vermeden siler. Kalanlar da bugüne kadar çalıştığın klasörlere dağılır. Bu launcher bütün projelerindeki sohbetleri tek listede toplar, seçtiğini kendi klasöründe açar ve biri silinmeden önce seni uyarır.
 
 ```bash
-npx @barandev/claude-launcher
+npm i -g @barandev/claude-launcher
+ccl
 ```
+
+<sub>Sadece denemek istersen `npx @barandev/claude-launcher`</sub>
 
 <video src="https://github.com/user-attachments/assets/6e9f99d8-69be-4633-b8be-a6a36d87ec07" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Bütün projelerdeki Claude sohbetleri tek listede"></a>

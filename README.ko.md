@@ -15,8 +15,11 @@ Anthropic과 제휴 관계가 없고 Anthropic의 보증도 받지 않은 비공
 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)는 30일 동안 쓰지 않은 대화를 알림 없이 삭제합니다. 남은 대화도 지금까지 작업한 폴더마다 흩어져 있습니다. 이 런처는 모든 프로젝트의 대화를 한 목록에 모읍니다. 대화를 고르면 원래 폴더에서 열고, 삭제되기 전에 미리 알려 줍니다.
 
 ```bash
-npx @barandev/claude-launcher
+npm i -g @barandev/claude-launcher
+ccl
 ```
+
+<sub>먼저 써 보기만 하려면 `npx @barandev/claude-launcher`</sub>
 
 <video src="https://github.com/user-attachments/assets/6e9f99d8-69be-4633-b8be-a6a36d87ec07" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="모든 프로젝트의 Claude 대화를 모은 하나의 목록"></a>

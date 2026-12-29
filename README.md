@@ -15,8 +15,11 @@ An unofficial community tool, not affiliated with or endorsed by Anthropic.
 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) deletes chats you have not used for 30 days and does not tell you. The others are spread over every folder you ever worked in. This launcher puts every chat from every project in one list, opens the one you pick in its own folder, and warns you before one gets deleted.
 
 ```bash
-npx @barandev/claude-launcher
+npm i -g @barandev/claude-launcher
+ccl
 ```
+
+<sub>Just want a quick try? `npx @barandev/claude-launcher`</sub>
 
 <video src="https://github.com/user-attachments/assets/6e9f99d8-69be-4633-b8be-a6a36d87ec07" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Every Claude chat from every project in one list"></a>
