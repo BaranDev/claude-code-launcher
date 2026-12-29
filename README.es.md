@@ -21,7 +21,7 @@ ccl
 
 <sub>¿Solo quieres probarlo? `npx @barandev/claude-launcher`</sub>
 
-<video src="https://github.com/user-attachments/assets/6e9f99d8-69be-4633-b8be-a6a36d87ec07" controls>
+<video src="https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Todos los chats de Claude de todos los proyectos en una sola lista"></a>
 </video>
 
