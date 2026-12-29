@@ -21,7 +21,7 @@ ccl
 
 <sub>먼저 써 보기만 하려면 `npx @barandev/claude-launcher`</sub>
 
-<video src="https://github.com/user-attachments/assets/6e9f99d8-69be-4633-b8be-a6a36d87ec07" controls>
+<video src="https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384" controls>
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="모든 프로젝트의 Claude 대화를 모은 하나의 목록"></a>
 </video>
 
