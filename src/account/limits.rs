@@ -41,6 +41,9 @@ fn parse_clock(text: &str) -> Option<Time> {
 }
 
 fn parse_day(text: &str, today: Date) -> Option<Date> {
+    if let Ok(day) = Date::strptime("%b %d, %Y", text) {
+        return Some(day);
+    }
     let day = Date::strptime("%b %d %Y", format!("{text} {}", today.year())).ok()?;
     let is_next_year = day < today.yesterday().ok()?;
     match is_next_year {
