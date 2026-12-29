@@ -101,6 +101,14 @@ fn other_ways_to_write_the_reset_time_work() {
         read("Jan 2 at 9am (Europe/Bucharest)", &now),
         ms("2027-01-02T09:00[Europe/Bucharest]")
     );
+    assert_eq!(
+        read("Jan 2, 2027, 12am (Europe/Bucharest)", &now),
+        ms("2027-01-02T00:00[Europe/Bucharest]")
+    );
+    assert_eq!(
+        read("Jan 2, 2027 at 9:30am (Europe/Bucharest)", &now),
+        ms("2027-01-02T09:30[Europe/Bucharest]")
+    );
     assert_eq!(read("soon", &now), None);
 }
 

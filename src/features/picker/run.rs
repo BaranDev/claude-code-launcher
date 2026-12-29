@@ -15,7 +15,7 @@ use crate::features::claude_update::{ClaudeUpdateEnd, ask_for_claude_update};
 use crate::features::intro::pick_spinner_frame;
 use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
 use crate::features::panel::{StatusContext, draw_over_backdrop};
-use crate::features::popups::PopupChange;
+use crate::features::popups::{Popup, PopupChange, PopupKind};
 use crate::features::tools::choose_profile;
 use crate::features::tools::list_screen::Stage;
 use crate::features::update_prompt::PromptState;
@@ -295,7 +295,11 @@ pub fn run_picker(
         }
         needs_draw = false;
         session.keep_edge_color();
-        match account.poll() {
+        let news = account.poll();
+        if let Some(warning) = account.take_login_warning() {
+            tabs.popups.show(Popup::new(PopupKind::Attention, &warning));
+        }
+        match news {
             Some(AccountNews::Limits(_) | AccountNews::Unchanged) => {
                 needs_header = true;
                 continue;

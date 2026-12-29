@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,11 +13,13 @@ use serde_json::Value;
 use self::claude_cli::ask_claude;
 use self::claude_version::{is_outdated, parse_claude_version, remember_version};
 use self::limits::{UsageLimits, parse_usage_text};
+use self::login_end::{parse_login_end, take_login_warning};
 use crate::log::log_event;
 
 pub mod claude_cli;
 pub mod claude_version;
 pub mod limits;
+pub mod login_end;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AccountNews {
@@ -130,7 +133,8 @@ pub struct AccountWatch {
     pub started: Instant,
     is_usage_wanted: bool,
     expects_limits: bool,
-    receiver: Option<Receiver<Option<AccountNews>>>,
+    login_warning: Option<String>,
+    receiver: Option<Receiver<(Option<AccountNews>, Option<String>)>>,
 }
 
 impl AccountWatch {
@@ -144,14 +148,20 @@ impl AccountWatch {
         let (sender, receiver) = mpsc::channel();
         let (launcher_dir, search_path) = (launcher_dir.to_path_buf(), search_path.to_owned());
         thread::spawn(move || {
+            let login_end = Cell::new(None);
             let ask = |args: &[&str]| {
                 let answer = ask_claude(&search_path, args)?.stdout;
-                if args == ["--version"] {
-                    remember_version(&answer);
+                match args {
+                    ["--version"] => remember_version(&answer),
+                    ["auth", "status"] => login_end.set(parse_login_end(&answer)),
+                    _ => {}
                 }
                 Some(answer)
             };
             let news = check_account(&launcher_dir, is_usage_wanted, &Zoned::now(), &ask);
+            let login_warning = login_end
+                .get()
+                .and_then(|ends| take_login_warning(&launcher_dir, ends, &Zoned::now()));
             let event = match news {
                 Some(AccountNews::Outdated(_)) => "claude outdated",
                 Some(AccountNews::LoggedOut) => "account logged out",
@@ -159,13 +169,14 @@ impl AccountWatch {
                 Some(AccountNews::Unchanged) | None => "account checked",
             };
             log_event(&launcher_dir, event);
-            let _ = sender.send(news);
+            let _ = sender.send((news, login_warning));
         });
         AccountWatch {
             limits,
             started: Instant::now(),
             is_usage_wanted,
             expects_limits: is_usage_wanted && expects_limits(&cache, now_ms),
+            login_warning: None,
             receiver: Some(receiver),
         }
     }
@@ -186,13 +197,18 @@ impl AccountWatch {
         }
     }
 
+    pub fn take_login_warning(&mut self) -> Option<String> {
+        self.login_warning.take()
+    }
+
     pub fn poll(&mut self) -> Option<AccountNews> {
-        let answer = match self.receiver.as_ref()?.try_recv() {
+        let (news, login_warning) = match self.receiver.as_ref()?.try_recv() {
             Err(TryRecvError::Empty) => return None,
-            answer => answer.ok().flatten(),
+            answer => answer.unwrap_or_default(),
         };
         self.receiver = None;
-        let news = answer.unwrap_or(AccountNews::Unchanged);
+        self.login_warning = login_warning;
+        let news = news.unwrap_or(AccountNews::Unchanged);
         self.limits = match news {
             AccountNews::Limits(limits) => limits,
             AccountNews::LoggedOut | AccountNews::Outdated(_) => UsageLimits::default(),

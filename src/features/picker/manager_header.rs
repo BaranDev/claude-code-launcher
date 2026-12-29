@@ -61,18 +61,27 @@ fn push_window(
         true => painter.fg(colors.accent),
         false => painter.fg(colors.label),
     };
-    let (full, empty) = build_bar(window.used_percent, painter);
+    let has_bar = line.count_free_cells()
+        >= "Used in 5 hours  ━━━━━━━━━━  100%  resets Sat 12:00am"
+            .chars()
+            .count();
     line.push(&painter.fg(colors.dim), &format!("{name:<17}"));
-    line.push(&strong, &full);
-    line.push(&painter.fg(colors.border_footer), &empty);
+    if has_bar {
+        let (full, empty) = build_bar(window.used_percent, painter);
+        line.push(&strong, &full);
+        line.push(&painter.fg(colors.border_footer), &format!("{empty}  "));
+    }
     line.push(
         &painter.fg(colors.text),
-        &format!("  {:>3}%", window.used_percent),
+        &format!("{:>3}%", window.used_percent),
     );
     let Some(resets) = window.resets_ms.and_then(|at| describe_reset(at, now)) else {
         return;
     };
-    line.push(&painter.fg(colors.dim), &format!("  resets {resets}"));
+    let resets = format!("  resets {resets}");
+    if line.count_free_cells() >= resets.len() {
+        line.push(&painter.fg(colors.dim), &resets);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -168,6 +177,32 @@ mod tests {
         assert!(!draw(60, 0, &chats).contains(','));
         assert!(!draw(20, gigabytes, &chats).contains("GB"));
         assert!(!draw(60, gigabytes, &[]).contains("GB"));
+    }
+
+    #[test]
+    fn a_reset_time_is_shown_whole_or_not_at_all() {
+        let painter = Painter::new(ColorMode::TrueColor, true);
+        let colors = Colors::default();
+        let now: Zoned = "2026-12-29T15:00[Europe/Istanbul]".parse().unwrap();
+        let resets: Zoned = "2027-01-02T11:30[Europe/Istanbul]".parse().unwrap();
+        let window = LimitWindow {
+            used_percent: 100,
+            resets_ms: Some(resets.timestamp().as_millisecond()),
+        };
+        let draw = |room: usize| {
+            let mut line = Line::new(&painter, room);
+            let named = ("Used this week", Some(window));
+            push_window(&mut line, named, &now, (&colors, &painter));
+            line.finish()
+        };
+        for room in 21..=70 {
+            let text = draw(room);
+            assert!(text.contains("100%"), "{room} {text}");
+            assert!(!text.contains('…'), "{room} {text}");
+            let has_reset = text.contains("resets Sat 11:30am");
+            assert_eq!(has_reset, room >= 41, "{room} {text}");
+            assert_eq!(text.contains('━'), room >= 53, "{room} {text}");
+        }
     }
 
     #[test]
