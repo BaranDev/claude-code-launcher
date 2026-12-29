@@ -26,7 +26,7 @@ body:
     attributes:
       label: Launcher version
       description: Output of `claude-launcher --version`
-      placeholder: claude-launcher 1.2.6
+      placeholder: claude-launcher 1.2.7
     validations:
       required: true
   - type: input

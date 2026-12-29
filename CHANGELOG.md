@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.6
+## 1.2.7
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
@@ -17,6 +17,7 @@
 - When a project folder moved, type where it is now and all its chats open there
 - A chat you sent to the background shows once, and keeps its star and group
 - If you are not logged in to Claude, the launcher tells you what to do
+- When your Claude login is about to end, a pop-up tells you once a day, starting 7 days before
 - A new version is also offered after you close a chat, not only at the start
 - Updates install behind the scenes while your chats keep working. When they are done, restart with one key and the same chats open again
 - You can install the launcher from Homebrew, Scoop, Chocolatey or Cargo too, and winget is coming soon. `ccl update` shows the right command for each
@@ -29,6 +30,7 @@
 - Synthwave now shows its picture behind your chats too
 - Bubblegum is now called Bubblegum Light
 - The README is short now, and a new guide has every detail
+- Read the README in Turkish, Chinese, Japanese, Korean or Spanish
 - Skins load faster and use less memory
 - The skill that makes skins is now called `ccl:create-ccl-skin`. If you have the older `ccl-skin`, the launcher asks before it updates it, and you can keep yours
 ### Agent manager mode
@@ -63,6 +65,8 @@
 - `Ctrl+J` the same, for terminals that send `Ctrl+Enter` as `Enter` (Agent manager mode)
 - `Ctrl+D` also goes to Saved tabs (Agent manager mode)
 ### Fixes
+- The weekly limit shows its reset time again when it resets in the next year
+- Reset times at the top are no longer cut off in narrow windows
 - The first start with `npx` goes past the welcome screen on Windows, and installs `ccl` on every system
 - Chats no longer start with a Settings Warning when your Claude is an older version
 - The messages you send now have the color of your skin behind them, not a black or gray bar
