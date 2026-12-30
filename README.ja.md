@@ -63,10 +63,12 @@ Ctrl+Oでテーマを切り替えられます。同じ画面で自作もでき�
 ## インストール
 
 <p>
+<a href="https://questlog.cc">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
   <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="大きな月の前で手紙をくわえたワタリガラスのピクセルアート">
 </picture>
+</a>
 </p>
 
 続けて使うならnpmでインストールしてください。短い`ccl`コマンドと、長い`claude-launcher`コマンドが使えるようになります。

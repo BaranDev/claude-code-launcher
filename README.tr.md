@@ -63,10 +63,12 @@ Ctrl+O menüsünde temalar arasında geçiş yapabilir, kendi temanı kurabilir 
 ## Kurulum
 
 <p>
+<a href="https://questlog.cc">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
   <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="Büyük bir ayın önünde, gagasında mektup tutan bir kuzgun, pixelart">
 </picture>
+</a>
 </p>
 
 Kalıcı olması için npm ile kurabilirsin. Kısa `ccl` komutu da uzun `claude-launcher` komutu da birlikte gelir.

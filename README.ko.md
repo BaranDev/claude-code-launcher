@@ -63,10 +63,12 @@ Ctrl+O에서 테마를 바꾸거나 직접 만들 수 있습니다. 짧은 대�
 ## 설치
 
 <p>
+<a href="https://questlog.cc">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
   <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="큰 달 앞에서 편지를 물고 있는 까마귀 픽셀 아트">
 </picture>
+</a>
 </p>
 
 계속 쓰려면 npm으로 설치하세요. 짧은 `ccl` 명령과 긴 `claude-launcher` 명령이 함께 설치됩니다.

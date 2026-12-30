@@ -63,10 +63,12 @@ ccl
 ## 安装
 
 <p>
+<a href="https://questlog.cc">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
   <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="像素画，一只叼着信的渡鸦站在大月亮前">
 </picture>
+</a>
 </p>
 
 想长期使用，就用 npm 安装。短命令 `ccl` 和完整命令 `claude-launcher` 都会装好。

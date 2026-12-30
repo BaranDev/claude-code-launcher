@@ -63,10 +63,12 @@ Switch between them in Ctrl+O, make your own there, or let Claude make one for y
 ## Install
 
 <p>
+<a href="https://questlog.cc">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
   <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="Pixel art of a raven with a letter in front of a big moon">
 </picture>
+</a>
 </p>
 
 Keep it with npm. This gives you the short `ccl` command and the long `claude-launcher`.
