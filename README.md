@@ -62,6 +62,13 @@ Switch between them in Ctrl+O, make your own there, or let Claude make one for y
 
 ## Install
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
+  <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="Pixel art of a raven with a letter in front of a big moon">
+</picture>
+</p>
+
 Keep it with npm. This gives you the short `ccl` command and the long `claude-launcher`.
 
 ```bash
@@ -122,3 +129,14 @@ Press Ctrl+O and pick **Report a bug or ask for a feature**. It opens a GitHub f
 Claude and Claude Code are trademarks of Anthropic.
 
 The pixel GitHub mark comes from GitHub's own favicon. GitHub and the GitHub logo are trademarks of GitHub, Inc.
+
+<p>
+<a href="https://questlog.cc">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/forest-footer?time=night">
+  <img src="https://questlog.cc/decorations/forest-footer" width="100%" alt="Pixel art of a forest at dusk with a sleeping fox and a cat">
+</picture>
+</a>
+</p>
+
+<sub><a href="https://questlog.cc">Pixel art banners from Questlog, also made by me!</a></sub>

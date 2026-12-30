@@ -62,6 +62,13 @@ Ctrl+O menüsünde temalar arasında geçiş yapabilir, kendi temanı kurabilir 
 
 ## Kurulum
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
+  <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="Büyük bir ayın önünde, gagasında mektup tutan bir kuzgun, pixelart">
+</picture>
+</p>
+
 Kalıcı olması için npm ile kurabilirsin. Kısa `ccl` komutu da uzun `claude-launcher` komutu da birlikte gelir.
 
 ```bash
@@ -122,3 +129,14 @@ Ctrl+O menüsündeki **Report a bug or ask for a feature** seçeneği, ayrıntı
 Claude ve Claude Code, Anthropic'in ticari markalarıdır.
 
 Pixel GitHub simgesi GitHub'ın kendi favicon'undan alındı. GitHub ve GitHub logosu, GitHub, Inc. şirketinin ticari markalarıdır.
+
+<p>
+<a href="https://questlog.cc">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/forest-footer?time=night">
+  <img src="https://questlog.cc/decorations/forest-footer" width="100%" alt="Akşam vakti bir orman, uyuyan bir tilki ve bir kedi, pixelart">
+</picture>
+</a>
+</p>
+
+<sub><a href="https://questlog.cc">Pixelart görseller Questlog'dan, onu da ben yaptım!</a></sub>

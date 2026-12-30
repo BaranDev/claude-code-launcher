@@ -62,6 +62,13 @@ Ctrl+Oでテーマを切り替えられます。同じ画面で自作もでき�
 
 ## インストール
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
+  <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="大きな月の前で手紙をくわえたワタリガラスのピクセルアート">
+</picture>
+</p>
+
 続けて使うならnpmでインストールしてください。短い`ccl`コマンドと、長い`claude-launcher`コマンドが使えるようになります。
 
 ```bash
@@ -122,3 +129,14 @@ Ctrl+Oを押して**Report a bug or ask for a feature**を選んでください�
 ClaudeとClaude Codeは、Anthropicの商標です。
 
 ピクセル風のGitHubマークは、GitHub自身のfaviconをもとにしています。GitHubおよびGitHubロゴは、GitHub, Inc.の商標です。
+
+<p>
+<a href="https://questlog.cc">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/forest-footer?time=night">
+  <img src="https://questlog.cc/decorations/forest-footer" width="100%" alt="夕暮れの森で眠るキツネとネコのピクセルアート">
+</picture>
+</a>
+</p>
+
+<sub><a href="https://questlog.cc">ピクセルアートのバナーはQuestlogのものです。こちらも私が作りました！</a></sub>

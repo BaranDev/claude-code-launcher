@@ -62,6 +62,13 @@ ccl
 
 ## 安装
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
+  <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="像素画，一只叼着信的渡鸦站在大月亮前">
+</picture>
+</p>
+
 想长期使用，就用 npm 安装。短命令 `ccl` 和完整命令 `claude-launcher` 都会装好。
 
 ```bash
@@ -122,3 +129,14 @@ curl -fsSL https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/
 Claude 和 Claude Code 是 Anthropic 的商标。
 
 像素风的 GitHub 图标来自 GitHub 自己的 favicon。GitHub 和 GitHub 标志是 GitHub, Inc. 的商标。
+
+<p>
+<a href="https://questlog.cc">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/forest-footer?time=night">
+  <img src="https://questlog.cc/decorations/forest-footer" width="100%" alt="像素画，黄昏的森林里有一只睡着的狐狸和一只猫">
+</picture>
+</a>
+</p>
+
+<sub><a href="https://questlog.cc">像素画横幅来自 Questlog，也是我做的！</a></sub>

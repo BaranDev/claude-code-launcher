@@ -62,6 +62,13 @@ Cambia de tema en Ctrl+O, crea el tuyo ahí mismo o pídele a Claude que te haga
 
 ## Instalación
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
+  <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="Pixel art de un cuervo con una carta delante de una gran luna">
+</picture>
+</p>
+
 Para dejarlo instalado, usa npm. Así tienes el comando corto `ccl` y el largo `claude-launcher`.
 
 ```bash
@@ -122,3 +129,14 @@ Pulsa Ctrl+O y elige **Report a bug or ask for a feature**. Se abre un formulari
 Claude y Claude Code son marcas comerciales de Anthropic.
 
 El icono pixelado de GitHub procede del favicon de GitHub. GitHub y el logo de GitHub son marcas comerciales de GitHub, Inc.
+
+<p>
+<a href="https://questlog.cc">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/forest-footer?time=night">
+  <img src="https://questlog.cc/decorations/forest-footer" width="100%" alt="Pixel art de un bosque al anochecer con un zorro dormido y un gato">
+</picture>
+</a>
+</p>
+
+<sub><a href="https://questlog.cc">Banners de pixel art de Questlog, ¡que también hice yo!</a></sub>
