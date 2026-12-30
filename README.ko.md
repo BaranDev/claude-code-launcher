@@ -62,6 +62,13 @@ Ctrl+O에서 테마를 바꾸거나 직접 만들 수 있습니다. 짧은 대�
 
 ## 설치
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher&amp;time=night">
+  <img src="https://questlog.cc/decorations/raven-moon?title=Claude%20Launcher&amp;code=npm%20i%20-g%20%40barandev%2Fclaude-launcher" width="100%" alt="큰 달 앞에서 편지를 물고 있는 까마귀 픽셀 아트">
+</picture>
+</p>
+
 계속 쓰려면 npm으로 설치하세요. 짧은 `ccl` 명령과 긴 `claude-launcher` 명령이 함께 설치됩니다.
 
 ```bash
@@ -122,3 +129,14 @@ Ctrl+O를 누르고 **Report a bug or ask for a feature**를 선택하세요. �
 Claude와 Claude Code는 Anthropic의 상표입니다.
 
 픽셀 GitHub 마크는 GitHub의 파비콘에서 가져왔습니다. GitHub와 GitHub 로고는 GitHub, Inc.의 상표입니다.
+
+<p>
+<a href="https://questlog.cc">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://questlog.cc/decorations/forest-footer?time=night">
+  <img src="https://questlog.cc/decorations/forest-footer" width="100%" alt="해 질 녘 숲에서 잠든 여우와 고양이 픽셀 아트">
+</picture>
+</a>
+</p>
+
+<sub><a href="https://questlog.cc">픽셀 아트 배너는 Questlog에서 가져왔습니다. Questlog도 제가 만들었습니다!</a></sub>
