@@ -72,7 +72,7 @@
 - `Ctrl+D` also goes to Saved tabs (Agent manager mode)
 ### Fixes
 - Signing in to a second account no longer replaces the login of your first one
-- Claude no longer deletes old chats in your other accounts without a question. If you keep your chats in Main, the launcher asks once if you want to keep those too
+- If you keep your chats for longer in Main, the launcher asks once if you want that in your other accounts too. Claude still deleted those after 30 days
 - New chats are named after what you typed, not after a hidden message from Claude
 - The first start clears files that older updates left behind
 - The weekly limit shows its reset time again when it resets in the next year
