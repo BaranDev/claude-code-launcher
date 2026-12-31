@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.2.7
+## 1.2.8
 ### Highlights
+- **Use your work and home accounts side by side.** Add one in `Ctrl+O`, sign in once, and open chats keep running when you change accounts
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want
 - **Your 5 hour and 7 day limits show at the top**, with the time they reset. Turn them off in `Ctrl+O` if you like
 - **Agent manager mode** runs many chats at once in one window. It is on by default. Want the classic look? Turn it off in `Ctrl+O`
@@ -16,7 +17,8 @@
 - See deleted chats with `Ctrl+T`, also the ones Claude removed, with everything you typed in them
 - When a project folder moved, type where it is now and all its chats open there
 - A chat you sent to the background shows once, and keeps its star and group
-- If you are not logged in to Claude, the launcher tells you what to do
+- Not signed in to Claude? Sign in right there, without leaving the launcher
+- Accounts, Skills and Transfer are in `Ctrl+O` now, and `Ctrl+E` is only about your chats
 - When your Claude login is about to end, a pop-up tells you once a day, starting 7 days before
 - A new version is also offered after you close a chat, not only at the start
 - Updates install behind the scenes while your chats keep working. When they are done, restart with one key and the same chats open again
@@ -49,7 +51,9 @@
 - Save a chat as a document, or continue it in a new chat or on a copy of your files
 - See every skill Claude has, and add `ccl:create-ccl-skin` and `ccl:search-chats` from the launcher
 - Transfer your chats, saved tabs, skills and settings to another computer in one file. Your login stays out
-- Keep work and home accounts apart, each with its own chats and settings
+- Keep work and home accounts apart, each with its own login, chats and settings. Your browser opens for the sign in, and the list shows the mail and usage of each one
+- Let one folder always use the same account
+- When an account reaches its usage limit, a message shows the next one and you decide. The launcher can also open it by itself after 5 seconds. That is experimental and off until you turn it on, and you choose at how many percent
 - Vex, a small companion, shows what your chats are doing
 - The top of Home shows how much space your chats take
 ### Keys
@@ -65,6 +69,9 @@
 - `Ctrl+J` the same, for terminals that send `Ctrl+Enter` as `Enter` (Agent manager mode)
 - `Ctrl+D` also goes to Saved tabs (Agent manager mode)
 ### Fixes
+- Signing in to a second account no longer replaces the login of your first one
+- New chats are named after what you typed, not after a hidden message from Claude
+- The first start clears files that older updates left behind
 - The weekly limit shows its reset time again when it resets in the next year
 - Reset times at the top are no longer cut off in narrow windows
 - The first start with `npx` goes past the welcome screen on Windows, and installs `ccl` on every system
