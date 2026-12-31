@@ -128,7 +128,7 @@ Press `f` to make new chats in the folder of the chat you had selected always us
 
 Changing the account never touches your open chats. They keep running with the account they started with, and new chats use the one you opened.
 
-With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **When an account is at its limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. You choose when, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%. Main always goes first when it has room, and you go back to it when its limit is over.
+With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **At the limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. You choose when, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%. Main always goes first when it has room, and you go back to it when its limit is over.
 
 A chat that stops because its account is out of usage goes on in the account that is open now, in the same tab. If it has a message you did not send, it stays where it is.
 

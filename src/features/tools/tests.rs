@@ -388,10 +388,7 @@ fn the_accounts_page_starts_with_main_and_says_who_is_signed_in() {
             ("Main", "open now   a@x.com"),
             ("Work", "not signed in, Enter signs in"),
             ("Add an account", "sign in with another Claude account"),
-            (
-                "When an account is at its limit",
-                "show a message, you decide"
-            ),
+            ("At the limit", "show a message, you decide"),
         ]
     );
     let automatic = Profiles {

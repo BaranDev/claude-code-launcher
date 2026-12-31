@@ -140,7 +140,7 @@ pub(super) fn build_screen(
     ));
     if accounts.len() > 1 {
         entries.push(ListEntry::new(
-            "When an account is at its limit",
+            "At the limit",
             describe_at_limit(profiles.at_limit),
         ));
     }
