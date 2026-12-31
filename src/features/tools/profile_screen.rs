@@ -8,6 +8,7 @@ use crate::account::read_known_limits;
 use crate::account::sign_in::{SignIn, read_sign_ins};
 use crate::app::{find_home_dir, find_main_claude_dir};
 use crate::chats::{Chat, find_leaf};
+use crate::features::account_setup::settle_new_account;
 use crate::features::picker::Outcome;
 use crate::features::sign_in::sign_in;
 use crate::profiles::{AtLimit, Profile, Profiles, remember_leaving_at_limit};
@@ -223,6 +224,9 @@ impl AccountsPage<'_> {
             Ok(login) => match self.find_same_login(&login, &profile.dir) {
                 None => {
                     self.notice = Some(format!("{name} is signed in as {}.", login.email));
+                    if let Err(problem) = settle_new_account(stage, &self.main_dir, profile) {
+                        self.notice = Some(format!("{name} is signed in, but {problem}."));
+                    }
                     return true;
                 }
                 Some(other) => vec![
@@ -246,8 +250,7 @@ impl AccountsPage<'_> {
         let home = find_home_dir().ok_or_else(|| "could not find your home folder".to_string())?;
         let known = self.profiles.clone();
         let had_folder = self.profiles.find_new_dir(&name, &home).is_dir();
-        let launcher_dir = self.main_dir.join("launcher");
-        let profile = self.profiles.add(&name, &home, &launcher_dir)?;
+        let profile = self.profiles.add(&name, &home)?;
         if self.sign_in_to(stage, &profile) {
             return self.save();
         }

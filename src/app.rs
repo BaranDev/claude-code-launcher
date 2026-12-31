@@ -13,6 +13,7 @@ use crate::chats::find_leaf;
 use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
+use crate::features::account_setup::protect_other_accounts_once;
 use crate::features::better_terminal::{TerminalEnd, suggest_better_terminal};
 use crate::features::chat_tabs::account_move::{carry_tabs, has_carried_tabs, take_carried_tabs};
 use crate::features::chat_tabs::host::TabHost;
@@ -381,10 +382,15 @@ fn run_session(
         true => None,
         false => show_news_once(&mut session, settings, &folders.launcher, &first_skin.0),
     };
+    let painter =
+        Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&first_skin.0.glyphs);
+    let look = (&first_skin.0.colors, &painter);
+    let others_warning = protect_other_accounts_once(&mut session, look, &folders.launcher);
     let welcome_warning = terminal_warning
         .or(welcome_warning)
         .or(keep_warning)
-        .or(news_warning);
+        .or(news_warning)
+        .or(others_warning);
     let mut account = early_account.unwrap_or_else(|| start_account(settings, folders));
     let end = run_picker_until_done(
         &mut session,

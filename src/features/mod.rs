@@ -1,3 +1,4 @@
+pub mod account_setup;
 pub mod account_switch;
 pub mod actions;
 pub mod ask_box;

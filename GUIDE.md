@@ -122,7 +122,7 @@ At the end you get a list of what is left to do. Sign in to Claude, fill in the 
 
 ### Several accounts, side by side
 
-**Accounts** in Ctrl+O gives each account its own login, settings and chats, for work and home. The first one is Main, and every account shows the mail it is signed in with. Pick **Add an account**, type a name, and your browser opens for the login. When you are done, the account is saved and you are back in the list. Pick an account to open it.
+**Accounts** in Ctrl+O gives each account its own login, settings and chats, for work and home. The first one is Main, and every account shows the mail it is signed in with. Pick **Add an account**, type a name, and your browser opens for the login. Then choose **Same as Main** to copy your skins, your choices in Ctrl+O and how long chats are kept, or **Its own settings** to start with the standard ones. Claude's own settings, such as permissions, are not copied. Pick an account in the list to open it.
 
 Press `f` to make new chats in the folder of the chat you had selected always use one account. `l` signs in again, also when a login ended. `x` takes an account off the list, and its files stay on your computer.
 

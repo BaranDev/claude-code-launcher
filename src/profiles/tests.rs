@@ -16,21 +16,16 @@ fn full() -> UsageLimits {
 }
 
 #[test]
-fn a_new_profile_gets_its_own_folder_and_the_same_look() {
+fn a_new_profile_gets_its_own_folder_and_a_name_nobody_else_has() {
     let home = tempfile::tempdir().unwrap();
     let main = home.path().join(".claude").join("launcher");
-    fs::create_dir_all(main.join("skins")).unwrap();
-    fs::write(main.join("settings.toml"), "skin = \"voyage\"\n").unwrap();
-    fs::write(main.join("skins").join("mine.cclskin"), "x").unwrap();
     let mut profiles = Profiles::default();
-    let work = profiles.add("My Work", home.path(), &main).unwrap();
+    let work = profiles.add("My Work", home.path()).unwrap();
     assert_eq!(work.dir, home.path().join(".claude-my-work"));
-    assert!(work.dir.join("launcher/settings.toml").is_file());
-    assert!(work.dir.join("launcher/skins/mine.cclskin").is_file());
-    assert!(!work.dir.join(".credentials.json").exists());
-    assert!(profiles.add("my work", home.path(), &main).is_err());
-    assert!(profiles.add("Main", home.path(), &main).is_err());
-    assert!(profiles.add("///", home.path(), &main).is_err());
+    assert_eq!(fs::read_dir(&work.dir).unwrap().count(), 0);
+    assert!(profiles.add("my work", home.path()).is_err());
+    assert!(profiles.add("Main", home.path()).is_err());
+    assert!(profiles.add("///", home.path()).is_err());
     profiles.save(&main).unwrap();
     assert_eq!(Profiles::load(&main), profiles);
     assert_eq!(profiles.find_name_of(&work.dir), "My Work");
@@ -40,7 +35,7 @@ fn a_new_profile_gets_its_own_folder_and_the_same_look() {
 fn a_folder_rule_covers_folders_inside_it_and_the_closest_one_wins() {
     let main = tempfile::tempdir().unwrap();
     let mut profiles = Profiles::default();
-    let work = profiles.add("Work", main.path(), main.path()).unwrap();
+    let work = profiles.add("Work", main.path()).unwrap();
     profiles.set_folder_rule(Path::new("/code"), Some("Work"));
     profiles.set_folder_rule(Path::new("/code/hobby"), Some("Main"));
     let find = |folder: &str| {
@@ -60,8 +55,8 @@ fn a_folder_rule_covers_folders_inside_it_and_the_closest_one_wins() {
 fn a_full_account_moves_on_only_when_asked_and_never_for_a_folder_with_a_rule() {
     let main = tempfile::tempdir().unwrap();
     let mut profiles = Profiles::default();
-    let first = profiles.add("First", main.path(), main.path()).unwrap();
-    profiles.add("Second", main.path(), main.path()).unwrap();
+    let first = profiles.add("First", main.path()).unwrap();
+    profiles.add("Second", main.path()).unwrap();
     let limits = |dir: &Path| match dir == first.dir {
         true => Some(full()),
         false => Some(UsageLimits::default()),
@@ -87,8 +82,8 @@ fn the_first_account_with_room_wins_and_one_without_a_login_is_skipped() {
     let home = tempfile::tempdir().unwrap();
     let main = home.path().join(".claude");
     let mut profiles = Profiles::default();
-    let first = profiles.add("First", home.path(), &main).unwrap();
-    let second = profiles.add("Second", home.path(), &main).unwrap();
+    let first = profiles.add("First", home.path()).unwrap();
+    let second = profiles.add("Second", home.path()).unwrap();
     let find = |active: &Path, signed_out: &Path| {
         let limits = |dir: &Path| (dir != signed_out).then(UsageLimits::default);
         profiles
@@ -105,7 +100,7 @@ fn the_first_account_with_room_wins_and_one_without_a_login_is_skipped() {
 fn a_chat_is_copied_and_a_longer_copy_is_kept() {
     let home = tempfile::tempdir().unwrap();
     let mut profiles = Profiles::default();
-    let work = profiles.add("Work", home.path(), home.path()).unwrap();
+    let work = profiles.add("Work", home.path()).unwrap();
     let project = home.path().join("projects").join("D--app");
     fs::create_dir_all(&project).unwrap();
     let transcript = project.join("abc.jsonl");
@@ -180,7 +175,7 @@ fn an_account_over_the_percentage_is_used_only_when_the_open_one_is_stuck() {
         at_limit: AtLimit::Switch,
         ..Profiles::default()
     };
-    let first = profiles.add("First", home.path(), home.path()).unwrap();
+    let first = profiles.add("First", home.path()).unwrap();
     let nearly = |_: &Path| {
         Some(UsageLimits {
             five_hour: Some(LimitWindow {

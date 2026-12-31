@@ -10,6 +10,7 @@ use crate::app::find_main_claude_dir;
 use crate::settings::save_toml;
 
 pub mod choose;
+pub mod own_settings;
 
 #[cfg(test)]
 mod tests;
@@ -106,31 +107,6 @@ fn build_slug(name: &str) -> String {
     slug.trim_matches('-').to_string()
 }
 
-fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from)?.flatten() {
-        let target = to.join(entry.file_name());
-        match entry.file_type()?.is_dir() {
-            true => copy_folder(&entry.path(), &target)?,
-            false => fs::copy(entry.path(), target).map(|_| ())?,
-        }
-    }
-    Ok(())
-}
-
-fn copy_look(from: &Path, to: &Path) -> io::Result<()> {
-    fs::create_dir_all(to)?;
-    let settings = from.join("settings.toml");
-    if settings.is_file() {
-        fs::copy(settings, to.join("settings.toml"))?;
-    }
-    let skins = from.join("skins");
-    match skins.is_dir() {
-        true => copy_folder(&skins, &to.join("skins")),
-        false => Ok(()),
-    }
-}
-
 impl Profiles {
     pub fn load(main_launcher_dir: &Path) -> Profiles {
         fs::read_to_string(main_launcher_dir.join(FILE_NAME))
@@ -165,12 +141,7 @@ impl Profiles {
         home.join(format!(".claude-{}", build_slug(name)))
     }
 
-    pub fn add(
-        &mut self,
-        name: &str,
-        home: &Path,
-        main_launcher_dir: &Path,
-    ) -> Result<Profile, String> {
+    pub fn add(&mut self, name: &str, home: &Path) -> Result<Profile, String> {
         let slug = build_slug(name);
         let is_taken = name.eq_ignore_ascii_case(MAIN_NAME)
             || self
@@ -181,7 +152,7 @@ impl Profiles {
             return Err(format!("choose another name than {name}"));
         }
         let dir = self.find_new_dir(name, home);
-        copy_look(main_launcher_dir, &dir.join("launcher"))
+        fs::create_dir_all(&dir)
             .map_err(|error| format!("could not create {}, {error}", dir.display()))?;
         let profile = Profile {
             name: name.to_string(),

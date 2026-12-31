@@ -63,6 +63,7 @@ pub struct Settings {
     pub keep_prompt_done: bool,
     pub manager_intro_done: bool,
     pub terminal_tip_done: bool,
+    pub account_settled: bool,
 }
 
 pub fn describe_save_failure(launcher_dir: &Path, error: &io::Error) -> String {
@@ -118,6 +119,7 @@ impl Default for Settings {
             keep_prompt_done: false,
             manager_intro_done: false,
             terminal_tip_done: false,
+            account_settled: false,
         }
     }
 }
@@ -231,6 +233,7 @@ mod tests {
             keep_prompt_done: true,
             manager_intro_done: true,
             terminal_tip_done: true,
+            account_settled: true,
         };
         changed.save(launcher.path()).unwrap();
         assert_eq!(Settings::load(launcher.path(), claude.path()), changed);

@@ -53,6 +53,7 @@
 - See every skill Claude has, and add `ccl:create-ccl-skin` and `ccl:search-chats` from the launcher
 - Transfer your chats, saved tabs, skills and settings to another computer in one file. Your login stays out
 - Keep work and home accounts apart, each with its own login, chats and settings. Your browser opens for the sign in, and the list shows the mail and usage of each one
+- After you sign in to another account, choose if it uses the same settings as Main or its own
 - Let one folder always use the same account
 - When an account reaches its usage limit, a message shows the next one and you decide. The launcher can also open it by itself after 5 seconds. That is experimental and off until you turn it on, and you choose at how many percent
 - Vex, a small companion, shows what your chats are doing
@@ -71,6 +72,7 @@
 - `Ctrl+D` also goes to Saved tabs (Agent manager mode)
 ### Fixes
 - Signing in to a second account no longer replaces the login of your first one
+- Claude no longer deletes old chats in your other accounts without a question. If you keep your chats in Main, the launcher asks once if you want to keep those too
 - New chats are named after what you typed, not after a hidden message from Claude
 - The first start clears files that older updates left behind
 - The weekly limit shows its reset time again when it resets in the next year
