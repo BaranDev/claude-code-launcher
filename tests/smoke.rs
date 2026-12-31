@@ -972,21 +972,19 @@ fn keeping_chats_is_asked_once_and_raises_the_limit() {
 }
 
 #[test]
-fn a_logged_out_user_is_told_how_to_log_in() {
+fn a_logged_out_user_can_sign_in_or_do_it_later() {
     let fixture = Fixture::new();
     fixture.write_account_answers(r#"{"loggedIn":false,"apiProvider":"firstParty"}"#, "{}");
     let (text, _) = fixture.run(
         &[
             INTRO_KEY,
-            (Wait::Text("You are not logged in"), ENTER),
+            (Wait::Text("You are not signed in"), ESC),
             (Wait::Secs(1.0), ESC),
         ],
         &[],
     );
-    assert!(is_shown(
-        &text,
-        "Please run claude in a new terminal and log in"
-    ));
+    assert!(is_shown(&text, "Sign in now"));
+    assert!(is_shown(&text, "Sign in any time in Ctrl+O"));
 }
 
 #[test]
@@ -1228,7 +1226,7 @@ fn closing_a_background_chat_stops_it_only_when_asked() {
 }
 
 const NEW_VIEW_SETTINGS: &str = "welcome_done = true\nkeep_prompt_done = true\nnew_view = true\n";
-const TO_NEW_VIEW_ROW: &[u8] = b"\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B";
+const TO_NEW_VIEW_ROW: &[u8] = b"\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B";
 
 fn is_new_view_on(fixture: &Fixture) -> bool {
     fs::read_to_string(fixture.home().join(".claude/launcher/settings.toml"))
