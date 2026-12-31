@@ -1,3 +1,4 @@
+pub mod account_switch;
 pub mod actions;
 pub mod ask_box;
 pub mod better_terminal;
@@ -17,6 +18,7 @@ pub mod panel;
 pub mod picker;
 pub mod popups;
 pub mod settings_panel;
+pub mod sign_in;
 pub mod skin_editor;
 pub mod star_prompt;
 pub mod status;

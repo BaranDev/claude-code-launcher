@@ -20,6 +20,21 @@ fn describe_notice(notice: &TabState) -> Option<(PopupKind, &'static str)> {
     }
 }
 
+pub(super) fn mentions_limit(screen: &[String]) -> bool {
+    screen
+        .iter()
+        .any(|row| row.contains("You've hit your") && row.contains("limit"))
+}
+
+fn has_just_hit_limit(tab: &ChatTab) -> bool {
+    let latest = tab.live().notices.last().cloned();
+    match latest {
+        Some(TabState::Failed) => true,
+        Some(TabState::YourTurn) => mentions_limit(&tab.read_screen_text()),
+        _ => false,
+    }
+}
+
 fn read_notice(tab: &ChatTab, is_visible: bool) -> Option<Popup> {
     let name = tab.find_name();
     let mut live = tab.live();
@@ -38,6 +53,9 @@ impl TabHost {
     pub fn take_alerts(&mut self, visible: &[u64]) -> Vec<u8> {
         for id in visible {
             self.popups.forget_tab(*id);
+        }
+        if self.tabs.iter().any(has_just_hit_limit) {
+            self.account_switch.check_soon(true);
         }
         let alerts: Vec<Popup> = self
             .tabs

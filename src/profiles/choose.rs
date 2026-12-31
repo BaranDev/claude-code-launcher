@@ -40,21 +40,16 @@ impl Profiles {
         folder: &Path,
         active_dir: &Path,
         main_dir: &Path,
-        read_limits: &dyn Fn(&Path) -> UsageLimits,
+        read_limits: &dyn Fn(&Path) -> Option<UsageLimits>,
     ) -> Option<Profile> {
         let may_switch = self.at_limit != AtLimit::Stay && self.find_rule_for(folder).is_none();
         if !may_switch {
             return None;
         }
-        let all = self.list_all(main_dir);
-        let active = all
-            .iter()
-            .position(|profile| profile.dir == active_dir)
-            .unwrap_or(0);
-        (1..all.len())
-            .map(|step| &all[(active + step) % all.len()])
-            .find(|profile| !is_at_limit(&read_limits(&profile.dir.join("launcher"))))
-            .cloned()
+        self.list_all(main_dir)
+            .into_iter()
+            .filter(|profile| profile.dir != active_dir)
+            .find(|profile| read_limits(&profile.dir).is_some_and(|limits| !is_at_limit(&limits)))
     }
 }
 

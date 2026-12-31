@@ -59,7 +59,7 @@ fn a_forgotten_menu_lets_the_next_letter_through() {
 
 #[test]
 fn every_key_after_the_starter_has_its_command() {
-    let table: [(&[u8], TabCommand); 11] = [
+    let table: [(&[u8], TabCommand); 12] = [
         (b"h", TabCommand::ShowHome),
         (b"3", TabCommand::Show(2)),
         (b"n", TabCommand::ShowNextWaiting),
@@ -70,6 +70,7 @@ fn every_key_after_the_starter_has_its_command() {
         (b"\x1b[D", TabCommand::ShowPrevious),
         (b"\x1b[C", TabCommand::ShowNext),
         (b"\x1bOQ", TabCommand::SendStarterKey),
+        (b"c", TabCommand::AnswerSwitch),
         (b"z", TabCommand::Cancel),
     ];
     for (bytes, expected) in table {

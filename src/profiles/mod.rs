@@ -2,9 +2,11 @@ use std::fs;
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::find_main_claude_dir;
 use crate::settings::save_toml;
 
 pub mod choose;
@@ -13,14 +15,15 @@ pub mod choose;
 mod tests;
 
 static CHOSEN_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
+static HAS_LEFT_AT_LIMIT: AtomicBool = AtomicBool::new(false);
 const FILE_NAME: &str = "profiles.toml";
 pub const MAIN_NAME: &str = "Main";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AtLimit {
-    #[default]
     Stay,
+    #[default]
     Ask,
     Switch,
 }
@@ -53,6 +56,20 @@ pub fn find_chosen_dir() -> Option<PathBuf> {
 
 pub fn has_own_config_dir() -> bool {
     find_chosen_dir().is_some() || std::env::var_os("CLAUDE_CONFIG_DIR").is_some()
+}
+
+pub fn find_config_env(dir: &Path) -> Option<PathBuf> {
+    let is_plain_main = std::env::var_os("CLAUDE_CONFIG_DIR").is_none()
+        && find_main_claude_dir().is_some_and(|main| main == dir);
+    (!is_plain_main).then(|| dir.to_path_buf())
+}
+
+pub fn has_left_at_limit() -> bool {
+    HAS_LEFT_AT_LIMIT.load(Ordering::SeqCst)
+}
+
+pub fn remember_leaving_at_limit(has_left: bool) {
+    HAS_LEFT_AT_LIMIT.store(has_left, Ordering::SeqCst);
 }
 
 pub fn use_config_dir(dir: Option<PathBuf>) {
@@ -127,6 +144,10 @@ impl Profiles {
             .map_or_else(|| MAIN_NAME.to_string(), |profile| profile.name.clone())
     }
 
+    pub fn find_new_dir(&self, name: &str, home: &Path) -> PathBuf {
+        home.join(format!(".claude-{}", build_slug(name)))
+    }
+
     pub fn add(
         &mut self,
         name: &str,
@@ -142,7 +163,7 @@ impl Profiles {
         if slug.is_empty() || is_taken {
             return Err(format!("choose another name than {name}"));
         }
-        let dir = home.join(format!(".claude-{slug}"));
+        let dir = self.find_new_dir(name, home);
         copy_look(main_launcher_dir, &dir.join("launcher"))
             .map_err(|error| format!("could not create {}, {error}", dir.display()))?;
         let profile = Profile {

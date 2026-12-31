@@ -13,7 +13,7 @@ use crate::features::chat_tabs::host::TabHost;
 use crate::features::chat_wrap::look::{EDGE_REPEAT, is_due};
 use crate::features::claude_update::{ClaudeUpdateEnd, ask_for_claude_update};
 use crate::features::intro::pick_spinner_frame;
-use crate::features::login_notice::{LOGIN_HELP, show_login_notice};
+use crate::features::login_notice::offer_sign_in;
 use crate::features::panel::{StatusContext, draw_over_backdrop};
 use crate::features::popups::{Popup, PopupChange, PopupKind};
 use crate::features::tools::choose_profile;
@@ -27,8 +27,10 @@ use crate::term::input::{Input, poll_input};
 
 use super::deleted_view::run_deleted_view;
 use super::footer::is_footer_sliding;
-use super::home_tabs::{TabsStep, run_set_action, settle_outcome, take_tab_input};
-use super::home_tools::{ask_new_folder, open_tools};
+use super::home_tabs::{TabsStep, run_set_action, settle_outcome, take_tab_input, visit};
+use super::home_tools::{
+    answer_account_switch, ask_new_folder, open_home_tool, open_tools, settle_tools_end,
+};
 use super::intro_replay::replay_intro;
 use super::limits_line::LimitsView;
 use super::render::is_list_sliding;
@@ -208,6 +210,12 @@ pub fn run_picker(
     if let Some(notice) = tabs.notice.take() {
         picker.show_error(notice);
     }
+    if tabs.select_moved_chat() {
+        let step = visit(session, &mut picker, chats, status.launcher_dir, tabs);
+        if let TabsStep::Leave(outcome) = step {
+            return outcome;
+        }
+    }
     tabs.look_up_sessions();
     let mut sessions_at = Instant::now() + EDGE_REPEAT;
     let (mut measured_chats, mut shown_bytes) = (usize::MAX, 0);
@@ -240,6 +248,19 @@ pub fn run_picker(
             size = (0, 0);
             continue;
         }
+        if let Some(answer) = tabs.account_switch.take_answer() {
+            leaving = answer_account_switch(session, tabs, (&skin.colors, &painter), answer);
+            let should_go_back = leaving.is_none() && tabs.is_leaving_chats;
+            if should_go_back
+                && let TabsStep::Leave(outcome) =
+                    visit(session, &mut picker, chats, status.launcher_dir, tabs)
+            {
+                return outcome;
+            }
+            size = (0, 0);
+            continue;
+        }
+        tabs.follow_account_switch();
         tabs.draw_home_bar(session, last_key.elapsed() > Duration::from_secs(120));
         if is_due(&mut sessions_at, EDGE_REPEAT) {
             tabs.refresh_sessions();
@@ -301,6 +322,7 @@ pub fn run_picker(
         }
         match news {
             Some(AccountNews::Limits(_) | AccountNews::Unchanged) => {
+                tabs.account_switch.check_soon(false);
                 needs_header = true;
                 continue;
             }
@@ -320,8 +342,18 @@ pub fn run_picker(
                 continue;
             }
             Some(AccountNews::LoggedOut) => {
-                show_login_notice(session, &skin.colors, &painter);
-                picker.show_lasting_error(LOGIN_HELP.to_string());
+                let look = (&skin.colors, &painter);
+                match offer_sign_in(session, look, status.launcher_dir) {
+                    Ok(()) => {
+                        let search_path = std::env::var_os("PATH").unwrap_or_default();
+                        *account = AccountWatch::start(
+                            status.launcher_dir,
+                            &search_path,
+                            settings.usage_limits,
+                        );
+                    }
+                    Err(problem) => picker.show_lasting_error(problem),
+                }
                 size = (0, 0);
                 continue;
             }
@@ -512,7 +544,23 @@ pub fn run_picker(
                 };
                 let opening = (first, tabs.count_open());
                 tabs.popups.clear();
-                let end = panels::run_panels(session, skin, status, settings, updates, opening);
+                let selected = picker
+                    .find_selected_chat()
+                    .filter(|_| !picker.is_folder_view);
+                let place = (status.launcher_dir, &*tabs);
+                let look = (&skin.colors, &painter);
+                let end = panels::run_panels(
+                    session,
+                    skin,
+                    status,
+                    settings,
+                    updates,
+                    opening,
+                    &mut |session, tool| {
+                        open_home_tool(session, chats, selected, place, look, tool)
+                    },
+                );
+                tabs.account_switch.check_soon(false);
                 if end == PanelsEnd::LeaveNewView {
                     switch_to_old_view(session, &mut picker, settings, status.launcher_dir, tabs);
                 }
@@ -528,6 +576,9 @@ pub fn run_picker(
                 size = (0, 0);
                 leaving = match end {
                     PanelsEnd::Leave(outcome) => Some(outcome),
+                    PanelsEnd::Tool(end) => {
+                        settle_tools_end(&mut picker, chats, status.launcher_dir, end)
+                    }
                     PanelsEnd::Closed | PanelsEnd::LeaveNewView => None,
                 };
             }

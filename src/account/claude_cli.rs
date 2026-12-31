@@ -1,5 +1,5 @@
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -25,13 +25,21 @@ pub fn ask_claude_within(limit: Duration, search_path: &OsStr, args: &[&str]) ->
 }
 
 pub fn ask_claude(search_path: &OsStr, args: &[&str]) -> Option<Output> {
+    ask_claude_in(find_chosen_dir(), search_path, args)
+}
+
+pub fn ask_claude_in(
+    config_dir: Option<PathBuf>,
+    search_path: &OsStr,
+    args: &[&str],
+) -> Option<Output> {
     let claude = find_claude(search_path, cfg!(windows), &|path: &Path| path.is_file())?;
     let mut command = Command::new(claude);
     command.args(args).stdin(Stdio::null());
     if let Some(home) = find_home_dir().filter(|home| home.is_dir()) {
         command.current_dir(home);
     }
-    if let Some(dir) = find_chosen_dir() {
+    if let Some(dir) = config_dir {
         command.env("CLAUDE_CONFIG_DIR", dir);
     }
     #[cfg(windows)]

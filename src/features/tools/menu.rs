@@ -47,13 +47,18 @@ enum Tool {
     Copy,
     PackChat,
     Search,
-    Accounts,
     Move,
     PackAll,
     Unpack,
     Cost,
     Details,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HomeTool {
+    Accounts,
     Skills,
+    Transfer,
 }
 
 fn describe_tool(tool: Tool) -> (&'static str, &'static str) {
@@ -79,20 +84,18 @@ fn describe_tool(tool: Tool) -> (&'static str, &'static str) {
             "Search all chats",
             "find a word in any chat, also in answers",
         ),
-        Tool::Accounts => ("Accounts", "work and home, each with its own chats"),
         Tool::Move => ("Transfer to another computer", "chats, skills and settings"),
         Tool::PackAll => ("Transfer everything", "all your Claude stuff in one file"),
         Tool::Unpack => ("Open a transfer file", "from another computer"),
         Tool::Cost => ("What did it cost?", "an estimate for this chat"),
         Tool::Details => ("Show details", "folder, branch, model, size"),
-        Tool::Skills => ("Skills", "what Claude can do, and how to add more"),
     }
 }
 
 fn is_about_chat(tool: Tool) -> bool {
     !matches!(
         tool,
-        Tool::Search | Tool::Skills | Tool::Accounts | Tool::Move | Tool::PackAll | Tool::Unpack
+        Tool::Search | Tool::Move | Tool::PackAll | Tool::Unpack
     )
 }
 
@@ -110,19 +113,12 @@ fn list_chat_tools(chat: &Chat, tabs: &TabHost) -> Vec<Tool> {
     tools
 }
 
-fn list_groups(chat: Option<&Chat>, tabs: &TabHost) -> Vec<ToolGroup> {
-    let everything = (
-        "EVERYTHING",
-        vec![Tool::Search, Tool::Skills, Tool::Accounts, Tool::Move],
-    );
-    match chat {
-        Some(chat) => vec![
-            ("THIS CHAT", list_chat_tools(chat, tabs)),
-            everything,
-            ("MORE", vec![Tool::Cost, Tool::Details]),
-        ],
-        None => vec![everything],
-    }
+fn list_groups(chat: &Chat, tabs: &TabHost) -> Vec<ToolGroup> {
+    vec![
+        ("THIS CHAT", list_chat_tools(chat, tabs)),
+        ("MORE", vec![Tool::Cost, Tool::Details]),
+        ("ALL CHATS", vec![Tool::Search]),
+    ]
 }
 
 pub fn list_parts(chat: &Chat) -> Vec<&Path> {
@@ -138,10 +134,6 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
     log_event(scene.launcher_dir, &format!("tool {tool:?}"));
     match (tool, chat) {
         (Tool::Search, _) => search_every_chat(stage, scene, ""),
-        (Tool::Skills, chat) => {
-            let claude_dir = scene.launcher_dir.parent().unwrap_or(scene.launcher_dir);
-            show_skills(stage, claude_dir, chat)
-        }
         (Tool::Move, _) => run_menu(
             stage,
             scene,
@@ -152,9 +144,6 @@ fn run_tool(stage: &mut Stage, scene: &ToolScene, chat: Option<&Chat>, tool: Too
         ),
         (Tool::PackAll, _) => pack_everything(stage, scene),
         (Tool::Unpack, _) => unpack_file(stage, scene),
-        (Tool::Accounts, chat) => {
-            show_profiles(stage, scene.launcher_dir, chat).unwrap_or_else(ToolsEnd::Problem)
-        }
         (_, None) => ToolsEnd::Closed,
         (Tool::Read, Some(chat)) => read_chat_on_screen(stage, chat, None, None),
         (Tool::Answer, Some(chat)) => send_answer(stage, scene.tabs, chat),
@@ -291,20 +280,26 @@ fn run_menu(
 }
 
 pub fn run_chat_tools(stage: &mut Stage, scene: &ToolScene, chat: &Chat) -> ToolsEnd {
-    let groups = list_groups(Some(chat), scene.tabs);
+    let groups = list_groups(chat, scene.tabs);
     let intro = "What do you want to do with this chat?";
     pick_tools(stage, scene, Some(chat), &chat.title, intro, &groups)
 }
 
-pub fn run_home_tools(stage: &mut Stage, scene: &ToolScene) -> ToolsEnd {
-    let groups = list_groups(None, scene.tabs);
-    let intro = "Pick a chat first to read, undo or transfer it.";
-    pick_tools(
-        stage,
-        scene,
-        None,
-        "What do you want to do?",
-        intro,
-        &groups,
-    )
+pub fn run_home_tool(
+    stage: &mut Stage,
+    scene: &ToolScene,
+    chat: Option<&Chat>,
+    tool: HomeTool,
+) -> ToolsEnd {
+    log_event(scene.launcher_dir, &format!("tool {tool:?}"));
+    match tool {
+        HomeTool::Transfer => run_tool(stage, scene, chat, Tool::Move),
+        HomeTool::Accounts => {
+            show_profiles(stage, scene.launcher_dir, chat).unwrap_or_else(ToolsEnd::Problem)
+        }
+        HomeTool::Skills => {
+            let claude_dir = scene.launcher_dir.parent().unwrap_or(scene.launcher_dir);
+            show_skills(stage, claude_dir, chat)
+        }
+    }
 }

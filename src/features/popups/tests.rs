@@ -158,7 +158,10 @@ fn a_chat_has_one_popup_and_a_click_names_its_tab() {
     assert_eq!(scene.popups.cards().len(), 2);
     let chat = scene.popups.cards()[1].place;
     assert_eq!(scene.popups.take_click(3, 3), None);
-    let clicked = scene.popups.take_click(chat.x + 2, chat.y + 1).unwrap();
+    let clicked = scene.popups.take_click(chat.x + 2, chat.y + 1);
+    let Some(ClickedCard::Message(clicked)) = clicked else {
+        panic!("the click missed the card");
+    };
     assert_eq!(clicked.tab, Some(7));
     scene.show(chat_alert(8, "is done"), 30);
     scene.popups.keep_only_chats();
@@ -166,5 +169,30 @@ fn a_chat_has_one_popup_and_a_click_names_its_tab() {
     assert_eq!(scene.popups.cards().len(), 1);
     scene.popups.forget_tab(8);
     scene.update((120, 40), 1000);
+    assert!(scene.popups.cards().is_empty());
+}
+
+#[test]
+fn a_pinned_card_stays_on_top_until_it_is_taken_away() {
+    let mut scene = Scene::new(true);
+    let pinned = Popup {
+        help: "F2 then c switches, or click".to_string(),
+        ..Popup::new(PopupKind::Attention, "Main is at its limit.")
+    };
+    scene.popups.pin(Some((pinned, 0.5)));
+    scene.show(Popup::new(PopupKind::Done, "Saved."), 0);
+    scene.update((120, 30), 1_000);
+    assert_eq!(scene.popups.cards().len(), 2);
+    let first = plain(&scene.popups.cards()[0]).join("\n");
+    assert!(first.contains("Main is at its limit."), "{first}");
+    assert!(first.contains("F2 then c switches"), "{first}");
+    scene.popups.clear();
+    scene.popups.keep_only_chats();
+    scene.update((120, 30), 600_000);
+    let place = scene.popups.cards()[0].place;
+    let click = scene.popups.take_click(place.x + 2, place.y + 1);
+    assert_eq!(click, Some(ClickedCard::Pinned));
+    scene.popups.pin(None);
+    scene.update((120, 30), 600_100);
     assert!(scene.popups.cards().is_empty());
 }

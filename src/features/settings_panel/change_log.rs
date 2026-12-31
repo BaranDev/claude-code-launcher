@@ -36,6 +36,9 @@ fn describe_setting_change(
         ),
         SetupRow::Animations
         | SetupRow::Skin
+        | SetupRow::Accounts
+        | SetupRow::Skills
+        | SetupRow::Transfer
         | SetupRow::CheckNow
         | SetupRow::Tutorial
         | SetupRow::WhatsNew

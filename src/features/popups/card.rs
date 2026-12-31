@@ -134,9 +134,12 @@ pub(super) fn paint_card(
         body.iter()
             .map(|line| card.paint_row(&painter.fg(colors.text), &format!("  {line}"))),
     );
-    if popup.tab.is_some() {
-        let help = "  F2 then n opens it, or click";
-        rows.push(card.paint_row(&painter.fg(colors.dim), help));
+    let help = match popup.tab {
+        Some(_) => "F2 then n opens it, or click",
+        None => popup.help.as_str(),
+    };
+    if !help.is_empty() {
+        rows.push(card.paint_row(&painter.fg(colors.dim), &format!("  {help}")));
     }
     rows.push(card.paint_bottom(time_share));
     Card {

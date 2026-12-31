@@ -62,22 +62,43 @@ fn a_full_account_moves_on_only_when_asked_and_never_for_a_folder_with_a_rule() 
     let mut profiles = Profiles::default();
     let first = profiles.add("First", main.path(), main.path()).unwrap();
     profiles.add("Second", main.path(), main.path()).unwrap();
-    let limits = |launcher_dir: &Path| match launcher_dir.starts_with(&first.dir) {
-        true => full(),
-        false => UsageLimits::default(),
+    let limits = |dir: &Path| match dir == first.dir {
+        true => Some(full()),
+        false => Some(UsageLimits::default()),
     };
     let find = |profiles: &Profiles, folder: &str| {
         profiles
             .find_profile_with_room(Path::new(folder), main.path(), main.path(), &limits)
             .map(|profile| profile.name)
     };
+    assert_eq!(profiles.at_limit, AtLimit::Ask);
+    profiles.at_limit = AtLimit::Stay;
     assert_eq!(find(&profiles, "/a"), None);
-    profiles.at_limit = AtLimit::Ask;
+    profiles.at_limit = AtLimit::Switch;
     assert_eq!(find(&profiles, "/a"), Some("Second".to_string()));
     profiles.set_folder_rule(Path::new("/a"), Some("Main"));
     assert_eq!(find(&profiles, "/a/b"), None);
     assert!(is_at_limit(&full()));
     assert!(!is_at_limit(&UsageLimits::default()));
+}
+
+#[test]
+fn the_first_account_with_room_wins_and_one_without_a_login_is_skipped() {
+    let home = tempfile::tempdir().unwrap();
+    let main = home.path().join(".claude");
+    let mut profiles = Profiles::default();
+    let first = profiles.add("First", home.path(), &main).unwrap();
+    let second = profiles.add("Second", home.path(), &main).unwrap();
+    let find = |active: &Path, signed_out: &Path| {
+        let limits = |dir: &Path| (dir != signed_out).then(UsageLimits::default);
+        profiles
+            .find_profile_with_room(Path::new("/a"), active, &main, &limits)
+            .map(|profile| profile.name)
+    };
+    let nobody = Path::new("");
+    assert_eq!(find(&second.dir, nobody), Some("Main".to_string()));
+    assert_eq!(find(&main, nobody), Some("First".to_string()));
+    assert_eq!(find(&main, &first.dir), Some("Second".to_string()));
 }
 
 #[test]

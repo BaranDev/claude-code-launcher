@@ -18,6 +18,7 @@ use crate::features::chat_wrap::raw_input::{InputForwarder, enter_raw_input};
 use crate::features::chat_wrap::render::{Frame, paint_frame, write_frame_diff};
 use crate::features::chat_wrap::screen::ChatScreen;
 use crate::features::chat_wrap::session::DroppingTerminal;
+use crate::features::popups::ClickedCard;
 use crate::term::session::open_console_device;
 
 pub const SINGLE_KEYS: &str =
@@ -188,8 +189,11 @@ impl<'a> Front<'a> {
         if is_click && !matches!(target, Some(BarTarget::Key(_))) {
             self.is_dirty |= self.filter.forget_starter();
         }
-        if is_click && let Some(popup) = self.host.popups.take_click(col, row) {
-            return self.show_tab(popup.tab);
+        if is_click && let Some(card) = self.host.popups.take_click(col, row) {
+            return match card {
+                ClickedCard::Message(popup) => self.show_tab(popup.tab),
+                ClickedCard::Pinned => self.answer_switch(),
+            };
         }
         if row == 0 {
             return self.show_target(target.filter(|_| is_click)?);
@@ -262,9 +266,15 @@ impl<'a> Front<'a> {
                 self.host.focus_next_pane();
                 None
             }
+            TabCommand::AnswerSwitch => self.answer_switch(),
             TabCommand::SendStarterKey => self.send_to_chat(b"\x1bOQ"),
             TabCommand::WaitForKey | TabCommand::Cancel => None,
         }
+    }
+
+    fn answer_switch(&mut self) -> Option<FrontEnd> {
+        self.host.account_switch.press();
+        None
     }
 
     fn close_selected(&mut self) -> Option<FrontEnd> {
@@ -289,8 +299,10 @@ impl<'a> Front<'a> {
             self.host.remove(id);
         }
         self.host.fit_tabs();
+        self.host.follow_account_switch();
         self.pass_signals()?;
-        Ok(is_selected_gone || self.host.tabs.is_empty())
+        let must_leave = is_selected_gone || self.host.account_switch.has_answer();
+        Ok(must_leave || self.host.tabs.is_empty())
     }
 
     fn pass_signals(&mut self) -> io::Result<()> {

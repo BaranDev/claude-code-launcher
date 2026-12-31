@@ -6,6 +6,7 @@ pub mod ccl_startup;
 pub mod claude_folder;
 pub mod claude_settings;
 pub mod env;
+pub mod leftovers;
 pub mod path_env;
 pub mod profile;
 #[cfg(windows)]

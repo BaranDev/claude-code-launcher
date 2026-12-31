@@ -23,7 +23,7 @@ fn show_notice(picker: &mut Picker, tabs: &mut TabHost) {
     }
 }
 
-fn visit(
+pub(super) fn visit(
     session: &mut Session,
     picker: &mut Picker,
     chats: &mut Vec<Chat>,

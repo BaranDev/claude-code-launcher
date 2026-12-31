@@ -1,3 +1,4 @@
+mod account_move;
 mod alerts;
 pub mod background;
 pub mod bar;

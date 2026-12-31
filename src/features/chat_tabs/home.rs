@@ -8,7 +8,7 @@ use super::host::TabHost;
 use super::keys::{TabCommand, TabKey, pick_command_after_starter, pick_direct_command};
 use super::sessions::{list_sessions, stop_background_chat};
 use super::tab::TabKind;
-use crate::features::popups::Popup;
+use crate::features::popups::ClickedCard;
 use crate::features::tab_status::hook::TabState;
 use crate::term::input::{BAR_ROW, Input};
 use crate::term::session::Session;
@@ -98,7 +98,7 @@ impl TabHost {
         }
     }
 
-    fn take_popup_click(&mut self, input: &Input) -> Option<Popup> {
+    fn take_popup_click(&mut self, input: &Input) -> Option<ClickedCard> {
         let Input::Click { col, row } = input else {
             return None;
         };
@@ -113,16 +113,37 @@ impl TabHost {
         *row != BAR_ROW || !matches!(target, Some(BarTarget::Key(_)))
     }
 
+    fn answer_switch(&mut self) -> HomeStep {
+        self.account_switch.press();
+        HomeStep::Redraw
+    }
+
+    fn take_input_without_tabs(&mut self, input: &Input) -> HomeStep {
+        if self.account_switch.offer().is_none() {
+            self.is_after_starter = false;
+            return HomeStep::NotMine;
+        }
+        match self.pick_home_command(input) {
+            Some(TabCommand::AnswerSwitch) => self.answer_switch(),
+            Some(TabCommand::WaitForKey) => HomeStep::Redraw,
+            _ => HomeStep::NotMine,
+        }
+    }
+
     pub fn take_home_input(&mut self, input: &Input) -> HomeStep {
         if self.is_click_off_the_keys(input) {
             self.is_after_starter = false;
         }
-        if let Some(popup) = self.take_popup_click(input) {
-            let tab = popup.tab.filter(|id| self.find(*id).is_some());
-            return self.show_from_home(tab);
+        match self.take_popup_click(input) {
+            Some(ClickedCard::Message(popup)) => {
+                let tab = popup.tab.filter(|id| self.find(*id).is_some());
+                return self.show_from_home(tab);
+            }
+            Some(ClickedCard::Pinned) => return self.answer_switch(),
+            None => {}
         }
         if self.tabs.is_empty() {
-            return HomeStep::NotMine;
+            return self.take_input_without_tabs(input);
         }
         if let Input::Click { col, row } = input
             && *row == BAR_ROW
@@ -146,6 +167,7 @@ impl TabHost {
             TabCommand::ShowList => HomeStep::AskList,
             TabCommand::SaveTabs => HomeStep::AskSave,
             TabCommand::Quit => HomeStep::Quit,
+            TabCommand::AnswerSwitch => self.answer_switch(),
             TabCommand::ShowHome
             | TabCommand::FocusNextPane
             | TabCommand::WaitForKey
@@ -322,7 +344,10 @@ impl TabHost {
             session.resume();
             self.draw_home_bar(session, false);
             match end {
-                Ok(FrontEnd::Home) => return VisitEnd::Home,
+                Ok(FrontEnd::Home) => {
+                    self.is_leaving_chats = self.account_switch.has_answer();
+                    return VisitEnd::Home;
+                }
                 Ok(FrontEnd::AskList) => {
                     self.pick_from_list(session);
                 }

@@ -4,8 +4,9 @@ use super::Outcome;
 use super::{Action, Picker};
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::panel::StatusContext;
-use crate::features::settings_panel::{SettingsResult, run_settings};
+use crate::features::settings_panel::{SettingsResult, ToolOpener, run_settings};
 use crate::features::status::{StatusExit, run_status};
+use crate::features::tools::ToolsEnd;
 use crate::features::whats_new::show_current_whats_new;
 use crate::log::log_event;
 use crate::settings::{Settings, describe_save_failure};
@@ -56,6 +57,7 @@ pub(super) enum PanelsEnd {
     Closed,
     Leave(Outcome),
     LeaveNewView,
+    Tool(ToolsEnd),
 }
 
 fn show_whats_new(session: &mut Session, skin: &Skin) -> PanelsEnd {
@@ -71,6 +73,7 @@ pub(super) fn run_panels(
     settings: &mut Settings,
     updates: &mut UpdateSession,
     (first, open_chats): (Panel, usize),
+    open_tool: &mut ToolOpener,
 ) -> PanelsEnd {
     let exit = run_status_first(session, skin, context.launcher_dir, first);
     match exit {
@@ -79,8 +82,9 @@ pub(super) fn run_panels(
         StatusExit::OpenSettings => {}
     }
     let input = (settings, open_chats);
-    match run_settings(session, skin, context, input, updates) {
+    match run_settings(session, skin, context, input, updates, open_tool) {
         SettingsResult::Closed => PanelsEnd::Closed,
+        SettingsResult::Tool(end) => PanelsEnd::Tool(end),
         SettingsResult::LeaveNewView => PanelsEnd::LeaveNewView,
         SettingsResult::SwitchSkin(name) => PanelsEnd::Leave(Outcome::SwitchSkin(name)),
         SettingsResult::StartSkinChat => PanelsEnd::Leave(Outcome::SkinChat),

@@ -204,7 +204,7 @@ fn no_chats_bar_offers_new_chat_settings_actions_shell() {
         [
             "ctrl+n new chat",
             "ctrl+o settings",
-            "ctrl+e tools",
+            "ctrl+e search all",
             "ctrl+k actions",
             "esc shell"
         ]

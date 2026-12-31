@@ -39,6 +39,7 @@ use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
 use crate::setup::ccl_startup::drop_unwanted_ccl_quietly;
 use crate::setup::env::SetupEnv;
+use crate::setup::leftovers::remove_leftovers;
 use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
 use crate::term::{Painter, detect_caps, is_pseudo_console};
@@ -136,6 +137,7 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
         empty_old_trash(&launcher_dir, now_ms);
         remove_old_backups(&launcher_dir, now_ms);
         trim_old_copies(&launcher_dir);
+        remove_leftovers(&launcher_dir);
     });
     receiver
 }

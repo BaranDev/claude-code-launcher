@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 use crate::chats::{find_leaf, read_custom_title};
 use crate::text::{take_cells, width};
+use crate::transcript::reader::remove_command_noise;
 
 const NAME_CELLS: usize = 40;
 
@@ -14,6 +15,8 @@ struct Entry {
     #[serde(rename = "type")]
     kind: Option<String>,
     message: Option<Message>,
+    #[serde(rename = "isMeta", default)]
+    is_hidden: bool,
 }
 
 #[derive(Deserialize)]
@@ -37,6 +40,25 @@ fn cut_to_cells(text: &str) -> String {
     format!("{}…", head[..end].trim_end())
 }
 
+fn find_command_words(text: &str) -> Option<&str> {
+    let (_, rest) = text.split_once("<command-args>")?;
+    let (words, _) = rest.split_once("</command-args>")?;
+    Some(words)
+}
+
+fn drop_paste_mark(text: &str) -> &str {
+    let after_mark = text
+        .strip_prefix("<pasted_content")
+        .and_then(|rest| rest.split_once('>'));
+    after_mark.map_or(text, |(_, pasted)| pasted)
+}
+
+fn name_from_prompt(prompt: &str) -> Option<String> {
+    let typed = remove_command_noise(prompt);
+    shorten_name(drop_paste_mark(&typed))
+        .or_else(|| find_command_words(prompt).and_then(shorten_name))
+}
+
 pub fn shorten_name(text: &str) -> Option<String> {
     let line = text.lines().find(|line| !line.trim().is_empty())?;
     let collapsed = line.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -45,7 +67,7 @@ pub fn shorten_name(text: &str) -> Option<String> {
 
 fn find_string_prompt(line: &[u8]) -> Option<String> {
     let entry: Entry = serde_json::from_slice(line).ok()?;
-    if entry.kind.as_deref() != Some("user") {
+    if entry.is_hidden || entry.kind.as_deref() != Some("user") {
         return None;
     }
     match entry.message?.content? {
@@ -62,7 +84,7 @@ fn read_first_user_prompt(path: &Path) -> Option<String> {
         if reader.read_until(b'\n', &mut line).ok()? == 0 {
             return None;
         }
-        if let Some(prompt) = find_string_prompt(&line).and_then(|text| shorten_name(&text)) {
+        if let Some(prompt) = find_string_prompt(&line).and_then(|text| name_from_prompt(&text)) {
             return Some(prompt);
         }
     }
@@ -77,7 +99,7 @@ pub fn find_chat_name(
         .and_then(read_custom_title)
         .and_then(|title| shorten_name(&title))
         .or_else(|| transcript.and_then(read_first_user_prompt))
-        .or_else(|| prompt.and_then(shorten_name))
+        .or_else(|| prompt.and_then(name_from_prompt))
         .or_else(|| cwd.and_then(|dir| shorten_name(&find_leaf(dir))))
         .unwrap_or_else(|| "Claude Code".to_string())
 }
@@ -120,6 +142,40 @@ mod tests {
         ]);
         let name = find_chat_name(Some(&path), Some("stdin prompt"), Some("/x/y"));
         assert_eq!(name, "fix the");
+    }
+
+    #[test]
+    fn what_claude_adds_by_itself_never_becomes_the_name() {
+        let hidden = "<local-command-caveat>The command below was run</local-command-caveat>";
+        let mut caveat = user(serde_json::json!(hidden));
+        caveat["isMeta"] = serde_json::json!(true);
+        let command = "<command-name>/effort</command-name>\n<command-message>effort</command-message>\n<command-args></command-args>";
+        let start = [
+            caveat,
+            user(serde_json::json!(hidden)),
+            user(serde_json::json!(command)),
+            user(serde_json::json!(
+                "<local-command-stdout>Set</local-command-stdout>"
+            )),
+        ];
+        let (_dir, path) = transcript_with(&start);
+        assert_eq!(find_chat_name(Some(&path), None, Some("/x/shop")), "shop");
+        let name_with = |prompt: &str| {
+            let mut lines = start.to_vec();
+            lines.push(user(serde_json::json!(prompt)));
+            let (_dir, path) = transcript_with(&lines);
+            find_chat_name(Some(&path), None, Some("/x/shop"))
+        };
+        assert_eq!(name_with("fix the login"), "fix the login");
+        assert_eq!(
+            name_with("<command-name>/audit</command-name><command-args>the shop</command-args>"),
+            "the shop"
+        );
+        assert_eq!(
+            name_with("<pasted_content id=\"a1\">\nerror 42\n</pasted_content>"),
+            "error 42"
+        );
+        assert_eq!(name_with("compare <a> and <b>"), "compare <a> and <b>");
     }
 
     #[test]

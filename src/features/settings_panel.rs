@@ -23,6 +23,7 @@ use crate::features::actions::{ActionsBox, ActionsStep};
 use crate::features::issues::form::build_issue_opening;
 use crate::features::issues::menu::run_issues_menu;
 use crate::features::manager_intro::TUTORIAL_URL;
+use crate::features::tools::{HomeTool, ToolsEnd};
 use crate::features::whats_new::show_current_whats_new;
 use crate::log::log_event;
 use crate::open_url::{open_in_text_editor, open_url};
@@ -104,11 +105,15 @@ pub enum SettingsStep {
     UseNewSkin,
     OpenIssues,
     LeaveNewView,
+    OpenTool(HomeTool),
 }
+
+pub type ToolOpener<'a> = dyn FnMut(&mut Session, HomeTool) -> ToolsEnd + 'a;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettingsResult {
     Closed,
+    Tool(ToolsEnd),
     SwitchSkin(String),
     StartSkinChat,
     LeaveNewView,
@@ -243,9 +248,13 @@ fn change_selected_row(
         SetupRow::ChatAlerts => flip_chat_alerts(state, settings, &model.env.launcher_dir),
         SetupRow::AutoUpdate => flip_update_check(state, settings, &model.env.launcher_dir),
         SetupRow::Skin => open_skins(state),
-        SetupRow::CheckNow | SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => {
-            SettingsStep::Stay
-        }
+        SetupRow::Accounts
+        | SetupRow::Skills
+        | SetupRow::Transfer
+        | SetupRow::CheckNow
+        | SetupRow::Tutorial
+        | SetupRow::WhatsNew
+        | SetupRow::ReportIssue => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
     };
     if step == SettingsStep::Redraw {
@@ -266,6 +275,9 @@ fn press_enter_on_row(
         (Some(SetupRow::Tutorial), _) => SettingsStep::OpenTutorial,
         (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
         (Some(SetupRow::ReportIssue), _) => SettingsStep::OpenIssues,
+        (Some(SetupRow::Accounts), _) => SettingsStep::OpenTool(HomeTool::Accounts),
+        (Some(SetupRow::Skills), _) => SettingsStep::OpenTool(HomeTool::Skills),
+        (Some(SetupRow::Transfer), _) => SettingsStep::OpenTool(HomeTool::Transfer),
         _ => change_selected_row(state, settings, model, Direction::Forward),
     }
 }
@@ -346,6 +358,7 @@ pub fn run_settings(
     context: &StatusContext,
     (settings, open_chats): (&mut Settings, usize),
     updates: &mut UpdateSession,
+    open_tool: &mut ToolOpener,
 ) -> SettingsResult {
     let mut skins = list_menu_skins(context);
     let painter = Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&skin.glyphs);
@@ -420,6 +433,14 @@ pub fn run_settings(
             SettingsStep::Redraw => needs_draw = true,
             SettingsStep::Close => return SettingsResult::Closed,
             SettingsStep::LeaveNewView => return SettingsResult::LeaveNewView,
+            SettingsStep::OpenTool(tool) => {
+                state.message = match open_tool(session, tool) {
+                    ToolsEnd::Closed => None,
+                    ToolsEnd::Notice(text) | ToolsEnd::Problem(text) => Some(text),
+                    end => return SettingsResult::Tool(end),
+                };
+                needs_draw = true;
+            }
             SettingsStep::CheckUpdates => {
                 if pending.is_none() {
                     let kind = updates.kind;

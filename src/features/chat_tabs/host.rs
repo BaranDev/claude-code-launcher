@@ -16,6 +16,7 @@ use super::sessions::{SessionLookup, list_sessions};
 use super::split::find_shown;
 use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
 use crate::chats::Chat;
+use crate::features::account_switch::AccountSwitch;
 use crate::features::chat_wrap::look::{ChatLook, build_chat_look};
 use crate::features::companion::{find_mood, pick_face};
 use crate::features::popups::{Popup, Popups};
@@ -42,6 +43,8 @@ pub struct TabHost {
     pub started: Instant,
     pub notice: Option<String>,
     pub popups: Popups,
+    pub account_switch: AccountSwitch,
+    pub is_leaving_chats: bool,
     pub next_popup: Option<Popup>,
     pub set_name: String,
     pub home_zones: Vec<(Range<usize>, BarTarget)>,
@@ -86,6 +89,8 @@ impl TabHost {
             started: Instant::now(),
             notice: None,
             popups: Popups::default(),
+            account_switch: AccountSwitch::new(launcher_dir),
+            is_leaving_chats: false,
             next_popup: None,
             set_name: String::new(),
             home_zones: Vec::new(),
