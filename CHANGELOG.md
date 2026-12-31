@@ -2,19 +2,23 @@
 
 ## 1.2.8
 ### Highlights
-- **Use your work and home accounts side by side.** Add one in `Ctrl+O`, sign in once, and open chats keep running when you change accounts
-- **Every built-in skin has its own pop-ups now**, with a small moving picture and a matching frame. Your own skins can set them too
+- **Switch between your work and home accounts while your chats keep running.** You sign in right inside the launcher
+- **Every built-in skin has its own pop-ups**, with a matching frame and a small moving picture
 ### New
-- Not signed in to Claude? Sign in right there, without leaving the launcher
-- The list of accounts shows the mail and usage of each one
-- After you sign in to another account, choose if it uses the same settings as Main or its own
-- When an account reaches its usage limit, a message shows the next one and you decide. The launcher can also open it by itself after 5 seconds. That is experimental and off until you turn it on, and you choose at how many percent
-- Accounts, Skills and Transfer are in `Ctrl+O` now, and `Ctrl+E` is only about your chats
+- Not signed in to Claude? Sign in without leaving the launcher
+- See which email each account uses
+- A new account can copy your settings from Main or start with its own
+- When an account reaches its usage limit, a pop-up offers the next one. Click it to switch
+- The launcher can also switch by itself, at the percentage you choose. This is experimental and off by default
+- Skins you make can have their own pop-ups too
+### Keys
+- `Ctrl+O` now also has Accounts, Skills and Transfer
+- `Ctrl+E` is now only for your chats
 ### Fixes
-- Signing in to a second account no longer replaces the login of your first one
-- If you keep your chats for longer in Main, the launcher asks once if you want that in your other accounts too. Claude still deleted those after 30 days
-- New chats are named after what you typed, not after a hidden message from Claude
-- The first start clears files that older updates left behind
+- Signing in to a second account no longer signs you out of the first one
+- Claude deleted old chats in your other accounts, even when you keep them longer in Main. The launcher now asks once if you want to keep those too
+- New chats no longer get a strange name from text you never typed
+- Files left behind by older updates are now removed
 
 ## 1.2.7
 ### Highlights
