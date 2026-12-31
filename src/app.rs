@@ -14,7 +14,7 @@ use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
 use crate::features::better_terminal::{TerminalEnd, suggest_better_terminal};
-use crate::features::chat_tabs::account_move::{carry_tabs, take_carried_tabs};
+use crate::features::chat_tabs::account_move::{carry_tabs, has_carried_tabs, take_carried_tabs};
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::chat_tabs::reopen::{is_restarting, take_saved_chats};
 use crate::features::intro::{ChatLoad, play_intro};
@@ -314,6 +314,22 @@ fn show_welcome_once(
     (load_skin(&skin_name(settings), &folders.launcher), warning)
 }
 
+fn show_news_once(
+    session: &mut Session,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+    skin: &Skin,
+) -> Option<String> {
+    let whats_new_warning = show_whats_new_once(session, settings, launcher_dir, skin);
+    let is_introducing = should_introduce(settings, session.size());
+    let intro_warning = introduce_manager_once(session, settings, launcher_dir, skin);
+    let star_warning = match is_introducing {
+        true => None,
+        false => show_star_prompt_once(session, settings, launcher_dir, skin),
+    };
+    whats_new_warning.or(intro_warning).or(star_warning)
+}
+
 fn start_account(settings: &Settings, folders: &Folders) -> AccountWatch {
     let search_path = std::env::var_os("PATH").unwrap_or_default();
     AccountWatch::start(&folders.launcher, &search_path, settings.usage_limits)
@@ -361,21 +377,14 @@ fn run_session(
         &first_skin.0,
         &mut chats,
     );
-    let whats_new_warning =
-        show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let is_introducing = should_introduce(settings, session.size());
-    let intro_warning =
-        introduce_manager_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let star_warning = match is_introducing {
+    let news_warning = match has_carried_tabs() {
         true => None,
-        false => show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0),
+        false => show_news_once(&mut session, settings, &folders.launcher, &first_skin.0),
     };
     let welcome_warning = terminal_warning
         .or(welcome_warning)
         .or(keep_warning)
-        .or(whats_new_warning)
-        .or(intro_warning)
-        .or(star_warning);
+        .or(news_warning);
     let mut account = early_account.unwrap_or_else(|| start_account(settings, folders));
     let end = run_picker_until_done(
         &mut session,

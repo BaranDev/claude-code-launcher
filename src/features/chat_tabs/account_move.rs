@@ -21,6 +21,10 @@ pub fn carry_tabs(host: TabHost) {
     CARRIED.with(|carried| *carried.borrow_mut() = Some(host));
 }
 
+pub fn has_carried_tabs() -> bool {
+    CARRIED.with(|carried| carried.borrow().is_some())
+}
+
 pub fn take_carried_tabs(launcher_dir: &Path) -> Option<TabHost> {
     let mut host = CARRIED.with(|carried| carried.borrow_mut().take())?;
     host.launcher_dir = launcher_dir.to_path_buf();
