@@ -200,7 +200,6 @@ pub fn run_picker(
             limits,
         )
     };
-    let mut leaving = None;
     let mut last_key = Instant::now();
     picker.has_tools = settings.new_view;
     picker.is_manager = settings.new_view;
@@ -210,7 +209,8 @@ pub fn run_picker(
     if let Some(notice) = tabs.notice.take() {
         picker.show_error(notice);
     }
-    if tabs.select_moved_chat() {
+    let mut leaving = tabs.next_start.take();
+    if std::mem::take(&mut tabs.is_leaving_chats) && !tabs.tabs.is_empty() {
         let step = visit(session, &mut picker, chats, status.launcher_dir, tabs);
         if let TabsStep::Leave(outcome) = step {
             return outcome;
@@ -261,6 +261,9 @@ pub fn run_picker(
             continue;
         }
         tabs.follow_account_switch();
+        if tabs.bring_stopped_chat() {
+            size = (0, 0);
+        }
         tabs.draw_home_bar(session, last_key.elapsed() > Duration::from_secs(120));
         if is_due(&mut sessions_at, EDGE_REPEAT) {
             tabs.refresh_sessions();

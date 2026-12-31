@@ -8,7 +8,6 @@ use crate::app::find_main_claude_dir;
 use crate::chats::Chat;
 use crate::features::picker::Outcome;
 use crate::log::log_event;
-use crate::profiles::choose::is_at_limit;
 use crate::profiles::{AtLimit, Profile, Profiles, copy_chat_to, remember_leaving_at_limit};
 
 fn wrap_in_profile(profile: &Profile, outcome: Outcome) -> Outcome {
@@ -70,7 +69,7 @@ pub fn choose_profile(
     if let Some(profile) = ruled {
         return wrap_in_profile(&profile, outcome);
     }
-    if !is_at_limit(limits) {
+    if profiles.find_switch_reason(limits).is_none() {
         return outcome;
     }
     let next = profiles.find_profile_with_room(folder, active_dir, &main_dir, &|dir| {

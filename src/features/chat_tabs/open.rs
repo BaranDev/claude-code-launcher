@@ -5,7 +5,7 @@ use portable_pty::CommandBuilder;
 
 use super::host::TabHost;
 use super::report::{TAB_VARIABLE, needs_answer};
-use super::sessions::list_sessions;
+use super::sessions::list_all_sessions;
 use super::tab::{ChatStart, TabKind};
 use crate::chats::{Chat, find_leaf};
 use crate::features::chat_wrap::session::{build_wrapped_command, is_wrappable_program};
@@ -129,7 +129,7 @@ impl TabHost {
     }
 
     pub(super) fn find_attach_id(&self, chat: &Chat) -> Option<String> {
-        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
+        let sessions = list_all_sessions(&self.list_account_dirs());
         self.lookup.remember(sessions);
         self.find_known_attach_id(chat)
     }
@@ -151,7 +151,7 @@ impl TabHost {
         if let Some(tab) = busy_tab {
             return Some(tab.find_name());
         }
-        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default())?;
+        let sessions = list_all_sessions(&self.list_account_dirs())?;
         sessions
             .into_iter()
             .find(|session| {

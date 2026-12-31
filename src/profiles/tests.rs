@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::Path;
 
-use super::choose::is_at_limit;
-use super::{AtLimit, Profiles, copy_chat_to};
+use super::choose::{FullLimit, is_out_of_room};
+use super::{AtLimit, Profiles, SwitchPoints, copy_chat_to};
 use crate::account::limits::{LimitWindow, UsageLimits};
 
 fn full() -> UsageLimits {
@@ -78,8 +78,8 @@ fn a_full_account_moves_on_only_when_asked_and_never_for_a_folder_with_a_rule() 
     assert_eq!(find(&profiles, "/a"), Some("Second".to_string()));
     profiles.set_folder_rule(Path::new("/a"), Some("Main"));
     assert_eq!(find(&profiles, "/a/b"), None);
-    assert!(is_at_limit(&full()));
-    assert!(!is_at_limit(&UsageLimits::default()));
+    assert!(is_out_of_room(&full()));
+    assert!(!is_out_of_room(&UsageLimits::default()));
 }
 
 #[test]
@@ -122,4 +122,75 @@ fn a_chat_is_copied_and_a_longer_copy_is_kept() {
     fs::write(&copy, "one\nonly here\n").unwrap();
     assert!(copy_chat_to(&transcript, &work).is_err());
     assert_eq!(fs::read_to_string(&copy).unwrap(), "one\nonly here\n");
+}
+
+#[test]
+fn the_chosen_percentages_count_only_when_the_launcher_switches_by_itself() {
+    let window = |used_percent| {
+        Some(LimitWindow {
+            used_percent,
+            resets_ms: None,
+        })
+    };
+    let used = |five_hour, seven_day| UsageLimits {
+        five_hour: window(five_hour),
+        seven_day: window(seven_day),
+    };
+    let mut profiles = Profiles::default();
+    assert_eq!(profiles.find_switch_reason(&used(99, 99)), None);
+    assert_eq!(
+        profiles.find_switch_reason(&used(100, 5)),
+        Some(FullLimit::FiveHour(100))
+    );
+    profiles.at_limit = AtLimit::Switch;
+    assert_eq!(
+        profiles.find_switch_reason(&used(99, 5)),
+        Some(FullLimit::FiveHour(99))
+    );
+    assert_eq!(profiles.find_switch_reason(&used(98, 98)), None);
+    profiles.switch_at = SwitchPoints {
+        five_hour_percent: 80,
+        seven_day_percent: 50,
+    };
+    assert_eq!(
+        profiles.find_switch_reason(&used(10, 51)),
+        Some(FullLimit::SevenDay(51))
+    );
+    assert_eq!(profiles.find_switch_reason(&used(79, 49)), None);
+}
+
+#[test]
+fn accounts_saved_before_the_percentages_still_load() {
+    let main = tempfile::tempdir().unwrap();
+    let old = "at_limit = \"switch\"\nfolders = []\n\n[[others]]\nname = \"Work\"\ndir = \"/w\"\n";
+    fs::write(main.path().join("profiles.toml"), old).unwrap();
+    let mut profiles = Profiles::load(main.path());
+    assert_eq!(profiles.at_limit, AtLimit::Switch);
+    assert_eq!(profiles.others[0].name, "Work");
+    assert_eq!(profiles.switch_at, SwitchPoints::default());
+    profiles.switch_at.five_hour_percent = 70;
+    profiles.save(main.path()).unwrap();
+    assert_eq!(Profiles::load(main.path()), profiles);
+}
+
+#[test]
+fn an_account_over_the_percentage_is_used_only_when_the_open_one_is_stuck() {
+    let home = tempfile::tempdir().unwrap();
+    let mut profiles = Profiles {
+        at_limit: AtLimit::Switch,
+        ..Profiles::default()
+    };
+    let first = profiles.add("First", home.path(), home.path()).unwrap();
+    let nearly = |_: &Path| {
+        Some(UsageLimits {
+            five_hour: Some(LimitWindow {
+                used_percent: 99,
+                resets_ms: None,
+            }),
+            seven_day: None,
+        })
+    };
+    let others = [first.clone()];
+    assert_eq!(profiles.pick_with_room(&others, false, &nearly), None);
+    assert_eq!(profiles.pick_with_room(&others, true, &nearly), Some(first));
 }

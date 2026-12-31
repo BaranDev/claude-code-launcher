@@ -20,19 +20,12 @@ fn describe_notice(notice: &TabState) -> Option<(PopupKind, &'static str)> {
     }
 }
 
-pub(super) fn mentions_limit(screen: &[String]) -> bool {
-    screen
-        .iter()
+fn mentions_limit(screen: &[String]) -> bool {
+    let filled = screen.iter().filter(|row| !row.trim().is_empty());
+    filled
+        .rev()
+        .take(15)
         .any(|row| row.contains("You've hit your") && row.contains("limit"))
-}
-
-fn has_just_hit_limit(tab: &ChatTab) -> bool {
-    let latest = tab.live().notices.last().cloned();
-    match latest {
-        Some(TabState::Failed) => true,
-        Some(TabState::YourTurn) => mentions_limit(&tab.read_screen_text()),
-        _ => false,
-    }
 }
 
 fn read_notice(tab: &ChatTab, is_visible: bool) -> Option<Popup> {
@@ -54,7 +47,16 @@ impl TabHost {
         for id in visible {
             self.popups.forget_tab(*id);
         }
-        if self.tabs.iter().any(has_just_hit_limit) {
+        let mut needs_check = false;
+        for tab in &mut self.tabs {
+            let Some(latest) = tab.live().notices.last().cloned() else {
+                continue;
+            };
+            let is_over = matches!(latest, TabState::Failed | TabState::YourTurn);
+            tab.has_hit_limit = is_over && mentions_limit(&tab.read_screen_text());
+            needs_check |= tab.has_hit_limit || latest == TabState::Failed;
+        }
+        if needs_check {
             self.account_switch.check_soon(true);
         }
         let alerts: Vec<Popup> = self
@@ -107,5 +109,20 @@ impl TabHost {
             None => "\u{1b}]2;Claude Launcher\u{7}".to_string(),
         };
         format!("{}{title}", self.find_ring(is_home))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_limit_counts_only_near_the_end_of_the_chat() {
+        let limit = "You've hit your session limit · resets 5pm".to_string();
+        let mut screen = vec![limit.clone(), String::new(), "❯ ".to_string()];
+        assert!(mentions_limit(&screen));
+        screen.splice(1..1, (0..20).map(|number| format!("later {number}")));
+        assert!(!mentions_limit(&screen));
+        assert!(!mentions_limit(&["the speed limit".to_string()]));
     }
 }

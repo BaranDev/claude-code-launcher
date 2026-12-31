@@ -300,6 +300,10 @@ impl<'a> Front<'a> {
         }
         self.host.fit_tabs();
         self.host.follow_account_switch();
+        if self.last_frame.is_some() && self.host.bring_stopped_chat() {
+            self.host.fit_tabs();
+            self.is_dirty = true;
+        }
         self.pass_signals()?;
         let must_leave = is_selected_gone || self.host.account_switch.has_answer();
         Ok(must_leave || self.host.tabs.is_empty())

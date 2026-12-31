@@ -33,7 +33,7 @@ fn find(
     full: &[&str],
     signed_out: &[&str],
 ) -> Option<(String, Reason)> {
-    let read = |dir: &Path, _: bool| {
+    let read = |dir: &Path| {
         let name = dir.to_str().unwrap();
         let used = match full.contains(&name) {
             true => 100,
@@ -41,20 +41,21 @@ fn find(
         };
         (!signed_out.contains(&name)).then(|| limits(used))
     };
-    let offer = find_offer(
+    let check = check_accounts(
         profiles,
         Path::new(active),
         Path::new("Main"),
         has_left,
         &read,
-    )?;
+    );
+    let offer = check.offer?;
     Some((offer.to.name, offer.reason))
 }
 
 #[test]
 fn a_full_account_offers_the_first_one_with_room_and_a_login() {
     let profiles = two_more(AtLimit::Ask);
-    let at_limit = |name: &str| Some((name.to_string(), Reason::AtLimit));
+    let at_limit = |name: &str| Some((name.to_string(), Reason::Full(FullLimit::FiveHour(100))));
     assert_eq!(find(&profiles, "Main", false, &[], &[]), None);
     let from_main = |full: &[&str], out: &[&str]| find(&profiles, "Main", false, full, out);
     assert_eq!(from_main(&["Main"], &[]), at_limit("Work"));
@@ -87,7 +88,7 @@ fn offer(is_automatic: bool) -> SwitchOffer {
     SwitchOffer {
         from: "Main".to_string(),
         to: profile("Work"),
-        reason: Reason::AtLimit,
+        reason: Reason::Full(FullLimit::FiveHour(100)),
         is_automatic,
     }
 }
@@ -97,31 +98,41 @@ fn read_text(switch: &AccountSwitch, now: Instant) -> String {
 }
 
 #[test]
-fn the_countdown_waits_for_a_busy_chat_and_then_runs_for_five_seconds() {
+fn the_countdown_runs_for_five_seconds() {
     let mut switch = AccountSwitch::new(Path::new("launcher"));
     let start = switch.updated;
     let at = |ms: u64| start + Duration::from_millis(ms);
     switch.take_offer(Some(offer(true)));
-    switch.follow_countdown(Some("Shop".to_string()), at(100));
-    assert_eq!(
-        read_text(&switch, at(100)),
-        "Main is at its limit. Work opens when Shop is done."
-    );
-    switch.follow_countdown(None, at(200));
+    switch.follow_countdown(at(200));
     assert_eq!(
         read_text(&switch, at(200)),
-        "Main is at its limit. Work opens in 5."
+        "Main used 100% of its 5 hours. Work opens in 5. Your open chats stay."
     );
     for step in 1..=9 {
-        switch.follow_countdown(None, at(200 + step * 500));
+        switch.follow_countdown(at(200 + step * 500));
+        switch.take_offer(Some(offer(true)));
     }
-    assert_eq!(
-        read_text(&switch, at(4700)),
-        "Main is at its limit. Work opens in 1."
-    );
+    assert!(read_text(&switch, at(4700)).contains("Work opens in 1."));
     assert!(!switch.has_answer());
-    switch.follow_countdown(None, at(5200));
+    switch.follow_countdown(at(5200));
     assert_eq!(switch.take_answer(), Some(SwitchAnswer::Due));
+}
+
+#[test]
+fn close_to_the_chosen_percentage_it_looks_more_often() {
+    let mut profiles = two_more(AtLimit::Switch);
+    let check = |profiles: &Profiles, used: u8| {
+        let read = |_: &Path| Some(limits(used));
+        let main = Path::new("Main");
+        check_accounts(profiles, main, main, false, &read).is_close
+    };
+    assert!(!check(&profiles, 80));
+    assert!(check(&profiles, 90));
+    assert!(!check(&profiles, 99));
+    profiles.switch_at.five_hour_percent = 60;
+    assert!(check(&profiles, 50));
+    profiles.at_limit = AtLimit::Ask;
+    assert!(!check(&profiles, 55));
 }
 
 #[test]
@@ -129,10 +140,10 @@ fn time_on_another_screen_does_not_count() {
     let mut switch = AccountSwitch::new(Path::new("launcher"));
     let start = switch.updated;
     switch.take_offer(Some(offer(true)));
-    switch.follow_countdown(None, start);
-    switch.follow_countdown(None, start + Duration::from_secs(60));
+    switch.follow_countdown(start);
+    switch.follow_countdown(start + Duration::from_secs(60));
     assert!(!switch.has_answer());
-    assert!(read_text(&switch, start + Duration::from_secs(60)).ends_with("in 5."));
+    assert!(read_text(&switch, start + Duration::from_secs(60)).contains("in 5."));
 }
 
 #[test]
@@ -154,27 +165,14 @@ fn without_the_automatic_choice_it_stays_and_asks_when_pressed() {
     let mut switch = AccountSwitch::new(Path::new("launcher"));
     let start = switch.updated;
     switch.take_offer(Some(offer(false)));
-    switch.follow_countdown(None, start + Duration::from_secs(1));
+    switch.follow_countdown(start + Duration::from_secs(1));
     assert!(!switch.has_answer());
     let (popup, share) = switch.build_popup(start).unwrap();
-    assert_eq!(popup.text, "Main is at its limit. Work is next.");
+    assert_eq!(
+        popup.text,
+        "Main used 100% of its 5 hours. Work is next. Your open chats stay."
+    );
     assert_eq!(share, 1.0);
     switch.press();
     assert_eq!(switch.take_answer(), Some(SwitchAnswer::Asked));
-}
-
-#[test]
-fn a_switch_that_did_not_work_says_why_and_waits_for_a_press() {
-    let mut switch = AccountSwitch::new(Path::new("launcher"));
-    let start = switch.updated;
-    switch.take_offer(Some(offer(true)));
-    switch.hold("Shop has a message you did not send.".to_string());
-    switch.follow_countdown(None, start + Duration::from_secs(9));
-    assert!(!switch.has_answer());
-    assert_eq!(
-        read_text(&switch, start),
-        "Main is at its limit. Work is next. Shop has a message you did not send."
-    );
-    switch.press();
-    assert_eq!(switch.take_answer(), Some(SwitchAnswer::Due));
 }

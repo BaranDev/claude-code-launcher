@@ -1,4 +1,5 @@
-use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::process::Output;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -8,6 +9,7 @@ use serde_json::Value;
 
 use crate::account::claude_cli::ask_claude_within;
 use crate::features::tab_status::hook::TabState;
+use crate::profiles::find_config_env;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClaudeSession {
@@ -59,18 +61,35 @@ pub fn parse_sessions(json: &[u8]) -> Option<Vec<ClaudeSession>> {
     )
 }
 
-pub fn list_sessions(search_path: &OsStr) -> Option<Vec<ClaudeSession>> {
-    let limit = Duration::from_secs(15);
-    let output = ask_claude_within(limit, search_path, &["agents", "--json", "--all"])?;
+pub fn list_sessions(account_dir: &Path) -> Option<Vec<ClaudeSession>> {
+    let output = ask_account(account_dir, &["agents", "--json", "--all"])?;
     output.status.success().then_some(())?;
     parse_sessions(&output.stdout)
 }
 
-pub fn stop_background_chat(background_id: &str) -> bool {
+fn ask_account(account_dir: &Path, args: &[&str]) -> Option<Output> {
     let search_path = std::env::var_os("PATH").unwrap_or_default();
     let limit = Duration::from_secs(15);
-    ask_claude_within(limit, &search_path, &["stop", background_id])
-        .is_some_and(|output| output.status.success())
+    ask_claude_within(limit, find_config_env(account_dir), &search_path, args)
+}
+
+pub fn list_all_sessions(account_dirs: &[PathBuf]) -> Option<Vec<ClaudeSession>> {
+    let answers: Vec<_> = thread::scope(|scope| {
+        let asked: Vec<_> = account_dirs
+            .iter()
+            .map(|dir| scope.spawn(|| list_sessions(dir)))
+            .collect();
+        asked
+            .into_iter()
+            .map(|answer| answer.join().ok().flatten())
+            .collect()
+    });
+    let has_answer = answers.iter().any(Option::is_some);
+    has_answer.then(|| answers.into_iter().flatten().flatten().collect())
+}
+
+pub fn stop_background_chat(account_dir: &Path, background_id: &str) -> bool {
+    ask_account(account_dir, &["stop", background_id]).is_some_and(|output| output.status.success())
 }
 
 #[derive(Clone, Default)]
@@ -80,11 +99,10 @@ pub struct SessionLookup {
 }
 
 impl SessionLookup {
-    pub fn refresh(&self) {
+    pub fn refresh(&self, account_dirs: Vec<PathBuf>) {
         let (known, has_news) = (self.known.clone(), self.has_news.clone());
-        let search_path = std::env::var_os("PATH").unwrap_or_default();
         thread::spawn(move || {
-            let sessions = list_sessions(&search_path);
+            let sessions = list_all_sessions(&account_dirs);
             if let Ok(mut slot) = known.lock() {
                 *slot = sessions;
                 has_news.store(true, Ordering::SeqCst);

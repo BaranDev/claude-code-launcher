@@ -117,11 +117,7 @@ pub(super) fn answer_account_switch(
         tabs.account_switch.refuse();
         return None;
     }
-    if let Err(problem) = tabs.move_to_account(session, &offer.to) {
-        tabs.account_switch.hold(problem);
-        return None;
-    }
-    remember_leaving_at_limit(offer.reason == Reason::AtLimit);
+    remember_leaving_at_limit(offer.reason != Reason::HasRoomAgain);
     log_event(
         &tabs.launcher_dir,
         &format!("profile_switch reason={:?}", offer.reason),

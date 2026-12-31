@@ -2,7 +2,7 @@ use super::close_box::{CloseAnswer, CloseQuestion};
 use super::home::{describe_open_chats, warn_about_work};
 use super::host::TabHost;
 use super::open::{list_chat_ids, pick_resumed_part};
-use super::sessions::list_sessions;
+use super::sessions::list_all_sessions;
 use super::tab::TabKind;
 use crate::chats::Chat;
 use crate::features::picker::Outcome;
@@ -66,8 +66,8 @@ impl TabHost {
         if self.count_open() > 0 {
             return false;
         }
-        let search_path = std::env::var_os("PATH").unwrap_or_default();
-        self.lookup.remember(list_sessions(&search_path));
+        self.lookup
+            .remember(list_all_sessions(&self.list_account_dirs()));
         self.tabs.clear();
         self.merged.clear();
         self.selected = None;

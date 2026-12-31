@@ -141,6 +141,10 @@ pub(super) fn settle_outcome(
     outcome: Outcome,
 ) -> TabsStep {
     match outcome {
+        Outcome::InProfile { dir, next } if tabs.is_on => {
+            tabs.next_start = next.map(|next| *next);
+            TabsStep::Leave(Outcome::InProfile { dir, next: None })
+        }
         Outcome::Leave | Outcome::Quit | Outcome::Update { .. } | Outcome::InProfile { .. } => {
             if tabs.may_quit(session) {
                 return TabsStep::Leave(outcome);

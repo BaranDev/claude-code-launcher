@@ -42,10 +42,27 @@ pub struct FolderRule {
     pub profile: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SwitchPoints {
+    pub five_hour_percent: u8,
+    pub seven_day_percent: u8,
+}
+
+impl Default for SwitchPoints {
+    fn default() -> SwitchPoints {
+        SwitchPoints {
+            five_hour_percent: 99,
+            seven_day_percent: 99,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profiles {
     pub at_limit: AtLimit,
+    pub switch_at: SwitchPoints,
     pub others: Vec<Profile>,
     pub folders: Vec<FolderRule>,
 }

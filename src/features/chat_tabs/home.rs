@@ -6,7 +6,7 @@ use super::close_box::{CloseAnswer, CloseQuestion, ask_about_chats, show_progres
 use super::front::{FrontEnd, run_front};
 use super::host::TabHost;
 use super::keys::{TabCommand, TabKey, pick_command_after_starter, pick_direct_command};
-use super::sessions::{list_sessions, stop_background_chat};
+use super::sessions::{list_all_sessions, stop_background_chat};
 use super::tab::TabKind;
 use crate::features::popups::ClickedCard;
 use crate::features::tab_status::hook::TabState;
@@ -219,7 +219,7 @@ impl TabHost {
         let name = self.find(id).map(|tab| tab.find_name()).unwrap_or_default();
         let line = format!("Moving {name} to the background...");
         show_progress(session, &self.colors, &self.painter, line);
-        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
+        let sessions = list_all_sessions(&self.list_account_dirs());
         let moved = self
             .find_mut(id)
             .map_or(Ok(()), |tab| move_to_background(tab, sessions.as_deref()));
@@ -268,14 +268,15 @@ impl TabHost {
         };
         let name = tab.find_name();
         let background_id = tab.start.background_id.clone();
+        let account_dir = tab.claude_dir.clone();
         let line = format!("Stopping {name}...");
         show_progress(session, &self.colors, &self.painter, line);
         self.remove(id);
-        let is_stopped = background_id.is_some_and(|id| stop_background_chat(&id));
+        let is_stopped = background_id.is_some_and(|id| stop_background_chat(&account_dir, &id));
         if !is_stopped {
             self.notice = Some(format!("{name} could not be stopped, it still runs."));
         }
-        self.lookup.refresh();
+        self.lookup.refresh(self.list_account_dirs());
     }
 
     pub fn close_with_question(&mut self, session: &mut Session, id: u64) {

@@ -13,6 +13,8 @@ use crate::features::sign_in::sign_in;
 use crate::profiles::{AtLimit, Profile, Profiles, remember_leaving_at_limit};
 
 const TITLE: &str = "Accounts";
+const SEVEN_DAYS: &str = "7 day";
+const FIVE_HOURS: &str = "5 hour";
 
 fn describe_limits(profile: &Profile) -> String {
     let limits = read_known_limits(&profile.dir.join("launcher"));
@@ -49,8 +51,8 @@ fn describe_profile(profile: &Profile, login: Option<&SignIn>, active_dir: &Path
 fn describe_at_limit(at_limit: AtLimit) -> &'static str {
     match at_limit {
         AtLimit::Stay => "do nothing",
-        AtLimit::Ask => "show a message with the next account",
-        AtLimit::Switch => "open the next account by itself (experimental)",
+        AtLimit::Ask => "show a message, you decide",
+        AtLimit::Switch => "open the next one by itself (experimental)",
     }
 }
 
@@ -60,7 +62,7 @@ fn accept_risk(stage: &mut Stage) -> bool {
         vec![
             "Several accounts are fine for work and home. Changing accounts to get around usage limits is a grey area in Anthropic's terms, and an account could be suspended.".to_string(),
             "The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.".to_string(),
-            "Main always goes first when it has room. A folder with its own account never moves to another one.".to_string(),
+            "Main always goes first when it has room. Open chats stay as they are, and a folder with its own account never moves to another one.".to_string(),
         ],
         vec![
             ListEntry::new("Leave it off", ""),
@@ -70,9 +72,44 @@ fn accept_risk(stage: &mut Stage) -> bool {
     run_list(stage, &screen, 0) == ListEnd::Picked(1)
 }
 
+pub(super) fn parse_percent(typed: &str) -> Option<u8> {
+    let digits = typed.trim().trim_end_matches('%').trim_end();
+    digits.parse().ok().filter(|percent| *percent <= 100)
+}
+
+fn ask_percent(stage: &mut Stage, limit_name: &str, current: u8) -> Option<u8> {
+    let mut typed = current.to_string();
+    let mut lines = vec![
+        format!("Open the next account when this much of the {limit_name} is used."),
+        "Any number from 0 to 100.".to_string(),
+    ];
+    loop {
+        typed = ask_text(stage, &format!("{limit_name} limit"), &lines, &typed)?;
+        if let Some(percent) = parse_percent(&typed) {
+            return Some(percent);
+        }
+        lines[1] = format!("{typed} does not work. Type a number from 0 to 100.");
+    }
+}
+
+fn change_percent(stage: &mut Stage, limit_name: &str, percent: &mut u8) {
+    if let Some(chosen) = ask_percent(stage, limit_name, *percent) {
+        *percent = chosen;
+    }
+}
+
+fn ask_switch_points(stage: &mut Stage, profiles: &mut Profiles) {
+    let points = &mut profiles.switch_at;
+    change_percent(stage, SEVEN_DAYS, &mut points.seven_day_percent);
+    change_percent(stage, FIVE_HOURS, &mut points.five_hour_percent);
+}
+
 fn cycle_at_limit(stage: &mut Stage, profiles: &mut Profiles) {
     profiles.at_limit = match profiles.at_limit {
-        AtLimit::Ask if accept_risk(stage) => AtLimit::Switch,
+        AtLimit::Ask if accept_risk(stage) => {
+            ask_switch_points(stage, profiles);
+            AtLimit::Switch
+        }
         AtLimit::Ask | AtLimit::Switch => AtLimit::Stay,
         AtLimit::Stay => AtLimit::Ask,
     };
@@ -106,6 +143,16 @@ pub(super) fn build_screen(
             "When an account is at its limit",
             describe_at_limit(profiles.at_limit),
         ));
+    }
+    if accounts.len() > 1 && profiles.at_limit == AtLimit::Switch {
+        let points = profiles.switch_at;
+        for (name, percent) in [
+            (SEVEN_DAYS, points.seven_day_percent),
+            (FIVE_HOURS, points.five_hour_percent),
+        ] {
+            let label = format!("  {name} limit");
+            entries.push(ListEntry::new(label, format!("switch at {percent}%")));
+        }
     }
     let rule = chat.map(|chat| {
         let leaf = find_leaf(&chat.dir);
@@ -286,8 +333,13 @@ pub fn show_profiles(
                 page.add_account(stage)?;
                 page.look_up_logins(stage);
             }
-            (ListEnd::Picked(_), None) => {
-                cycle_at_limit(stage, &mut page.profiles);
+            (ListEnd::Picked(index), None) => {
+                let points = &mut page.profiles.switch_at;
+                match index - accounts.len() {
+                    1 => cycle_at_limit(stage, &mut page.profiles),
+                    2 => change_percent(stage, SEVEN_DAYS, &mut points.seven_day_percent),
+                    _ => change_percent(stage, FIVE_HOURS, &mut points.five_hour_percent),
+                }
                 page.save()?;
             }
             (ListEnd::Key('f', _), Some((profile, _))) => {

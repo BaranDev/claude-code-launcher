@@ -1,13 +1,28 @@
 use std::path::Path;
 
-use super::{AtLimit, MAIN_NAME, Profile, Profiles};
-use crate::account::limits::UsageLimits;
+use super::{AtLimit, MAIN_NAME, Profile, Profiles, SwitchPoints};
+use crate::account::limits::{LimitWindow, UsageLimits};
 
-pub fn is_at_limit(limits: &UsageLimits) -> bool {
-    [limits.five_hour, limits.seven_day]
-        .into_iter()
-        .flatten()
-        .any(|window| window.used_percent >= 100)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FullLimit {
+    FiveHour(u8),
+    SevenDay(u8),
+}
+
+const FULL: SwitchPoints = SwitchPoints {
+    five_hour_percent: 100,
+    seven_day_percent: 100,
+};
+
+fn find_full_limit(limits: &UsageLimits, points: SwitchPoints) -> Option<FullLimit> {
+    let reached = |window: Option<LimitWindow>, point: u8| {
+        window
+            .map(|window| window.used_percent)
+            .filter(|used| *used >= point)
+    };
+    reached(limits.seven_day, points.seven_day_percent)
+        .map(FullLimit::SevenDay)
+        .or_else(|| reached(limits.five_hour, points.five_hour_percent).map(FullLimit::FiveHour))
 }
 
 fn is_inside(folder: &Path, parent: &Path) -> bool {
@@ -15,6 +30,38 @@ fn is_inside(folder: &Path, parent: &Path) -> bool {
 }
 
 impl Profiles {
+    pub fn find_switch_reason(&self, limits: &UsageLimits) -> Option<FullLimit> {
+        let points = match self.at_limit {
+            AtLimit::Switch => self.switch_at,
+            AtLimit::Ask | AtLimit::Stay => FULL,
+        };
+        find_full_limit(limits, points)
+    }
+
+    pub fn pick_with_room(
+        &self,
+        candidates: &[Profile],
+        is_stuck: bool,
+        read_limits: &dyn Fn(&Path) -> Option<UsageLimits>,
+    ) -> Option<Profile> {
+        let known: Vec<(&Profile, UsageLimits)> = candidates
+            .iter()
+            .filter_map(|profile| Some((profile, read_limits(&profile.dir)?)))
+            .collect();
+        let has_room = |limits: &UsageLimits| self.find_switch_reason(limits).is_none();
+        let has_a_little = |limits: &UsageLimits| find_full_limit(limits, FULL).is_none();
+        known
+            .iter()
+            .find(|(_, limits)| has_room(limits))
+            .or_else(|| {
+                known
+                    .iter()
+                    .filter(|_| is_stuck)
+                    .find(|(_, limits)| has_a_little(limits))
+            })
+            .map(|(profile, _)| (*profile).clone())
+    }
+
     pub fn find_rule_for(&self, folder: &Path) -> Option<&str> {
         self.folders
             .iter()
@@ -46,13 +93,16 @@ impl Profiles {
         if !may_switch {
             return None;
         }
-        self.list_all(main_dir)
-            .into_iter()
-            .filter(|profile| profile.dir != active_dir)
-            .find(|profile| read_limits(&profile.dir).is_some_and(|limits| !is_at_limit(&limits)))
+        let mut others = self.list_all(main_dir);
+        others.retain(|profile| profile.dir != active_dir);
+        self.pick_with_room(&others, true, read_limits)
     }
 }
 
 pub fn describe_active(name: &str) -> Option<String> {
     (name != MAIN_NAME).then(|| name.to_string())
+}
+
+pub fn is_out_of_room(limits: &UsageLimits) -> bool {
+    find_full_limit(limits, FULL).is_some()
 }

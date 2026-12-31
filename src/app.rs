@@ -14,6 +14,7 @@ use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
 use crate::features::better_terminal::{TerminalEnd, suggest_better_terminal};
+use crate::features::chat_tabs::account_move::{carry_tabs, take_carried_tabs};
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::chat_tabs::reopen::{is_restarting, take_saved_chats};
 use crate::features::intro::{ChatLoad, play_intro};
@@ -252,14 +253,14 @@ fn run_picker_until_done(
     account: &mut AccountWatch,
     mut saved: Vec<SavedChat>,
 ) -> PickerEnd {
-    let mut tabs: Option<TabHost> = None;
+    let mut kept_tabs = take_carried_tabs(&folders.launcher);
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
     let mut warning = first_warning;
     loop {
         session.show_skin(&skin);
         let painter = Painter::new(session.caps.colors, session.caps.unicode);
-        let tabs = tabs.get_or_insert_with(|| {
+        let tabs = kept_tabs.get_or_insert_with(|| {
             let mut host = TabHost::new(&folders.launcher, &skin, painter);
             host.saved = std::mem::take(&mut saved);
             host
@@ -276,6 +277,10 @@ fn run_picker_until_done(
             session, chats, &skin, &images, settings, name, &status, updates, account, tabs,
         );
         updates.finish_picker(matches!(outcome, Outcome::SwitchSkin(_)));
+        let is_changing_account = matches!(outcome, Outcome::InProfile { .. });
+        if let Some(host) = kept_tabs.take_if(|_| is_changing_account) {
+            carry_tabs(host);
+        }
         let Outcome::SwitchSkin(chosen) = outcome else {
             return PickerEnd {
                 outcome,

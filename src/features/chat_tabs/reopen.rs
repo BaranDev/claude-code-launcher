@@ -64,6 +64,7 @@ impl TabHost {
 
     pub fn can_restart(&self) -> bool {
         find_chosen_dir().is_none()
+            && self.list_open().all(|tab| !self.is_in_other_account(tab))
             && self
                 .list_open()
                 .filter(|tab| tab.start.kind == TabKind::Own)

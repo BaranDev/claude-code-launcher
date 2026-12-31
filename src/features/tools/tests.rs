@@ -6,7 +6,7 @@ use super::changes::build_change_lines;
 use super::list_screen::{ListEntry, ListScreen, place_list, step_selection};
 use super::menu::ToolsEnd;
 use super::pack_screen::build_pack_name;
-use super::profile_screen::build_screen;
+use super::profile_screen::{build_screen, parse_percent};
 use super::reader_screen::build_chat_lines;
 use super::saved_menu::{SavedStep, build_saved_menu, describe_saved_step};
 use super::skills_screen::{build_shelf_screen, list_shelves};
@@ -15,7 +15,7 @@ use super::undo_screen::{ask_to_go_back, list_snapshot_entries};
 use super::unpack_screen::{describe_choice, find_newest_pack, group_choices, guess_folder};
 use crate::account::sign_in::parse_sign_in;
 use crate::pack::{Change, PackWhat, UnpackItem};
-use crate::profiles::{Profile, Profiles};
+use crate::profiles::{AtLimit, Profile, Profiles};
 use crate::skin::Colors;
 use crate::term::{ColorMode, Painter};
 use crate::transcript::reader::{Message, Role, ToolUse};
@@ -390,10 +390,37 @@ fn the_accounts_page_starts_with_main_and_says_who_is_signed_in() {
             ("Add an account", "sign in with another Claude account"),
             (
                 "When an account is at its limit",
-                "show a message with the next account"
+                "show a message, you decide"
             ),
         ]
     );
+    let automatic = Profiles {
+        at_limit: AtLimit::Switch,
+        ..Profiles::default()
+    };
+    let screen = build_screen(&automatic, &accounts, Path::new("Main"), None);
+    let points: Vec<&str> = screen.entries[4..]
+        .iter()
+        .map(|entry| entry.note.as_str())
+        .collect();
+    assert_eq!(points, ["switch at 99%", "switch at 99%"]);
     let alone = build_screen(&profiles, &accounts[..1], Path::new("Main"), None);
     assert_eq!(alone.entries.len(), 2);
+}
+
+#[test]
+fn a_percentage_is_any_number_from_0_to_100() {
+    let table = [
+        ("99", Some(99)),
+        (" 80 % ", Some(80)),
+        ("0", Some(0)),
+        ("100", Some(100)),
+        ("101", None),
+        ("-1", None),
+        ("half", None),
+        ("", None),
+    ];
+    for (typed, expected) in table {
+        assert_eq!(parse_percent(typed), expected, "{typed}");
+    }
 }

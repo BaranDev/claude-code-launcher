@@ -62,7 +62,7 @@ Every chat you open gets a tab in a row at the top, and keeps working while you 
 | --- | --- |
 | Alt+0 | Home |
 | Alt+1 to Alt+9 | A chat |
-| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `x` close, `q` quit |
+| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `c` answer the message about switching accounts, `x` close, `q` quit |
 | F2 twice | Sends one F2 to the chat |
 
 When the row is full, a counter such as `+3` shows how many chats did not fit. It gets a mark when one of them needs you. Click it to pick from all open chats.
@@ -126,7 +126,11 @@ At the end you get a list of what is left to do. Sign in to Claude, fill in the 
 
 Press `f` to make new chats in the folder of the chat you had selected always use one account. `l` signs in again, also when a login ended. `x` takes an account off the list, and its files stay on your computer.
 
-With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **When an account is at its limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. Your open chats come along. It waits while a chat works or has a message you did not send. Main always goes first when it has room, and you go back to it when its limit is over.
+Changing the account never touches your open chats. They keep running with the account they started with, and new chats use the one you opened.
+
+With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **When an account is at its limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. You choose when, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%. Main always goes first when it has room, and you go back to it when its limit is over.
+
+A chat that stops because its account is out of usage goes on in the account that is open now, in the same tab. If it has a message you did not send, it stays where it is.
 
 Opening the next account by itself is experimental and off until you turn it on. It shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms, and an account could be suspended. A folder with its own account never moves, and you can turn the message off too.
 
@@ -144,7 +148,7 @@ The launcher is a small program that runs on your computer. Here is what it read
 
 **Writes** its own files under `~/.claude/launcher/`, such as settings, skins, saved tabs, the picture cache, the chat index, the last update check, your last known limits, the day of the last login pop-up, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. The welcome screen can also add the `ccl` command, and on Windows a Windows Terminal profile and a user PATH entry. Those rows start switched on. Nothing is added before you press Enter, and Esc skips all of it.
 
-Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file or a saved chat goes to the place you see on the screen. Opening a transfer file adds to `~/.claude`, and to `~/.claude.json` for MCP servers you take, and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. On every start the launcher removes what its own updates left behind, such as old copies of the program, folders npm could not delete, and half written files older than a day. The two skills from the launcher go to `~/.claude/skills/ccl/`. An account is a folder such as `~/.claude-work`. After you sign in to a new one, the launcher marks Claude's first questions as answered in its `.claude.json`, so Claude does not ask for the login a second time. When a limit moves you to another account, the open chats are copied into its folder. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file or a saved chat goes to the place you see on the screen. Opening a transfer file adds to `~/.claude`, and to `~/.claude.json` for MCP servers you take, and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. On every start the launcher removes what its own updates left behind, such as old copies of the program, folders npm could not delete, and half written files older than a day. The two skills from the launcher go to `~/.claude/skills/ccl/`. An account is a folder such as `~/.claude-work`. After you sign in to a new one, the launcher marks Claude's first questions as answered in its `.claude.json`, so Claude does not ask for the login a second time. A chat that stopped at a limit and goes on in another account is copied into that account's folder. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 

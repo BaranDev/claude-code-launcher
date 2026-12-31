@@ -1,4 +1,5 @@
 use std::io::{Read, Write};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -126,6 +127,8 @@ pub struct ChatTab {
     pub id: u64,
     pub start: ChatStart,
     pub exit: Option<TabExit>,
+    pub claude_dir: PathBuf,
+    pub has_hit_limit: bool,
     live: Arc<Mutex<LiveChat>>,
     child: Box<dyn Child + Send + Sync>,
     master: Box<dyn MasterPty + Send>,
@@ -223,6 +226,8 @@ impl ChatTab {
             id,
             start,
             exit: None,
+            claude_dir: PathBuf::new(),
+            has_hit_limit: false,
             live,
             child,
             master: pair.master,
