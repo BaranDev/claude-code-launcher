@@ -12,8 +12,8 @@
 - The launcher can also switch by itself, at the percentage you choose. This is experimental and off by default
 - Skins you make can have their own pop-ups too
 ### Keys
-- `Ctrl+O` settings, now also with Accounts, Skills and Transfer (chat list)
-- `Ctrl+E` only shows what you can do with a chat now (Agent manager mode)
+- `Ctrl+O` settings, accounts, skills and transfer (chat list)
+- `Ctrl+E` actions for the selected chat (Agent manager mode)
 - `F2` then `C` answer the pop-up that offers another account (Agent manager mode)
 ### Fixes
 - Signing in to a second account no longer signs you out of the first one
