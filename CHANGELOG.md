@@ -23,6 +23,7 @@
 - A new version is also offered after you close a chat, not only at the start
 - Updates install behind the scenes while your chats keep working. When they are done, restart with one key and the same chats open again
 - You can install the launcher from Homebrew, Scoop, Chocolatey or Cargo too, and winget is coming soon. `ccl update` shows the right command for each
+- Every skin has its own pop-ups now, with a small moving picture and a matching frame. Your own skins can set them too
 - Every menu has the same look, plain words and a short explanation for each choice
 - Click any key or menu row you see on the screen
 - Type a folder and the launcher suggests the rest, `Tab` fills it in

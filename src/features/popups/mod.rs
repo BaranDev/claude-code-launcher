@@ -189,7 +189,9 @@ impl Popups {
     ) -> Vec<Card> {
         let mut cards = Vec::new();
         let mut next_top = top;
-        let width = cols.saturating_sub(4).min(46);
+        let picture = look.0.notifications.sprite.as_ref();
+        let widest = 46 + picture.map_or(0, |picture| picture.w + 1);
+        let width = cols.saturating_sub(4).min(widest);
         if width < 20 {
             return cards;
         }

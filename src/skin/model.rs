@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use super::notification::NotificationLook;
 use super::sections_model::{Companion, Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
 use crate::color::Rgb;
 
@@ -53,6 +54,8 @@ pub struct Colors {
     pub neon: Vec<Rgb>,
     pub project: Vec<Rgb>,
     pub age: [Rgb; 4],
+    #[serde(skip)]
+    pub notifications: NotificationLook,
 }
 
 impl Default for Colors {
@@ -88,6 +91,7 @@ impl Default for Colors {
                 Rgb(54, 249, 246),
                 Rgb(132, 139, 189),
             ],
+            notifications: NotificationLook::default(),
         }
     }
 }

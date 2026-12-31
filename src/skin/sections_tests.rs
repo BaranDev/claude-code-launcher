@@ -299,3 +299,34 @@ fn lists_at_the_cap_raise_no_issue() {
     assert_eq!(skin.glyphs.spinner.len(), MAX_LIST_ITEMS);
     assert!(issues.is_empty(), "{issues:?}");
 }
+
+#[test]
+fn bad_notification_values_fall_back_and_are_reported() {
+    let text = "[notifications]\ncorners = [\"a\"]\ntop = [\"ab\"]\ntext = \"blue\"\ncolour = 1\n";
+    let (skin, issues) = parse_skin(text, None);
+    let look = &skin.colors.notifications;
+    assert!(look.corners.is_empty());
+    assert_eq!(look.top, ["━"]);
+    assert_eq!(look.text, None);
+    let paths: Vec<&str> = issues.iter().map(|issue| issue.path.as_str()).collect();
+    for path in ["corners", "top", "text", "colour"] {
+        let full = format!("notifications.{path}");
+        assert!(paths.contains(&full.as_str()), "{path} {paths:?}");
+    }
+}
+
+#[test]
+fn a_notification_picture_that_is_missing_or_too_big_is_skipped() {
+    let text = "[notifications]\npicture = \"pop.png\"\n";
+    let load = |images: &str| {
+        let package = format!("{text}{images}");
+        super::load_skin_package_bytes(package.as_bytes()).unwrap()
+    };
+    let (skin, issues) = load("");
+    assert_eq!(skin.colors.notifications.sprite, None);
+    assert_eq!(issues[0].path, "notifications.picture");
+    let big = super::encode_base64(super::BUILTIN_LOGO_PNG);
+    let (skin, issues) = load(&format!("[images]\n\"pop.png\" = \"{big}\"\n"));
+    assert_eq!(skin.colors.notifications.sprite, None);
+    assert!(issues[0].message.contains("at most 16x12"), "{issues:?}");
+}

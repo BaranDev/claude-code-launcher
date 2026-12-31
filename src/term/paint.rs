@@ -34,9 +34,10 @@ pub enum Mark {
     Down,
     Star,
     Folder,
+    Attention,
 }
 
-const MARK_COUNT: usize = 25;
+const MARK_COUNT: usize = 26;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Painter {
@@ -73,6 +74,7 @@ fn read_marks(glyphs: &Glyphs) -> [char; MARK_COUNT] {
         (&glyphs.down, &fallback.down),
         (&glyphs.star, &fallback.star),
         (&glyphs.folder, &fallback.folder),
+        (&glyphs.attention, &fallback.attention),
     ];
     pairs.map(|(chosen, default)| {
         chosen

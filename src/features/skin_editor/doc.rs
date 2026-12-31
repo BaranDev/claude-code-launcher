@@ -8,7 +8,8 @@ use super::lookup::{find_default, find_path, put_path};
 use super::parse::parse_input;
 use crate::skin::{
     Field, FieldKind, Skin, SkinIssue, build_skin_package, builtin_skin, check_new_skin_name,
-    drop_layers_without_pictures, list_fields, list_layer_fields, parse_skin, write_package_text,
+    drop_layers_without_pictures, list_fields, list_layer_fields, load_notification_picture,
+    parse_skin, write_package_text,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +53,7 @@ pub fn preview_skin(doc: &EditorDoc) -> (Skin, Vec<SkinIssue>) {
     let (mut skin, mut issues) = parse_skin(&text, None);
     skin.images = doc.images.clone();
     drop_layers_without_pictures(&mut skin, &mut issues);
+    load_notification_picture(&mut skin, &mut issues);
     (skin, issues)
 }
 

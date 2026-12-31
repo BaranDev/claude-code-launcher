@@ -16,6 +16,7 @@ mod file_tests;
 pub mod image;
 mod layer_read;
 mod model;
+mod notification;
 mod pack;
 #[cfg(test)]
 mod pack_tests;
@@ -66,10 +67,13 @@ pub use file::{
     build_skin_package, find_size_warning, load_skin_package, load_skin_package_bytes,
     read_skin_package_summary, write_package_text, write_skin_package,
 };
+use image::read_png_bytes;
 pub use image::{ImageSet, Rgba, Sprite};
 #[cfg(test)]
 use layer_read::layer_keys;
 use layer_read::read_layers;
+pub use notification::NotificationLook;
+pub(crate) use notification::load_notification_picture;
 pub(crate) use pack::read_pictures;
 pub use pack::{find_name_clash, load_skin_target, pack_skin, unpack_skin, use_skin};
 use read_helpers::{
@@ -143,10 +147,11 @@ pub(super) fn read_skin_table(table: &Table, dir: Option<PathBuf>) -> (Skin, Vec
             "intro",
             "outro",
             "terminal",
+            "notifications",
         ],
         &mut issues,
     );
-    let skin = Skin {
+    let mut skin = Skin {
         name: read_clean_text(table, "name", "Unnamed", &mut issues),
         author: read_clean_text(table, "author", "", &mut issues),
         colors: tidy_colors(
@@ -224,6 +229,7 @@ pub(super) fn read_skin_table(table: &Table, dir: Option<PathBuf>) -> (Skin, Vec
         images: BTreeMap::new(),
         dir,
     };
+    skin.colors.notifications = notification::read_notifications(table, &mut issues);
     (skin, issues)
 }
 

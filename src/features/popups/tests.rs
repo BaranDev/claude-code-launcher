@@ -1,6 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::*;
+use crate::color::Rgb;
+use crate::skin::{list_builtin_skins, load_builtin_skin, parse_skin};
 use crate::term::ColorMode;
 
 fn plain(card: &Card) -> Vec<String> {
@@ -195,4 +197,95 @@ fn a_pinned_card_stays_on_top_until_it_is_taken_away() {
     scene.popups.pin(None);
     scene.update((120, 30), 600_100);
     assert!(scene.popups.cards().is_empty());
+}
+
+fn find_luminance(Rgb(red, green, blue): Rgb) -> f32 {
+    let light = |part: u8| {
+        let share = f32::from(part) / 255.0;
+        match share <= 0.03928 {
+            true => share / 12.92,
+            false => ((share + 0.055) / 1.055).powf(2.4),
+        }
+    };
+    0.2126 * light(red) + 0.7152 * light(green) + 0.0722 * light(blue)
+}
+
+fn find_contrast(one: Rgb, other: Rgb) -> f32 {
+    let (one, other) = (find_luminance(one), find_luminance(other));
+    (one.max(other) + 0.05) / (one.min(other) + 0.05)
+}
+
+#[test]
+fn messages_are_easy_to_read_in_every_built_in_skin() {
+    for (name, _) in list_builtin_skins() {
+        let colors = load_builtin_skin(name).unwrap().unwrap().0.colors;
+        let own = &colors.notifications;
+        let background = own.background.unwrap_or(colors.highlight_bg);
+        let first = own.attention.first().or(colors.neon.first());
+        let inks = [
+            ("text", own.text.unwrap_or(colors.text), 7.0),
+            ("dim", own.dim.unwrap_or(colors.dim), 4.5),
+            ("done", own.done.unwrap_or(colors.label), 4.0),
+            ("problem", own.problem.unwrap_or(colors.accent), 4.0),
+            ("attention", *first.unwrap(), 4.0),
+        ];
+        for (part, ink, least) in inks {
+            let contrast = find_contrast(ink, background);
+            assert!(contrast >= least, "{name} {part} {contrast}");
+        }
+    }
+}
+
+#[test]
+fn a_built_in_card_keeps_its_picture_frame_and_width() {
+    for (name, _) in list_builtin_skins() {
+        let skin = load_builtin_skin(name).unwrap().unwrap().0;
+        let painter = Painter::new(ColorMode::TrueColor, true).with_glyphs(&skin.glyphs);
+        let picture = skin.colors.notifications.sprite.clone().unwrap();
+        let mut scene = Scene::new(true);
+        scene.show(chat_alert(1, "Needs your answer"), 0);
+        for cols in 1..140 {
+            for at_ms in [0, 40, 110, 900, 2900] {
+                let at = scene.start + Duration::from_millis(at_ms);
+                scene
+                    .popups
+                    .update((cols, 40), 1, (&skin.colors, &painter), at);
+                for card in scene.popups.cards() {
+                    let widths = plain(card);
+                    let is_even = |row: &String| crate::text::width(row) == card.place.w;
+                    assert!(widths.iter().all(is_even), "{name} {cols} {at_ms}");
+                    assert!(card.place.x + card.place.w <= cols);
+                }
+            }
+        }
+        let at = scene.start + Duration::from_millis(900);
+        let look = (&skin.colors, &painter);
+        scene.popups.update((120, 40), 1, look, at);
+        let card = &scene.popups.cards()[0];
+        assert!(card.rows.len() * 2 >= picture.h, "{name}");
+        assert!(card.rows[1].contains('▀'), "{name}");
+        assert!(plain(card)[3].contains("F2 then n opens it, or click"));
+        scene.popups.update((40, 40), 1, look, at);
+        assert_eq!(scene.popups.cards()[0].place.w, 36);
+    }
+}
+
+#[test]
+fn a_skin_sets_the_colors_and_the_mark_of_messages() {
+    let text = "[notifications]\nbackground = \"#010203\"\ntext = \"#040506\"\ndim = \"#070809\"\nattention = [\"#0A0B0C\"]\n[glyphs]\nattention = \"*\"\n";
+    let (skin, issues) = parse_skin(text, None);
+    assert!(issues.is_empty(), "{issues:?}");
+    let painter = Painter::new(ColorMode::TrueColor, true).with_glyphs(&skin.glyphs);
+    let mut scene = Scene::new(true);
+    scene.show(chat_alert(1, "Needs your answer"), 0);
+    let at = scene.start + Duration::from_millis(1000);
+    scene
+        .popups
+        .update((100, 30), 1, (&skin.colors, &painter), at);
+    let card = &scene.popups.cards()[0];
+    assert!(plain(card)[1].contains("* Storefront"));
+    assert!(card.rows.iter().all(|row| row.contains("48;2;1;2;3")));
+    assert!(card.rows[1].contains("38;2;10;11;12"));
+    assert!(card.rows[2].contains("38;2;4;5;6"));
+    assert!(card.rows[3].contains("38;2;7;8;9"));
 }

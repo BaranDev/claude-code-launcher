@@ -6,7 +6,7 @@ pub struct Section {
 const SECTIONS: [Section; 9] = [
     Section {
         name: "Colors",
-        prefixes: &["colors"],
+        prefixes: &["colors", "notifications"],
     },
     Section {
         name: "Texts",

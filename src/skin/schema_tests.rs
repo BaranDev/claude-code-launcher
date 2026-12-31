@@ -29,6 +29,20 @@ neon = ["#111111", "#222222"]
 project = ["#111111", "#222222"]
 age = ["#111111", "#222222", "#333333", "#444444"]
 
+[notifications]
+background = "#000021"
+text = "#000022"
+dim = "#000023"
+done = "#000024"
+problem = "#000025"
+attention = ["#000026", "#000027"]
+corners = ["a", "b", "c", "d"]
+top = ["-", "="]
+bottom = ["-"]
+sides = ["|"]
+picture = "popup.png"
+picture_frames = 2
+
 [text]
 title = "TWO\nLINES"
 title_image = "title.png"
@@ -86,6 +100,7 @@ up = "^"
 down = "v"
 star = "*"
 folder = "+"
+attention = "!"
 
 [intro]
 enabled = true
@@ -344,9 +359,14 @@ fn sort_keys(keys: &[&str], prefix: &str) -> Vec<String> {
 
 #[test]
 fn section_fields_match_the_loader_known_keys() {
+    use super::notification::NOTIFICATION_KEYS;
     use super::sections::*;
     assert_eq!(list_section_fields("tab"), sort_keys(TAB_KEYS, ""));
     assert_eq!(list_section_fields("glyphs"), sort_keys(GLYPH_KEYS, ""));
+    assert_eq!(
+        list_section_fields("notifications"),
+        sort_keys(NOTIFICATION_KEYS, "")
+    );
     let mut intro = sort_keys(&MOTION_KEYS[..2], "");
     intro.extend(sort_keys(INTRO_TEXT_KEYS, "texts."));
     intro.extend(sort_keys(INTRO_COLOR_KEYS, "colors."));

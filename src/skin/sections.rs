@@ -50,6 +50,7 @@ pub(super) const GLYPH_KEYS: &[&str] = &[
     "down",
     "star",
     "folder",
+    "attention",
 ];
 
 pub(super) const MOTION_KEYS: &[&str] = &["enabled", "speed", "texts"];
@@ -139,7 +140,12 @@ fn fix_text(value: &mut String, max: usize, path: &str, issues: &mut Vec<SkinIss
     *value = value.chars().take(max).collect();
 }
 
-fn fix_glyph(value: &mut String, default: &str, path: &str, issues: &mut Vec<SkinIssue>) {
+pub(super) fn fix_glyph(
+    value: &mut String,
+    default: &str,
+    path: &str,
+    issues: &mut Vec<SkinIssue>,
+) {
     let has_control = value.chars().any(char::is_control);
     let is_one_cell = !has_control && value.chars().count() == 1 && text::width(value) == 1;
     if is_one_cell {
@@ -310,6 +316,7 @@ pub(super) fn read_glyphs(table: &Table, issues: &mut Vec<SkinIssue>) -> Glyphs 
         ("down", &mut glyphs.down, &defaults.down),
         ("star", &mut glyphs.star, &defaults.star),
         ("folder", &mut glyphs.folder, &defaults.folder),
+        ("attention", &mut glyphs.attention, &defaults.attention),
     ];
     for (name, glyph, default) in slots {
         fix_glyph(glyph, default, &join_path("glyphs", name), issues);
