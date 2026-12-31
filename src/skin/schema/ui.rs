@@ -205,6 +205,12 @@ pub(super) const GLYPH_FIELDS: &[Field] = &[
         FieldKind::Glyph,
         "Marks a folder row in the directory view.",
     ),
+    field(
+        "glyphs.attention",
+        "Attention mark",
+        FieldKind::Glyph,
+        "Stands in front of a pop-up that needs you. The other pop-ups use the success and error marks.",
+    ),
 ];
 
 pub(super) const INTRO_FIELDS: &[Field] = &[

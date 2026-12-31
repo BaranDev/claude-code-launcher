@@ -1,0 +1,287 @@
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::account::limits::UsageLimits;
+use crate::account::sign_in::read_usable_limits;
+use crate::app::find_main_claude_dir;
+use crate::features::popups::{Popup, PopupKind};
+use crate::profiles::choose::{FullLimit, is_out_of_room};
+use crate::profiles::{AtLimit, Profile, Profiles, has_left_at_limit};
+
+#[cfg(test)]
+mod tests;
+
+const COUNTDOWN: Duration = Duration::from_secs(5);
+const CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
+const CHECK_WHEN_CLOSE: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    Full(FullLimit),
+    HasRoomAgain,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SwitchOffer {
+    pub from: String,
+    pub to: Profile,
+    pub reason: Reason,
+    pub is_automatic: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SwitchCheck {
+    pub offer: Option<SwitchOffer>,
+    pub is_close: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SwitchAnswer {
+    Due,
+    Asked,
+}
+
+fn is_close_to(profiles: &Profiles, limits: &UsageLimits) -> bool {
+    let is_near = |used: Option<u8>, point: u8| used.is_some_and(|used| used + 10 >= point);
+    let points = profiles.switch_at;
+    is_near(
+        limits.five_hour.map(|window| window.used_percent),
+        points.five_hour_percent,
+    ) || is_near(
+        limits.seven_day.map(|window| window.used_percent),
+        points.seven_day_percent,
+    )
+}
+
+pub fn check_accounts(
+    profiles: &Profiles,
+    active_dir: &Path,
+    main_dir: &Path,
+    has_left_at_limit: bool,
+    read_limits: &dyn Fn(&Path) -> Option<UsageLimits>,
+) -> SwitchCheck {
+    let nothing = SwitchCheck::default();
+    if profiles.others.is_empty() || profiles.at_limit == AtLimit::Stay {
+        return nothing;
+    }
+    let is_automatic = profiles.at_limit == AtLimit::Switch;
+    let mut candidates = profiles.list_all(main_dir);
+    let Some(active) = candidates
+        .iter()
+        .position(|profile| profile.dir == active_dir)
+    else {
+        return nothing;
+    };
+    let Some(limits) = read_limits(active_dir) else {
+        return nothing;
+    };
+    let from = candidates.remove(active).name;
+    let full = profiles.find_switch_reason(&limits);
+    let reason = match (full, is_automatic && has_left_at_limit) {
+        (Some(limit), _) => Some(Reason::Full(limit)),
+        (None, true) => {
+            candidates.truncate(active);
+            Some(Reason::HasRoomAgain)
+        }
+        (None, false) => None,
+    };
+    let offer = reason.and_then(|reason| {
+        let is_stuck = is_out_of_room(&limits);
+        Some(SwitchOffer {
+            from,
+            to: profiles.pick_with_room(&candidates, is_stuck, read_limits)?,
+            reason,
+            is_automatic,
+        })
+    });
+    SwitchCheck {
+        offer,
+        is_close: is_automatic && full.is_none() && is_close_to(profiles, &limits),
+    }
+}
+
+pub struct AccountSwitch {
+    launcher_dir: PathBuf,
+    check_at: Instant,
+    is_forced: bool,
+    updated: Instant,
+    receiver: Option<Receiver<SwitchCheck>>,
+    offer: Option<SwitchOffer>,
+    ends: Option<Instant>,
+    refused: Option<PathBuf>,
+    answer: Option<SwitchAnswer>,
+}
+
+fn check_in_background(launcher_dir: &Path, is_forced: bool) -> Receiver<SwitchCheck> {
+    let (sender, receiver) = mpsc::channel();
+    let active_dir = launcher_dir.parent().unwrap_or(launcher_dir).to_path_buf();
+    thread::spawn(move || {
+        let check = find_main_claude_dir().map(|main_dir| {
+            check_accounts(
+                &Profiles::load(&main_dir.join("launcher")),
+                &active_dir,
+                &main_dir,
+                has_left_at_limit(),
+                &|dir| read_usable_limits(dir, is_forced && dir == active_dir),
+            )
+        });
+        let _ = sender.send(check.unwrap_or_default());
+    });
+    receiver
+}
+
+impl AccountSwitch {
+    pub fn new(launcher_dir: &Path) -> AccountSwitch {
+        let now = Instant::now();
+        AccountSwitch {
+            launcher_dir: launcher_dir.to_path_buf(),
+            check_at: now + Duration::from_secs(20),
+            is_forced: false,
+            updated: now,
+            receiver: None,
+            offer: None,
+            ends: None,
+            refused: None,
+            answer: None,
+        }
+    }
+
+    pub fn check_soon(&mut self, is_forced: bool) {
+        self.check_at = Instant::now();
+        self.is_forced |= is_forced;
+    }
+
+    pub fn update(&mut self) {
+        self.follow_check();
+        self.follow_countdown(Instant::now());
+    }
+
+    fn follow_check(&mut self) {
+        let news = self.receiver.as_ref().map(Receiver::try_recv);
+        match news {
+            Some(Err(TryRecvError::Empty)) => return,
+            Some(answer) => {
+                self.receiver = None;
+                let check = answer.unwrap_or_default();
+                if check.is_close {
+                    self.check_at = Instant::now() + CHECK_WHEN_CLOSE;
+                    self.is_forced = true;
+                }
+                self.take_offer(check.offer);
+            }
+            None => {}
+        }
+        if Instant::now() < self.check_at {
+            return;
+        }
+        self.check_at = Instant::now() + CHECK_EVERY;
+        let is_forced = std::mem::take(&mut self.is_forced);
+        self.receiver = Some(check_in_background(&self.launcher_dir, is_forced));
+    }
+
+    fn take_offer(&mut self, offer: Option<SwitchOffer>) {
+        let Some(offer) = offer else {
+            self.refused = None;
+            self.drop_offer();
+            return;
+        };
+        if self.refused.as_ref() == Some(&offer.to.dir) {
+            return;
+        }
+        let is_same = self
+            .offer
+            .as_ref()
+            .is_some_and(|shown| shown.to == offer.to && shown.is_automatic == offer.is_automatic);
+        if !is_same {
+            self.drop_offer();
+        }
+        self.offer = Some(offer);
+    }
+
+    fn drop_offer(&mut self) {
+        self.offer = None;
+        self.ends = None;
+        self.answer = None;
+    }
+
+    fn follow_countdown(&mut self, now: Instant) {
+        let gap = now.duration_since(self.updated);
+        self.updated = now;
+        let is_automatic = self.offer.as_ref().is_some_and(|offer| offer.is_automatic);
+        if !is_automatic || self.answer.is_some() {
+            return;
+        }
+        let was_hidden = gap > Duration::from_secs(1);
+        let ends = match self.ends {
+            Some(ends) if was_hidden => ends + gap,
+            Some(ends) => ends,
+            None => now + COUNTDOWN,
+        };
+        self.ends = Some(ends);
+        if now >= ends {
+            self.answer = Some(SwitchAnswer::Due);
+        }
+    }
+
+    pub fn offer(&self) -> Option<&SwitchOffer> {
+        self.offer.as_ref()
+    }
+
+    pub fn has_answer(&self) -> bool {
+        self.answer.is_some()
+    }
+
+    pub fn take_answer(&mut self) -> Option<SwitchAnswer> {
+        self.answer.take()
+    }
+
+    pub fn press(&mut self) {
+        let Some(offer) = &self.offer else {
+            return;
+        };
+        match offer.is_automatic {
+            true => self.refuse(),
+            false => self.answer = Some(SwitchAnswer::Asked),
+        }
+    }
+
+    pub fn refuse(&mut self) {
+        self.refused = self.offer.as_ref().map(|offer| offer.to.dir.clone());
+        self.drop_offer();
+    }
+
+    pub fn build_popup(&self, now: Instant) -> Option<(Popup, f32)> {
+        let offer = self.offer.as_ref()?;
+        let (from, to) = (&offer.from, &offer.to.name);
+        let why = match offer.reason {
+            Reason::Full(FullLimit::FiveHour(used)) => {
+                format!("{from} used {used}% of its 5 hours.")
+            }
+            Reason::Full(FullLimit::SevenDay(used)) => {
+                format!("{from} used {used}% of its week.")
+            }
+            Reason::HasRoomAgain => format!("{to} has room again."),
+        };
+        let left = self.ends.map(|ends| ends.saturating_duration_since(now));
+        let next = match left {
+            Some(left) => format!("{to} opens in {}.", left.as_secs_f32().ceil()),
+            None => format!("{to} is next."),
+        };
+        let help = match offer.is_automatic {
+            true => format!("F2 then c stays on {from}, or click"),
+            false => "F2 then c switches, or click".to_string(),
+        };
+        let share = left.map_or(1.0, |left| left.as_secs_f32() / COUNTDOWN.as_secs_f32());
+        let popup = Popup {
+            title: "Switch accounts".to_string(),
+            help,
+            ..Popup::new(
+                PopupKind::Attention,
+                &format!("{why} {next} Your open chats stay."),
+            )
+        };
+        Some((popup, share.min(1.0)))
+    }
+}

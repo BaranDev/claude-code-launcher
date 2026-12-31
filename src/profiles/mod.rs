@@ -2,25 +2,29 @@ use std::fs;
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::find_main_claude_dir;
 use crate::settings::save_toml;
 
 pub mod choose;
+pub mod own_settings;
 
 #[cfg(test)]
 mod tests;
 
 static CHOSEN_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
+static HAS_LEFT_AT_LIMIT: AtomicBool = AtomicBool::new(false);
 const FILE_NAME: &str = "profiles.toml";
 pub const MAIN_NAME: &str = "Main";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AtLimit {
-    #[default]
     Stay,
+    #[default]
     Ask,
     Switch,
 }
@@ -39,10 +43,27 @@ pub struct FolderRule {
     pub profile: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SwitchPoints {
+    pub five_hour_percent: u8,
+    pub seven_day_percent: u8,
+}
+
+impl Default for SwitchPoints {
+    fn default() -> SwitchPoints {
+        SwitchPoints {
+            five_hour_percent: 99,
+            seven_day_percent: 99,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profiles {
     pub at_limit: AtLimit,
+    pub switch_at: SwitchPoints,
     pub others: Vec<Profile>,
     pub folders: Vec<FolderRule>,
 }
@@ -53,6 +74,20 @@ pub fn find_chosen_dir() -> Option<PathBuf> {
 
 pub fn has_own_config_dir() -> bool {
     find_chosen_dir().is_some() || std::env::var_os("CLAUDE_CONFIG_DIR").is_some()
+}
+
+pub fn find_config_env(dir: &Path) -> Option<PathBuf> {
+    let is_plain_main = std::env::var_os("CLAUDE_CONFIG_DIR").is_none()
+        && find_main_claude_dir().is_some_and(|main| main == dir);
+    (!is_plain_main).then(|| dir.to_path_buf())
+}
+
+pub fn has_left_at_limit() -> bool {
+    HAS_LEFT_AT_LIMIT.load(Ordering::SeqCst)
+}
+
+pub fn remember_leaving_at_limit(has_left: bool) {
+    HAS_LEFT_AT_LIMIT.store(has_left, Ordering::SeqCst);
 }
 
 pub fn use_config_dir(dir: Option<PathBuf>) {
@@ -70,31 +105,6 @@ fn build_slug(name: &str) -> String {
         })
         .collect();
     slug.trim_matches('-').to_string()
-}
-
-fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from)?.flatten() {
-        let target = to.join(entry.file_name());
-        match entry.file_type()?.is_dir() {
-            true => copy_folder(&entry.path(), &target)?,
-            false => fs::copy(entry.path(), target).map(|_| ())?,
-        }
-    }
-    Ok(())
-}
-
-fn copy_look(from: &Path, to: &Path) -> io::Result<()> {
-    fs::create_dir_all(to)?;
-    let settings = from.join("settings.toml");
-    if settings.is_file() {
-        fs::copy(settings, to.join("settings.toml"))?;
-    }
-    let skins = from.join("skins");
-    match skins.is_dir() {
-        true => copy_folder(&skins, &to.join("skins")),
-        false => Ok(()),
-    }
 }
 
 impl Profiles {
@@ -127,12 +137,11 @@ impl Profiles {
             .map_or_else(|| MAIN_NAME.to_string(), |profile| profile.name.clone())
     }
 
-    pub fn add(
-        &mut self,
-        name: &str,
-        home: &Path,
-        main_launcher_dir: &Path,
-    ) -> Result<Profile, String> {
+    pub fn find_new_dir(&self, name: &str, home: &Path) -> PathBuf {
+        home.join(format!(".claude-{}", build_slug(name)))
+    }
+
+    pub fn add(&mut self, name: &str, home: &Path) -> Result<Profile, String> {
         let slug = build_slug(name);
         let is_taken = name.eq_ignore_ascii_case(MAIN_NAME)
             || self
@@ -142,8 +151,8 @@ impl Profiles {
         if slug.is_empty() || is_taken {
             return Err(format!("choose another name than {name}"));
         }
-        let dir = home.join(format!(".claude-{slug}"));
-        copy_look(main_launcher_dir, &dir.join("launcher"))
+        let dir = self.find_new_dir(name, home);
+        fs::create_dir_all(&dir)
             .map_err(|error| format!("could not create {}, {error}", dir.display()))?;
         let profile = Profile {
             name: name.to_string(),

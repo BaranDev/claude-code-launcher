@@ -10,7 +10,7 @@ metadata:
 
 ## What claude-launcher is
 
-claude-launcher is a terminal program that opens before Claude Code. It lists the user's past chats and starts or resumes one. A skin changes how it looks. That covers the colors, the title and logo, the greeting, the animated backdrop, the marks shown on the terminal tab while Claude works, the picture and colors behind Claude's text in chats, and the Claude Launcher profile of Windows Terminal.
+claude-launcher is a terminal program that opens before Claude Code. It lists the user's past chats and starts or resumes one. A skin changes how it looks. That covers the colors, the title and logo, the greeting, the animated backdrop, the marks shown on the terminal tab while Claude works, the pop-up messages at the top right, the picture and colors behind Claude's text in chats, and the Claude Launcher profile of Windows Terminal.
 
 The launcher binary is at `{launcher}`. Always call it by this exact path in the commands below. Do not rely on a `ccl` command existing.
 

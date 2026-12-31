@@ -89,9 +89,13 @@ fn read_summary_for(source: &SetupSource, row: SetupRow) -> RowSummary {
         }
         SetupRow::Skin => RowValue::Choice(label_skin(source.skin).to_string()),
         SetupRow::AutoUpdate => RowValue::Switch(source.is_update_check),
-        SetupRow::CheckNow | SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => {
-            RowValue::Button
-        }
+        SetupRow::Accounts
+        | SetupRow::Skills
+        | SetupRow::Transfer
+        | SetupRow::CheckNow
+        | SetupRow::Tutorial
+        | SetupRow::WhatsNew
+        | SetupRow::ReportIssue => RowValue::Button,
         SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
             return source.model.describe_row(row);
         }

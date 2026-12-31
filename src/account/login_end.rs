@@ -13,7 +13,7 @@ fn describe_login_end(ends: Timestamp, now: &Zoned) -> Option<String> {
     let hours_left = (ends.as_second() - now.timestamp().as_second()) / 3600;
     (0..7 * 24).contains(&hours_left).then(|| {
         let day = ends.to_zoned(now.time_zone().clone()).strftime("%b %-d");
-        format!("Your Claude login ends by {day}. Run claude auth login to renew it.")
+        format!("Your Claude login ends by {day}. Sign in again in Ctrl+O, under Accounts.")
     })
 }
 
@@ -63,7 +63,7 @@ mod tests {
         assert_eq!(warn("2026-12-30T15:00[Europe/Istanbul]"), None);
         assert_eq!(
             warn("2027-01-01T09:00[Europe/Istanbul]").as_deref(),
-            Some("Your Claude login ends by Jan 7. Run claude auth login to renew it.")
+            Some("Your Claude login ends by Jan 7. Sign in again in Ctrl+O, under Accounts.")
         );
         assert_eq!(warn("2027-01-01T22:00[Europe/Istanbul]"), None);
         assert!(warn("2027-01-02T09:00[Europe/Istanbul]").is_some());

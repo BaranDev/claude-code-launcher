@@ -1,97 +1,67 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::path::Path;
 
-use crate::features::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
-use crate::features::ask_box::ask_in_box;
-use crate::features::panel::{
-    Footer, PlacedBox, Rows, Window, is_too_small, place_box, place_too_small_message,
-};
+use crate::features::sign_in::sign_in;
+use crate::features::tools::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::session::Session;
 
-pub const LOGIN_HELP: &str =
-    "Please run claude in a new terminal and log in, then run ccl or claude-launcher again.";
+const LATER: &str = "You are not signed in to Claude. Sign in any time in Ctrl+O, under Accounts.";
 
-fn list_login_actions() -> Vec<ActionGroup> {
-    vec![
-        ActionGroup::new(
-            "Log in",
+fn build_login_screen() -> ListScreen<'static> {
+    ListScreen {
+        close_label: "later",
+        ..ListScreen::new(
+            "You are not signed in",
+            vec!["Claude needs your login. Your browser opens, and you come back here when you are done.".to_string()],
             vec![
-                ActionItem::on_bar("enter", "ok"),
-                ActionItem::new("esc", "ok"),
+                ListEntry::new("Sign in now", "opens your browser"),
+                ListEntry::new("Later", "in Ctrl+O, under Accounts"),
             ],
-        ),
-        ActionGroup::new("Screen", vec![ActionItem::on_bar("ctrl+k", "actions")]),
-    ]
-}
-
-fn place_login_box(size: (usize, usize), colors: &Colors, painter: &Painter) -> PlacedBox {
-    if is_too_small(size) {
-        return place_too_small_message(painter, colors, size.0, "login notice");
+        )
     }
-    let mut rows = Rows::new(painter, colors, size.0);
-    rows.push_wrapped(colors.text, "", LOGIN_HELP);
-    let bar = describe_bar(&list_bar_items(&list_login_actions()));
-    place_box(
-        painter,
-        colors,
-        size,
-        "You are not logged in",
-        &rows,
-        Window::Offset(0),
-        &Footer::with_keys(&bar),
-    )
 }
 
-fn handle_login_key(key: KeyEvent) -> Option<()> {
-    let is_ctrl_c = key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL);
-    (is_ctrl_c || matches!(key.code, KeyCode::Enter | KeyCode::Esc)).then_some(())
-}
-
-pub fn show_login_notice(session: &mut Session, colors: &Colors, painter: &Painter) {
-    ask_in_box(
+pub fn offer_sign_in(
+    session: &mut Session,
+    (colors, painter): (&Colors, &Painter),
+    launcher_dir: &Path,
+) -> Result<(), String> {
+    let mut stage = Stage {
         session,
         colors,
         painter,
-        &list_login_actions(),
-        &|size| place_login_box(size, colors, painter),
-        handle_login_key,
-    );
+        path: String::new(),
+    };
+    if run_list(&mut stage, &build_login_screen(), 0) != ListEnd::Picked(0) {
+        return Err(LATER.to_string());
+    }
+    let dir = launcher_dir.parent().unwrap_or(launcher_dir);
+    sign_in(&mut stage, launcher_dir, dir)
+        .map(|_| ())
+        .map_err(|problem| format!("{problem}. Try again in Ctrl+O, under Accounts."))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::tools::list_screen::place_list;
     use crate::skin::builtin_skin;
     use crate::term::ColorMode;
 
     #[test]
-    fn the_notice_says_how_to_log_in_at_every_size() {
+    fn the_notice_signs_in_right_there_and_never_sends_you_to_another_terminal() {
         let painter = Painter::new(ColorMode::TrueColor, true);
         let colors = builtin_skin().colors;
-        let wide = place_login_box((140, 30), &colors, &painter)
-            .rows
-            .join("\n");
-        assert!(wide.contains("You are not logged in"));
-        assert!(wide.contains("run claude in a new terminal"));
+        let screen = build_login_screen();
+        let place = |size| place_list(&screen, screen.title, 0, size, &colors, &painter);
+        let shown = place((140, 30)).rows.join("\n");
+        assert!(shown.contains("Sign in now"));
+        assert!(!shown.contains("terminal"));
         for width in 1..=100 {
             for height in 1..=20 {
-                assert!(
-                    place_login_box((width, height), &colors, &painter)
-                        .rows
-                        .len()
-                        <= height
-                );
+                assert!(place((width, height)).rows.len() <= height);
             }
         }
-    }
-
-    #[test]
-    fn enter_escape_and_ctrl_c_close_it() {
-        let press = |code, modifiers| handle_login_key(KeyEvent::new(code, modifiers));
-        assert!(press(KeyCode::Enter, KeyModifiers::NONE).is_some());
-        assert!(press(KeyCode::Esc, KeyModifiers::NONE).is_some());
-        assert!(press(KeyCode::Char('c'), KeyModifiers::CONTROL).is_some());
-        assert!(press(KeyCode::Char('c'), KeyModifiers::NONE).is_none());
     }
 }

@@ -4,8 +4,8 @@ use std::path::{Component, Path};
 use toml::Table;
 
 use super::{
-    Skin, SkinIssue, builtin_skin, load_builtin_skin, load_skin_package, parse_skin,
-    resolve_skin_path,
+    Skin, SkinIssue, builtin_skin, load_builtin_skin, load_notification_picture, load_skin_package,
+    parse_skin, resolve_skin_path,
 };
 
 fn make_issue(path: &str, message: String) -> SkinIssue {
@@ -33,7 +33,9 @@ pub(super) fn load_skin_file(folder: &Path) -> Result<(Skin, Vec<SkinIssue>), Sk
         let message = format!("the file is not valid TOML: {}", error.message());
         return Err(make_issue("skin.toml", message));
     }
-    Ok(parse_skin(&text, Some(folder.to_path_buf())))
+    let (mut skin, mut issues) = parse_skin(&text, Some(folder.to_path_buf()));
+    load_notification_picture(&mut skin, &mut issues);
+    Ok((skin, issues))
 }
 
 pub fn try_load_skin(name: &str, launcher_dir: &Path) -> Result<(Skin, Vec<SkinIssue>), SkinIssue> {

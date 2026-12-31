@@ -86,6 +86,11 @@ fn collect_images(skin: &Skin) -> Vec<CheckedImage> {
     if let Some(file) = &skin.text.title_image {
         images.push(check_image(skin, "title".to_string(), file, 1, None));
     }
+    let notifications = &skin.colors.notifications;
+    if let Some(file) = &notifications.picture {
+        let frames = notifications.picture_frames;
+        images.push(check_image(skin, "pop-up".to_string(), file, frames, None));
+    }
     images
 }
 

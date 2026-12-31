@@ -62,7 +62,7 @@ Every chat you open gets a tab in a row at the top, and keeps working while you 
 | --- | --- |
 | Alt+0 | Home |
 | Alt+1 to Alt+9 | A chat |
-| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `x` close, `q` quit |
+| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `c` answer the message about switching accounts, `x` close, `q` quit |
 | F2 twice | Sends one F2 to the chat |
 
 When the row is full, a counter such as `+3` shows how many chats did not fit. It gets a mark when one of them needs you. Click it to pick from all open chats.
@@ -103,7 +103,7 @@ Copies stay on your computer for 14 days, up to 2 GB. If your last project alone
 
 ### See everything Claude knows how to do
 
-A skill teaches Claude one job. **Skills** in Ctrl+E lists every skill you have, from your own folder, the current project and your plugins, with what each one does. Press `f` to find one. Copy a name, paste it into a chat, done. You can also open the file of a skill and read what it tells Claude.
+A skill teaches Claude one job. **Skills** in Ctrl+O lists every skill you have, from your own folder, the current project and your plugins, with what each one does. Press `f` to find one. Copy a name, paste it into a chat, done. You can also open the file of a skill and read what it tells Claude.
 
 Two skills come with the launcher. Add or remove them in the same list.
 
@@ -114,7 +114,7 @@ Two skills come with the launcher. Add or remove them in the same list.
 
 ### Transfer to another computer with one file
 
-**Transfer to another computer** in Ctrl+E has two choices. **Transfer everything** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins, groups and saved tabs in one file in your Documents folder. Add your chats if you want them too, all of them or the ones from the last 30 days. On the other computer, close your open chats and pick **Open a transfer file**. It finds a file in your Documents or Downloads folder by itself.
+**Transfer to another computer** in Ctrl+O has two choices. **Transfer everything** saves your settings, skills, agents, commands, rules, memory, MCP servers, skins, groups and saved tabs in one file in your Documents folder. Add your chats if you want them too, all of them or the ones from the last 30 days. On the other computer, close your open chats and pick **Open a transfer file**. It finds a file in your Documents or Downloads folder by itself.
 
 Your login is never inside. Keys in your settings and MCP servers are left out and listed, so you know what to fill in. Chats can have private text in them, so keep the file private. Opening it keeps what is already there, copies everything it replaces, and asks before it takes anything that can run a program or tell Claude what to do, such as skills, hooks and MCP servers.
 
@@ -122,11 +122,19 @@ At the end you get a list of what is left to do. Sign in to Claude, fill in the 
 
 ### Several accounts, side by side
 
-**Accounts** in Ctrl+E gives each account its own login, settings and chats, for work and home. Add one, sign in once through Claude, and switch in two keys. Open it from a chat and press `f` to make new chats in that folder always use one account. `x` takes an account off the list, and its files stay on your computer.
+**Accounts** in Ctrl+O gives each account its own login, settings and chats, for work and home. The first one is Main, and every account shows the mail it is signed in with. Pick **Add an account**, type a name, and your browser opens for the login. Then choose **Same as Main** to copy your skins, your choices in Ctrl+O and how long chats are kept, or **Its own settings** to start with the standard ones. Claude's own settings, such as permissions, are not copied. Pick an account in the list to open it.
 
-There is an experimental choice for when an account reaches its usage limit. The launcher can ask to continue with your next account, or do it by itself. It is off until you turn it on, and it shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms. A folder with its own account never moves.
+Press `f` to make new chats in the folder of the chat you had selected always use one account. `l` signs in again, also when a login ended. `x` takes an account off the list, and its files stay on your computer.
 
-The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.
+Changing the account never touches your open chats. They keep running with the account they started with, and new chats use the one you opened.
+
+With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **At the limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. You choose when, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%. Main always goes first when it has room, and you go back to it when its limit is over.
+
+A chat that stops because its account is out of usage goes on in the account that is open now, in the same tab. If it has a message you did not send, it stays where it is.
+
+Opening the next account by itself is experimental and off until you turn it on. It shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms, and an account could be suspended. A folder with its own account never moves, and you can turn the message off too.
+
+The login is Claude's own. The launcher starts it, asks Claude which mail is signed in, and picks the folder a chat starts with. It never reads, copies or stores a login.
 
 ### Vex, your companion
 
@@ -140,14 +148,14 @@ The launcher is a small program that runs on your computer. Here is what it read
 
 **Writes** its own files under `~/.claude/launcher/`, such as settings, skins, saved tabs, the picture cache, the chat index, the last update check, your last known limits, the day of the last login pop-up, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. The welcome screen can also add the `ccl` command, and on Windows a Windows Terminal profile and a user PATH entry. Those rows start switched on. Nothing is added before you press Enter, and Esc skips all of it.
 
-Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file or a saved chat goes to the place you see on the screen. Opening a transfer file adds to `~/.claude`, and to `~/.claude.json` for MCP servers you take, and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. The two skills from the launcher go to `~/.claude/skills/ccl/`. An account is a folder such as `~/.claude-work`. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file or a saved chat goes to the place you see on the screen. Opening a transfer file adds to `~/.claude`, and to `~/.claude.json` for MCP servers you take, and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. On every start the launcher removes what its own updates left behind, such as old copies of the program, folders npm could not delete, and half written files older than a day. The two skills from the launcher go to `~/.claude/skills/ccl/`. An account is a folder such as `~/.claude-work`. After you sign in to a new one, the launcher marks Claude's first questions as answered in its `.claude.json`, so Claude does not ask for the login a second time. A chat that stopped at a limit and goes on in another account is copied into that account's folder. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
 - The update check, on by default. It asks GitHub for the newest release, the npm registry for npm installs or Chocolatey for its installs, at most every 3 hours. It sends no personal data.
 - Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
 
-It also runs short Claude Code commands in the background. `claude --version`, `claude auth status` to see if you are logged in and when that login ends, `claude agents` to see which chats are open or work in the background, and `claude -p "/usage"` for your limits, at most every 5 minutes. `claude update` and `claude stop` run only when you pick them. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
+It also runs short Claude Code commands in the background. `claude --version`, `claude auth status` to see if you are logged in and when that login ends, `claude agents` to see which chats are open or work in the background, and `claude -p "/usage"` for your limits, at most every 5 minutes for each account, and once more when a chat stops with an error. `claude auth login` runs when you sign in. `claude update` and `claude stop` run only when you pick them. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
 
 Things you start yourself also use the network, such as **Look for an update now** in Ctrl+O, an update you accept, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Look for updates**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
 
@@ -257,13 +265,13 @@ After that a few questions come once, such as keeping your chats for longer. If 
 | Ctrl+F | Add the chat or group to your favorites, or take it out |
 | Ctrl+G | Pick chats for a group with Enter, then press Ctrl+G again to put them into a group. Esc cancels |
 | Ctrl+X | Delete the chat after asking. On a group row, remove the group and keep its chats |
-| Ctrl+E | The chat menu, in Agent manager mode. Read, undo changes, try something else, save or transfer, search all chats |
+| Ctrl+E | The chat menu, in Agent manager mode. Read, undo changes, try something else, save or transfer it, search all chats |
 | Ctrl+T | Show deleted chats. Enter brings one back |
 | Ctrl+D | Switch between your chats and the same chats by folder. In Agent manager mode also Saved tabs |
 | Ctrl+S | Save all open tabs with a name, in Agent manager mode |
 | `@` | Pick what to search |
 | F1 | Status menu with what your terminal supports, the version and the file paths |
-| Ctrl+O | [Settings](#settings), skins, what's new, and a bug report or feature request |
+| Ctrl+O | [Settings](#settings), accounts, skills, transfer to another computer, skins, what's new, and a bug report or feature request |
 | Ctrl+A | Animations on or off |
 | Ctrl+L | Play the intro again |
 | Esc or Ctrl+C | Leave to the shell. In Agent manager mode Esc clears the search first |
@@ -303,6 +311,9 @@ Press Ctrl+O. Enter or Space changes a row, and Left and Right go through its ch
 | Skin | Pick a skin, make a new one or have Claude make it | Synthwave |
 | Animations | The intro, the goodbye and the moving sun | On |
 | Show the skin in chats | Your skin's picture and colors behind Claude's text. Plain `claude` runs when it is off, when the terminal has no true color, or when `claude` comes from npm on Windows | On |
+| Accounts | See [Several accounts](#several-accounts-side-by-side) | Main |
+| Skills | See what Claude can do, and add or remove the two skills of the launcher | |
+| Transfer to another computer | Save everything in one file, or open one | |
 | Keep old chats for | How long Claude Code keeps chats you do not use. Raise it to 90 days, 1 year or 10 years. The launcher never lowers it. If your company manages Claude Code, its number stays | 30 days, from Claude Code |
 | Show usage limits | Your 5 hour and 7 day limits in the header | On |
 | Chats per page | From 50 to 200 | 50 |

@@ -6,11 +6,16 @@ use super::run::reload_chats;
 use super::saved_tabs::load_tab_sets;
 use super::{Outcome, Picker};
 use crate::chats::Chat;
+use crate::features::account_switch::{Reason, SwitchAnswer};
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::tools::list_screen::Stage;
 use crate::features::tools::search_screen::search_every_chat;
 use crate::features::tools::text_input::ask_path;
-use crate::features::tools::{ToolScene, ToolsEnd, run_chat_tools, run_home_tools};
+use crate::features::tools::{
+    HomeTool, ToolScene, ToolsEnd, accept_profile, run_chat_tools, run_home_tool,
+};
+use crate::log::log_event;
+use crate::profiles::remember_leaving_at_limit;
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::session::Session;
@@ -43,8 +48,40 @@ pub(super) fn open_tools(
     let end = match (words, chat) {
         (Some(words), _) => search_every_chat(&mut stage, &scene, &words),
         (None, Some(chat)) => run_chat_tools(&mut stage, &scene, chat),
-        (None, None) => run_home_tools(&mut stage, &scene),
+        (None, None) => search_every_chat(&mut stage, &scene, ""),
     };
+    settle_tools_end(picker, chats, launcher_dir, end)
+}
+
+pub(super) fn open_home_tool(
+    session: &mut Session,
+    chats: &[Chat],
+    selected: Option<usize>,
+    (launcher_dir, tabs): (&Path, &TabHost),
+    (colors, painter): (&Colors, &Painter),
+    tool: HomeTool,
+) -> ToolsEnd {
+    let mut stage = Stage {
+        session,
+        colors,
+        painter,
+        path: String::new(),
+    };
+    let scene = ToolScene {
+        chats,
+        tabs,
+        launcher_dir,
+    };
+    let chat = selected.and_then(|index| chats.get(index));
+    run_home_tool(&mut stage, &scene, chat, tool)
+}
+
+pub(super) fn settle_tools_end(
+    picker: &mut Picker,
+    chats: &mut Vec<Chat>,
+    launcher_dir: &Path,
+    end: ToolsEnd,
+) -> Option<Outcome> {
     match end {
         ToolsEnd::Closed => {}
         ToolsEnd::Notice(text) => picker.show_notice(&text),
@@ -59,6 +96,36 @@ pub(super) fn open_tools(
         ToolsEnd::Start(outcome) => return Some(outcome),
     }
     None
+}
+
+pub(super) fn answer_account_switch(
+    session: &mut Session,
+    tabs: &mut TabHost,
+    (colors, painter): (&Colors, &Painter),
+    answer: SwitchAnswer,
+) -> Option<Outcome> {
+    let offer = tabs.account_switch.offer()?.clone();
+    let mut stage = Stage {
+        session,
+        colors,
+        painter,
+        path: String::new(),
+    };
+    let is_refused =
+        answer == SwitchAnswer::Asked && !accept_profile(&mut stage, &offer.from, &offer.to);
+    if is_refused {
+        tabs.account_switch.refuse();
+        return None;
+    }
+    remember_leaving_at_limit(offer.reason != Reason::HasRoomAgain);
+    log_event(
+        &tabs.launcher_dir,
+        &format!("profile_switch reason={:?}", offer.reason),
+    );
+    Some(Outcome::InProfile {
+        dir: offer.to.dir,
+        next: None,
+    })
 }
 
 pub(super) fn ask_new_folder(

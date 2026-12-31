@@ -6,6 +6,7 @@ use super::menu::{ToolScene, ToolsEnd};
 use super::pack_screen::find_pack_source;
 use super::text_input::{ask_path, draw_wait, show_message};
 use crate::app::find_home_dir;
+use crate::app::find_launcher_dir;
 use crate::features::chat_tabs::sessions::list_sessions;
 use crate::features::picker::folders::FolderList;
 use crate::features::popups::{Popup, PopupKind};
@@ -17,7 +18,8 @@ use crate::pack::{
 const TITLE: &str = "Open a transfer file";
 
 pub fn is_any_chat_open() -> bool {
-    list_sessions(&std::env::var_os("PATH").unwrap_or_default())
+    find_launcher_dir()
+        .and_then(|launcher_dir| list_sessions(launcher_dir.parent()?))
         .is_some_and(|sessions| sessions.iter().any(|session| session.process_id.is_some()))
 }
 

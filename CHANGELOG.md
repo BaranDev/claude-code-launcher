@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.8
+### Highlights
+- **Switch between your work and home accounts while your chats keep running.** You sign in right inside the launcher
+- **Every built-in skin has its own pop-ups**, with a matching frame and a small moving picture
+### New
+- Not signed in to Claude? Sign in without leaving the launcher
+- See which email each account uses
+- A new account can copy your settings from Main or start with its own
+- When an account reaches its usage limit, a pop-up offers the next one. Click it to switch
+- The launcher can also switch by itself, at the percentage you choose. This is experimental and off by default
+- Skins you make can have their own pop-ups too
+### Keys
+- `Ctrl+O` settings, accounts, skills and transfer (chat list)
+- `Ctrl+E` actions for the selected chat (Agent manager mode)
+- `F2` then `C` answer the pop-up that offers another account (Agent manager mode)
+### Fixes
+- Signing in to a second account no longer signs you out of the first one
+- Claude deleted old chats in your other accounts, even when you keep them longer in Main. The launcher now asks once if you want to keep those too
+- New chats no longer get a strange name from text you never typed
+- Files left behind by older updates are now removed
+
 ## 1.2.7
 ### Highlights
 - **Claude deletes chats you have not used for 30 days.** The launcher asks once and keeps them for 10 years if you want

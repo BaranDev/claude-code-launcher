@@ -20,6 +20,7 @@ pub mod claude_cli;
 pub mod claude_version;
 pub mod limits;
 pub mod login_end;
+pub mod sign_in;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AccountNews {
@@ -60,6 +61,19 @@ fn write_cache(launcher_dir: &Path, cache: &UsageCache) {
     };
     let _ = fs::create_dir_all(launcher_dir.join("cache"));
     let _ = fs::write(find_cache_file(launcher_dir), text);
+}
+
+fn forget_check_time(launcher_dir: &Path) {
+    let cache = read_cache(launcher_dir);
+    if cache.checked_ms > 0 {
+        write_cache(
+            launcher_dir,
+            &UsageCache {
+                checked_ms: 1,
+                ..cache
+            },
+        );
+    }
 }
 
 fn is_fresh(cache: &UsageCache, now_ms: i64) -> bool {

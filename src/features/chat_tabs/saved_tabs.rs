@@ -165,6 +165,12 @@ impl TabHost {
         if self.count_open() == 0 {
             return refuse("No chat is open. Open the chats you want to save first.");
         }
+        if let Some(tab) = self.list_open().find(|tab| self.is_in_other_account(tab)) {
+            let name = tab.find_name();
+            return refuse(&format!(
+                "{name} runs with another account. Close it first, then save."
+            ));
+        }
         let line = "Looking at your open chats...".to_string();
         show_progress(session, &self.colors, &self.painter, line);
         self.learn_from_sessions_now();

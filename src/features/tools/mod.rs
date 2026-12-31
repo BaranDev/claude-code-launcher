@@ -17,6 +17,6 @@ mod unpack_screen;
 #[cfg(test)]
 mod tests;
 
-pub use menu::{ToolScene, ToolsEnd, run_chat_tools, run_home_tools};
-pub use profile_offer::choose_profile;
+pub use menu::{HomeTool, ToolScene, ToolsEnd, run_chat_tools, run_home_tool};
+pub use profile_offer::{accept_profile, choose_profile};
 pub use unpack_screen::{guess_folder, is_any_chat_open};

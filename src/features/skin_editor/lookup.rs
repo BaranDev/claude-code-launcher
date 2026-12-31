@@ -101,7 +101,24 @@ fn find_layer_default(table: &Table, path: &str) -> Option<Value> {
         .or_else(|| fallback_default(&format!("layer.{layer_type}.{key}")).and_then(parse_fallback))
 }
 
+fn find_followed_color(path: &str) -> Option<&'static str> {
+    match path.strip_prefix("notifications.")? {
+        "background" => Some("colors.highlight_bg"),
+        "text" => Some("colors.text"),
+        "dim" => Some("colors.dim"),
+        "done" => Some("colors.label"),
+        "problem" => Some("colors.accent"),
+        "attention" => Some("colors.neon"),
+        _ => None,
+    }
+}
+
 pub fn find_default(table: &Table, path: &str) -> Option<Value> {
+    if let Some(color) = find_followed_color(path) {
+        return find_path(table, color)
+            .cloned()
+            .or_else(|| find_default(table, color));
+    }
     if path.starts_with("layers.") {
         return find_layer_default(table, path);
     }

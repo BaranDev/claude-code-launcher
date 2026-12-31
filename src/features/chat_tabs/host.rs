@@ -12,12 +12,14 @@ use super::bar::{BarTab, BarTarget, BarView};
 use super::front::FrontEvent;
 use super::panes::{has_room_for, place_panes};
 use super::report::{describe_state, needs_answer, rank_urgency};
-use super::sessions::{SessionLookup, list_sessions};
+use super::sessions::{SessionLookup, list_all_sessions};
 use super::split::find_shown;
 use super::tab::{ChatStart, ChatTab, TabKind, WakeUp};
 use crate::chats::Chat;
+use crate::features::account_switch::AccountSwitch;
 use crate::features::chat_wrap::look::{ChatLook, build_chat_look};
 use crate::features::companion::{find_mood, pick_face};
+use crate::features::picker::Outcome;
 use crate::features::popups::{Popup, Popups};
 use crate::features::tab_status::hook::TabState;
 use crate::organize::SavedChat;
@@ -42,6 +44,9 @@ pub struct TabHost {
     pub started: Instant,
     pub notice: Option<String>,
     pub popups: Popups,
+    pub account_switch: AccountSwitch,
+    pub is_leaving_chats: bool,
+    pub next_start: Option<Outcome>,
     pub next_popup: Option<Popup>,
     pub set_name: String,
     pub home_zones: Vec<(Range<usize>, BarTarget)>,
@@ -86,6 +91,9 @@ impl TabHost {
             started: Instant::now(),
             notice: None,
             popups: Popups::default(),
+            account_switch: AccountSwitch::new(launcher_dir),
+            is_leaving_chats: false,
+            next_start: None,
             next_popup: None,
             set_name: String::new(),
             home_zones: Vec::new(),
@@ -116,7 +124,8 @@ impl TabHost {
             is_pending: self.is_output_pending.clone(),
         };
         let size = (area.w as u16, area.h as u16);
-        let tab = ChatTab::open(id, start, command, size, &self.look, wake_up)?;
+        let mut tab = ChatTab::open(id, start, command, size, &self.look, wake_up)?;
+        tab.claude_dir = self.find_account_dir().to_path_buf();
         self.next_id += 1;
         self.tabs.push(tab);
         self.select(id);
@@ -233,7 +242,7 @@ impl TabHost {
                 && (tab.start.chat_id.is_none() || tab.start.kind == TabKind::Attached)
         });
         if needs_list {
-            self.lookup.refresh();
+            self.lookup.refresh(self.list_account_dirs());
         }
     }
 
@@ -244,7 +253,7 @@ impl TabHost {
     }
 
     pub(super) fn learn_from_sessions_now(&mut self) {
-        let sessions = list_sessions(&std::env::var_os("PATH").unwrap_or_default());
+        let sessions = list_all_sessions(&self.list_account_dirs());
         self.lookup.remember(sessions);
         self.learn_from_sessions();
     }
@@ -277,7 +286,7 @@ impl TabHost {
 
     pub fn look_up_sessions(&self) {
         if self.is_on || self.was_ever_on() {
-            self.lookup.refresh();
+            self.lookup.refresh(self.list_account_dirs());
         }
     }
 

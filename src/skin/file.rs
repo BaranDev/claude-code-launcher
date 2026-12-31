@@ -6,7 +6,9 @@ use std::path::Path;
 use toml::{Table, Value};
 
 use super::base64::{decode_base64, encode_base64};
-use super::{Layer, Skin, SkinIssue, issue, parse_skin, read_skin_table};
+use super::{
+    Layer, Skin, SkinIssue, issue, load_notification_picture, parse_skin, read_skin_table,
+};
 
 pub(super) fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.contains("..")
@@ -131,6 +133,7 @@ pub fn load_skin_package_bytes(bytes: &[u8]) -> Result<(Skin, Vec<SkinIssue>), S
     let (mut skin, mut issues) = read_skin_table(&table, None);
     skin.images = read_images(&table, &mut issues);
     drop_layers_without_pictures(&mut skin, &mut issues);
+    load_notification_picture(&mut skin, &mut issues);
     Ok((skin, issues))
 }
 

@@ -267,6 +267,9 @@ fn the_rows_follow_their_groups_and_wrap_around() {
         "Skin",
         "Animations",
         "Show the skin in chats",
+        "Accounts",
+        "Skills",
+        "Transfer to another computer",
         "Keep old chats for",
         "Show usage limits",
         "Chats per page",
@@ -288,6 +291,23 @@ fn the_rows_follow_their_groups_and_wrap_around() {
         rig.press(key(KeyCode::Down));
     }
     assert_eq!(rig.state.selected, 0);
+}
+
+#[test]
+fn accounts_skills_and_transfer_open_with_enter_in_both_views() {
+    let mut rig = Rig::new();
+    for is_new_view in [true, false] {
+        rig.model.has_new_view = is_new_view;
+        for (row, tool) in [
+            (SetupRow::Accounts, HomeTool::Accounts),
+            (SetupRow::Skills, HomeTool::Skills),
+            (SetupRow::Transfer, HomeTool::Transfer),
+        ] {
+            rig.select(row);
+            assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OpenTool(tool));
+            assert_eq!(rig.press(key(KeyCode::Right)), SettingsStep::Stay);
+        }
+    }
 }
 
 #[test]

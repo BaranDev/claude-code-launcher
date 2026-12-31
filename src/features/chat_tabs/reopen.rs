@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::background::has_empty_box;
+use super::background::{MessageBox, read_message_box};
 use super::close_box::show_progress;
 use super::host::TabHost;
 use super::tab::{ChatTab, TabKind};
@@ -58,12 +58,13 @@ impl SavedChat {
 }
 
 impl TabHost {
-    fn list_open(&self) -> impl Iterator<Item = &ChatTab> {
+    pub(super) fn list_open(&self) -> impl Iterator<Item = &ChatTab> {
         self.tabs.iter().filter(|tab| tab.exit.is_none())
     }
 
     pub fn can_restart(&self) -> bool {
         find_chosen_dir().is_none()
+            && self.list_open().all(|tab| !self.is_in_other_account(tab))
             && self
                 .list_open()
                 .filter(|tab| tab.start.kind == TabKind::Own)
@@ -74,7 +75,7 @@ impl TabHost {
         let saved = self
             .describe_open_tab(tab)
             .map_err(|reason| format!("No restart yet, {reason}."))?;
-        if tab.start.kind == TabKind::Own && !has_empty_box(tab) {
+        if tab.start.kind == TabKind::Own && read_message_box(tab) != MessageBox::Empty {
             return Err(format!(
                 "No restart yet, {} has a message you did not send.",
                 tab.find_name()

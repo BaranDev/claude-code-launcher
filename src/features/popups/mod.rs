@@ -29,6 +29,13 @@ pub struct Popup {
     pub title: String,
     pub text: String,
     pub tab: Option<u64>,
+    pub help: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClickedCard {
+    Message(Popup),
+    Pinned,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +53,7 @@ struct Shown {
 pub struct Popups {
     pub has_animations: bool,
     shown: Vec<Shown>,
+    pinned: Option<(Popup, f32)>,
     cards: Vec<Card>,
 }
 
@@ -69,6 +77,7 @@ impl Popup {
             title: title.to_string(),
             text: start_with_capital(text),
             tab: None,
+            help: String::new(),
         }
     }
 }
@@ -97,6 +106,7 @@ impl Default for Popups {
         Popups {
             has_animations: true,
             shown: Vec::new(),
+            pinned: None,
             cards: Vec::new(),
         }
     }
@@ -115,6 +125,10 @@ impl Popups {
         self.shown.push(Shown { popup, since: now });
         let extra = self.shown.len().saturating_sub(3);
         self.shown.drain(..extra);
+    }
+
+    pub fn pin(&mut self, pinned: Option<(Popup, f32)>) {
+        self.pinned = pinned;
     }
 
     pub fn clear(&mut self) {
@@ -175,17 +189,23 @@ impl Popups {
     ) -> Vec<Card> {
         let mut cards = Vec::new();
         let mut next_top = top;
-        let width = cols.saturating_sub(4).min(46);
+        let picture = look.0.notifications.sprite.as_ref();
+        let widest = 46 + picture.map_or(0, |picture| picture.w + 1);
+        let width = cols.saturating_sub(4).min(widest);
         if width < 20 {
             return cards;
         }
-        for shown in self.shown.iter().rev() {
+        let pinned = self.pinned.iter().map(|(popup, time)| (popup, 1.0, *time));
+        let messages = self.shown.iter().rev().map(|shown| {
             let (share, time) = match self.has_animations {
                 true => (shown.find_visible_share(now), shown.find_time_share(now)),
                 false => (1.0, 1.0),
             };
+            (&shown.popup, share, time)
+        });
+        for (popup, share, time) in pinned.chain(messages) {
             let visible = ((width + 2) as f32 * share).round() as usize;
-            let card = paint_card(&shown.popup, width, visible, cols, next_top, time, look);
+            let card = paint_card(popup, width, visible, cols, next_top, time, look);
             next_top += card.place.h;
             if next_top > rows {
                 break;
@@ -198,20 +218,25 @@ impl Popups {
     pub fn find_wait(&self, usual: Duration) -> Duration {
         let now = Instant::now();
         let is_sliding = self.shown.iter().any(|shown| shown.is_sliding(now));
-        match (self.shown.is_empty(), is_sliding && self.has_animations) {
+        let is_counting = self.pinned.as_ref().is_some_and(|(_, time)| *time < 1.0);
+        let is_still = self.shown.is_empty() && !is_counting;
+        match (is_still, is_sliding && self.has_animations) {
             (true, _) => usual,
             (false, true) => usual.min(Duration::from_millis(16)),
             (false, false) => usual.min(Duration::from_millis(120)),
         }
     }
 
-    pub fn take_click(&mut self, col: usize, row: usize) -> Option<Popup> {
+    pub fn take_click(&mut self, col: usize, row: usize) -> Option<ClickedCard> {
         let index = self
             .cards
             .iter()
             .position(|card| card.place.contains(col, row))?;
+        let Some(index) = index.checked_sub(usize::from(self.pinned.is_some())) else {
+            return Some(ClickedCard::Pinned);
+        };
         let at = self.shown.len().checked_sub(index + 1)?;
-        Some(self.shown.remove(at).popup)
+        Some(ClickedCard::Message(self.shown.remove(at).popup))
     }
 
     pub fn draw_over(&self, session: &mut Session) {

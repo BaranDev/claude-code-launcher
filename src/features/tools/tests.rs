@@ -6,13 +6,16 @@ use super::changes::build_change_lines;
 use super::list_screen::{ListEntry, ListScreen, place_list, step_selection};
 use super::menu::ToolsEnd;
 use super::pack_screen::build_pack_name;
+use super::profile_screen::{build_screen, parse_percent};
 use super::reader_screen::build_chat_lines;
 use super::saved_menu::{SavedStep, build_saved_menu, describe_saved_step};
 use super::skills_screen::{build_shelf_screen, list_shelves};
 use super::text_view::{LineKind, find_next_line, wrap_into};
 use super::undo_screen::{ask_to_go_back, list_snapshot_entries};
 use super::unpack_screen::{describe_choice, find_newest_pack, group_choices, guess_folder};
+use crate::account::sign_in::parse_sign_in;
 use crate::pack::{Change, PackWhat, UnpackItem};
+use crate::profiles::{AtLimit, Profile, Profiles};
 use crate::skin::Colors;
 use crate::term::{ColorMode, Painter};
 use crate::transcript::reader::{Message, Role, ToolUse};
@@ -354,4 +357,67 @@ fn the_skill_page_shows_ours_first_and_finds_by_any_word() {
     assert_eq!(labels(""), all);
     assert_eq!(labels("ONLINE site"), ["YOURS", "deploy"]);
     assert!(labels("nothing like it").is_empty());
+}
+
+#[test]
+fn the_accounts_page_starts_with_main_and_says_who_is_signed_in() {
+    let profile = |name: &str| Profile {
+        name: name.to_string(),
+        dir: std::path::PathBuf::from(name),
+    };
+    let accounts = [
+        (
+            profile("Main"),
+            parse_sign_in(br#"{"loggedIn":true,"email":"a@x.com"}"#),
+        ),
+        (
+            profile("Work"),
+            parse_sign_in(br#"{"loggedIn":false,"apiProvider":"firstParty"}"#),
+        ),
+    ];
+    let profiles = Profiles::default();
+    let screen = build_screen(&profiles, &accounts, Path::new("Main"), None);
+    let rows: Vec<(&str, &str)> = screen
+        .entries
+        .iter()
+        .map(|entry| (entry.label.as_str(), entry.note.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("Main", "open now   a@x.com"),
+            ("Work", "not signed in, Enter signs in"),
+            ("Add an account", "sign in with another Claude account"),
+            ("At the limit", "show a message, you decide"),
+        ]
+    );
+    let automatic = Profiles {
+        at_limit: AtLimit::Switch,
+        ..Profiles::default()
+    };
+    let screen = build_screen(&automatic, &accounts, Path::new("Main"), None);
+    let points: Vec<&str> = screen.entries[4..]
+        .iter()
+        .map(|entry| entry.note.as_str())
+        .collect();
+    assert_eq!(points, ["switch at 99%", "switch at 99%"]);
+    let alone = build_screen(&profiles, &accounts[..1], Path::new("Main"), None);
+    assert_eq!(alone.entries.len(), 2);
+}
+
+#[test]
+fn a_percentage_is_any_number_from_0_to_100() {
+    let table = [
+        ("99", Some(99)),
+        (" 80 % ", Some(80)),
+        ("0", Some(0)),
+        ("100", Some(100)),
+        ("101", None),
+        ("-1", None),
+        ("half", None),
+        ("", None),
+    ];
+    for (typed, expected) in table {
+        assert_eq!(parse_percent(typed), expected, "{typed}");
+    }
 }

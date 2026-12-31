@@ -123,6 +123,25 @@ greeting_night = "still up, {name}?"
 
 `image` in `[header]` puts a PNG at the top of Home instead of the small scene, and `horizon` in `[scene]` (0 to 1) sets where the sky ends and the floor starts.
 
+### `[notifications]` for the messages at the top right
+
+Give the pop-ups their own look. `background`, `text` and `dim` color the card. `done`, `problem` and `attention` color the frame and the title of each kind, and `attention` is a gradient. A color you leave out follows `[colors]`.
+
+`corners` takes four characters. `top`, `bottom` and `sides` take a pattern that repeats. `picture` is a small PNG on the left, up to 16x12 pixels, and it may stand over the frame. Put several frames side by side and set `picture_frames` to make it move. `attention` in `[glyphs]` is the mark in front of a message that needs you.
+
+```toml
+[notifications]
+background = "#123A52"
+text = "#E6F0FA"
+attention = ["#F2B84B", "#8CD3E6"]
+corners = ["●", "●", "●", "●"]
+top = ["╾", "╼"]
+bottom = ["≈", "~"]
+sides = ["│"]
+picture = "ship.png"
+picture_frames = 2
+```
+
 ### `[tab]` for the tab status marks
 
 The marks put before the chat name in the terminal tab title. `working`, `your_turn`, `approval`, `question` and `error` are short text (24 characters at most). `separator` sits between the mark and the name, and `progress = true` shows the Windows Terminal progress ring.
@@ -151,7 +170,7 @@ needs_you = ["(O.O)!", "(O.O) "]
 
 ### `[glyphs]` for the characters the picker draws
 
-Single characters such as `pointer`, `bar`, `scrollbar`, `prompt`, `detail`, `marker`, `separator`, `ok`, `fail`, `error`, `rule`, `fill`, `empty`, `next`, `success`, `up`, `down`, `star` and `folder`. `star` marks a favorite and `folder` marks a folder row in the directory view. `shade_light`, `shade_medium` and `shade_dark` are the three shades before a details heading, and `switch_on`, `switch_off` and `switch_half` draw the settings switches. `spinner` is a list of one-character frames for the sync spinner in the intro. ASCII mode keeps its own glyphs.
+Single characters such as `pointer`, `bar`, `scrollbar`, `prompt`, `detail`, `marker`, `separator`, `ok`, `fail`, `error`, `rule`, `fill`, `empty`, `next`, `success`, `up`, `down`, `star`, `folder` and `attention`. `star` marks a favorite and `folder` marks a folder row in the directory view. `shade_light`, `shade_medium` and `shade_dark` are the three shades before a details heading, and `switch_on`, `switch_off` and `switch_half` draw the settings switches. `spinner` is a list of one-character frames for the sync spinner in the intro. ASCII mode keeps its own glyphs.
 
 ### `[intro]` and `[outro]` for the opening and goodbye animations
 

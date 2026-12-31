@@ -200,7 +200,7 @@ fn find_tool_target(input: &Value) -> Option<String> {
     Some(text.lines().next()?.chars().take(200).collect())
 }
 
-fn remove_command_noise(text: &str) -> String {
+pub fn remove_command_noise(text: &str) -> String {
     let mut clean = text.to_string();
     for tag in [
         "command-name",
@@ -209,6 +209,10 @@ fn remove_command_noise(text: &str) -> String {
         "local-command-caveat",
         "local-command-stdout",
         "local-command-stderr",
+        "bash-input",
+        "bash-stdout",
+        "bash-stderr",
+        "task-notification",
         "system-reminder",
     ] {
         remove_tag_blocks(&mut clean, tag);

@@ -62,10 +62,22 @@ fn erase_move_command(tab: &ChatTab) {
     tab.send(b"\x7f\x7f\x7f");
 }
 
-pub fn has_empty_box(tab: &ChatTab) -> bool {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MessageBox {
+    Empty,
+    HasText,
+    Missing,
+}
+
+pub fn read_message_box(tab: &ChatTab) -> MessageBox {
     let is_empty = type_move_command(tab);
+    let is_typed = tab.read_screen_text().iter().any(|row| row.contains("/bg"));
     erase_move_command(tab);
-    is_empty
+    match (is_empty, is_typed) {
+        (true, _) => MessageBox::Empty,
+        (false, true) => MessageBox::HasText,
+        (false, false) => MessageBox::Missing,
+    }
 }
 
 pub fn move_to_background(

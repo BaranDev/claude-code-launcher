@@ -12,7 +12,7 @@ use crate::skin::load_skin;
 
 use crate::setup::env::SetupEnv;
 
-const ROW_COUNT: usize = 17;
+const ROW_COUNT: usize = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupRow {
@@ -24,6 +24,9 @@ pub enum SetupRow {
     ChatsPerPage,
     KeepChats,
     UsageLimits,
+    Accounts,
+    Skills,
+    Transfer,
     NewView,
     ChatAlerts,
     Companion,
@@ -88,6 +91,9 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::ChatsPerPage => "Chats per page",
         SetupRow::KeepChats => "Keep old chats for",
         SetupRow::UsageLimits => "Show usage limits",
+        SetupRow::Accounts => "Accounts",
+        SetupRow::Skills => "Skills",
+        SetupRow::Transfer => "Transfer to another computer",
         SetupRow::NewView => "Agent manager mode",
         SetupRow::ChatAlerts => "Tell me when a chat needs me",
         SetupRow::Companion => "Show the companion",
@@ -107,6 +113,7 @@ pub fn find_group_name(row: SetupRow) -> &'static str {
         | SetupRow::UsageLimits
         | SetupRow::ChatsPerPage
         | SetupRow::TabStatus => "CHATS",
+        SetupRow::Accounts | SetupRow::Skills | SetupRow::Transfer => "CLAUDE",
         SetupRow::NewView | SetupRow::ChatAlerts | SetupRow::Companion => "AGENT MANAGER MODE",
         SetupRow::Ccl | SetupRow::Profile | SetupRow::AutoUpdate | SetupRow::CheckNow => {
             "THIS COMPUTER"
@@ -127,6 +134,9 @@ pub fn find_default_hint(row: SetupRow) -> &'static str {
         SetupRow::ChatsPerPage => "How many chats the list shows at once.",
         SetupRow::KeepChats => "Claude deletes chats you have not used for this long.",
         SetupRow::UsageLimits => "How much of your 5 hours and your week is used, at the top.",
+        SetupRow::Accounts => "Work and home, each with its own login, settings and chats.",
+        SetupRow::Skills => "What Claude can do, and how to add more.",
+        SetupRow::Transfer => "Your chats, skills and settings in one file.",
         SetupRow::NewView => {
             "Chats in tabs, side by side, undo and search. Off is one chat at a time."
         }
@@ -214,6 +224,9 @@ impl SetupModel {
             SetupRow::Skin,
             SetupRow::Animations,
             SetupRow::ChatSkin,
+            SetupRow::Accounts,
+            SetupRow::Skills,
+            SetupRow::Transfer,
             SetupRow::KeepChats,
             SetupRow::UsageLimits,
             SetupRow::ChatsPerPage,
@@ -256,6 +269,9 @@ impl SetupModel {
             | SetupRow::Companion
             | SetupRow::Skin
             | SetupRow::AutoUpdate
+            | SetupRow::Accounts
+            | SetupRow::Skills
+            | SetupRow::Transfer
             | SetupRow::CheckNow
             | SetupRow::Tutorial
             | SetupRow::WhatsNew
@@ -294,6 +310,9 @@ impl SetupModel {
             SetupRow::Profile => RowValue::Switch(self.wanted.profile_on),
             SetupRow::TabStatus => RowValue::Tab(self.wanted.tab_status),
             SetupRow::CheckNow
+            | SetupRow::Accounts
+            | SetupRow::Skills
+            | SetupRow::Transfer
             | SetupRow::Tutorial
             | SetupRow::WhatsNew
             | SetupRow::ReportIssue => RowValue::Button,

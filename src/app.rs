@@ -13,7 +13,9 @@ use crate::chats::find_leaf;
 use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
+use crate::features::account_setup::protect_other_accounts_once;
 use crate::features::better_terminal::{TerminalEnd, suggest_better_terminal};
+use crate::features::chat_tabs::account_move::{carry_tabs, has_carried_tabs, take_carried_tabs};
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::chat_tabs::reopen::{is_restarting, take_saved_chats};
 use crate::features::intro::{ChatLoad, play_intro};
@@ -39,6 +41,7 @@ use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
 use crate::setup::ccl_startup::drop_unwanted_ccl_quietly;
 use crate::setup::env::SetupEnv;
+use crate::setup::leftovers::remove_leftovers;
 use crate::skin::{Skin, SkinIssue, TabMarks, load_skin};
 use crate::term::session::{Session, write_to_console};
 use crate::term::{Painter, detect_caps, is_pseudo_console};
@@ -136,6 +139,7 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
         empty_old_trash(&launcher_dir, now_ms);
         remove_old_backups(&launcher_dir, now_ms);
         trim_old_copies(&launcher_dir);
+        remove_leftovers(&launcher_dir);
     });
     receiver
 }
@@ -250,14 +254,14 @@ fn run_picker_until_done(
     account: &mut AccountWatch,
     mut saved: Vec<SavedChat>,
 ) -> PickerEnd {
-    let mut tabs: Option<TabHost> = None;
+    let mut kept_tabs = take_carried_tabs(&folders.launcher);
     let (mut skin, mut skin_issues) = first_skin;
     let mut active_skin = skin_name(settings);
     let mut warning = first_warning;
     loop {
         session.show_skin(&skin);
         let painter = Painter::new(session.caps.colors, session.caps.unicode);
-        let tabs = tabs.get_or_insert_with(|| {
+        let tabs = kept_tabs.get_or_insert_with(|| {
             let mut host = TabHost::new(&folders.launcher, &skin, painter);
             host.saved = std::mem::take(&mut saved);
             host
@@ -274,6 +278,10 @@ fn run_picker_until_done(
             session, chats, &skin, &images, settings, name, &status, updates, account, tabs,
         );
         updates.finish_picker(matches!(outcome, Outcome::SwitchSkin(_)));
+        let is_changing_account = matches!(outcome, Outcome::InProfile { .. });
+        if let Some(host) = kept_tabs.take_if(|_| is_changing_account) {
+            carry_tabs(host);
+        }
         let Outcome::SwitchSkin(chosen) = outcome else {
             return PickerEnd {
                 outcome,
@@ -305,6 +313,22 @@ fn show_welcome_once(
     }
     let warning = run_welcome(session, settings, &folders.launcher, name, &first_skin.0);
     (load_skin(&skin_name(settings), &folders.launcher), warning)
+}
+
+fn show_news_once(
+    session: &mut Session,
+    settings: &mut Settings,
+    launcher_dir: &Path,
+    skin: &Skin,
+) -> Option<String> {
+    let whats_new_warning = show_whats_new_once(session, settings, launcher_dir, skin);
+    let is_introducing = should_introduce(settings, session.size());
+    let intro_warning = introduce_manager_once(session, settings, launcher_dir, skin);
+    let star_warning = match is_introducing {
+        true => None,
+        false => show_star_prompt_once(session, settings, launcher_dir, skin),
+    };
+    whats_new_warning.or(intro_warning).or(star_warning)
 }
 
 fn start_account(settings: &Settings, folders: &Folders) -> AccountWatch {
@@ -354,21 +378,19 @@ fn run_session(
         &first_skin.0,
         &mut chats,
     );
-    let whats_new_warning =
-        show_whats_new_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let is_introducing = should_introduce(settings, session.size());
-    let intro_warning =
-        introduce_manager_once(&mut session, settings, &folders.launcher, &first_skin.0);
-    let star_warning = match is_introducing {
+    let news_warning = match has_carried_tabs() {
         true => None,
-        false => show_star_prompt_once(&mut session, settings, &folders.launcher, &first_skin.0),
+        false => show_news_once(&mut session, settings, &folders.launcher, &first_skin.0),
     };
+    let painter =
+        Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&first_skin.0.glyphs);
+    let look = (&first_skin.0.colors, &painter);
+    let others_warning = protect_other_accounts_once(&mut session, look, &folders.launcher);
     let welcome_warning = terminal_warning
         .or(welcome_warning)
         .or(keep_warning)
-        .or(whats_new_warning)
-        .or(intro_warning)
-        .or(star_warning);
+        .or(news_warning)
+        .or(others_warning);
     let mut account = early_account.unwrap_or_else(|| start_account(settings, folders));
     let end = run_picker_until_done(
         &mut session,

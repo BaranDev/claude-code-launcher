@@ -48,7 +48,6 @@ fn relabel(item: ActionItem, has_typed: bool) -> Option<ActionItem> {
         ("enter", "close") => "hide chats",
         (_, "resume") => "open",
         (_, "chat tools") => "chat menu",
-        (_, "tools") => "more",
         _ => return Some(item),
     };
     Some(ActionItem {

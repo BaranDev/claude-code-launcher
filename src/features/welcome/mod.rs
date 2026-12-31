@@ -100,6 +100,9 @@ impl WelcomeScreen {
             | SetupRow::ChatAlerts
             | SetupRow::Companion
             | SetupRow::AutoUpdate
+            | SetupRow::Accounts
+            | SetupRow::Skills
+            | SetupRow::Transfer
             | SetupRow::CheckNow
             | SetupRow::Tutorial
             | SetupRow::WhatsNew

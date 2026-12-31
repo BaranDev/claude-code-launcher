@@ -3,13 +3,12 @@ use std::path::Path;
 use super::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use super::text_input::show_message;
 use crate::account::limits::UsageLimits;
-use crate::account::read_known_limits;
+use crate::account::sign_in::read_usable_limits;
 use crate::app::find_main_claude_dir;
 use crate::chats::Chat;
 use crate::features::picker::Outcome;
 use crate::log::log_event;
-use crate::profiles::choose::is_at_limit;
-use crate::profiles::{AtLimit, Profile, Profiles, copy_chat_to};
+use crate::profiles::{AtLimit, Profile, Profiles, copy_chat_to, remember_leaving_at_limit};
 
 fn wrap_in_profile(profile: &Profile, outcome: Outcome) -> Outcome {
     Outcome::InProfile {
@@ -18,7 +17,7 @@ fn wrap_in_profile(profile: &Profile, outcome: Outcome) -> Outcome {
     }
 }
 
-fn accept_profile(stage: &mut Stage, active: &str, profile: &Profile) -> bool {
+pub fn accept_profile(stage: &mut Stage, active: &str, profile: &Profile) -> bool {
     let screen = ListScreen::new(
         "Usage limit",
         vec![format!(
@@ -70,10 +69,12 @@ pub fn choose_profile(
     if let Some(profile) = ruled {
         return wrap_in_profile(&profile, outcome);
     }
-    if !is_at_limit(limits) {
+    if profiles.find_switch_reason(limits).is_none() {
         return outcome;
     }
-    let next = profiles.find_profile_with_room(folder, active_dir, &main_dir, &read_known_limits);
+    let next = profiles.find_profile_with_room(folder, active_dir, &main_dir, &|dir| {
+        read_usable_limits(dir, false)
+    });
     let Some(profile) = next else {
         return outcome;
     };
@@ -92,5 +93,6 @@ pub fn choose_profile(
         return outcome;
     }
     log_event(launcher_dir, "profile_switch reason=limit");
+    remember_leaving_at_limit(true);
     wrap_in_profile(&profile, outcome)
 }
