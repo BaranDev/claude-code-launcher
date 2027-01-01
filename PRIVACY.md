@@ -25,7 +25,7 @@ Its own files are in `~/.claude/launcher/`.
 | What | How long |
 |---|---|
 | A search index with your prompts, chat titles, folder names, branch names and models | Until you remove it |
-| Settings, skins, groups and saved tabs | Until you remove them |
+| Settings, skins, groups, saved tabs, and the names and folders of the accounts you add | Until you remove them |
 | Your last known usage limits and the last update check | Until the next check replaces them |
 | A log of events such as starts and changed settings. It never holds prompts, chat titles or file contents | The oldest lines go once it reaches its size limit |
 | Chats you deleted, so you can bring them back | 30 days |
@@ -63,7 +63,7 @@ Up to version 1.2.8 the form also had the newest log lines filled in, so GitHub 
 
 ## Claude Code
 
-The launcher starts Claude Code for you. What you type in a chat goes from Claude Code to Anthropic, the same as without the launcher. It goes to the account that is open, also when you started the chat with another one. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) covers all of this. Claude Code also asks Anthropic for your usage limits. To stop that, turn off **Show usage limits** in Ctrl+O.
+The launcher starts Claude Code for you. What you type in a chat goes from Claude Code to Anthropic, the same as without the launcher. It goes to the account that is open, also when you started the chat with another one. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) covers all of this. Claude Code also asks Anthropic for your usage limits. To stop that, turn off **Show usage limits** in Ctrl+O. With several accounts, also set **At the usage limit** in **Accounts** to **do nothing**.
 
 ## Remove everything
 
