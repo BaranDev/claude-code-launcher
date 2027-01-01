@@ -25,7 +25,7 @@ After a save the launcher asks if you want to use the skin now. The file lands i
 
 ## The easy way, with Claude
 
-Start `claude-launcher`, press Ctrl+O, open **Skin** and pick **Have Claude make a skin for you**. The launcher adds the skill `ccl:create-ccl-skin` to Claude and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks eight short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look and name. It only asks for pictures you already have (a path) and never makes pictures itself. Without one it builds the backdrop from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is only replaced when you say so.
+Start `claude-launcher`, press Ctrl+O, open **Skin** and pick **Have Claude make a skin for you**. The launcher adds the skill `ccl:create-ccl-skin` to Claude and offers to open a chat named **CCL Skin Creation**. Press Enter and Claude asks nine short questions about the vibe, colors, backdrop, title, greeting, tab marks, terminal look, pop-ups and name. It takes pictures you already have (a path). If you have none, it offers to draw small ones in pixel art, such as a logo or the picture in a pop-up, and only does that when you say yes. The backdrop comes from the built-in layers. Then it builds the skin, checks it and tells you how to pick it. Say "you decide" to any question and Claude picks something on theme. A skill you wrote yourself under that name is only replaced when you say so.
 
 ## By hand
 
@@ -45,6 +45,8 @@ claude-launcher skin pack <folder>
 ```
 
 `unpack` writes a folder with `skin.toml` (a comment on every key) and the PNG pictures. `pack` turns a folder back into `<name>.cclskin`. Add `--force` to either command to replace what is already there. Then switch to it.
+
+`claude-launcher skin draw <file.txt>` makes a small picture without a paint program. Write a letter for each color, such as `a = #FF8A3D`, then an empty line, then rows of those letters. A dot is a clear pixel and an empty line starts the next frame. It writes the PNG next to the file, and a large copy to look at.
 
 ```bash
 claude-launcher skin use my-skin
@@ -127,7 +129,7 @@ greeting_night = "still up, {name}?"
 
 Give the pop-ups their own look. `background`, `text` and `dim` color the card. `done`, `problem` and `attention` color the frame and the title of each kind, and `attention` is a gradient. A color you leave out follows `[colors]`.
 
-`corners` takes four characters. `top`, `bottom` and `sides` take a pattern that repeats. `picture` is a small PNG on the left, up to 16x12 pixels, and it may stand over the frame. Put several frames side by side and set `picture_frames` to make it move. `attention` in `[glyphs]` is the mark in front of a message that needs you.
+`corners` takes four characters. `top`, `bottom` and `sides` take a pattern that repeats. `picture` is a small PNG on the left, up to 16x12 pixels, and it may stand over the frame. Put several frames side by side and set `picture_frames` to make it move. The skin editor in Ctrl+O shows all of this live under **Pop-ups**. `attention` in `[glyphs]` is the mark in front of a message that needs you.
 
 ```toml
 [notifications]

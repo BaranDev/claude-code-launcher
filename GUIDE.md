@@ -402,6 +402,7 @@ ccl skin check my-skin
 | `ccl skin new <name>` | Create a skin to edit |
 | `ccl skin pack <folder> [--force]` | Pack a skin folder into one `.cclskin` file |
 | `ccl skin unpack <name> [--force]` | Unpack a skin file into a folder to edit |
+| `ccl skin draw <file.txt> [--force]` | Turn rows of letters into a small picture, see [SKINS.md](https://github.com/BaranDev/claude-code-launcher/blob/main/SKINS.md) |
 | `ccl skin use <name>` | Switch to a skin |
 | `ccl skin check [name\|folder\|file]` | Check a skin, the active one by default |
 | `ccl --version` | Print the version |

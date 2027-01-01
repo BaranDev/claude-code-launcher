@@ -12,6 +12,8 @@
 - Home shows the name and email of the open account
 - Switch accounts from the terminal with `ccl account switch`
 - New skill `ccl:switch-accounts`. Ask Claude to switch accounts for you
+- The skin editor has a page for pop-ups, with a live preview
+- Claude can draw small pictures for your skin and dress its pop-ups. It asks you first
 - A privacy page shows what the launcher reads, keeps and sends. Open it in `Ctrl+O` under **Privacy**
 ### Keys
 - `F2` then `C` switch to the next account (Agent manager mode)

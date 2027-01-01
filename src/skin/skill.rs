@@ -7,7 +7,7 @@ use crate::skills::plugin::{
     drop_empty_plugin, find_our_skill_dir, prepare_plugin, write_our_file,
 };
 
-pub const SKILL_VERSION: &str = "5";
+pub const SKILL_VERSION: &str = "6";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SkillState {

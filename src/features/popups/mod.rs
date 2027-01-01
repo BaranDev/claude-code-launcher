@@ -112,6 +112,23 @@ impl Default for Popups {
     }
 }
 
+pub fn paint_samples(colors: &Colors, painter: &Painter, width: usize) -> Vec<String> {
+    let samples = [
+        (PopupKind::Attention, "needs your answer"),
+        (PopupKind::Done, "is done"),
+        (PopupKind::Problem, "stopped with an error"),
+    ];
+    let paint = |(kind, text): (PopupKind, &str)| {
+        let popup = Popup {
+            title: "my chat".to_string(),
+            tab: Some(1),
+            ..Popup::new(kind, text)
+        };
+        paint_card(&popup, width, width, width, 0, 0.7, (colors, painter)).rows
+    };
+    samples.into_iter().flat_map(paint).collect()
+}
+
 impl Popups {
     pub fn show(&mut self, popup: Popup) {
         self.show_at(popup, Instant::now());
