@@ -14,6 +14,7 @@ use super::compositor::Compositor;
 use super::look::{ChatLook, EDGE_REPEAT, is_due};
 use super::raw_input::{InputForwarder, SharedWriter, enter_raw_input, restore_saved_input_mode};
 use crate::profiles::find_chosen_dir;
+use crate::profiles::shared_setup::find_plugins_env;
 use crate::term::ColorMode;
 use crate::term::session::{open_console_device, write_to_console};
 
@@ -59,6 +60,9 @@ pub fn build_wrapped_command(
         command.env("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
     }
     if let Some(dir) = find_chosen_dir() {
+        if let Some(plugins) = find_plugins_env(&dir) {
+            command.env("CLAUDE_CODE_PLUGIN_CACHE_DIR", plugins);
+        }
         command.env("CLAUDE_CONFIG_DIR", dir);
     }
     command.env("COLORTERM", "truecolor");

@@ -83,5 +83,5 @@ test("the npm page shows a picture where the README has the film", () => {
   const out = stageFakeRelease("1.2.3");
   const readme = readFileSync(join(out, "claude-launcher", "README.md"), "utf8");
   assert.doesNotMatch(readme, /<\/?video/);
-  assert.match(readme, /<img src="https:\/\/raw\.githubusercontent\.com\/[^"]+\/assets\/preview\.png"/);
+  assert.match(readme, /\[!\[[^\]]+\]\(https:\/\/raw\.githubusercontent\.com\/[^)]+\/assets\/tutorials\/general\.webp\)\]\(https:\/\/github\.com\/user-attachments\/assets\//);
 });

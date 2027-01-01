@@ -1,6 +1,6 @@
 [package]
 name = "claude-code-launcher"
-version = "1.2.9"
+version = "1.2.10"
 edition = "2024"
 description = "Find, search and resume every Claude Code chat from every project. A session manager for your terminal that warns you before old chats are deleted. Unofficial."
 license-file = "LICENSE"

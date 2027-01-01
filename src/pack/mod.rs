@@ -6,7 +6,7 @@ mod apply;
 mod checklist;
 mod collect;
 mod folders;
-mod merge;
+pub(crate) mod merge;
 mod names;
 mod open;
 mod secrets;

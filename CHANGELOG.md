@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.10
+### Highlights
+- **Switch accounts and keep everything.** Every chat now shows in every account, and the one you open goes on with the account that is open. Your status line, permissions, hooks, plugins, skills, rules, MCP servers and trusted folders can come along too. The launcher asks once for each account, and your logins stay apart
+### New
+- Changes you make to your Claude setup in your first account follow when you switch. What you changed in the other account stays
+- Your groups, favorites and saved tabs show in every account too
+- The launcher opens with the account you picked last
+- The message about a full account comes at 99%, or at any percentage you choose. It opens Accounts with the limits of all of them
+- **Auto switch** has its own row in Accounts. When your account is full, a message counts down 5 seconds and opens the next one. Click it to stop, and it stays off until you turn it on again. It is experimental and off by default
+- Choose your main account. It goes first when another one is at its limit
+- Rename your accounts
+- Home shows the name and email of the open account
+- Switch accounts from the terminal with `ccl account switch`
+- New skill `ccl:switch-accounts`. Ask Claude to switch accounts for you
+- The skin editor has a page for pop-ups, with a live preview
+- Claude can draw small pictures for your skin and dress its pop-ups. It asks you first
+- A privacy page shows what the launcher reads, keeps and sends. Open it in `Ctrl+O` under **Privacy**
+### Keys
+- `F2` then `C` switch to the next account (Agent manager mode)
+- `S` share your Claude setup with an account, or stop (Accounts)
+- `M` set your main account (Accounts)
+- `R` rename an account (Accounts)
+- `F` always use this account for new chats in the folder shown at the top (Accounts)
+### Fixes
+- Claude no longer asks again if you trust a folder after you switch accounts, once you share your setup
+- Report a bug no longer puts your log into the GitHub form. It opens in your text editor, and you choose what to paste
+- Accounts warns you when a folder uses an account that is not signed in
+- Clearer words in Accounts, Skills, Transfer and Keep chats
+
 ## 1.2.9
 ### Highlights
 - **Switch accounts and keep all your chats.** Every chat now shows in every account, and the one you open goes on with the account that is open

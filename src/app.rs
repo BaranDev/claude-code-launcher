@@ -13,7 +13,7 @@ use crate::chats::find_leaf;
 use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
 use crate::chats::trash::empty_old_trash;
-use crate::features::account_setup::protect_other_accounts_once;
+use crate::features::account_setup::{ask_to_share_setup_once, protect_other_accounts_once};
 use crate::features::better_terminal::{TerminalEnd, suggest_better_terminal};
 use crate::features::chat_tabs::account_move::{carry_tabs, has_carried_tabs, take_carried_tabs};
 use crate::features::chat_tabs::host::TabHost;
@@ -34,6 +34,7 @@ use crate::features::whats_new::once::show_whats_new_once;
 use crate::log::log_event;
 use crate::organize::SavedChat;
 use crate::pack::remove_old_backups;
+use crate::profiles::shared_setup::refresh_shared_setup;
 use crate::profiles::{Profiles, find_chosen_dir, list_launcher_dirs, use_config_dir};
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
@@ -81,6 +82,7 @@ pub fn open_last_account() {
     };
     let last = Profiles::load(&first_dir.join("launcher")).find_last_chosen(&first_dir);
     if last.dir != first_dir && last.dir.is_dir() {
+        refresh_shared_setup(&last.dir);
         use_config_dir(Some(last.dir));
     }
 }
@@ -396,11 +398,13 @@ fn run_session(
         Painter::new(session.caps.colors, session.caps.unicode).with_glyphs(&first_skin.0.glyphs);
     let look = (&first_skin.0.colors, &painter);
     let others_warning = protect_other_accounts_once(&mut session, look, &folders.launcher);
+    let share_warning = ask_to_share_setup_once(&mut session, look, &folders.launcher);
     let welcome_warning = terminal_warning
         .or(welcome_warning)
         .or(keep_warning)
         .or(news_warning)
-        .or(others_warning);
+        .or(others_warning)
+        .or(share_warning);
     let mut account = early_account.unwrap_or_else(|| start_account(settings, folders));
     let end = run_picker_until_done(
         &mut session,
