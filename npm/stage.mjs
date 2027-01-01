@@ -23,8 +23,7 @@ function stageMainPackage(version, outDir) {
   );
   writeJson(join(target, "package.json"), manifest);
   copyFileSync(join(here, "..", "LICENSE"), join(target, "LICENSE"));
-  const readme = readFileSync(join(here, "..", "README.md"), "utf8");
-  writeFileSync(join(target, "README.md"), readme.replace(/<\/?video[^>]*>\r?\n/g, ""));
+  copyFileSync(join(here, "..", "README.md"), join(target, "README.md"));
   copyFileSync(join(here, "..", "CHANGELOG.md"), join(target, "CHANGELOG.md"));
 }
 
