@@ -12,7 +12,7 @@ use crate::features::picker::Outcome;
 use crate::features::popups::{Popup, PopupKind};
 use crate::log::log_event;
 use crate::profiles::{
-    AtLimit, Profile, Profiles, copy_chat_to, has_left_at_limit, list_account_dirs,
+    AtLimit, Profile, Profiles, copy_chat_to, find_open_name, has_left_at_limit, list_account_dirs,
 };
 
 thread_local! {
@@ -32,6 +32,10 @@ pub fn take_carried_tabs(launcher_dir: &Path) -> Option<TabHost> {
     host.launcher_dir = launcher_dir.to_path_buf();
     host.account_switch = AccountSwitch::new(launcher_dir);
     host.popups.pin(None);
+    host.popups.show(Popup {
+        title: find_open_name(launcher_dir),
+        ..Popup::new(PopupKind::Done, "is open now")
+    });
     Some(host)
 }
 
