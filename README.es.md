@@ -21,11 +21,9 @@ ccl
 
 <sub>¿Solo quieres probarlo? `npx @barandev/claude-launcher`</sub>
 
-<video src="https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384" controls>
-  <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Todos los chats de Claude de todos los proyectos en una sola lista"></a>
-</video>
+[![Todos los chats de Claude de todos los proyectos en una sola lista](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/tutorials/general.webp)](https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384)
 
-¿Es tu primera vez? [Mira el video tutorial](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). Dura un minuto. Por ahora la app y las guías están en inglés.
+¿Es tu primera vez? [Mira los tutoriales](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). Un minuto para lo básico y un video corto para cada función. Por ahora la app y las guías están en inglés.
 
 ## Qué ofrece
 

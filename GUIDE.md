@@ -1,6 +1,6 @@
 # Guide
 
-Everything the launcher does, with every key, command and setting. For a quick look, start with the [README](https://github.com/BaranDev/claude-code-launcher/blob/main/README.md) or the [tutorial video](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md).
+Everything the launcher does, with every key, command and setting. For a quick look, start with the [README](https://github.com/BaranDev/claude-code-launcher/blob/main/README.md) or the [tutorials](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md).
 
 - [Your chats](#your-chats)
 - [Safe by design](#safe-by-design)
