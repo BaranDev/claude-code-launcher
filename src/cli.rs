@@ -229,7 +229,7 @@ pub fn run_command(command: Command) -> i32 {
   claude-launcher skin use <name>    switch to a skin
   claude-launcher account            list your Claude accounts and their limits
   claude-launcher account switch [name]  switch open launcher windows to another account
-  claude-launcher account main <name>  choose the account the launcher opens with
+  claude-launcher account main <name>  choose the account that goes first at a limit
   claude-launcher update             update to the newest version
   claude-launcher reset              go back to the default settings
   claude-launcher uninstall          remove everything the launcher set up"

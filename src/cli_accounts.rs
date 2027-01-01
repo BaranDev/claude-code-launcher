@@ -2,14 +2,16 @@ use std::path::Path;
 
 use crate::account::read_known_limits;
 use crate::profiles::switch_request::SwitchRequest;
-use crate::profiles::{Profile, Profiles, find_shared_dir, list_known_accounts};
+use crate::profiles::{
+    MAIN_NAME, Profile, Profiles, find_shared_dir, list_known_accounts, remember_choice,
+};
 
 fn describe_account(profile: &Profile, is_main: bool, is_here: bool) -> String {
     let launcher_dir = profile.dir.join("launcher");
     let limits = read_known_limits(&launcher_dir);
     let mut facts = vec![profile.name.clone()];
     if is_main {
-        facts.push("opens first".to_string());
+        facts.push("main".to_string());
     }
     if is_here {
         facts.push("used here".to_string());
@@ -26,7 +28,8 @@ pub fn list_from_command_line(launcher_dir: &Path) -> Result<String, String> {
         .enumerate()
         .map(|(index, profile)| {
             let is_here = profile.dir.join("launcher") == launcher_dir;
-            describe_account(profile, index == 0, is_here)
+            let is_main = index == 0 && profile.name != MAIN_NAME;
+            describe_account(profile, is_main, is_here)
         })
         .collect();
     Ok(lines.join("\n"))
@@ -55,6 +58,9 @@ pub fn switch_from_command_line(launcher_dir: &Path, name: Option<&str>) -> Resu
         Some(profile) => profile.name.clone(),
         None => "the next account".to_string(),
     };
+    if let Some(profile) = &wanted {
+        remember_choice(&profile.dir)?;
+    }
     SwitchRequest {
         dir: wanted.map(|profile| profile.dir),
         asked_ms: jiff::Timestamp::now().as_millisecond(),
@@ -72,7 +78,7 @@ pub fn set_main_from_command_line(launcher_dir: &Path, name: &str) -> Result<Str
     profiles.set_main(&wanted.name);
     profiles.save(&shared)?;
     Ok(format!(
-        "{} is your main account. The launcher opens with it.",
+        "{} is your main account. It goes first when another one is at its limit.",
         profiles.find_name_of(&wanted.dir)
     ))
 }

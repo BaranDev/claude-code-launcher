@@ -295,7 +295,7 @@ pub fn run_home_tool(
     match tool {
         HomeTool::Transfer => run_tool(stage, scene, chat, Tool::Move),
         HomeTool::Accounts => {
-            show_profiles(stage, scene.launcher_dir, chat).unwrap_or_else(ToolsEnd::Problem)
+            show_profiles(stage, scene.launcher_dir, chat, None).unwrap_or_else(ToolsEnd::Problem)
         }
         HomeTool::Skills => {
             let claude_dir = scene.launcher_dir.parent().unwrap_or(scene.launcher_dir);

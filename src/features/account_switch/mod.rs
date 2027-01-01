@@ -10,14 +10,15 @@ use crate::features::popups::{Popup, PopupKind};
 use crate::profiles::choose::{FullLimit, is_out_of_room};
 use crate::profiles::switch_request::SwitchRequest;
 use crate::profiles::{
-    AtLimit, Profile, Profiles, find_account_name, find_next_account, has_left_at_limit,
-    list_known_accounts,
+    AtLimit, Profile, Profiles, find_next_account, find_open_name, has_left_at_limit,
+    has_opened_chat, list_known_accounts,
 };
 
 #[cfg(test)]
 mod tests;
 
 const COUNTDOWN: Duration = Duration::from_secs(5);
+const SHOWN_FOR: Duration = Duration::from_secs(15);
 const CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
 const CHECK_WHEN_CLOSE: Duration = Duration::from_secs(60);
 
@@ -28,12 +29,44 @@ pub enum Reason {
     Chosen,
 }
 
+impl Reason {
+    fn is_same_news(self, other: Reason) -> bool {
+        match (self, other) {
+            (Reason::Full(limit), Reason::Full(other)) => limit.is_same_news(other),
+            _ => self == other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SwitchOffer {
     pub from: String,
     pub to: Profile,
     pub reason: Reason,
     pub is_automatic: bool,
+}
+
+impl SwitchOffer {
+    pub fn explain(&self) -> String {
+        let to = &self.to.name;
+        match self.reason {
+            Reason::Full(limit) => format!("{} {to} has room.", limit.describe(&self.from)),
+            Reason::HasRoomAgain | Reason::Chosen => format!("{to} has room again."),
+        }
+    }
+
+    fn is_same_news(&self, other: &SwitchOffer) -> bool {
+        self.is_automatic == other.is_automatic
+            && (!self.is_automatic || self.to == other.to)
+            && self.reason.is_same_news(other.reason)
+    }
+
+    fn find_length(&self) -> Duration {
+        match self.is_automatic {
+            true => COUNTDOWN,
+            false => SHOWN_FOR,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -64,14 +97,14 @@ pub fn check_accounts(
     profiles: &Profiles,
     active_dir: &Path,
     main_dir: &Path,
-    has_left_at_limit: bool,
+    (has_left_at_limit, has_opened_chat): (bool, bool),
     read_limits: &dyn Fn(&Path) -> Option<UsageLimits>,
 ) -> SwitchCheck {
     let nothing = SwitchCheck::default();
     if profiles.others.is_empty() || profiles.at_limit == AtLimit::Stay {
         return nothing;
     }
-    let is_automatic = profiles.at_limit == AtLimit::Switch;
+    let is_automatic = profiles.at_limit == AtLimit::Switch && has_opened_chat;
     let mut candidates = profiles.list_all(main_dir);
     let Some(active) = candidates
         .iter()
@@ -103,7 +136,7 @@ pub fn check_accounts(
     });
     SwitchCheck {
         offer,
-        is_close: is_automatic && full.is_none() && is_close_to(profiles, &limits),
+        is_close: full.is_none() && is_close_to(profiles, &limits),
     }
 }
 
@@ -115,7 +148,7 @@ pub struct AccountSwitch {
     receiver: Option<Receiver<SwitchCheck>>,
     offer: Option<SwitchOffer>,
     ends: Option<Instant>,
-    refused: Option<PathBuf>,
+    refused: Option<Reason>,
     answer: Option<SwitchAnswer>,
     requests_at: Instant,
     seen_request_ms: i64,
@@ -130,7 +163,7 @@ fn check_in_background(launcher_dir: &Path, is_forced: bool) -> Receiver<SwitchC
                 &Profiles::load(&main_dir.join("launcher")),
                 &active_dir,
                 &main_dir,
-                has_left_at_limit(),
+                (has_left_at_limit(), has_opened_chat()),
                 &|dir| read_usable_limits(dir, is_forced && dir == active_dir),
             )
         });
@@ -164,7 +197,7 @@ impl AccountSwitch {
 
     fn choose(&mut self, to: Profile) {
         self.offer = Some(SwitchOffer {
-            from: find_account_name(&self.launcher_dir),
+            from: find_open_name(&self.launcher_dir),
             to,
             reason: Reason::Chosen,
             is_automatic: false,
@@ -234,13 +267,13 @@ impl AccountSwitch {
             self.drop_offer();
             return;
         };
-        if self.refused.as_ref() == Some(&offer.to.dir) {
+        if self.has_refused(offer.reason) {
             return;
         }
         let is_same = self
             .offer
             .as_ref()
-            .is_some_and(|shown| shown.to == offer.to && shown.is_automatic == offer.is_automatic);
+            .is_some_and(|shown| shown.is_same_news(&offer));
         if !is_same {
             self.drop_offer();
         }
@@ -254,22 +287,31 @@ impl AccountSwitch {
     }
 
     fn follow_countdown(&mut self, now: Instant) {
-        let gap = now.duration_since(self.updated);
-        self.updated = now;
-        let is_automatic = self.offer.as_ref().is_some_and(|offer| offer.is_automatic);
-        if !is_automatic || self.answer.is_some() {
+        let last_seen = std::mem::replace(&mut self.updated, now);
+        let Some(offer) = self.offer.as_ref().filter(|_| self.answer.is_none()) else {
             return;
-        }
+        };
+        let gap = now.duration_since(last_seen);
         let was_hidden = gap > Duration::from_secs(1);
         let ends = match self.ends {
-            Some(ends) if was_hidden => ends + gap,
+            Some(ends) if was_hidden && ends > last_seen => ends + gap,
             Some(ends) => ends,
-            None => now + COUNTDOWN,
+            None => now + offer.find_length(),
         };
         self.ends = Some(ends);
-        if now >= ends {
+        if offer.is_automatic && now >= ends {
             self.answer = Some(SwitchAnswer::Due);
         }
+    }
+
+    pub fn has_refused(&self, reason: Reason) -> bool {
+        self.refused
+            .is_some_and(|refused| refused.is_same_news(reason))
+    }
+
+    pub fn refuse_reason(&mut self, reason: Reason) {
+        self.refused = Some(reason);
+        self.drop_offer();
     }
 
     pub fn offer(&self) -> Option<&SwitchOffer> {
@@ -298,41 +340,40 @@ impl AccountSwitch {
     }
 
     pub fn refuse(&mut self) {
-        self.refused = self.offer.as_ref().map(|offer| offer.to.dir.clone());
-        self.drop_offer();
+        if let Some(offer) = &self.offer {
+            self.refuse_reason(offer.reason);
+        }
     }
 
     pub fn build_popup(&self, now: Instant) -> Option<(Popup, f32)> {
         let offer = self.offer.as_ref()?;
-        let (from, to) = (&offer.from, &offer.to.name);
-        let why = match offer.reason {
-            Reason::Full(FullLimit::FiveHour(used)) => {
-                format!("{from} used {used}% of its 5 hours.")
-            }
-            Reason::Full(FullLimit::SevenDay(used)) => {
-                format!("{from} used {used}% of its week.")
-            }
-            Reason::HasRoomAgain => format!("{to} has room again."),
-            Reason::Chosen => return None,
+        if offer.reason == Reason::Chosen {
+            return None;
+        }
+        let length = offer.find_length();
+        let left = self
+            .ends
+            .map_or(length, |ends| ends.saturating_duration_since(now));
+        let from = &offer.from;
+        let why = offer.explain();
+        let (title, text, help) = match offer.is_automatic {
+            true => (
+                "Switch accounts",
+                format!("{why} It opens in {}.", left.as_secs_f32().ceil()),
+                format!("F2 then c stays on {from}, or click"),
+            ),
+            false => (
+                "Switch accounts?",
+                why,
+                "F2 then c opens Accounts, or click".to_string(),
+            ),
         };
-        let left = self.ends.map(|ends| ends.saturating_duration_since(now));
-        let next = match left {
-            Some(left) => format!("{to} opens in {}.", left.as_secs_f32().ceil()),
-            None => format!("{to} is next."),
-        };
-        let help = match offer.is_automatic {
-            true => format!("F2 then c stays on {from}, or click"),
-            false => "F2 then c switches, or click".to_string(),
-        };
-        let share = left.map_or(1.0, |left| left.as_secs_f32() / COUNTDOWN.as_secs_f32());
         let popup = Popup {
-            title: "Switch accounts".to_string(),
+            title: title.to_string(),
             help,
-            ..Popup::new(
-                PopupKind::Attention,
-                &format!("{why} {next} Your open chats stay."),
-            )
+            ..Popup::new(PopupKind::Attention, &text)
         };
-        Some((popup, share.min(1.0)))
+        let share = left.as_secs_f32() / length.as_secs_f32();
+        (offer.is_automatic || !left.is_zero()).then_some((popup, share.min(1.0)))
     }
 }

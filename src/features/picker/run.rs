@@ -225,7 +225,7 @@ pub fn run_picker(
                 &mut stage,
                 chats,
                 status.launcher_dir,
-                &account.limits,
+                (&account.limits, &mut tabs.account_switch),
                 outcome,
             );
             let step = settle_outcome(

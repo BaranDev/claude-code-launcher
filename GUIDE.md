@@ -62,7 +62,7 @@ Every chat you open gets a tab in a row at the top, and keeps working while you 
 | --- | --- |
 | Alt+0 | Home |
 | Alt+1 to Alt+9 | A chat |
-| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `c` switch to the next account, or answer the message about switching, `x` close, `q` quit |
+| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `c` switch to the next account, or open Accounts while a message about a limit is waiting, `x` close, `q` quit |
 | F2 twice | Sends one F2 to the chat |
 
 When the row is full, a counter such as `+3` shows how many chats did not fit. It gets a mark when one of them needs you. Click it to pick from all open chats.
@@ -125,17 +125,19 @@ At the end you get a list of what is left to do. Sign in to Claude, fill in the 
 
 **Accounts** in Ctrl+O gives each account its own login and settings, for work and home. Your chats, groups, favorites and saved tabs show in all of them. The first one is Main, and every account shows the mail it is signed in with. Pick **Add an account**, type a name, and your browser opens for the login. Then choose **Same as Main** to copy your skins, your choices in Ctrl+O and how long chats are kept, or **Its own settings** to start with the standard ones. Claude's own settings, such as permissions, are not copied. Pick an account in the list to open it.
 
-The line at the top names the folder of the chat you had selected. Press `f` on an account to make new chats in that folder always use it, and `f` again to stop. `m` makes an account your main one. The launcher opens with it, and it goes first when another one is at its limit. `r` gives an account a new name. `l` signs in again, also when a login ended. `x` takes an account off the list, and its files stay on your computer.
+The line at the top names the folder of the chat you had selected. Press `f` on an account to make new chats in that folder always use it, and `f` again to stop. `m` makes an account your main one. It goes first when another one is at its limit. `r` gives an account a new name. `l` signs in again, also when a login ended. `x` takes an account off the list, and its files stay on your computer.
 
 Changing the account never touches your open chats. They keep running with the account they started with, and new chats use the one you opened. A chat you open from the list goes on with the account that is open. The launcher copies it into the folder of that account first, so Claude in that account reads what is in it. So do not open a work chat with your home account if it has to stay at work.
 
-Press F2 then `c` to switch to the next account. In a terminal, `ccl account` lists your accounts and `ccl account switch` changes the one in your open launcher windows. Undo copies, skins and settings stay with each account.
+Press F2 then `c` to switch to the next account. The launcher remembers the account you picked last and opens with it. In a terminal, `ccl account` lists your accounts and `ccl account switch` changes the one in your open launcher windows. Undo copies, skins and settings stay with each account.
 
-With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **At the usage limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. You choose when, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%. Your main account always goes first when it has room, and you go back to it when its limit is over.
+With two accounts or more, a message at the top right tells you when the open one is almost used up and which one has room. It comes when the launcher starts and while you are in a chat, once for each limit and once more at 100%. Click it, or press F2 then `c`, and **Accounts** opens with the limits of all of them. Nothing changes until you pick one. You choose when an account counts as full, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%.
+
+**At the usage limit** can also open the next account by itself, after a countdown of 5 seconds that you can stop with F2 then `c`. That only happens after you opened a chat, never at the start. Your main account goes first when it has room, and you go back to it when its limit is over. The next start opens the account you picked yourself.
 
 A chat that stops because its account is out of usage goes on in the account that is open now, in the same tab. If it has a message you did not send, it stays where it is.
 
-Opening the next account by itself is experimental and off until you turn it on. It shows a warning first, because changing accounts to get around limits is a grey area in Anthropic's terms, and an account could be suspended. A folder with its own account never moves, and you can turn the message off too.
+Opening the next account by itself is experimental and off until you turn it on. It shows a warning first. Anthropic's terms do not allow getting around usage limits, and an account that is used for that can be suspended. A folder with its own account never moves, and you can turn the message off too.
 
 The login is Claude's own. The launcher starts it, asks Claude which mail is signed in, and picks the folder a chat starts with. It never reads, copies or stores a login.
 
@@ -158,7 +160,7 @@ Features you turn on or start write more. Undo keeps copies of the folders you t
 - The update check, on by default. It asks GitHub for the newest release, the npm registry for npm installs or Chocolatey for its installs, at most every 3 hours. It sends no personal data.
 - Reading a changelog from the update prompt. It downloads that version's `CHANGELOG.md` from GitHub.
 
-It also runs short Claude Code commands in the background. `claude --version`, `claude auth status` to see if you are logged in and when that login ends, `claude agents` to see which chats are open or work in the background, and `claude -p "/usage"` for your limits, at most every 5 minutes for each account, and once more when a chat stops with an error. `claude auth login` runs when you sign in. `claude update` and `claude stop` run only when you pick them. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command.
+It also runs short Claude Code commands in the background. `claude --version`, `claude auth status` to see if you are logged in and when that login ends, `claude agents` to see which chats are open or work in the background, and `claude -p "/usage"` for your limits, every 5 minutes at most for each account, every minute when the open one of several accounts is almost full, and once more when a chat stops with an error. `claude auth login` runs when you sign in. `claude update` and `claude stop` run only when you pick them. Claude Code asks Anthropic for the limits the same way it does when you type `/usage`, and it costs nothing. The launcher never reads your login or token. Turning off **Show usage limits** in Ctrl+O stops the `/usage` command. With several accounts, also set **At the usage limit** to **do nothing**.
 
 Things you start yourself also use the network, such as **Look for an update now** in Ctrl+O, an update you accept, `ccl update` and the one-liner installers. Turn the background check off in Ctrl+O under **Look for updates**, or set `CLAUDE_LAUNCHER_NO_UPDATE_CHECK=1`. Your own checks still run when you press them.
 
@@ -391,7 +393,7 @@ ccl skin check my-skin
 | `ccl update` | Update to the newest release |
 | `ccl account` | List your accounts and their limits |
 | `ccl account switch [name]` | Switch your open launcher windows to another account, or to the next one |
-| `ccl account main <name>` | Choose the account the launcher opens with |
+| `ccl account main <name>` | Choose the account that goes first when another one is at its limit |
 | `ccl reset` | Go back to the default settings |
 | `ccl uninstall` | Remove everything the launcher set up |
 | `ccl search <words> [--json]` | Search inside every chat |
@@ -418,7 +420,7 @@ Copies older than 1.0.2 do not know `update` yet. Run the command you installed 
 
 ### Reset
 
-`ccl reset` explains what it does and asks first. It sets every setting back to the default, clears the picture cache and the log, removes the launcher hooks from `~/.claude/settings.json` and the two launcher skills, and shows the welcome screen again on the next start. Your groups, saved tabs, accounts, moved folders, undo copies and deleted chats stay. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
+`ccl reset` explains what it does and asks first. It sets every setting back to the default, clears the picture cache and the log, removes the launcher hooks from `~/.claude/settings.json` and the launcher skills, and shows the welcome screen again on the next start. Your groups, saved tabs, accounts, moved folders, undo copies and deleted chats stay. If you have skins of your own, it asks whether to keep them. The `ccl` command, your PATH and the Windows Terminal profile stay.
 
 ### Uninstall
 

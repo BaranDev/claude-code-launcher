@@ -12,7 +12,7 @@ use crate::features::chat_wrap::session::WrapEnd;
 use crate::features::picker::Outcome;
 use crate::features::tab_status::{find_hooks_file, write_undo_hooks};
 use crate::log::log_event;
-use crate::profiles::{find_chosen_dir, use_config_dir};
+use crate::profiles::{find_chosen_dir, remember_opened_chat, use_config_dir};
 use crate::settings::TabStatus;
 use crate::skin::skill::build_skin_chat_args;
 use crate::term::session::write_to_console;
@@ -234,6 +234,7 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
         (None, Outcome::Quit) => return LaunchEnd::Quit,
         (None, _) => return LaunchEnd::Left,
     };
+    remember_opened_chat();
     let is_tab_status_global = launcher_dir
         .as_deref()
         .is_some_and(|dir| app::read_tab_status(dir) == TabStatus::Everywhere);

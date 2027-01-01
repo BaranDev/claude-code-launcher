@@ -9,7 +9,7 @@ use super::index::{IndexProgress, load_deleted_chats, load_indexed_chats};
 use super::retention::{mark_expiring_chats, read_keep_limit};
 use super::trash::{has_trashed_copy, move_to_trash, restore_from_trash};
 use super::{Chat, UNTITLED, find_transcript, find_transcripts, pick_title};
-use crate::profiles::{Profile, copy_chat_to, find_account_name, list_launcher_dirs};
+use crate::profiles::{Profile, copy_chat_to, find_open_name, list_launcher_dirs};
 
 fn find_claude_dir(launcher_dir: &Path) -> &Path {
     launcher_dir.parent().unwrap_or(launcher_dir)
@@ -214,7 +214,7 @@ pub fn bring_chat_here(launcher_dir: &Path, id: &str) -> Result<(), String> {
         return Ok(());
     }
     let here = Profile {
-        name: find_account_name(owner),
+        name: find_open_name(owner),
         dir: find_claude_dir(launcher_dir).to_path_buf(),
     };
     copy_chat_to(&transcript, &here)

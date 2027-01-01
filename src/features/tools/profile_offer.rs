@@ -6,9 +6,13 @@ use crate::account::limits::UsageLimits;
 use crate::account::sign_in::read_usable_limits;
 use crate::app::find_main_claude_dir;
 use crate::chats::Chat;
+use crate::features::account_switch::{AccountSwitch, Reason};
 use crate::features::picker::Outcome;
 use crate::log::log_event;
-use crate::profiles::{AtLimit, Profile, Profiles, copy_chat_to, remember_leaving_at_limit};
+use crate::profiles::choose::{FullLimit, is_out_of_room};
+use crate::profiles::{
+    AtLimit, Profile, Profiles, copy_chat_to, remember_choice, remember_leaving_at_limit,
+};
 
 fn wrap_in_profile(profile: &Profile, outcome: Outcome) -> Outcome {
     Outcome::InProfile {
@@ -17,11 +21,12 @@ fn wrap_in_profile(profile: &Profile, outcome: Outcome) -> Outcome {
     }
 }
 
-pub fn accept_profile(stage: &mut Stage, active: &str, profile: &Profile) -> bool {
+fn accept_profile(stage: &mut Stage, active: &str, limit: FullLimit, profile: &Profile) -> bool {
     let screen = ListScreen::new(
         "Usage limit",
         vec![format!(
-            "{active} is at its limit. Continue with {}?",
+            "{} Continue with {}?",
+            limit.describe(active),
             profile.name
         )],
         vec![
@@ -46,7 +51,7 @@ pub fn choose_profile(
     stage: &mut Stage,
     chats: &[Chat],
     launcher_dir: &Path,
-    limits: &UsageLimits,
+    (limits, switch): (&UsageLimits, &mut AccountSwitch),
     outcome: Outcome,
 ) -> Outcome {
     let (folder, is_new) = match &outcome {
@@ -69,19 +74,21 @@ pub fn choose_profile(
     if let Some(profile) = ruled {
         return wrap_in_profile(&profile, outcome);
     }
-    if profiles.find_switch_reason(limits).is_none() {
+    let reached = profiles.find_switch_reason(limits);
+    let Some(limit) = reached.filter(|limit| !switch.has_refused(Reason::Full(*limit))) else {
         return outcome;
-    }
-    let next = profiles.find_profile_with_room(folder, active_dir, &main_dir, &|dir| {
+    };
+    let is_stuck = is_out_of_room(limits);
+    let next = profiles.find_profile_with_room(folder, active_dir, &main_dir, is_stuck, &|dir| {
         read_usable_limits(dir, false)
     });
     let Some(profile) = next else {
         return outcome;
     };
     let active = profiles.find_name_of(active_dir);
-    let is_accepted =
-        profiles.at_limit == AtLimit::Switch || accept_profile(stage, &active, &profile);
-    if !is_accepted {
+    let is_automatic = profiles.at_limit == AtLimit::Switch;
+    if !is_automatic && !accept_profile(stage, &active, limit, &profile) {
+        switch.refuse_reason(Reason::Full(limit));
         return outcome;
     }
     if let Err(problem) = copy_if_resumed(&outcome, chats, &profile) {
@@ -91,6 +98,9 @@ pub fn choose_profile(
             vec![format!("Stays with {active}, {problem}.")],
         );
         return outcome;
+    }
+    if !is_automatic {
+        let _ = remember_choice(&profile.dir);
     }
     log_event(launcher_dir, "profile_switch reason=limit");
     remember_leaving_at_limit(true);

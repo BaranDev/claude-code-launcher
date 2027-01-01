@@ -9,9 +9,12 @@ use crate::account::sign_in::{SignIn, read_sign_ins};
 use crate::app::{find_home_dir, find_main_claude_dir};
 use crate::chats::{Chat, find_leaf};
 use crate::features::account_setup::settle_new_account;
+use crate::features::account_switch::SwitchOffer;
 use crate::features::picker::Outcome;
 use crate::features::sign_in::sign_in;
-use crate::profiles::{AtLimit, MAIN_NAME, Profile, Profiles, remember_leaving_at_limit};
+use crate::profiles::{
+    AtLimit, MAIN_NAME, Profile, Profiles, remember_choice, remember_leaving_at_limit,
+};
 
 const TITLE: &str = "Accounts";
 const SEVEN_DAYS: &str = "7 day";
@@ -67,9 +70,9 @@ fn accept_risk(stage: &mut Stage) -> bool {
     let screen = ListScreen::new(
         "Change accounts by itself (experimental)",
         vec![
-            "Several accounts are fine for work and home. Changing accounts to get around usage limits is a grey area in Anthropic's terms, and an account could be suspended.".to_string(),
+            "Several accounts are fine for work and home. Anthropic's terms do not allow getting around usage limits, and an account that is used for that can be suspended.".to_string(),
             "The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.".to_string(),
-            "Your main account always goes first when it has room. Open chats stay as they are, and a folder with its own account never moves to another one.".to_string(),
+            "It waits until you open a chat, so a start never changes the account. Your main account goes first when it has room, and a folder with its own account never moves to another one.".to_string(),
         ],
         vec![
             ListEntry::new("Leave it off", ""),
@@ -87,7 +90,7 @@ pub(super) fn parse_percent(typed: &str) -> Option<u8> {
 fn ask_percent(stage: &mut Stage, limit_name: &str, current: u8) -> Option<u8> {
     let mut typed = current.to_string();
     let mut lines = vec![
-        format!("Open the next account when this much of the {limit_name} is used."),
+        format!("An account counts as full at this much of its {limit_name} limit."),
         "Any number from 0 to 100.".to_string(),
     ];
     loop {
@@ -105,18 +108,9 @@ fn change_percent(stage: &mut Stage, limit_name: &str, percent: &mut u8) {
     }
 }
 
-fn ask_switch_points(stage: &mut Stage, profiles: &mut Profiles) {
-    let points = &mut profiles.switch_at;
-    change_percent(stage, SEVEN_DAYS, &mut points.seven_day_percent);
-    change_percent(stage, FIVE_HOURS, &mut points.five_hour_percent);
-}
-
 fn cycle_at_limit(stage: &mut Stage, profiles: &mut Profiles) {
     profiles.at_limit = match profiles.at_limit {
-        AtLimit::Ask if accept_risk(stage) => {
-            ask_switch_points(stage, profiles);
-            AtLimit::Switch
-        }
+        AtLimit::Ask if accept_risk(stage) => AtLimit::Switch,
         AtLimit::Ask | AtLimit::Switch => AtLimit::Stay,
         AtLimit::Stay => AtLimit::Ask,
     };
@@ -189,14 +183,14 @@ pub(super) fn build_screen(
             describe_at_limit(profiles.at_limit),
         ));
     }
-    if has_several && profiles.at_limit == AtLimit::Switch {
+    if has_several && profiles.at_limit != AtLimit::Stay {
         let points = profiles.switch_at;
         for (name, percent) in [
             (SEVEN_DAYS, points.seven_day_percent),
             (FIVE_HOURS, points.five_hour_percent),
         ] {
             let label = format!("  {name} limit");
-            entries.push(ListEntry::new(label, format!("switch at {percent}%")));
+            entries.push(ListEntry::new(label, format!("full at {percent}%")));
         }
     }
     let rule = chat.map(|chat| describe_folder_rule(profiles, accounts, chat));
@@ -287,7 +281,7 @@ impl AccountsPage<'_> {
         self.logins = all.into_iter().map(find_login).collect();
         let name = self.profiles.find_name_of(&profile.dir);
         self.notice = Some(format!(
-            "{name} is your main account. The launcher opens with it, and it goes first when another one is at its limit."
+            "{name} is your main account. It goes first when another one is at its limit."
         ));
         self.save()
     }
@@ -365,6 +359,10 @@ impl AccountsPage<'_> {
             self.notice = Some(format!("{} is open.", profile.name));
             return None;
         }
+        if let Err(problem) = remember_choice(&profile.dir) {
+            self.notice = Some(format!("{} did not open, {problem}.", profile.name));
+            return None;
+        }
         remember_leaving_at_limit(false);
         Some(ToolsEnd::Start(Outcome::InProfile {
             dir: profile.dir.clone(),
@@ -392,6 +390,7 @@ pub fn show_profiles(
     stage: &mut Stage,
     launcher_dir: &Path,
     chat: Option<&Chat>,
+    offer: Option<&SwitchOffer>,
 ) -> Result<ToolsEnd, String> {
     let main_dir =
         find_main_claude_dir().ok_or_else(|| "could not find your home folder".to_string())?;
@@ -401,10 +400,17 @@ pub fn show_profiles(
         main_dir,
         launcher_dir,
         logins: Vec::new(),
-        notice: None,
+        notice: offer.map(SwitchOffer::explain),
     };
     page.look_up_logins(stage);
-    let mut selected = 0;
+    let mut selected = offer
+        .and_then(|offer| {
+            let accounts = page.list_accounts();
+            accounts
+                .iter()
+                .position(|(profile, _)| *profile == offer.to)
+        })
+        .unwrap_or(0);
     loop {
         let accounts = page.list_accounts();
         let mut screen = build_screen(&page.profiles, &accounts, page.active_dir, chat);

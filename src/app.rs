@@ -75,13 +75,13 @@ pub fn find_main_claude_dir() -> Option<PathBuf> {
     choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())
 }
 
-pub fn open_main_account() {
+pub fn open_last_account() {
     let Some(first_dir) = find_main_claude_dir() else {
         return;
     };
-    let main = Profiles::load(&first_dir.join("launcher")).find_main_profile(&first_dir);
-    if main.dir != first_dir && main.dir.is_dir() {
-        use_config_dir(Some(main.dir));
+    let last = Profiles::load(&first_dir.join("launcher")).find_last_chosen(&first_dir);
+    if last.dir != first_dir && last.dir.is_dir() {
+        use_config_dir(Some(last.dir));
     }
 }
 

@@ -5,7 +5,9 @@
 - **Switch accounts and keep all your chats.** Every chat now shows in every account, and the one you open goes on with the account that is open
 ### New
 - Your groups, favorites and saved tabs show in every account too
-- Choose your main account. The launcher opens with it
+- The launcher opens with the account you picked last
+- The message about a full account comes at 99%, or at any percentage you choose. It opens Accounts with the limits of all of them
+- Choose your main account. It goes first when another one is at its limit
 - Rename your accounts
 - Home shows the name and email of the open account
 - Switch accounts from the terminal with `ccl account switch`

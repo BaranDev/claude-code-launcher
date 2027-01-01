@@ -18,6 +18,7 @@ mod tests;
 
 static CHOSEN_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
 static HAS_LEFT_AT_LIMIT: AtomicBool = AtomicBool::new(false);
+static HAS_OPENED_CHAT: AtomicBool = AtomicBool::new(false);
 const FILE_NAME: &str = "profiles.toml";
 pub const MAIN_NAME: &str = "Main";
 const FIRST_NAME: &str = "First account";
@@ -67,6 +68,7 @@ pub struct Profiles {
     pub at_limit: AtLimit,
     pub main: Option<String>,
     pub first_name: Option<String>,
+    pub last_chosen: Option<PathBuf>,
     pub switch_at: SwitchPoints,
     pub others: Vec<Profile>,
     pub folders: Vec<FolderRule>,
@@ -126,7 +128,7 @@ pub fn find_next_account(launcher_dir: &Path) -> Option<(String, Profile)> {
     (all.len() > 1).then(|| (all[0].name.clone(), all.swap_remove(1)))
 }
 
-pub fn find_account_name(launcher_dir: &Path) -> String {
+pub fn find_open_name(launcher_dir: &Path) -> String {
     list_known_accounts()
         .into_iter()
         .find(|profile| profile.dir.join("launcher") == launcher_dir)
@@ -149,6 +151,26 @@ pub fn has_left_at_limit() -> bool {
 
 pub fn remember_leaving_at_limit(has_left: bool) {
     HAS_LEFT_AT_LIMIT.store(has_left, Ordering::SeqCst);
+}
+
+pub fn has_opened_chat() -> bool {
+    HAS_OPENED_CHAT.load(Ordering::SeqCst)
+}
+
+pub fn remember_opened_chat() {
+    HAS_OPENED_CHAT.store(true, Ordering::SeqCst);
+}
+
+pub fn remember_choice(dir: &Path) -> Result<(), String> {
+    let Some(launcher_dir) = find_first_dir().map(|first| first.join("launcher")) else {
+        return Ok(());
+    };
+    let mut profiles = Profiles::load(&launcher_dir);
+    if profiles.others.is_empty() || profiles.last_chosen.as_deref() == Some(dir) {
+        return Ok(());
+    }
+    profiles.last_chosen = Some(dir.to_path_buf());
+    profiles.save(&launcher_dir)
 }
 
 pub fn use_config_dir(dir: Option<PathBuf>) {
@@ -209,6 +231,13 @@ impl Profiles {
 
     pub fn find_main_profile(&self, main_claude_dir: &Path) -> Profile {
         self.list_all(main_claude_dir).swap_remove(0)
+    }
+
+    pub fn find_last_chosen(&self, main_claude_dir: &Path) -> Profile {
+        let mut all = self.list_all(main_claude_dir);
+        let is_last = |profile: &Profile| self.last_chosen.as_ref() == Some(&profile.dir);
+        let place = all.iter().position(is_last).unwrap_or(0);
+        all.swap_remove(place)
     }
 
     fn rename_in_rules(&mut self, old: &str, new: &str) {

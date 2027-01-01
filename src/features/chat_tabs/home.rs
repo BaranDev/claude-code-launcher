@@ -10,13 +10,13 @@ use super::sessions::{list_all_sessions, stop_background_chat};
 use super::tab::TabKind;
 use crate::features::popups::ClickedCard;
 use crate::features::tab_status::hook::TabState;
-use crate::profiles::find_next_account;
+use crate::profiles::{find_next_account, remember_opened_chat};
 use crate::term::input::{BAR_ROW, Input};
 use crate::term::session::Session;
 
 const HOME_KEYS: &str = "1-9 chat   l list   n waiting   s split   a save   x close   q quit";
 const HOME_KEYS_WITH_ACCOUNT: &str =
-    "1-9 chat   l list   n waiting   s split   a save   c next account   x close   q quit";
+    "1-9 chat   l list   n waiting   s split   a save   c switch account   x close   q quit";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HomeStep {
@@ -131,7 +131,7 @@ impl TabHost {
         }
         match self.pick_home_command(input) {
             Some(TabCommand::AnswerSwitch) => self.answer_switch(),
-            Some(TabCommand::WaitForKey) => HomeStep::Redraw,
+            Some(TabCommand::WaitForKey | TabCommand::Cancel) => HomeStep::Redraw,
             _ => HomeStep::NotMine,
         }
     }
@@ -353,6 +353,7 @@ impl TabHost {
     }
 
     pub fn visit_chats(&mut self, session: &mut Session) -> VisitEnd {
+        remember_opened_chat();
         while !self.tabs.is_empty() {
             session.pause();
             let end = run_front(self);

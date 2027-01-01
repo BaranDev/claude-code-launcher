@@ -22,7 +22,7 @@ use crate::features::popups::ClickedCard;
 use crate::profiles::find_next_account;
 use crate::term::session::open_console_device;
 
-pub const NEXT_ACCOUNT_KEY: &str = "c next account";
+pub const NEXT_ACCOUNT_KEY: &str = "c switch account";
 pub const SINGLE_KEYS: &str =
     "h home   1-9 chat   l list   n waiting   s split   a save   x close   q quit";
 pub const SPLIT_KEYS: &str =

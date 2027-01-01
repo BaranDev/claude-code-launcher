@@ -1,8 +1,8 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::choose::{FullLimit, is_out_of_room};
-use super::{AtLimit, Profiles, SwitchPoints, copy_chat_to};
+use super::{AtLimit, Profile, Profiles, SwitchPoints, copy_chat_to};
 use crate::account::limits::{LimitWindow, UsageLimits};
 
 fn full() -> UsageLimits {
@@ -63,7 +63,7 @@ fn a_full_account_moves_on_only_when_asked_and_never_for_a_folder_with_a_rule() 
     };
     let find = |profiles: &Profiles, folder: &str| {
         profiles
-            .find_profile_with_room(Path::new(folder), main.path(), main.path(), &limits)
+            .find_profile_with_room(Path::new(folder), main.path(), main.path(), true, &limits)
             .map(|profile| profile.name)
     };
     assert_eq!(profiles.at_limit, AtLimit::Ask);
@@ -87,7 +87,7 @@ fn the_first_account_with_room_wins_and_one_without_a_login_is_skipped() {
     let find = |active: &Path, signed_out: &Path| {
         let limits = |dir: &Path| (dir != signed_out).then(UsageLimits::default);
         profiles
-            .find_profile_with_room(Path::new("/a"), active, &main, &limits)
+            .find_profile_with_room(Path::new("/a"), active, &main, true, &limits)
             .map(|profile| profile.name)
     };
     let nobody = Path::new("");
@@ -120,7 +120,7 @@ fn a_chat_is_copied_and_a_longer_copy_is_kept() {
 }
 
 #[test]
-fn the_chosen_percentages_count_only_when_the_launcher_switches_by_itself() {
+fn an_account_is_full_at_the_chosen_percentages() {
     let window = |used_percent| {
         Some(LimitWindow {
             used_percent,
@@ -132,12 +132,6 @@ fn the_chosen_percentages_count_only_when_the_launcher_switches_by_itself() {
         seven_day: window(seven_day),
     };
     let mut profiles = Profiles::default();
-    assert_eq!(profiles.find_switch_reason(&used(99, 99)), None);
-    assert_eq!(
-        profiles.find_switch_reason(&used(100, 5)),
-        Some(FullLimit::FiveHour(100))
-    );
-    profiles.at_limit = AtLimit::Switch;
     assert_eq!(
         profiles.find_switch_reason(&used(99, 5)),
         Some(FullLimit::FiveHour(99))
@@ -152,6 +146,49 @@ fn the_chosen_percentages_count_only_when_the_launcher_switches_by_itself() {
         Some(FullLimit::SevenDay(51))
     );
     assert_eq!(profiles.find_switch_reason(&used(79, 49)), None);
+}
+
+#[test]
+fn an_account_that_is_almost_full_is_only_offered_when_nothing_else_works() {
+    let other = Profile {
+        name: "Work".to_string(),
+        dir: PathBuf::from("work"),
+    };
+    let profiles = Profiles {
+        others: vec![other.clone()],
+        ..Profiles::default()
+    };
+    let almost = |_: &Path| {
+        let mut limits = full();
+        limits.five_hour.as_mut().unwrap().used_percent = 99;
+        Some(limits)
+    };
+    let main = Path::new("main");
+    let find =
+        |is_stuck| profiles.find_profile_with_room(Path::new("/a"), main, main, is_stuck, &almost);
+    assert_eq!(find(false), None);
+    assert_eq!(find(true), Some(other));
+}
+
+#[test]
+fn the_launcher_opens_with_the_account_chosen_last() {
+    let first_dir = PathBuf::from("first");
+    let work = Profile {
+        name: "Work".to_string(),
+        dir: PathBuf::from("work"),
+    };
+    let mut profiles = Profiles {
+        others: vec![work.clone()],
+        ..Profiles::default()
+    };
+    let open = |profiles: &Profiles| profiles.find_last_chosen(&first_dir).dir;
+    assert_eq!(open(&profiles), first_dir);
+    profiles.set_main("Work");
+    assert_eq!(open(&profiles), work.dir);
+    profiles.last_chosen = Some(first_dir.clone());
+    assert_eq!(open(&profiles), first_dir);
+    profiles.last_chosen = Some(PathBuf::from("gone"));
+    assert_eq!(open(&profiles), work.dir);
 }
 
 #[test]

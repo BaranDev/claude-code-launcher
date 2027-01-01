@@ -23,7 +23,7 @@ fn restart(updates: &UpdateSession) -> Result<i32, String> {
 
 fn run_launcher() -> i32 {
     let _console = Utf8Console::enter();
-    app::open_main_account();
+    app::open_last_account();
     let mut should_play_intro = !app::is_restarted();
     let mut updates = start_for_this_run();
     loop {
