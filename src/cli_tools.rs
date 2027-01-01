@@ -16,9 +16,7 @@ use crate::transcript::reader::Role;
 use crate::transcript::search::{build_search_json, search_chats};
 
 fn load_chats(launcher_dir: &Path) -> Vec<Chat> {
-    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
     load_ready_chats(
-        claude_dir,
         launcher_dir,
         &launcher_dir.join("cache"),
         &IndexProgress::default(),

@@ -325,7 +325,7 @@ fn no_chats_footers_offer_ctrl_n_and_shell() {
     let mut picker = Picker::new();
     picker.open(&[]);
     let folders = screen_text(&picker, &[], 150, 40);
-    assert!(folders.contains("esc shell"), "{folders}");
+    assert!(folders.contains("esc quit"), "{folders}");
     assert!(!folders.contains("esc back"));
     let layout = layout_for(150, 40, false);
     picker.handle(ctrl('n'), &[], &layout, Path::new("/"));

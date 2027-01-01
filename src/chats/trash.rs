@@ -130,6 +130,10 @@ pub fn list_trashed_chats(launcher_dir: &Path) -> Vec<Chat> {
         .collect()
 }
 
+pub fn has_trashed_copy(launcher_dir: &Path, id: &str) -> bool {
+    find_trash_dir(launcher_dir, id).join(NOTE).is_file()
+}
+
 pub fn restore_from_trash(launcher_dir: &Path, id: &str) -> io::Result<()> {
     let folder = find_trash_dir(launcher_dir, id);
     let note = read_note(&folder).ok_or_else(|| io::Error::other("the deleted copy is gone"))?;

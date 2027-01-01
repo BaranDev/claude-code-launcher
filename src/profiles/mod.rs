@@ -6,11 +6,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-use crate::app::find_main_claude_dir;
+use crate::app::{find_home_dir, find_main_claude_dir};
 use crate::settings::save_toml;
 
 pub mod choose;
 pub mod own_settings;
+pub mod switch_request;
 
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,7 @@ static CHOSEN_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
 static HAS_LEFT_AT_LIMIT: AtomicBool = AtomicBool::new(false);
 const FILE_NAME: &str = "profiles.toml";
 pub const MAIN_NAME: &str = "Main";
+const FIRST_NAME: &str = "First account";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -63,6 +65,9 @@ impl Default for SwitchPoints {
 #[serde(default)]
 pub struct Profiles {
     pub at_limit: AtLimit,
+    pub main: Option<String>,
+    pub first_name: Option<String>,
+    pub last_chosen: Option<PathBuf>,
     pub switch_at: SwitchPoints,
     pub others: Vec<Profile>,
     pub folders: Vec<FolderRule>,
@@ -70,6 +75,63 @@ pub struct Profiles {
 
 pub fn find_chosen_dir() -> Option<PathBuf> {
     CHOSEN_DIR.read().ok()?.clone()
+}
+
+fn find_first_dir() -> Option<PathBuf> {
+    let here = find_main_claude_dir()?;
+    let usual = find_home_dir().map(|home| home.join(".claude"));
+    let knows_here = |usual: &PathBuf| {
+        let known = Profiles::load(&usual.join("launcher")).others;
+        known.iter().any(|profile| profile.dir == here)
+    };
+    Some(usual.filter(knows_here).unwrap_or(here))
+}
+
+pub fn list_known_accounts() -> Vec<Profile> {
+    find_first_dir().map_or_else(Vec::new, |first_dir| {
+        Profiles::load(&first_dir.join("launcher")).list_all(&first_dir)
+    })
+}
+
+pub fn list_launcher_dirs(launcher_dir: &Path) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = list_known_accounts()
+        .into_iter()
+        .map(|profile| profile.dir.join("launcher"))
+        .collect();
+    let is_account = all.iter().any(|known| known == launcher_dir);
+    all.retain(|known| is_account && known != launcher_dir);
+    all.insert(0, launcher_dir.to_path_buf());
+    all
+}
+
+pub fn list_account_dirs(launcher_dir: &Path) -> Vec<PathBuf> {
+    let launcher_dirs = list_launcher_dirs(launcher_dir).into_iter();
+    launcher_dirs
+        .filter_map(|known| known.parent().map(Path::to_path_buf))
+        .collect()
+}
+
+pub fn find_shared_dir(launcher_dir: &Path) -> PathBuf {
+    let has_others = list_launcher_dirs(launcher_dir).len() > 1;
+    find_first_dir()
+        .filter(|_| has_others)
+        .map_or_else(|| launcher_dir.to_path_buf(), |dir| dir.join("launcher"))
+}
+
+pub fn find_next_account(launcher_dir: &Path) -> Option<(String, Profile)> {
+    let mut all = list_known_accounts();
+    let open = all
+        .iter()
+        .position(|profile| profile.dir.join("launcher") == launcher_dir)?;
+    all.rotate_left(open);
+    (all.len() > 1).then(|| (all[0].name.clone(), all.swap_remove(1)))
+}
+
+pub fn find_open_name(launcher_dir: &Path) -> String {
+    list_known_accounts()
+        .into_iter()
+        .find(|profile| profile.dir.join("launcher") == launcher_dir)
+        .map_or_else(|| MAIN_NAME.to_string(), |profile| profile.name)
 }
 
 pub fn has_own_config_dir() -> bool {
@@ -88,6 +150,27 @@ pub fn has_left_at_limit() -> bool {
 
 pub fn remember_leaving_at_limit(has_left: bool) {
     HAS_LEFT_AT_LIMIT.store(has_left, Ordering::SeqCst);
+}
+
+fn change_saved(change: impl FnOnce(&mut Profiles)) -> Result<(), String> {
+    let Some(launcher_dir) = find_first_dir().map(|first| first.join("launcher")) else {
+        return Ok(());
+    };
+    let known = Profiles::load(&launcher_dir);
+    let mut profiles = known.clone();
+    change(&mut profiles);
+    if known.others.is_empty() || profiles == known {
+        return Ok(());
+    }
+    profiles.save(&launcher_dir)
+}
+
+pub fn remember_choice(dir: &Path) -> Result<(), String> {
+    change_saved(|profiles| profiles.last_chosen = Some(dir.to_path_buf()))
+}
+
+pub fn turn_off_auto_switch() -> Result<(), String> {
+    change_saved(Profiles::stop_auto_switch)
 }
 
 pub fn use_config_dir(dir: Option<PathBuf>) {
@@ -121,20 +204,98 @@ impl Profiles {
     }
 
     pub fn list_all(&self, main_claude_dir: &Path) -> Vec<Profile> {
-        let main = Profile {
-            name: MAIN_NAME.to_string(),
+        let first = Profile {
+            name: self.find_first_name(),
             dir: main_claude_dir.to_path_buf(),
         };
-        std::iter::once(main)
-            .chain(self.others.iter().cloned())
-            .collect()
+        let mut all = vec![first];
+        all.extend(self.others.iter().cloned());
+        all.sort_by_key(|profile| self.main.as_ref() != Some(&profile.name));
+        all
+    }
+
+    fn has_other_main(&self) -> bool {
+        let is_main = |profile: &Profile| self.main.as_ref() == Some(&profile.name);
+        self.others.iter().any(is_main)
+    }
+
+    fn find_first_name(&self) -> String {
+        let fallback = match self.has_other_main() {
+            true => FIRST_NAME,
+            false => MAIN_NAME,
+        };
+        self.first_name
+            .clone()
+            .unwrap_or_else(|| fallback.to_string())
+    }
+
+    pub fn find_main_profile(&self, main_claude_dir: &Path) -> Profile {
+        self.list_all(main_claude_dir).swap_remove(0)
+    }
+
+    pub fn find_last_chosen(&self, main_claude_dir: &Path) -> Profile {
+        let mut all = self.list_all(main_claude_dir);
+        let is_last = |profile: &Profile| self.last_chosen.as_ref() == Some(&profile.dir);
+        let place = all.iter().position(is_last).unwrap_or(0);
+        all.swap_remove(place)
+    }
+
+    fn stop_auto_switch(&mut self) {
+        if self.at_limit == AtLimit::Switch {
+            self.at_limit = AtLimit::Ask;
+        }
+    }
+
+    fn rename_in_rules(&mut self, old: &str, new: &str) {
+        for rule in &mut self.folders {
+            if rule.profile == old {
+                rule.profile = new.to_string();
+            }
+        }
+    }
+
+    pub fn set_main(&mut self, name: &str) {
+        let old_first_name = self.find_first_name();
+        let is_other = self.others.iter().any(|profile| profile.name == name);
+        self.main = is_other.then(|| name.to_string());
+        let first_name = self.find_first_name();
+        self.rename_in_rules(&old_first_name, &first_name);
+    }
+
+    fn is_name_free(&self, name: &str) -> bool {
+        let slug = build_slug(name);
+        let mut others = self.others.iter();
+        !slug.is_empty()
+            && slug != build_slug(MAIN_NAME)
+            && slug != build_slug(FIRST_NAME)
+            && slug != build_slug(&self.find_first_name())
+            && !others.any(|other| build_slug(&other.name) == slug)
+    }
+
+    pub fn rename(&mut self, old: &str, new: &str) -> Result<(), String> {
+        let new = new.trim();
+        let is_first = old == self.find_first_name();
+        let goes_back_to_main = is_first && new == MAIN_NAME && !self.has_other_main();
+        let keeps_slug = build_slug(old) == build_slug(new) && !build_slug(new).is_empty();
+        if !(goes_back_to_main || keeps_slug || self.is_name_free(new)) {
+            return Err(format!("choose another name than {new}"));
+        }
+        match self.others.iter_mut().find(|other| other.name == old) {
+            Some(profile) => profile.name = new.to_string(),
+            None => self.first_name = (!goes_back_to_main).then(|| new.to_string()),
+        }
+        if self.main.as_deref() == Some(old) {
+            self.main = Some(new.to_string());
+        }
+        self.rename_in_rules(old, new);
+        Ok(())
     }
 
     pub fn find_name_of(&self, claude_dir: &Path) -> String {
         self.others
             .iter()
             .find(|profile| profile.dir == claude_dir)
-            .map_or_else(|| MAIN_NAME.to_string(), |profile| profile.name.clone())
+            .map_or_else(|| self.find_first_name(), |profile| profile.name.clone())
     }
 
     pub fn find_new_dir(&self, name: &str, home: &Path) -> PathBuf {
@@ -142,16 +303,11 @@ impl Profiles {
     }
 
     pub fn add(&mut self, name: &str, home: &Path) -> Result<Profile, String> {
-        let slug = build_slug(name);
-        let is_taken = name.eq_ignore_ascii_case(MAIN_NAME)
-            || self
-                .others
-                .iter()
-                .any(|other| build_slug(&other.name) == slug);
-        if slug.is_empty() || is_taken {
+        let dir = self.find_new_dir(name, home);
+        let is_folder_used = self.others.iter().any(|other| other.dir == dir);
+        if is_folder_used || !self.is_name_free(name) {
             return Err(format!("choose another name than {name}"));
         }
-        let dir = self.find_new_dir(name, home);
         fs::create_dir_all(&dir)
             .map_err(|error| format!("could not create {}, {error}", dir.display()))?;
         let profile = Profile {
@@ -163,8 +319,11 @@ impl Profiles {
     }
 
     pub fn forget(&mut self, name: &str) {
-        self.others.retain(|profile| profile.name != name);
         self.folders.retain(|rule| rule.profile != name);
+        if self.main.as_deref() == Some(name) {
+            self.set_main(MAIN_NAME);
+        }
+        self.others.retain(|profile| profile.name != name);
     }
 
     pub fn set_folder_rule(&mut self, folder: &Path, profile: Option<&str>) {

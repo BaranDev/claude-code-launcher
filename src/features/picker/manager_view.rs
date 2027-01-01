@@ -42,8 +42,7 @@ impl Picker {
 fn relabel(item: ActionItem, has_typed: bool) -> Option<ActionItem> {
     let label = match (item.key.as_str(), item.label.as_str()) {
         ("ctrl+f" | "ctrl+g" | "ctrl+d" | "ctrl+n", _) => return None,
-        (_, "shell") if has_typed => "clear",
-        (_, "shell") => "quit",
+        (_, "quit") if has_typed => "clear",
         ("enter", "open") => "show chats",
         ("enter", "close") => "hide chats",
         (_, "resume") => "open",

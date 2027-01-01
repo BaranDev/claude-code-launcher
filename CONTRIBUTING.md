@@ -6,7 +6,7 @@ Issues and pull requests are welcome.
 - The code has no comments. Clear names, small functions and early returns do that job, and files stay around 500 lines.
 - Before a pull request run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. On Linux and macOS the test suite includes a smoke test that drives the whole flow in a pseudo terminal with a fake chat history and a stub `claude`. If you touch `npm/` or `stores/`, also run `node --test npm/test/*.test.mjs stores/*.test.mjs`.
 - If you change Home, a skin or an intro, make its pictures again. The commands are in Building from source in [GUIDE.md](GUIDE.md#building-from-source).
-- If you change what the launcher does, reads, writes or sends, change [GUIDE.md](GUIDE.md) and [SECURITY.md](SECURITY.md) in the same pull request.
+- If you change what the launcher does, reads, writes or sends, change [GUIDE.md](GUIDE.md), [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md) in the same pull request.
 - `cargo run` ends with `exit code: 10` when you leave with Ctrl+Q. That is expected, see Building from source in [GUIDE.md](GUIDE.md#building-from-source).
 - A build from `cargo run` keeps the tab status hooks of your installed launcher. To test hook changes with your own build, pipe a hook event as JSON into `claude-launcher hook`.
 - If you change something that affects speed or memory, run `cargo test --release --test budgets -- --ignored --nocapture`.

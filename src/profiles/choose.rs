@@ -1,12 +1,31 @@
 use std::path::Path;
 
-use super::{AtLimit, MAIN_NAME, Profile, Profiles, SwitchPoints};
+use super::{AtLimit, Profile, Profiles, SwitchPoints};
 use crate::account::limits::{LimitWindow, UsageLimits};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FullLimit {
     FiveHour(u8),
     SevenDay(u8),
+}
+
+impl FullLimit {
+    pub fn describe(self, account: &str) -> String {
+        match self {
+            FullLimit::FiveHour(used) => format!("{account} used {used}% of its 5 hours."),
+            FullLimit::SevenDay(used) => format!("{account} used {used}% of its week."),
+        }
+    }
+
+    pub fn is_same_news(self, other: FullLimit) -> bool {
+        match (self, other) {
+            (FullLimit::FiveHour(used), FullLimit::FiveHour(other))
+            | (FullLimit::SevenDay(used), FullLimit::SevenDay(other)) => {
+                (used >= 100) == (other >= 100)
+            }
+            _ => false,
+        }
+    }
 }
 
 const FULL: SwitchPoints = SwitchPoints {
@@ -31,11 +50,7 @@ fn is_inside(folder: &Path, parent: &Path) -> bool {
 
 impl Profiles {
     pub fn find_switch_reason(&self, limits: &UsageLimits) -> Option<FullLimit> {
-        let points = match self.at_limit {
-            AtLimit::Switch => self.switch_at,
-            AtLimit::Ask | AtLimit::Stay => FULL,
-        };
-        find_full_limit(limits, points)
+        find_full_limit(limits, self.switch_at)
     }
 
     pub fn pick_with_room(
@@ -87,6 +102,7 @@ impl Profiles {
         folder: &Path,
         active_dir: &Path,
         main_dir: &Path,
+        is_stuck: bool,
         read_limits: &dyn Fn(&Path) -> Option<UsageLimits>,
     ) -> Option<Profile> {
         let may_switch = self.at_limit != AtLimit::Stay && self.find_rule_for(folder).is_none();
@@ -95,12 +111,8 @@ impl Profiles {
         }
         let mut others = self.list_all(main_dir);
         others.retain(|profile| profile.dir != active_dir);
-        self.pick_with_room(&others, true, read_limits)
+        self.pick_with_room(&others, is_stuck, read_limits)
     }
-}
-
-pub fn describe_active(name: &str) -> Option<String> {
-    (name != MAIN_NAME).then(|| name.to_string())
 }
 
 pub fn is_out_of_room(limits: &UsageLimits) -> bool {

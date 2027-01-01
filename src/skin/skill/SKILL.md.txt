@@ -24,16 +24,17 @@ Read `reference.md` before writing any `skin.toml`. It is in the same folder as 
 
 ## Talk to the user first
 
-Ask these 8 questions one at a time and wait for each answer. Keep every question short. Skip any question the user already answered in their first message or an earlier answer.
+Ask these 9 questions one at a time and wait for each answer. Keep every question short. Skip any question the user already answered in their first message or an earlier answer.
 
 1. Vibe in a few words, or a reference such as a game, a film or the path of a picture.
 2. Dark or light, and the colors they love or hate.
-3. "What do you want to use as a background? If you already have a picture, give me its path." If they have none, offer the built-in scene (landscape, space, city, abstract or none) and the motion (calm, lively or still), made from the launcher's own layer types that need no picture files.
-4. Title text, brand line, and whether they want a picture logo. If they do, ask for the path of the picture they want to use.
+3. "What do you want to use as a background? If you already have a picture, give me its path." If they have none, offer the built-in scene (landscape, space, city, abstract or none) and the motion (calm, lively or still), made from the launcher's own layer types that need no picture files. A small figure can stand in that scene, such as a boat or a lighthouse. Suggest one that fits and ask "Do you want me to draw it?"
+4. Title text, brand line, and whether they want a picture logo. If they do, ask for the path of their picture. If they have none, ask "Do you want me to draw it?"
 5. Greeting tone, and the language for the greetings. Ask it as an open question, such as "Which language should the greetings be in?", and never suggest a particular language.
 6. Marks to show while Claude works, waits, needs approval or hits an error.
 7. What to show behind Claude's text in chats. Ask whether they have a picture for it (the path) or want the skin colors only. It goes in `background` of `[terminal]`, and the Windows Terminal profile uses it too.
-8. Skin name and author.
+8. The pop-up messages at the top right. Suggest a frame and a small picture that fit the vibe, and ask whether they have a picture for it (the path). If they have none, ask "Do you want me to draw it?"
+9. Skin name and author.
 
 If the user answers with "you decide" or similar, pick something on theme yourself and say in one line what you picked. When all answers are in, say in two or three lines what you will build, then build it.
 
@@ -67,18 +68,108 @@ frames = 4
 fps = 8
 ```
 
-3. Copy the pictures the user gave by path into the draft folder under plain file names, and use only those. Never create, draw or generate pictures, and never suggest image generators or AI tools. Without a picture, build the backdrop from layers that need no files (see the layer types in `reference.md`). If a given path is missing, or `skin check` reports a picture over the limits, show the message and ask for another picture.
+3. Copy the pictures the user gave by path into the draft folder under plain file names. Draw a picture only when the user said yes to "Do you want me to draw it?", and only the way "Draw a picture" below describes. Never use or suggest image generators. Without a picture, build the backdrop from layers that need no files (see the layer types in `reference.md`). If a given path is missing, or `skin check` reports a picture over the limits, show the message and ask for another picture.
 
-4. If the user wants a creature of their own on Home, add a `[companion]` section. `reference.md` does not list it. `name` is up to 16 characters. `awake`, `asleep` and `happy` are one face each, `working` and `needs_you` are lists of up to 8 faces. A face is up to 12 characters, and all faces have the same width.
-5. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
-6. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder. If that file already exists and the user wants it replaced, run the same command with `--force` added.
-7. Run `{launcher_sh} skin use <name>` to switch to it.
-8. Delete the draft folder `<name>/` so only the packed file stays.
-9. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O.
+4. Dress the pop-up messages, see "Pop-up messages" below.
+5. If the user wants a creature of their own on Home, add a `[companion]` section. `reference.md` does not list it. `name` is up to 16 characters. `awake`, `asleep` and `happy` are one face each, `working` and `needs_you` are lists of up to 8 faces. A face is up to 12 characters, and all faces have the same width.
+6. Run `{launcher_sh} skin check <folder>` and fix every problem it prints. The skin is clean when the command exits with code 0 and lists no problems. Run it again until it is.
+7. Run `{launcher_sh} skin pack <folder>`. It writes `<name>.cclskin` into the `skins` folder, named after the draft folder. If that file already exists and the user wants it replaced, run the same command with `--force` added.
+8. Run `{launcher_sh} skin use <name>` to switch to it.
+9. Delete the draft folder `<name>/` so only the packed file stays.
+10. Tell the user to close and reopen the launcher to see the skin. They can also pick it in the settings panel with Ctrl+O. The skin editor there shows the pop-ups under **Pop-ups**.
+
+## Pop-up messages
+
+A message slides in at the top right when a chat is done, needs the user or stops with an error. Every skin should have its own look for it, in `[notifications]`.
+
+```toml
+[notifications]
+background = "#1B2740"
+text = "#E6EDF7"
+dim = "#8FA3C4"
+done = "#6FE3A1"
+problem = "#FF6B6B"
+attention = ["#FF8A3D", "#5FD3E8"]
+corners = ["◆", "◆", "◆", "◆"]
+top = ["━", "╍"]
+bottom = ["≈", "~"]
+sides = ["┃"]
+picture = "lighthouse.png"
+picture_frames = 2
+```
+
+- `done`, `problem` and `attention` color the frame and the title. They have to differ at a glance. `attention` takes several colors and runs through them from left to right.
+- `background` stays calm and close to the skin background. `text` needs strong contrast on it, `dim` is for the help line.
+- `corners` takes four characters, in the order top left, top right, bottom left, bottom right. `top`, `bottom` and `sides` repeat. The bottom line also shows the time that is left, so use characters that fill most of the cell.
+- `picture` stands at the left, at most 16 pixels wide and 12 high for each frame. 10 to 12 high looks best, and it may cover the frame a little. A message shows its frames in 8 steps, so use 1, 2, 4 or 8 frames.
+- Without `picture` the message has more room for text. That is fine for a quiet skin.
+
+## Draw a picture
+
+You can draw small pixel pictures such as a pop-up picture, a logo or a figure in the scene. You write rows of letters and the launcher turns them into a PNG. Do not draw a full background this way, use the layers for that.
+
+Ask "Do you want me to draw it?" first, and wait for the answer. Then say in one line what you will draw.
+
+1. Pick the size for each frame. A pop-up picture is at most 16x12, a logo 16x16 to 20x20, a figure in the scene about 16 to 48 pixels wide. Pixels are square.
+2. Write `<name>.txt` in the draft folder. Colors come first, one letter each, then an empty line, then the rows. A dot is a clear pixel. An empty line starts the next frame.
+
+```text
+o = #4A2338
+r = #E5533D
+d = #A8324A
+w = #FFF3E0
+g = #C2B0CC
+y = #FFD65C
+h = #FFF2B0
+s = #5B5675
+b = #2B6FA8
+f = #8FD8F0
+
+....oo......yy
+...orro...hyyy
+...ohyo.hhyyyy
+...ohyohhhyyyy
+..oooooohhyyyy
+...owgo...hyyy
+...ordo.....yy
+...owgo.......
+..orrddo......
+..owwggo......
+.sorrddoss....
+bsssssssssffbb
+
+....oo........
+...orro.......
+...oydo.......
+...oydo.......
+..oooooo......
+...owgo.......
+...ordo.......
+...owgo.......
+..orrddo......
+..owwggo......
+.sorrddoss....
+fsssssssssbbff
+```
+
+3. Run `{launcher_sh} skin draw <folder>/<name>.txt`. It writes `<name>.png` for the skin and `<name>.big.png`, a large copy on gray.
+4. Open the large copy and look at it. Ask yourself what a person sees who was not told what it is. Change the letters and run the command again with `--force` until the answer is right. The first try is rarely the best one.
+5. Tell the user the path of the large copy and ask whether they like it. Change what they ask for, then use `<name>.png` in `skin.toml`.
+
+### What makes a small picture work
+
+- Start with the shape in one color. If the shape alone does not say what it is, change the shape before you add anything.
+- Draw one thing, and make the part that people know it by bigger than it really is. Leave out anything that needs less than two pixels.
+- Use 4 to 8 colors that fit the skin. Give each material a dark, a middle and a light color. Shadows lean a little to blue or purple, lights a little to yellow.
+- Let the light come from one side, the same side in every picture of the skin. Light color on that side, dark color on the other.
+- Draw the outline in the darkest color of the thing. Check that it stands out from the color behind it.
+- Give slopes and curves even steps, such as 1, 1, 1 or 3, 2, 1. A single pixel that sticks out looks like a mistake.
+- Count the letters of every row. Mirror the rows of anything that is the same on both sides.
+- For motion, copy the first frame and move only a few pixels, such as a flame, a blink, a wave or a bob by one pixel. The last frame has to lead back to the first.
 
 ## Limits
 
-- Every picture is at most 2048 by 2048 pixels and 8 MB.
+- Every picture is at most 2048 by 2048 pixels and 8 MB. A drawing is at most 256 by 256 pixels with all its frames side by side.
 - An animation has at most 64 frames.
 - A skin has at most 32 layers.
 - The packed file should stay under 48 MB. That is a soft limit. A bigger file still works but gives a warning and loads slower.

@@ -19,8 +19,10 @@ use crate::features::chat_wrap::render::{Frame, paint_frame, write_frame_diff};
 use crate::features::chat_wrap::screen::ChatScreen;
 use crate::features::chat_wrap::session::DroppingTerminal;
 use crate::features::popups::ClickedCard;
+use crate::profiles::find_next_account;
 use crate::term::session::open_console_device;
 
+pub const NEXT_ACCOUNT_KEY: &str = "c switch account";
 pub const SINGLE_KEYS: &str =
     "h home   1-9 chat   l list   n waiting   s split   a save   x close   q quit";
 pub const SPLIT_KEYS: &str =
@@ -364,12 +366,18 @@ impl<'a> Front<'a> {
     fn paint_bar_row(&mut self) -> Frame {
         let cols = self.size.0;
         let is_split = self.host.list_panes().len() > 1;
-        let hint = match (self.filter.is_after_starter(), is_split) {
+        let keys = match (self.filter.is_after_starter(), is_split) {
             (false, _) => "F2 menu",
             (true, false) => SINGLE_KEYS,
             (true, true) => SPLIT_KEYS,
         };
-        let view = self.host.view_bar(false, &self.face, hint);
+        let has_other_account =
+            self.filter.is_after_starter() && find_next_account(&self.host.launcher_dir).is_some();
+        let hint = match has_other_account {
+            true => format!("{keys}   {NEXT_ACCOUNT_KEY}"),
+            false => keys.to_string(),
+        };
+        let view = self.host.view_bar(false, &self.face, &hint);
         let painter = &self.host.painter;
         let bar = paint_bar(&view, usize::from(cols), &self.host.colors, painter);
         self.zones = bar.zones;

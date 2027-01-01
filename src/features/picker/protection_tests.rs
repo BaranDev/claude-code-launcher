@@ -88,7 +88,7 @@ fn a_deleted_chat_leaves_the_list_and_comes_back_when_restored() {
     ];
     let transcript = chats[0].transcript.clone();
     let mut picker = picker_in(&launcher, &chats);
-    picker.delete_unless_open(0, &chats, |_, _| false);
+    picker.delete_unless_open(0, &chats, |_, _, _| false);
     assert!(picker.apply_removed_chat(&mut chats));
     assert_eq!(chats.len(), 1);
     assert_eq!(picker.hits.len(), 1);
@@ -113,7 +113,7 @@ fn an_open_chat_is_not_deleted() {
     let root = tempfile::tempdir().unwrap();
     let mut chats = vec![stored_chat(root.path(), "one", &root.path().join("work"))];
     let mut picker = picker_in(&root.path().join("launcher"), &chats);
-    picker.delete_unless_open(0, &chats, |_, _| true);
+    picker.delete_unless_open(0, &chats, |_, _, _| true);
     assert!(!picker.apply_removed_chat(&mut chats));
     assert!(chats[0].transcript.is_file());
     assert_eq!(
@@ -217,7 +217,7 @@ fn a_deleted_chat_keeps_its_star_and_group_until_it_is_restored() {
     organization.move_to_group(&["id-one".to_string(), "id-two".to_string()], "auth");
     organization.save(&launcher).unwrap();
     let mut picker = picker_in(&launcher, &chats);
-    picker.delete_unless_open(0, &chats, |_, _| false);
+    picker.delete_unless_open(0, &chats, |_, _, _| false);
     picker.apply_removed_chat(&mut chats);
 
     let loaded = load_organization(&launcher, &chats);

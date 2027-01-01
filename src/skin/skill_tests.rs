@@ -2,6 +2,8 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 
+use super::drawing::read_drawing;
+use super::parse_skin;
 use super::skill::{
     SKILL_VERSION, SkillInstall, SkillState, build_skin_chat_args, find_skill_dir,
     has_skill_update, install_skill, read_skill_state, remove_skill, render_skill,
@@ -325,12 +327,21 @@ fn skill_tells_how_to_replace_an_existing_package() {
 }
 
 #[test]
-fn skill_never_makes_pictures() {
+fn the_skill_asks_before_it_draws_and_needs_no_other_program() {
     let text = render_skill(Path::new("claude-launcher"));
     for banned in ["python", "Python", "write_png", "zlib", "```python"] {
         assert!(!text.contains(banned), "{banned}");
     }
-    assert!(text.contains("Never create, draw or generate pictures"));
+    assert!(text.contains("Never use or suggest image generators"));
+    assert!(text.matches("Do you want me to draw it?").count() >= 4);
+    assert!(text.contains("skin draw"));
+    let drawing = text.split("```text\n").nth(1).unwrap();
+    let drawing = drawing.split("```").next().unwrap();
+    assert_eq!(read_drawing(drawing).unwrap().frames.len(), 2);
+    let section = "[notifications]";
+    let popups = &text[text.find(&format!("```toml\n{section}")).unwrap() + 8..];
+    let (_, issues) = parse_skin(popups.split("```").next().unwrap(), None);
+    assert!(issues.is_empty(), "{issues:?}");
     assert!(text.contains("layers that need no files"));
 }
 

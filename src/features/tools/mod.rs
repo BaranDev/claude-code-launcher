@@ -18,5 +18,6 @@ mod unpack_screen;
 mod tests;
 
 pub use menu::{HomeTool, ToolScene, ToolsEnd, run_chat_tools, run_home_tool};
-pub use profile_offer::{accept_profile, choose_profile};
+pub use profile_offer::choose_profile;
+pub use profile_screen::show_profiles;
 pub use unpack_screen::{guess_folder, is_any_chat_open};

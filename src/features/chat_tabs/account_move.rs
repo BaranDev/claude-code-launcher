@@ -11,7 +11,10 @@ use crate::features::account_switch::AccountSwitch;
 use crate::features::picker::Outcome;
 use crate::features::popups::{Popup, PopupKind};
 use crate::log::log_event;
-use crate::profiles::{AtLimit, Profile, Profiles, copy_chat_to, has_left_at_limit};
+use crate::profiles::{
+    AtLimit, Profile, Profiles, copy_chat_to, find_open_name, has_left_at_limit, list_account_dirs,
+    turn_off_auto_switch,
+};
 
 thread_local! {
     static CARRIED: RefCell<Option<TabHost>> = const { RefCell::new(None) };
@@ -30,6 +33,10 @@ pub fn take_carried_tabs(launcher_dir: &Path) -> Option<TabHost> {
     host.launcher_dir = launcher_dir.to_path_buf();
     host.account_switch = AccountSwitch::new(launcher_dir);
     host.popups.pin(None);
+    host.popups.show(Popup {
+        title: find_open_name(launcher_dir),
+        ..Popup::new(PopupKind::Done, "is open now")
+    });
     Some(host)
 }
 
@@ -59,7 +66,7 @@ impl TabHost {
     }
 
     pub(super) fn list_account_dirs(&self) -> Vec<PathBuf> {
-        let mut dirs = vec![self.find_account_dir().to_path_buf()];
+        let mut dirs = list_account_dirs(&self.launcher_dir);
         for tab in &self.tabs {
             if !dirs.contains(&tab.claude_dir) {
                 dirs.push(tab.claude_dir.clone());
@@ -74,8 +81,26 @@ impl TabHost {
 
     pub fn follow_account_switch(&mut self) {
         self.account_switch.update();
+        if self.account_switch.take_stop() {
+            self.turn_off_auto_switch();
+        }
         self.popups
             .pin(self.account_switch.build_popup(Instant::now()));
+    }
+
+    fn turn_off_auto_switch(&mut self) {
+        let popup = match turn_off_auto_switch() {
+            Ok(()) => Popup::new(
+                PopupKind::Done,
+                "is off. Turn it on again in Ctrl+O under Accounts.",
+            ),
+            Err(reason) => Popup::new(PopupKind::Problem, &format!("is still on, {reason}.")),
+        };
+        self.popups.show(Popup {
+            title: "Auto switch".to_string(),
+            ..popup
+        });
+        log_event(&self.launcher_dir, "auto_switch off");
     }
 
     fn find_stopped_chat(&self) -> Option<u64> {

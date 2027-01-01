@@ -36,7 +36,7 @@ ccl
 - **Deshacer.** Actívalo en una carpeta y podrás dejar tus archivos como estaban antes de cualquier mensaje, incluso si los cambió un comando de la shell
 - **Tus límites arriba.** Consulta tus límites de 5 horas y de 7 días y cuándo se restablecen
 - **Traslado a otro equipo.** Chats, skills y ajustes en un solo archivo. Tus credenciales se quedan fuera
-- **Cuentas de trabajo y personales.** Cada una con sus credenciales, ajustes y chats
+- **Cuentas de trabajo y personales.** Cada una con sus credenciales y ajustes. Tus chats aparecen en todas
 - **Pixel art detrás de cada chat.** Cinco temas incluidos, o crea el tuyo
 
 [GUIDE.md](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md) explica cada función, tecla, comando y ajuste.

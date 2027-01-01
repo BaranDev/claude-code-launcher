@@ -51,8 +51,8 @@ pub fn list_keep_actions() -> Vec<ActionGroup> {
             "Keep chats",
             vec![
                 ActionItem::on_bar("enter", "keep my chats"),
-                ActionItem::on_bar("esc", "leave it"),
-                ActionItem::new("ctrl+c", "leave it"),
+                ActionItem::on_bar("esc", "change nothing"),
+                ActionItem::new("ctrl+c", "change nothing"),
             ],
         ),
         ActionGroup::new("Screen", vec![ActionItem::on_bar("ctrl+k", "actions")]),

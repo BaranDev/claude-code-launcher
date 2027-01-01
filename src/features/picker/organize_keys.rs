@@ -8,13 +8,17 @@ use crate::chats::Chat;
 use crate::chats::trash::list_trashed_chats;
 use crate::log::{log_event, shorten_id};
 use crate::organize::Organization;
+use crate::profiles::list_launcher_dirs;
 
 pub(super) fn load_organization(launcher_dir: &Path, chats: &[Chat]) -> Organization {
     let mut organization = Organization::load(launcher_dir);
     for chat in chats {
         organization.replace_chat_ids(&chat.previous_ids, &chat.id);
     }
-    let trashed = list_trashed_chats(launcher_dir);
+    let trashed: Vec<Chat> = list_launcher_dirs(launcher_dir)
+        .iter()
+        .flat_map(|known| list_trashed_chats(known))
+        .collect();
     let trashed_ids = trashed
         .iter()
         .flat_map(|chat| [&chat.id].into_iter().chain(&chat.previous_ids));

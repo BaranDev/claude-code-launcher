@@ -89,21 +89,6 @@ fn ids_are_cut_to_eight_characters() {
 }
 
 #[test]
-fn recent_lines_span_the_rotated_file() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = find_log_path(dir.path());
-    write_log(&path.with_file_name("launcher.log.1"), "a\nb\n");
-    write_log(&path, "c\nd\n");
-    assert_eq!(read_recent_log(dir.path(), 3), vec!["b", "c", "d"]);
-}
-
-#[test]
-fn recent_lines_of_a_missing_log_are_empty() {
-    let dir = tempfile::tempdir().unwrap();
-    assert!(read_recent_log(dir.path(), 5).is_empty());
-}
-
-#[test]
 fn values_are_percent_encoded() {
     assert_eq!(encode_percent("a b&c#d\ne"), "a%20b%26c%23d%0Ae");
     assert_eq!(encode_percent("v1.2-3_x~"), "v1.2-3_x~");
@@ -111,29 +96,11 @@ fn values_are_percent_encoded() {
 
 #[test]
 fn the_issue_url_carries_the_template_and_fields() {
-    let url = build_issue_url("1.1.2", "windows", "wt", "Night Sky", &[]);
+    let url = build_issue_url("1.1.2", "windows", "wt", "Night Sky");
     assert!(url.starts_with(
         "https://github.com/BaranDev/claude-code-launcher/issues/new?template=bug_report.yml&version=1.1.2&environment="
     ));
-    assert!(url.ends_with("&logs="));
     assert!(url.contains("Night%20Sky"));
-}
-
-#[test]
-fn the_issue_url_keeps_the_newest_lines_within_the_limit() {
-    let lines: Vec<String> = (0..40_000)
-        .map(|index| format!("2026-12-21T14:03:24Z line {index:06} padding padding padding"))
-        .collect();
-    let url = build_issue_url("1.1.2", "windows", "wt", "Night Sky", &lines);
-    assert!(url.len() <= 7000);
-    assert!(url.contains(&encode_percent("line 039999")));
-    assert!(!url.contains(&encode_percent("line 000000")));
-}
-
-#[test]
-fn the_issue_url_stays_within_the_limit_for_a_large_log() {
-    let lines = vec!["x".repeat(100); 20_000];
-    assert!(build_issue_url("1.1.2", "windows", "wt", "Sky", &lines).len() <= 7000);
 }
 
 #[test]

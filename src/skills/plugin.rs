@@ -91,9 +91,10 @@ mod tests {
         }
         let folder = find_plugin_dir(claude.path());
         assert_eq!(read_manifest(&folder).unwrap()["name"], "ccl");
-        (OUR_SKILLS[0].remove)(claude.path()).unwrap();
-        assert!(is_our_plugin(claude.path()));
-        (OUR_SKILLS[1].remove)(claude.path()).unwrap();
+        for skill in &OUR_SKILLS {
+            assert!(is_our_plugin(claude.path()));
+            (skill.remove)(claude.path()).unwrap();
+        }
         assert!(!folder.exists());
     }
 

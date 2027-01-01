@@ -121,7 +121,10 @@ pub(super) fn manager_header_lines(
             line.pad_to(text_x);
             let mut words = Line::new(painter, room);
             match (row, view.spinner.is_some()) {
-                (1, _) => words.push(&format!("{}{BOLD}", painter.fg(skin.colors.accent)), &greet),
+                (1, _) => {
+                    words.push(&format!("{}{BOLD}", painter.fg(skin.colors.accent)), &greet);
+                    words.push(&painter.fg(skin.colors.dim), &format!("   {}", view.email));
+                }
                 (3, _) => push_news(&mut words, chats, today, view, look),
                 (5, true) => push_limits(&mut words, room, view, &now, &skin.colors, painter),
                 (5, false) => {

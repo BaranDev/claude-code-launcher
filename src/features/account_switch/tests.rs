@@ -106,7 +106,7 @@ fn the_countdown_runs_for_five_seconds() {
     switch.follow_countdown(at(200));
     assert_eq!(
         read_text(&switch, at(200)),
-        "Main used 100% of its 5 hours. Work opens in 5. Your open chats stay."
+        "Main used 100% of its 5 hours. Work opens in 5."
     );
     for step in 1..=9 {
         switch.follow_countdown(at(200 + step * 500));
@@ -120,7 +120,7 @@ fn the_countdown_runs_for_five_seconds() {
 
 #[test]
 fn close_to_the_chosen_percentage_it_looks_more_often() {
-    let mut profiles = two_more(AtLimit::Switch);
+    let mut profiles = two_more(AtLimit::Ask);
     let check = |profiles: &Profiles, used: u8| {
         let read = |_: &Path| Some(limits(used));
         let main = Path::new("Main");
@@ -131,7 +131,7 @@ fn close_to_the_chosen_percentage_it_looks_more_often() {
     assert!(!check(&profiles, 99));
     profiles.switch_at.five_hour_percent = 60;
     assert!(check(&profiles, 50));
-    profiles.at_limit = AtLimit::Ask;
+    profiles.at_limit = AtLimit::Stay;
     assert!(!check(&profiles, 55));
 }
 
@@ -147,32 +147,72 @@ fn time_on_another_screen_does_not_count() {
 }
 
 #[test]
-fn staying_hides_the_offer_until_the_limit_is_over() {
+fn pressing_during_the_countdown_stops_auto_switch() {
     let mut switch = AccountSwitch::new(Path::new("launcher"));
     switch.take_offer(Some(offer(true)));
+    let (popup, _) = switch.build_popup(switch.updated).unwrap();
+    assert_eq!(popup.title, "Auto switch");
+    assert_eq!(popup.help, "Click or F2 then c turns this off");
     switch.press();
-    assert!(switch.offer().is_none());
+    assert!(switch.take_stop());
+    assert!(!switch.take_stop());
     assert!(!switch.has_answer());
-    switch.take_offer(Some(offer(true)));
     assert!(switch.offer().is_none());
-    switch.take_offer(None);
+    switch.take_offer(Some(offer(false)));
+    assert!(switch.offer().is_none());
     switch.take_offer(Some(offer(true)));
     assert!(switch.offer().is_some());
 }
 
 #[test]
-fn without_the_automatic_choice_it_stays_and_asks_when_pressed() {
+fn a_refused_message_comes_back_after_the_limit_is_over() {
+    let mut switch = AccountSwitch::new(Path::new("launcher"));
+    switch.take_offer(Some(offer(false)));
+    switch.refuse();
+    switch.take_offer(Some(offer(false)));
+    assert!(switch.offer().is_none());
+    switch.take_offer(None);
+    switch.take_offer(Some(offer(false)));
+    assert!(switch.offer().is_some());
+}
+
+fn notice(reason: Reason, to: &str) -> SwitchOffer {
+    SwitchOffer {
+        to: profile(to),
+        reason,
+        ..offer(false)
+    }
+}
+
+#[test]
+fn the_message_shows_once_and_opens_the_accounts_when_pressed() {
     let mut switch = AccountSwitch::new(Path::new("launcher"));
     let start = switch.updated;
-    switch.take_offer(Some(offer(false)));
-    switch.follow_countdown(start + Duration::from_secs(1));
-    assert!(!switch.has_answer());
-    let (popup, share) = switch.build_popup(start).unwrap();
-    assert_eq!(
-        popup.text,
-        "Main used 100% of its 5 hours. Work is next. Your open chats stay."
-    );
+    let at = |seconds: u64| start + Duration::from_secs(seconds);
+    let week = |used| Reason::Full(FullLimit::SevenDay(used));
+    switch.take_offer(Some(notice(week(98), "Work")));
+    switch.follow_countdown(at(0));
+    let (popup, share) = switch.build_popup(at(0)).unwrap();
+    assert_eq!(popup.title, "Switch accounts?");
+    assert_eq!(popup.text, "Main used 98% of its week. Work has room.");
     assert_eq!(share, 1.0);
+    for second in 1..=15 {
+        switch.follow_countdown(at(second));
+    }
+    assert!(!switch.has_answer());
+    assert!(switch.build_popup(at(15)).is_none());
+    switch.take_offer(Some(notice(week(99), "Home")));
+    switch.follow_countdown(at(60));
+    assert!(switch.build_popup(at(60)).is_none());
+    switch.take_offer(Some(notice(week(100), "Home")));
+    switch.follow_countdown(at(61));
+    assert!(switch.build_popup(at(61)).is_some());
     switch.press();
     assert_eq!(switch.take_answer(), Some(SwitchAnswer::Asked));
+    switch.refuse();
+    switch.take_offer(Some(notice(week(100), "Work")));
+    assert!(switch.offer().is_none());
+    let hours = Reason::Full(FullLimit::FiveHour(99));
+    switch.take_offer(Some(notice(hours, "Work")));
+    assert!(switch.offer().is_some());
 }

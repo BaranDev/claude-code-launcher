@@ -6,6 +6,7 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use crate::app;
+use crate::chats::accounts::bring_chat_here;
 use crate::features::chat_wrap::launch_wrap::try_run_wrapped_chat;
 use crate::features::chat_wrap::session::WrapEnd;
 use crate::features::picker::Outcome;
@@ -154,6 +155,16 @@ pub fn prepare_chat(
         return Some(Err(StartProblem {
             code: 1,
             event: "error folder missing",
+            message,
+        }));
+    }
+    let brought = launcher_dir
+        .zip(resume_id.as_deref())
+        .map(|(launcher_dir, id)| bring_chat_here(launcher_dir, id));
+    if let Some(Err(message)) = brought {
+        return Some(Err(StartProblem {
+            code: 1,
+            event: "error chat in two accounts",
             message,
         }));
     }

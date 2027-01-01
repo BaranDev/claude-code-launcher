@@ -15,6 +15,7 @@ pub struct LimitsView {
     pub waiting: Option<String>,
     pub is_manager: bool,
     pub chats_bytes: u64,
+    pub email: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

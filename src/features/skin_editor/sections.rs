@@ -3,10 +3,10 @@ pub struct Section {
     pub prefixes: &'static [&'static str],
 }
 
-const SECTIONS: [Section; 9] = [
+const SECTIONS: [Section; 10] = [
     Section {
         name: "Colors",
-        prefixes: &["colors", "notifications"],
+        prefixes: &["colors"],
     },
     Section {
         name: "Texts",
@@ -23,6 +23,10 @@ const SECTIONS: [Section; 9] = [
     Section {
         name: "Tab status",
         prefixes: &["tab"],
+    },
+    Section {
+        name: "Pop-ups",
+        prefixes: &["notifications"],
     },
     Section {
         name: "Glyphs",
@@ -43,7 +47,8 @@ const SECTIONS: [Section; 9] = [
 ];
 
 pub const SCENE_SECTION: usize = 3;
-pub const SAVE_SECTION: usize = 8;
+pub const POPUP_SECTION: usize = 5;
+pub const SAVE_SECTION: usize = 9;
 
 pub fn list_sections() -> &'static [Section] {
     &SECTIONS

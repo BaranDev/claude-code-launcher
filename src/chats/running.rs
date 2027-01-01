@@ -1,9 +1,12 @@
 use std::ffi::OsStr;
+use std::path::Path;
+use std::time::Duration;
 
 use serde_json::Value;
 
 use super::Chat;
-use crate::account::claude_cli::ask_claude_quickly;
+use crate::account::claude_cli::ask_claude_within;
+use crate::profiles::{find_config_env, list_launcher_dirs};
 
 fn parse_open_ids(json: &[u8]) -> Option<Vec<String>> {
     let sessions: Vec<Value> = serde_json::from_slice(json).ok()?;
@@ -16,8 +19,10 @@ fn parse_open_ids(json: &[u8]) -> Option<Vec<String>> {
     )
 }
 
-fn list_open_ids(search_path: &OsStr) -> Option<Vec<String>> {
-    let output = ask_claude_quickly(search_path, &["agents", "--json"])?;
+fn list_open_ids(search_path: &OsStr, launcher_dir: &Path) -> Option<Vec<String>> {
+    let config_dir = find_config_env(launcher_dir.parent()?);
+    let limit = Duration::from_secs(4);
+    let output = ask_claude_within(limit, config_dir, search_path, &["agents", "--json"])?;
     output.status.success().then_some(())?;
     parse_open_ids(&output.stdout)
 }
@@ -33,9 +38,11 @@ fn is_open_in(open_ids: Option<&[String]>, chat: &Chat, now_ms: i64) -> bool {
     }
 }
 
-pub fn is_chat_open(chat: &Chat, now_ms: i64) -> bool {
+pub fn is_chat_open(chat: &Chat, launcher_dir: &Path, now_ms: i64) -> bool {
     let search_path = std::env::var_os("PATH").unwrap_or_default();
-    is_open_in(list_open_ids(&search_path).as_deref(), chat, now_ms)
+    list_launcher_dirs(launcher_dir)
+        .iter()
+        .any(|known| is_open_in(list_open_ids(&search_path, known).as_deref(), chat, now_ms))
 }
 
 #[cfg(test)]
@@ -87,6 +94,9 @@ mod tests {
 
     #[test]
     fn no_claude_on_the_path_gives_no_list() {
-        assert_eq!(list_open_ids(OsStr::new("/nowhere/at/all")), None);
+        assert_eq!(
+            list_open_ids(OsStr::new("/nowhere/at/all"), Path::new("/a/launcher")),
+            None
+        );
     }
 }

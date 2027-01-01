@@ -2,12 +2,17 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use crate::app::{find_launcher_dir, read_active_skin_name};
+use crate::cli_accounts::{
+    list_from_command_line, set_main_from_command_line, switch_from_command_line,
+};
 use crate::cli_tools::{
     pack_from_command_line, search_from_command_line, unpack_from_command_line,
 };
 use crate::features::tab_status::hook::{run_hook, run_only_undo_hook};
 use crate::maintenance::{run_reset, run_uninstall, run_update};
-use crate::skin::{check_skin, find_size_warning, new_skin, pack_skin, unpack_skin, use_skin};
+use crate::skin::{
+    check_skin, draw_picture, find_size_warning, new_skin, pack_skin, unpack_skin, use_skin,
+};
 use crate::text::remove_control_chars;
 use crate::undo::trim_old_copies;
 
@@ -19,6 +24,7 @@ pub enum Command {
     NewSkin(String),
     PackSkin(String, bool),
     UnpackSkin(String, bool),
+    DrawPicture(String, bool),
     UseSkin(String),
     Hook,
     UndoHook,
@@ -26,6 +32,9 @@ pub enum Command {
     PackAll(bool, String),
     Unpack(String, bool),
     Search(Vec<String>, bool),
+    ListAccounts,
+    SwitchAccount(Option<String>),
+    SetMainAccount(String),
     Uninstall,
     Update,
     Reset,
@@ -44,6 +53,8 @@ pub fn parse_args(args: &[String]) -> Command {
         ["skin", "pack", folder, "--force"] => Command::PackSkin(folder.to_string(), true),
         ["skin", "unpack", name] => Command::UnpackSkin(name.to_string(), false),
         ["skin", "unpack", name, "--force"] => Command::UnpackSkin(name.to_string(), true),
+        ["skin", "draw", file] => Command::DrawPicture(file.to_string(), false),
+        ["skin", "draw", file, "--force"] => Command::DrawPicture(file.to_string(), true),
         ["skin", "use", name] => Command::UseSkin(name.to_string()),
         ["hook"] => Command::Hook,
         ["hook", "undo"] => Command::UndoHook,
@@ -57,6 +68,12 @@ pub fn parse_args(args: &[String]) -> Command {
         }
         ["search", words @ ..] if !words.is_empty() => {
             Command::Search(words.iter().map(ToString::to_string).collect(), false)
+        }
+        ["account"] => Command::ListAccounts,
+        ["account", "switch"] => Command::SwitchAccount(None),
+        ["account", "switch", name @ ..] => Command::SwitchAccount(Some(name.join(" "))),
+        ["account", "main", name @ ..] if !name.is_empty() => {
+            Command::SetMainAccount(name.join(" "))
         }
         ["uninstall"] => Command::Uninstall,
         ["update"] => Command::Update,
@@ -171,6 +188,7 @@ pub fn run_command(command: Command) -> i32 {
         Command::NewSkin(name) => run_skin_new(&name),
         Command::PackSkin(folder, force) => run_skin_pack(&folder, force),
         Command::UnpackSkin(name, force) => run_skin_unpack(&name, force),
+        Command::DrawPicture(file, force) => print_result(draw_picture(Path::new(&file), force)),
         Command::UseSkin(name) => run_skin_use(&name),
         Command::Hook => run_hook_command(),
         Command::UndoHook => {
@@ -192,6 +210,13 @@ pub fn run_command(command: Command) -> i32 {
         Command::Search(words, is_json) => run_with_launcher_dir(|launcher_dir| {
             search_from_command_line(launcher_dir, &words, is_json)
         }),
+        Command::ListAccounts => run_with_launcher_dir(list_from_command_line),
+        Command::SwitchAccount(name) => run_with_launcher_dir(|launcher_dir| {
+            switch_from_command_line(launcher_dir, name.as_deref())
+        }),
+        Command::SetMainAccount(name) => {
+            run_with_launcher_dir(|launcher_dir| set_main_from_command_line(launcher_dir, &name))
+        }
         Command::Uninstall => run_uninstall(),
         Command::Update => run_update(),
         Command::Reset => run_reset(),
@@ -207,7 +232,11 @@ pub fn run_command(command: Command) -> i32 {
   claude-launcher skin new <name>    create a skin to edit
   claude-launcher skin pack <folder> [--force]  pack a skin folder into one file
   claude-launcher skin unpack <name> [--force]  unpack a skin file into a folder
+  claude-launcher skin draw <file.txt> [--force]  turn rows of letters into a picture for a skin
   claude-launcher skin use <name>    switch to a skin
+  claude-launcher account            list your Claude accounts and their limits
+  claude-launcher account switch [name]  switch open launcher windows to another account
+  claude-launcher account main <name>  choose the account that goes first at a limit
   claude-launcher update             update to the newest version
   claude-launcher reset              go back to the default settings
   claude-launcher uninstall          remove everything the launcher set up"

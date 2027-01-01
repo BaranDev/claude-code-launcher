@@ -283,6 +283,7 @@ fn the_rows_follow_their_groups_and_wrap_around() {
         "Tutorial video",
         "What's new",
         "Report a bug or ask for a feature",
+        "Privacy",
     ];
     assert_eq!(rig.model.list_panel_rows().len(), labels.len());
     for label in labels {
@@ -652,6 +653,13 @@ fn enter_on_the_tutorial_row_opens_it() {
     let mut rig = Rig::new();
     rig.select(SetupRow::Tutorial);
     assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OpenTutorial);
+}
+
+#[test]
+fn enter_on_the_privacy_row_opens_the_page() {
+    let mut rig = Rig::new();
+    rig.select(SetupRow::Privacy);
+    assert_eq!(rig.press(key(KeyCode::Enter)), SettingsStep::OpenPrivacy);
 }
 
 #[test]

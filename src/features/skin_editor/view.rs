@@ -1,13 +1,14 @@
 use super::actions_list::list_editor_actions;
-use super::doc::{EditorDoc, read_value};
+use super::doc::{EditorDoc, preview_skin, read_value};
 use super::leave_prompt::describe_leave_prompt;
 use super::preview::{PreviewSize, build_preview_lines};
 use super::rows::{Row, find_selected_row, list_rows};
-use super::sections::{SCENE_SECTION, list_sections};
+use super::sections::{POPUP_SECTION, SCENE_SECTION, list_sections};
 use super::state::{EditorState, Pane};
 use super::view_fields::{can_show_swatches, format_shown_value, list_swatch_colors};
 use crate::features::actions::{describe_bar, list_bar_items};
 use crate::features::panel::{is_too_small, place_too_small_message};
+use crate::features::popups::paint_samples;
 use crate::skin::Colors;
 use crate::term::{BOLD, Mark, Painter};
 use crate::text;
@@ -228,13 +229,16 @@ impl<'a> Drawing<'a> {
             width: inner.w,
             height: inner.h,
         };
-        let lines = build_preview_lines(
-            self.doc,
-            &self.state.cache_dir,
-            self.painter,
-            self.colors,
-            size,
-        );
+        let lines = match self.state.section == POPUP_SECTION {
+            true => paint_samples(&preview_skin(self.doc).0.colors, self.painter, size.width),
+            false => build_preview_lines(
+                self.doc,
+                &self.state.cache_dir,
+                self.painter,
+                self.colors,
+                size,
+            ),
+        };
         for (offset, line) in lines.into_iter().enumerate().take(inner.h) {
             self.screen.put(inner.x, inner.y + offset, inner.w, line);
         }

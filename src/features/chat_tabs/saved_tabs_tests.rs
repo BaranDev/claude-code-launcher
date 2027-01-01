@@ -34,6 +34,7 @@ fn session(id: &str, process_id: Option<u32>, background_id: Option<&str>) -> Cl
         status: "idle".to_string(),
         folder: None,
         name: None,
+        account_dir: std::path::PathBuf::new(),
     }
 }
 

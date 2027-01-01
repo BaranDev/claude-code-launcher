@@ -15,6 +15,7 @@ use crate::features::tab_status::hook::TabState;
 use crate::features::tab_status::write_chat_tab_hooks;
 use crate::launch::{ChatCommand, find_claude, prepare_chat};
 use crate::log::log_event;
+use crate::profiles::find_config_env;
 use crate::settings::{Settings, TabStatus};
 use crate::skin::Skin;
 use crate::term::{Caps, ColorMode};
@@ -61,6 +62,20 @@ pub fn build_tab_command(chat: &ChatCommand) -> CommandBuilder {
     command.env("CLAUDE_CODE_NO_FLICKER", "1");
     command.env(TAB_VARIABLE, "1");
     command
+}
+
+fn use_account(command: &mut CommandBuilder, account_dir: &Path) {
+    match find_config_env(account_dir) {
+        Some(dir) => command.env("CLAUDE_CONFIG_DIR", dir),
+        None => command.env_remove("CLAUDE_CONFIG_DIR"),
+    }
+}
+
+fn pick_folder(outcome: &Outcome) -> Option<String> {
+    match outcome {
+        Outcome::Resume { dir, .. } | Outcome::Attach { dir, .. } => Some(dir.clone()),
+        _ => None,
+    }
 }
 
 fn describe_start(outcome: &Outcome, chat: Option<&Chat>, folder: &str) -> ChatStart {
@@ -191,10 +206,21 @@ impl TabHost {
             .and_then(|chat| pick_resumed_part(outcome, chat));
         let outcome = resumed.as_ref().unwrap_or(outcome);
         let hooks = write_chat_tab_hooks(&self.launcher_dir).ok();
-        let mut command = prepare_chat(outcome, Some(&self.launcher_dir), hooks.as_deref())
+        let attached = background_id.clone().zip(pick_folder(outcome));
+        let attached = attached.map(|(background_id, dir)| Outcome::Attach {
+            dir,
+            id: String::new(),
+            background_id,
+        });
+        let prepared = attached.as_ref().unwrap_or(outcome);
+        let mut command = prepare_chat(prepared, Some(&self.launcher_dir), hooks.as_deref())
             .ok_or_else(|| "nothing to open".to_string())?
             .map_err(|problem| problem.message)?;
         let mut start = describe_start(outcome, chat, &command.dir);
+        let account_dir = background_id
+            .as_deref()
+            .and_then(|short_id| self.lookup.find_account_of(short_id))
+            .unwrap_or_else(|| self.find_account_dir().to_path_buf());
         if let Some(short_id) = background_id {
             command.args = vec![OsString::from("attach"), OsString::from(&short_id)];
             start.kind = TabKind::Attached;
@@ -205,7 +231,14 @@ impl TabHost {
             TabKind::Own => "own",
             TabKind::Attached => "attached",
         };
-        let id = self.open(start, build_tab_command(&command))?;
+        let mut tab_command = build_tab_command(&command);
+        if account_dir != self.find_account_dir() {
+            use_account(&mut tab_command, &account_dir);
+        }
+        let id = self.open(start, tab_command)?;
+        if let Some(tab) = self.find_mut(id) {
+            tab.claude_dir = account_dir;
+        }
         log_event(
             &self.launcher_dir,
             &format!("tab_open kind={kind} open={}", self.count_open()),

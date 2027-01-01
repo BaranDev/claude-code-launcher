@@ -14,6 +14,7 @@ use super::text_view::{LineKind, find_next_line, wrap_into};
 use super::undo_screen::{ask_to_go_back, list_snapshot_entries};
 use super::unpack_screen::{describe_choice, find_newest_pack, group_choices, guess_folder};
 use crate::account::sign_in::parse_sign_in;
+use crate::chats::Chat;
 use crate::pack::{Change, PackWhat, UnpackItem};
 use crate::profiles::{AtLimit, Profile, Profiles};
 use crate::skin::Colors;
@@ -351,6 +352,7 @@ fn the_skill_page_shows_ours_first_and_finds_by_any_word() {
         "FROM CLAUDE LAUNCHER",
         "ccl:create-ccl-skin",
         "ccl:search-chats",
+        "ccl:switch-accounts",
         "YOURS",
         "deploy",
     ];
@@ -388,19 +390,29 @@ fn the_accounts_page_starts_with_main_and_says_who_is_signed_in() {
             ("Main", "open now   a@x.com"),
             ("Work", "not signed in, Enter signs in"),
             ("Add an account", "sign in with another Claude account"),
-            ("At the limit", "show a message, you decide"),
+            ("Auto switch", "off"),
+            ("Limit message", "on, you decide"),
+            ("  7 day limit", "full at 99%"),
+            ("  5 hour limit", "full at 99%"),
         ]
     );
+    let quiet = Profiles {
+        at_limit: AtLimit::Stay,
+        ..Profiles::default()
+    };
+    let screen = build_screen(&quiet, &accounts, Path::new("Main"), None);
+    assert_eq!(screen.entries.len(), 5);
     let automatic = Profiles {
         at_limit: AtLimit::Switch,
         ..Profiles::default()
     };
     let screen = build_screen(&automatic, &accounts, Path::new("Main"), None);
-    let points: Vec<&str> = screen.entries[4..]
+    let labels: Vec<&str> = screen.entries[3..]
         .iter()
-        .map(|entry| entry.note.as_str())
+        .map(|entry| entry.label.as_str())
         .collect();
-    assert_eq!(points, ["switch at 99%", "switch at 99%"]);
+    assert_eq!(labels, ["Auto switch", "  7 day limit", "  5 hour limit"]);
+    assert!(screen.entries[3].note.starts_with("on, "));
     let alone = build_screen(&profiles, &accounts[..1], Path::new("Main"), None);
     assert_eq!(alone.entries.len(), 2);
 }
@@ -419,5 +431,73 @@ fn a_percentage_is_any_number_from_0_to_100() {
     ];
     for (typed, expected) in table {
         assert_eq!(parse_percent(typed), expected, "{typed}");
+    }
+}
+
+#[test]
+fn the_accounts_page_says_what_f_does_for_the_named_folder() {
+    let account = |name: &str, status: &[u8]| {
+        let profile = Profile {
+            name: name.to_string(),
+            dir: std::path::PathBuf::from(name),
+        };
+        (profile, parse_sign_in(status))
+    };
+    let accounts = [
+        account("Main", br#"{"loggedIn":true,"email":"a@x.com"}"#),
+        account("Work", br#"{"loggedIn":false,"apiProvider":"firstParty"}"#),
+    ];
+    let chat = Chat {
+        dir: "/code/shop".to_string(),
+        ..Chat::default()
+    };
+    let describe = |rule: Option<(&str, &str)>| {
+        let mut profiles = Profiles::default();
+        if let Some((folder, name)) = rule {
+            profiles.set_folder_rule(Path::new(folder), Some(name));
+        }
+        build_screen(&profiles, &accounts, Path::new("Main"), Some(&chat))
+    };
+    let table = [
+        (
+            None,
+            "New chats in shop use the account that is open. Press F on an account to always use it there.",
+        ),
+        (
+            Some(("/code/shop", "Main")),
+            "New chats in shop always use Main. Press F on Main to stop that.",
+        ),
+        (
+            Some(("/code/shop", "Work")),
+            "New chats in shop always use Work, which is not signed in. Press F on Work to stop that.",
+        ),
+        (
+            Some(("/code", "Main")),
+            "New chats in shop always use Main. Press F on another account to use that one.",
+        ),
+    ];
+    for (rule, expected) in table {
+        assert_eq!(describe(rule).intro[1], expected);
+    }
+    let painter = Painter::new(ColorMode::Palette16, true);
+    let screen = describe(None);
+    let placed = place_list(
+        &screen,
+        "Accounts",
+        0,
+        (80, 24),
+        &Colors::default(),
+        &painter,
+    );
+    let shown = placed.rows.join("\n");
+    for expected in [
+        "set main",
+        "rename",
+        "always use here",
+        "sign in",
+        "remove",
+        "back",
+    ] {
+        assert!(shown.contains(expected), "{expected}: {shown}");
     }
 }

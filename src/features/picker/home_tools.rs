@@ -8,14 +8,15 @@ use super::{Outcome, Picker};
 use crate::chats::Chat;
 use crate::features::account_switch::{Reason, SwitchAnswer};
 use crate::features::chat_tabs::host::TabHost;
+use crate::features::popups::{Popup, PopupKind};
 use crate::features::tools::list_screen::Stage;
 use crate::features::tools::search_screen::search_every_chat;
 use crate::features::tools::text_input::ask_path;
 use crate::features::tools::{
-    HomeTool, ToolScene, ToolsEnd, accept_profile, run_chat_tools, run_home_tool,
+    HomeTool, ToolScene, ToolsEnd, run_chat_tools, run_home_tool, show_profiles,
 };
 use crate::log::log_event;
-use crate::profiles::remember_leaving_at_limit;
+use crate::profiles::{remember_choice, remember_leaving_at_limit};
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::session::Session;
@@ -111,13 +112,29 @@ pub(super) fn answer_account_switch(
         painter,
         path: String::new(),
     };
-    let is_refused =
-        answer == SwitchAnswer::Asked && !accept_profile(&mut stage, &offer.from, &offer.to);
-    if is_refused {
-        tabs.account_switch.refuse();
-        return None;
+    if answer == SwitchAnswer::Asked {
+        let end = show_profiles(&mut stage, &tabs.launcher_dir, None, Some(&offer))
+            .unwrap_or_else(ToolsEnd::Problem);
+        return match end {
+            ToolsEnd::Start(outcome) => {
+                remember_leaving_at_limit(true);
+                Some(outcome)
+            }
+            ToolsEnd::Problem(text) => {
+                tabs.popups.show(Popup::new(PopupKind::Problem, &text));
+                None
+            }
+            _ => {
+                tabs.account_switch.refuse();
+                tabs.account_switch.check_soon(false);
+                None
+            }
+        };
     }
-    remember_leaving_at_limit(offer.reason != Reason::HasRoomAgain);
+    if offer.reason == Reason::Chosen {
+        let _ = remember_choice(&offer.to.dir);
+    }
+    remember_leaving_at_limit(matches!(offer.reason, Reason::Full(_)));
     log_event(
         &tabs.launcher_dir,
         &format!("profile_switch reason={:?}", offer.reason),

@@ -1,8 +1,8 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::choose::{FullLimit, is_out_of_room};
-use super::{AtLimit, Profiles, SwitchPoints, copy_chat_to};
+use super::{AtLimit, Profile, Profiles, SwitchPoints, copy_chat_to};
 use crate::account::limits::{LimitWindow, UsageLimits};
 
 fn full() -> UsageLimits {
@@ -63,7 +63,7 @@ fn a_full_account_moves_on_only_when_asked_and_never_for_a_folder_with_a_rule() 
     };
     let find = |profiles: &Profiles, folder: &str| {
         profiles
-            .find_profile_with_room(Path::new(folder), main.path(), main.path(), &limits)
+            .find_profile_with_room(Path::new(folder), main.path(), main.path(), true, &limits)
             .map(|profile| profile.name)
     };
     assert_eq!(profiles.at_limit, AtLimit::Ask);
@@ -87,7 +87,7 @@ fn the_first_account_with_room_wins_and_one_without_a_login_is_skipped() {
     let find = |active: &Path, signed_out: &Path| {
         let limits = |dir: &Path| (dir != signed_out).then(UsageLimits::default);
         profiles
-            .find_profile_with_room(Path::new("/a"), active, &main, &limits)
+            .find_profile_with_room(Path::new("/a"), active, &main, true, &limits)
             .map(|profile| profile.name)
     };
     let nobody = Path::new("");
@@ -120,7 +120,7 @@ fn a_chat_is_copied_and_a_longer_copy_is_kept() {
 }
 
 #[test]
-fn the_chosen_percentages_count_only_when_the_launcher_switches_by_itself() {
+fn an_account_is_full_at_the_chosen_percentages() {
     let window = |used_percent| {
         Some(LimitWindow {
             used_percent,
@@ -132,12 +132,6 @@ fn the_chosen_percentages_count_only_when_the_launcher_switches_by_itself() {
         seven_day: window(seven_day),
     };
     let mut profiles = Profiles::default();
-    assert_eq!(profiles.find_switch_reason(&used(99, 99)), None);
-    assert_eq!(
-        profiles.find_switch_reason(&used(100, 5)),
-        Some(FullLimit::FiveHour(100))
-    );
-    profiles.at_limit = AtLimit::Switch;
     assert_eq!(
         profiles.find_switch_reason(&used(99, 5)),
         Some(FullLimit::FiveHour(99))
@@ -152,6 +146,64 @@ fn the_chosen_percentages_count_only_when_the_launcher_switches_by_itself() {
         Some(FullLimit::SevenDay(51))
     );
     assert_eq!(profiles.find_switch_reason(&used(79, 49)), None);
+}
+
+#[test]
+fn an_account_that_is_almost_full_is_only_offered_when_nothing_else_works() {
+    let other = Profile {
+        name: "Work".to_string(),
+        dir: PathBuf::from("work"),
+    };
+    let profiles = Profiles {
+        others: vec![other.clone()],
+        ..Profiles::default()
+    };
+    let almost = |_: &Path| {
+        let mut limits = full();
+        limits.five_hour.as_mut().unwrap().used_percent = 99;
+        Some(limits)
+    };
+    let main = Path::new("main");
+    let find =
+        |is_stuck| profiles.find_profile_with_room(Path::new("/a"), main, main, is_stuck, &almost);
+    assert_eq!(find(false), None);
+    assert_eq!(find(true), Some(other));
+}
+
+#[test]
+fn stopping_auto_switch_keeps_the_message_and_never_turns_one_on() {
+    let stop = |at_limit| {
+        let mut profiles = Profiles {
+            at_limit,
+            ..Profiles::default()
+        };
+        profiles.stop_auto_switch();
+        profiles.at_limit
+    };
+    assert_eq!(stop(AtLimit::Switch), AtLimit::Ask);
+    assert_eq!(stop(AtLimit::Ask), AtLimit::Ask);
+    assert_eq!(stop(AtLimit::Stay), AtLimit::Stay);
+}
+
+#[test]
+fn the_launcher_opens_with_the_account_chosen_last() {
+    let first_dir = PathBuf::from("first");
+    let work = Profile {
+        name: "Work".to_string(),
+        dir: PathBuf::from("work"),
+    };
+    let mut profiles = Profiles {
+        others: vec![work.clone()],
+        ..Profiles::default()
+    };
+    let open = |profiles: &Profiles| profiles.find_last_chosen(&first_dir).dir;
+    assert_eq!(open(&profiles), first_dir);
+    profiles.set_main("Work");
+    assert_eq!(open(&profiles), work.dir);
+    profiles.last_chosen = Some(first_dir.clone());
+    assert_eq!(open(&profiles), first_dir);
+    profiles.last_chosen = Some(PathBuf::from("gone"));
+    assert_eq!(open(&profiles), work.dir);
 }
 
 #[test]
@@ -188,4 +240,59 @@ fn an_account_over_the_percentage_is_used_only_when_the_open_one_is_stuck() {
     let others = [first.clone()];
     assert_eq!(profiles.pick_with_room(&others, false, &nearly), None);
     assert_eq!(profiles.pick_with_room(&others, true, &nearly), Some(first));
+}
+
+#[test]
+fn the_main_account_comes_first_and_folder_rules_follow_its_name() {
+    let home = tempfile::tempdir().unwrap();
+    let first_dir = home.path().join(".claude");
+    let mut profiles = Profiles::default();
+    profiles.add("Work", home.path()).unwrap();
+    profiles.set_folder_rule(Path::new("/code"), Some("Main"));
+    let names = |profiles: &Profiles| -> Vec<String> {
+        let all = profiles.list_all(&first_dir);
+        all.into_iter().map(|profile| profile.name).collect()
+    };
+    profiles.set_main("Work");
+    assert_eq!(names(&profiles), ["Work", "First account"]);
+    assert_eq!(
+        profiles.find_rule_for(Path::new("/code")),
+        Some("First account")
+    );
+    let launcher = first_dir.join("launcher");
+    profiles.save(&launcher).unwrap();
+    assert_eq!(Profiles::load(&launcher), profiles);
+    profiles.set_main("First account");
+    assert_eq!(names(&profiles), ["Main", "Work"]);
+    assert_eq!(profiles.find_rule_for(Path::new("/code")), Some("Main"));
+    profiles.set_main("Work");
+    profiles.forget("Work");
+    assert_eq!(names(&profiles), ["Main"]);
+    assert_eq!(profiles.find_rule_for(Path::new("/code")), Some("Main"));
+}
+
+#[test]
+fn a_renamed_account_keeps_its_folder_its_rules_and_its_place() {
+    let home = tempfile::tempdir().unwrap();
+    let first_dir = home.path().join(".claude");
+    let mut profiles = Profiles::default();
+    let work = profiles.add("Work", home.path()).unwrap();
+    profiles.set_folder_rule(Path::new("/code"), Some("Work"));
+    profiles.set_main("Work");
+    profiles.rename("Work", " Office ").unwrap();
+    assert_eq!(profiles.find_name_of(&work.dir), "Office");
+    assert_eq!(profiles.find_rule_for(Path::new("/code")), Some("Office"));
+    assert_eq!(profiles.find_main_profile(&first_dir).dir, work.dir);
+    profiles.rename("First account", "Private").unwrap();
+    assert_eq!(profiles.find_name_of(&first_dir), "Private");
+    for taken in ["Private", "office", "Main", "First account", "", "///"] {
+        assert!(
+            profiles.rename("Office", taken).is_err() || taken == "office",
+            "{taken}"
+        );
+    }
+    assert!(profiles.add("Work", home.path()).is_err());
+    profiles.set_main("Private");
+    profiles.rename("Private", "Main").unwrap();
+    assert_eq!(profiles.first_name, None);
 }

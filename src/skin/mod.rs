@@ -9,6 +9,7 @@ mod check;
 mod check_tests;
 mod commands;
 mod derived;
+mod drawing;
 mod entry;
 mod file;
 #[cfg(test)]
@@ -61,6 +62,7 @@ pub use builtin::{
 pub use check::check_skin;
 pub use commands::{check_new_skin_name, list_skins, new_skin};
 pub use derived::{read_tab_marks, write_tab_marks};
+pub use drawing::draw_picture;
 pub use entry::SkinEntry;
 pub(crate) use file::drop_layers_without_pictures;
 pub use file::{

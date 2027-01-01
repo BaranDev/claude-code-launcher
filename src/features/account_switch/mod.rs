@@ -8,12 +8,17 @@ use crate::account::sign_in::read_usable_limits;
 use crate::app::find_main_claude_dir;
 use crate::features::popups::{Popup, PopupKind};
 use crate::profiles::choose::{FullLimit, is_out_of_room};
-use crate::profiles::{AtLimit, Profile, Profiles, has_left_at_limit};
+use crate::profiles::switch_request::SwitchRequest;
+use crate::profiles::{
+    AtLimit, Profile, Profiles, find_next_account, find_open_name, has_left_at_limit,
+    list_known_accounts,
+};
 
 #[cfg(test)]
 mod tests;
 
 const COUNTDOWN: Duration = Duration::from_secs(5);
+const SHOWN_FOR: Duration = Duration::from_secs(15);
 const CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
 const CHECK_WHEN_CLOSE: Duration = Duration::from_secs(60);
 
@@ -21,6 +26,16 @@ const CHECK_WHEN_CLOSE: Duration = Duration::from_secs(60);
 pub enum Reason {
     Full(FullLimit),
     HasRoomAgain,
+    Chosen,
+}
+
+impl Reason {
+    fn is_same_news(self, other: Reason) -> bool {
+        match (self, other) {
+            (Reason::Full(limit), Reason::Full(other)) => limit.is_same_news(other),
+            _ => self == other,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +44,32 @@ pub struct SwitchOffer {
     pub to: Profile,
     pub reason: Reason,
     pub is_automatic: bool,
+}
+
+impl SwitchOffer {
+    pub fn explain(&self) -> String {
+        format!("{} {} has room.", self.tell_reason(), self.to.name)
+    }
+
+    fn tell_reason(&self) -> String {
+        match self.reason {
+            Reason::Full(limit) => limit.describe(&self.from),
+            Reason::HasRoomAgain | Reason::Chosen => format!("{} has room again.", self.to.name),
+        }
+    }
+
+    fn is_same_news(&self, other: &SwitchOffer) -> bool {
+        self.is_automatic == other.is_automatic
+            && (!self.is_automatic || self.to == other.to)
+            && self.reason.is_same_news(other.reason)
+    }
+
+    fn find_length(&self) -> Duration {
+        match self.is_automatic {
+            true => COUNTDOWN,
+            false => SHOWN_FOR,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -98,7 +139,7 @@ pub fn check_accounts(
     });
     SwitchCheck {
         offer,
-        is_close: is_automatic && full.is_none() && is_close_to(profiles, &limits),
+        is_close: full.is_none() && is_close_to(profiles, &limits),
     }
 }
 
@@ -110,8 +151,11 @@ pub struct AccountSwitch {
     receiver: Option<Receiver<SwitchCheck>>,
     offer: Option<SwitchOffer>,
     ends: Option<Instant>,
-    refused: Option<PathBuf>,
+    refused: Option<Reason>,
+    was_stopped: bool,
     answer: Option<SwitchAnswer>,
+    requests_at: Instant,
+    seen_request_ms: i64,
 }
 
 fn check_in_background(launcher_dir: &Path, is_forced: bool) -> Receiver<SwitchCheck> {
@@ -144,7 +188,10 @@ impl AccountSwitch {
             offer: None,
             ends: None,
             refused: None,
+            was_stopped: false,
             answer: None,
+            requests_at: now,
+            seen_request_ms: jiff::Timestamp::now().as_millisecond(),
         }
     }
 
@@ -153,7 +200,42 @@ impl AccountSwitch {
         self.is_forced |= is_forced;
     }
 
+    fn choose(&mut self, to: Profile) {
+        self.offer = Some(SwitchOffer {
+            from: find_open_name(&self.launcher_dir),
+            to,
+            reason: Reason::Chosen,
+            is_automatic: false,
+        });
+        self.ends = None;
+        self.answer = Some(SwitchAnswer::Due);
+    }
+
+    fn follow_requests(&mut self) {
+        if Instant::now() < self.requests_at {
+            return;
+        }
+        self.requests_at = Instant::now() + Duration::from_secs(1);
+        let request = SwitchRequest::read(&self.launcher_dir)
+            .filter(|request| request.asked_ms > self.seen_request_ms);
+        let Some(request) = request else {
+            return;
+        };
+        self.seen_request_ms = request.asked_ms;
+        let named = request.dir.as_ref().map(|dir| {
+            let mut known = list_known_accounts().into_iter();
+            known.find(|profile| profile.dir == *dir)
+        });
+        let wanted = named
+            .unwrap_or_else(|| find_next_account(&self.launcher_dir).map(|(_, next)| next))
+            .filter(|profile| profile.dir.join("launcher") != self.launcher_dir);
+        if let Some(wanted) = wanted {
+            self.choose(wanted);
+        }
+    }
+
     pub fn update(&mut self) {
+        self.follow_requests();
         self.follow_check();
         self.follow_countdown(Instant::now());
     }
@@ -182,18 +264,21 @@ impl AccountSwitch {
     }
 
     fn take_offer(&mut self, offer: Option<SwitchOffer>) {
+        if self.answer.is_some() {
+            return;
+        }
         let Some(offer) = offer else {
             self.refused = None;
             self.drop_offer();
             return;
         };
-        if self.refused.as_ref() == Some(&offer.to.dir) {
+        if !offer.is_automatic && self.has_refused(offer.reason) {
             return;
         }
         let is_same = self
             .offer
             .as_ref()
-            .is_some_and(|shown| shown.to == offer.to && shown.is_automatic == offer.is_automatic);
+            .is_some_and(|shown| shown.is_same_news(&offer));
         if !is_same {
             self.drop_offer();
         }
@@ -207,22 +292,31 @@ impl AccountSwitch {
     }
 
     fn follow_countdown(&mut self, now: Instant) {
-        let gap = now.duration_since(self.updated);
-        self.updated = now;
-        let is_automatic = self.offer.as_ref().is_some_and(|offer| offer.is_automatic);
-        if !is_automatic || self.answer.is_some() {
+        let last_seen = std::mem::replace(&mut self.updated, now);
+        let Some(offer) = self.offer.as_ref().filter(|_| self.answer.is_none()) else {
             return;
-        }
+        };
+        let gap = now.duration_since(last_seen);
         let was_hidden = gap > Duration::from_secs(1);
         let ends = match self.ends {
-            Some(ends) if was_hidden => ends + gap,
+            Some(ends) if was_hidden && ends > last_seen => ends + gap,
             Some(ends) => ends,
-            None => now + COUNTDOWN,
+            None => now + offer.find_length(),
         };
         self.ends = Some(ends);
-        if now >= ends {
+        if offer.is_automatic && now >= ends {
             self.answer = Some(SwitchAnswer::Due);
         }
+    }
+
+    pub fn has_refused(&self, reason: Reason) -> bool {
+        self.refused
+            .is_some_and(|refused| refused.is_same_news(reason))
+    }
+
+    pub fn refuse_reason(&mut self, reason: Reason) {
+        self.refused = Some(reason);
+        self.drop_offer();
     }
 
     pub fn offer(&self) -> Option<&SwitchOffer> {
@@ -239,49 +333,65 @@ impl AccountSwitch {
 
     pub fn press(&mut self) {
         let Some(offer) = &self.offer else {
+            if let Some((_, next)) = find_next_account(&self.launcher_dir) {
+                self.choose(next);
+            }
             return;
         };
         match offer.is_automatic {
-            true => self.refuse(),
+            true => self.stop(),
             false => self.answer = Some(SwitchAnswer::Asked),
         }
     }
 
+    fn stop(&mut self) {
+        self.refuse();
+        self.receiver = None;
+        self.was_stopped = true;
+    }
+
+    pub fn take_stop(&mut self) -> bool {
+        std::mem::take(&mut self.was_stopped)
+    }
+
     pub fn refuse(&mut self) {
-        self.refused = self.offer.as_ref().map(|offer| offer.to.dir.clone());
-        self.drop_offer();
+        if let Some(offer) = &self.offer {
+            self.refuse_reason(offer.reason);
+        }
     }
 
     pub fn build_popup(&self, now: Instant) -> Option<(Popup, f32)> {
         let offer = self.offer.as_ref()?;
-        let (from, to) = (&offer.from, &offer.to.name);
-        let why = match offer.reason {
-            Reason::Full(FullLimit::FiveHour(used)) => {
-                format!("{from} used {used}% of its 5 hours.")
-            }
-            Reason::Full(FullLimit::SevenDay(used)) => {
-                format!("{from} used {used}% of its week.")
-            }
-            Reason::HasRoomAgain => format!("{to} has room again."),
+        if offer.reason == Reason::Chosen {
+            return None;
+        }
+        let length = offer.find_length();
+        let left = self
+            .ends
+            .map_or(length, |ends| ends.saturating_duration_since(now));
+        let (title, text, help) = match offer.is_automatic {
+            true => (
+                "Auto switch",
+                format!(
+                    "{} {} opens in {}.",
+                    offer.tell_reason(),
+                    offer.to.name,
+                    left.as_secs_f32().ceil()
+                ),
+                "Click or F2 then c turns this off".to_string(),
+            ),
+            false => (
+                "Switch accounts?",
+                offer.explain(),
+                "F2 then c opens Accounts, or click".to_string(),
+            ),
         };
-        let left = self.ends.map(|ends| ends.saturating_duration_since(now));
-        let next = match left {
-            Some(left) => format!("{to} opens in {}.", left.as_secs_f32().ceil()),
-            None => format!("{to} is next."),
-        };
-        let help = match offer.is_automatic {
-            true => format!("F2 then c stays on {from}, or click"),
-            false => "F2 then c switches, or click".to_string(),
-        };
-        let share = left.map_or(1.0, |left| left.as_secs_f32() / COUNTDOWN.as_secs_f32());
         let popup = Popup {
-            title: "Switch accounts".to_string(),
+            title: title.to_string(),
             help,
-            ..Popup::new(
-                PopupKind::Attention,
-                &format!("{why} {next} Your open chats stay."),
-            )
+            ..Popup::new(PopupKind::Attention, &text)
         };
-        Some((popup, share.min(1.0)))
+        let share = left.as_secs_f32() / length.as_secs_f32();
+        (offer.is_automatic || !left.is_zero()).then_some((popup, share.min(1.0)))
     }
 }

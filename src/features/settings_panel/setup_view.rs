@@ -95,7 +95,8 @@ fn read_summary_for(source: &SetupSource, row: SetupRow) -> RowSummary {
         | SetupRow::CheckNow
         | SetupRow::Tutorial
         | SetupRow::WhatsNew
-        | SetupRow::ReportIssue => RowValue::Button,
+        | SetupRow::ReportIssue
+        | SetupRow::Privacy => RowValue::Button,
         SetupRow::Ccl | SetupRow::Profile | SetupRow::TabStatus => {
             return source.model.describe_row(row);
         }

@@ -1,11 +1,12 @@
 use std::collections::HashSet;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::log::log_event;
+use crate::profiles::{find_shared_dir, list_launcher_dirs};
 use crate::settings::save_toml;
 
 const FILE_NAME: &str = "saved-tabs.toml";
@@ -31,6 +32,7 @@ pub struct TabSet {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TabSets {
+    pub joined: Vec<PathBuf>,
     pub sets: Vec<TabSet>,
 }
 
@@ -50,6 +52,18 @@ impl TabSet {
 
 impl TabSets {
     pub fn load(launcher_dir: &Path) -> TabSets {
+        let shared = find_shared_dir(launcher_dir);
+        let mut all = TabSets::read(&shared);
+        for other in list_launcher_dirs(launcher_dir) {
+            if other != shared && !all.joined.contains(&other) {
+                all.add_missing(&TabSets::read(&other));
+                all.joined.push(other);
+            }
+        }
+        all
+    }
+
+    fn read(launcher_dir: &Path) -> TabSets {
         let path = launcher_dir.join(FILE_NAME);
         let Ok(bytes) = fs::read(&path) else {
             return TabSets::default();
@@ -63,7 +77,7 @@ impl TabSets {
     }
 
     pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
-        save_toml(launcher_dir, FILE_NAME, self)
+        save_toml(&find_shared_dir(launcher_dir), FILE_NAME, self)
     }
 
     pub fn find(&self, name: &str) -> Option<&TabSet> {

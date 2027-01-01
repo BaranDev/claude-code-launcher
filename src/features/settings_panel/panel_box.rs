@@ -144,6 +144,7 @@ pub fn place_settings_box(
         false => ("Settings", &*settings_bar),
     };
     let footer = Footer {
+        key_rows: 1,
         note: Some(match input.message {
             Some(message) => (message, input.colors.accent),
             None => (&hint, input.colors.text),

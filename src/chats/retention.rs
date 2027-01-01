@@ -98,7 +98,11 @@ pub fn count_days_left(modified_ms: i64, keep_days: i64, now_ms: i64) -> i64 {
     ends_ms.saturating_sub(now_ms).max(0) / DAY_MS
 }
 
-pub fn mark_expiring_chats(chats: &mut [Chat], keep_days: i64, now_ms: i64) {
+pub fn mark_expiring_chats<'a>(
+    chats: impl IntoIterator<Item = &'a mut Chat>,
+    keep_days: i64,
+    now_ms: i64,
+) {
     for chat in chats {
         let left = count_days_left(chat.modified_ms, keep_days, now_ms);
         chat.days_left = (left <= 7).then_some(left);

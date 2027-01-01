@@ -3,7 +3,7 @@ use std::path::Path;
 use super::list_screen::{ListEnd, ListEntry, ListScreen, Stage, run_list};
 use super::menu::ToolsEnd;
 use super::text_input::ask_text;
-use crate::chats::Chat;
+use crate::chats::{Chat, find_leaf};
 use crate::clipboard::copy_text;
 use crate::launch::find_own_exe;
 use crate::open_url::open_in_text_editor;
@@ -52,7 +52,7 @@ impl ShelfItem {
     }
 }
 
-pub type Shelf = (&'static str, Vec<ShelfItem>);
+pub type Shelf = (String, Vec<ShelfItem>);
 
 pub fn list_shelves(claude_dir: &Path, project: Option<&Path>, words: &str) -> Vec<Shelf> {
     let ours = OUR_SKILLS
@@ -60,11 +60,18 @@ pub fn list_shelves(claude_dir: &Path, project: Option<&Path>, words: &str) -> V
         .map(|skill| ShelfItem::Ours(skill, (skill.find_state)(claude_dir)));
     let wrap = |skills: Vec<SkillInfo>| skills.into_iter().map(ShelfItem::Theirs).collect();
     let project_skills = project.map(|folder| list_own_skills(&folder.join(".claude")));
+    let folder_name = project.map(|folder| find_leaf(&folder.to_string_lossy()));
     let mut shelves: Vec<Shelf> = vec![
-        ("FROM CLAUDE LAUNCHER", ours.collect()),
-        ("IN THIS FOLDER", wrap(project_skills.unwrap_or_default())),
-        ("YOURS", wrap(list_own_skills(claude_dir))),
-        ("FROM YOUR PLUGINS", wrap(list_plugin_skills(claude_dir))),
+        ("FROM CLAUDE LAUNCHER".to_string(), ours.collect()),
+        (
+            format!("IN {}", folder_name.unwrap_or_default()),
+            wrap(project_skills.unwrap_or_default()),
+        ),
+        ("YOURS".to_string(), wrap(list_own_skills(claude_dir))),
+        (
+            "FROM YOUR PLUGINS".to_string(),
+            wrap(list_plugin_skills(claude_dir)),
+        ),
     ];
     for (_, items) in &mut shelves {
         items.retain(|item| item.has_words(words));
@@ -82,7 +89,7 @@ pub fn build_shelf_screen(shelves: &[Shelf], words: &str) -> ListScreen<'static>
         }
     };
     let entries = shelves.iter().flat_map(|(name, items)| {
-        let heading = std::iter::once(ListEntry::heading(*name));
+        let heading = std::iter::once(ListEntry::heading(name));
         heading.chain(items.iter().map(ShelfItem::describe))
     });
     ListScreen {
