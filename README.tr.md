@@ -21,9 +21,7 @@ ccl
 
 <sub>Sadece denemek istersen `npx @barandev/claude-launcher`</sub>
 
-<video src="https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384" controls>
-  <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Bütün projelerdeki Claude sohbetleri tek listede"></a>
-</video>
+[![Bütün projelerdeki Claude sohbetleri tek listede](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/tutorials/general.webp)](https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384)
 
 İlk kez mi kullanıyorsun? [Eğitim videolarını izle](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). Temelleri bir dakikada öğrenirsin, her özelliğin de kısa bir videosu var. Uygulama ve rehberler şimdilik İngilizce.
 

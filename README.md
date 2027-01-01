@@ -21,9 +21,7 @@ ccl
 
 <sub>Just want a quick try? `npx @barandev/claude-launcher`</sub>
 
-<video src="https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384" controls>
-  <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Every Claude chat from every project in one list"></a>
-</video>
+[![Every Claude chat from every project in one list](https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/tutorials/general.webp)](https://github.com/user-attachments/assets/67bc397b-bcb6-46b7-9049-2a243382e384)
 
 New here? [Watch the tutorials](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). One minute for the basics, then a short film for each feature.
 
