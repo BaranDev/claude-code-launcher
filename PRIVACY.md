@@ -63,7 +63,7 @@ Up to version 1.2.8 the form also had the newest log lines filled in, so GitHub 
 
 ## Claude Code
 
-The launcher starts Claude Code for you. What you type in a chat goes from Claude Code to Anthropic, the same as without the launcher. It goes to the account that is open, also when you started the chat with another one. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) covers all of this. Claude Code also asks Anthropic for your usage limits. To stop that, turn off **Show usage limits** in Ctrl+O. With several accounts, also set **At the usage limit** in **Accounts** to **do nothing**.
+The launcher starts Claude Code for you. What you type in a chat goes from Claude Code to Anthropic, the same as without the launcher. It goes to the account that is open, also when you started the chat with another one. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) covers all of this. Claude Code also asks Anthropic for your usage limits. To stop that, turn off **Show usage limits** in Ctrl+O. With several accounts, also turn off **Auto switch** and **Limit message** in **Accounts**.
 
 ## Remove everything
 

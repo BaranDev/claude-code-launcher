@@ -74,8 +74,9 @@ pub fn choose_profile(
     if let Some(profile) = ruled {
         return wrap_in_profile(&profile, outcome);
     }
-    let reached = profiles.find_switch_reason(limits);
-    let Some(limit) = reached.filter(|limit| !switch.has_refused(Reason::Full(*limit))) else {
+    let is_automatic = profiles.at_limit == AtLimit::Switch;
+    let may_offer = |limit: &FullLimit| is_automatic || !switch.has_refused(Reason::Full(*limit));
+    let Some(limit) = profiles.find_switch_reason(limits).filter(may_offer) else {
         return outcome;
     };
     let is_stuck = is_out_of_room(limits);
@@ -86,7 +87,6 @@ pub fn choose_profile(
         return outcome;
     };
     let active = profiles.find_name_of(active_dir);
-    let is_automatic = profiles.at_limit == AtLimit::Switch;
     if !is_automatic && !accept_profile(stage, &active, limit, &profile) {
         switch.refuse_reason(Reason::Full(limit));
         return outcome;

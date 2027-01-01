@@ -126,6 +126,7 @@ pub(super) fn answer_account_switch(
             }
             _ => {
                 tabs.account_switch.refuse();
+                tabs.account_switch.check_soon(false);
                 None
             }
         };

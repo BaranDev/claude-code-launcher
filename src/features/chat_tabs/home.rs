@@ -10,7 +10,7 @@ use super::sessions::{list_all_sessions, stop_background_chat};
 use super::tab::TabKind;
 use crate::features::popups::ClickedCard;
 use crate::features::tab_status::hook::TabState;
-use crate::profiles::{find_next_account, remember_opened_chat};
+use crate::profiles::find_next_account;
 use crate::term::input::{BAR_ROW, Input};
 use crate::term::session::Session;
 
@@ -353,7 +353,6 @@ impl TabHost {
     }
 
     pub fn visit_chats(&mut self, session: &mut Session) -> VisitEnd {
-        remember_opened_chat();
         while !self.tabs.is_empty() {
             session.pause();
             let end = run_front(self);

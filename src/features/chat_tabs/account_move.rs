@@ -13,6 +13,7 @@ use crate::features::popups::{Popup, PopupKind};
 use crate::log::log_event;
 use crate::profiles::{
     AtLimit, Profile, Profiles, copy_chat_to, find_open_name, has_left_at_limit, list_account_dirs,
+    turn_off_auto_switch,
 };
 
 thread_local! {
@@ -80,8 +81,26 @@ impl TabHost {
 
     pub fn follow_account_switch(&mut self) {
         self.account_switch.update();
+        if self.account_switch.take_stop() {
+            self.turn_off_auto_switch();
+        }
         self.popups
             .pin(self.account_switch.build_popup(Instant::now()));
+    }
+
+    fn turn_off_auto_switch(&mut self) {
+        let popup = match turn_off_auto_switch() {
+            Ok(()) => Popup::new(
+                PopupKind::Done,
+                "is off. Turn it on again in Ctrl+O under Accounts.",
+            ),
+            Err(reason) => Popup::new(PopupKind::Problem, &format!("is still on, {reason}.")),
+        };
+        self.popups.show(Popup {
+            title: "Auto switch".to_string(),
+            ..popup
+        });
+        log_event(&self.launcher_dir, "auto_switch off");
     }
 
     fn find_stopped_chat(&self) -> Option<u64> {

@@ -18,7 +18,6 @@ mod tests;
 
 static CHOSEN_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
 static HAS_LEFT_AT_LIMIT: AtomicBool = AtomicBool::new(false);
-static HAS_OPENED_CHAT: AtomicBool = AtomicBool::new(false);
 const FILE_NAME: &str = "profiles.toml";
 pub const MAIN_NAME: &str = "Main";
 const FIRST_NAME: &str = "First account";
@@ -153,24 +152,25 @@ pub fn remember_leaving_at_limit(has_left: bool) {
     HAS_LEFT_AT_LIMIT.store(has_left, Ordering::SeqCst);
 }
 
-pub fn has_opened_chat() -> bool {
-    HAS_OPENED_CHAT.load(Ordering::SeqCst)
-}
-
-pub fn remember_opened_chat() {
-    HAS_OPENED_CHAT.store(true, Ordering::SeqCst);
-}
-
-pub fn remember_choice(dir: &Path) -> Result<(), String> {
+fn change_saved(change: impl FnOnce(&mut Profiles)) -> Result<(), String> {
     let Some(launcher_dir) = find_first_dir().map(|first| first.join("launcher")) else {
         return Ok(());
     };
-    let mut profiles = Profiles::load(&launcher_dir);
-    if profiles.others.is_empty() || profiles.last_chosen.as_deref() == Some(dir) {
+    let known = Profiles::load(&launcher_dir);
+    let mut profiles = known.clone();
+    change(&mut profiles);
+    if known.others.is_empty() || profiles == known {
         return Ok(());
     }
-    profiles.last_chosen = Some(dir.to_path_buf());
     profiles.save(&launcher_dir)
+}
+
+pub fn remember_choice(dir: &Path) -> Result<(), String> {
+    change_saved(|profiles| profiles.last_chosen = Some(dir.to_path_buf()))
+}
+
+pub fn turn_off_auto_switch() -> Result<(), String> {
+    change_saved(Profiles::stop_auto_switch)
 }
 
 pub fn use_config_dir(dir: Option<PathBuf>) {
@@ -238,6 +238,12 @@ impl Profiles {
         let is_last = |profile: &Profile| self.last_chosen.as_ref() == Some(&profile.dir);
         let place = all.iter().position(is_last).unwrap_or(0);
         all.swap_remove(place)
+    }
+
+    fn stop_auto_switch(&mut self) {
+        if self.at_limit == AtLimit::Switch {
+            self.at_limit = AtLimit::Ask;
+        }
     }
 
     fn rename_in_rules(&mut self, old: &str, new: &str) {

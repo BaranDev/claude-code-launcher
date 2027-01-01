@@ -171,6 +171,21 @@ fn an_account_that_is_almost_full_is_only_offered_when_nothing_else_works() {
 }
 
 #[test]
+fn stopping_auto_switch_keeps_the_message_and_never_turns_one_on() {
+    let stop = |at_limit| {
+        let mut profiles = Profiles {
+            at_limit,
+            ..Profiles::default()
+        };
+        profiles.stop_auto_switch();
+        profiles.at_limit
+    };
+    assert_eq!(stop(AtLimit::Switch), AtLimit::Ask);
+    assert_eq!(stop(AtLimit::Ask), AtLimit::Ask);
+    assert_eq!(stop(AtLimit::Stay), AtLimit::Stay);
+}
+
+#[test]
 fn the_launcher_opens_with_the_account_chosen_last() {
     let first_dir = PathBuf::from("first");
     let work = Profile {

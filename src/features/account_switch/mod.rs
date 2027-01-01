@@ -11,7 +11,7 @@ use crate::profiles::choose::{FullLimit, is_out_of_room};
 use crate::profiles::switch_request::SwitchRequest;
 use crate::profiles::{
     AtLimit, Profile, Profiles, find_next_account, find_open_name, has_left_at_limit,
-    has_opened_chat, list_known_accounts,
+    list_known_accounts,
 };
 
 #[cfg(test)]
@@ -48,10 +48,13 @@ pub struct SwitchOffer {
 
 impl SwitchOffer {
     pub fn explain(&self) -> String {
-        let to = &self.to.name;
+        format!("{} {} has room.", self.tell_reason(), self.to.name)
+    }
+
+    fn tell_reason(&self) -> String {
         match self.reason {
-            Reason::Full(limit) => format!("{} {to} has room.", limit.describe(&self.from)),
-            Reason::HasRoomAgain | Reason::Chosen => format!("{to} has room again."),
+            Reason::Full(limit) => limit.describe(&self.from),
+            Reason::HasRoomAgain | Reason::Chosen => format!("{} has room again.", self.to.name),
         }
     }
 
@@ -97,14 +100,14 @@ pub fn check_accounts(
     profiles: &Profiles,
     active_dir: &Path,
     main_dir: &Path,
-    (has_left_at_limit, has_opened_chat): (bool, bool),
+    has_left_at_limit: bool,
     read_limits: &dyn Fn(&Path) -> Option<UsageLimits>,
 ) -> SwitchCheck {
     let nothing = SwitchCheck::default();
     if profiles.others.is_empty() || profiles.at_limit == AtLimit::Stay {
         return nothing;
     }
-    let is_automatic = profiles.at_limit == AtLimit::Switch && has_opened_chat;
+    let is_automatic = profiles.at_limit == AtLimit::Switch;
     let mut candidates = profiles.list_all(main_dir);
     let Some(active) = candidates
         .iter()
@@ -149,6 +152,7 @@ pub struct AccountSwitch {
     offer: Option<SwitchOffer>,
     ends: Option<Instant>,
     refused: Option<Reason>,
+    was_stopped: bool,
     answer: Option<SwitchAnswer>,
     requests_at: Instant,
     seen_request_ms: i64,
@@ -163,7 +167,7 @@ fn check_in_background(launcher_dir: &Path, is_forced: bool) -> Receiver<SwitchC
                 &Profiles::load(&main_dir.join("launcher")),
                 &active_dir,
                 &main_dir,
-                (has_left_at_limit(), has_opened_chat()),
+                has_left_at_limit(),
                 &|dir| read_usable_limits(dir, is_forced && dir == active_dir),
             )
         });
@@ -184,6 +188,7 @@ impl AccountSwitch {
             offer: None,
             ends: None,
             refused: None,
+            was_stopped: false,
             answer: None,
             requests_at: now,
             seen_request_ms: jiff::Timestamp::now().as_millisecond(),
@@ -267,7 +272,7 @@ impl AccountSwitch {
             self.drop_offer();
             return;
         };
-        if self.has_refused(offer.reason) {
+        if !offer.is_automatic && self.has_refused(offer.reason) {
             return;
         }
         let is_same = self
@@ -334,9 +339,19 @@ impl AccountSwitch {
             return;
         };
         match offer.is_automatic {
-            true => self.refuse(),
+            true => self.stop(),
             false => self.answer = Some(SwitchAnswer::Asked),
         }
+    }
+
+    fn stop(&mut self) {
+        self.refuse();
+        self.receiver = None;
+        self.was_stopped = true;
+    }
+
+    pub fn take_stop(&mut self) -> bool {
+        std::mem::take(&mut self.was_stopped)
     }
 
     pub fn refuse(&mut self) {
@@ -354,17 +369,20 @@ impl AccountSwitch {
         let left = self
             .ends
             .map_or(length, |ends| ends.saturating_duration_since(now));
-        let from = &offer.from;
-        let why = offer.explain();
         let (title, text, help) = match offer.is_automatic {
             true => (
-                "Switch accounts",
-                format!("{why} It opens in {}.", left.as_secs_f32().ceil()),
-                format!("F2 then c stays on {from}, or click"),
+                "Auto switch",
+                format!(
+                    "{} {} opens in {}.",
+                    offer.tell_reason(),
+                    offer.to.name,
+                    left.as_secs_f32().ceil()
+                ),
+                "Click or F2 then c turns this off".to_string(),
             ),
             false => (
                 "Switch accounts?",
-                why,
+                offer.explain(),
                 "F2 then c opens Accounts, or click".to_string(),
             ),
         };

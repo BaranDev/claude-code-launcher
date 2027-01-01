@@ -7,6 +7,7 @@
 - Your groups, favorites and saved tabs show in every account too
 - The launcher opens with the account you picked last
 - The message about a full account comes at 99%, or at any percentage you choose. It opens Accounts with the limits of all of them
+- **Auto switch** has its own row in Accounts. When your account is full, a message counts down 5 seconds and opens the next one. Click it to stop, and it stays off until you turn it on again. It is experimental and off by default
 - Choose your main account. It goes first when another one is at its limit
 - Rename your accounts
 - Home shows the name and email of the open account

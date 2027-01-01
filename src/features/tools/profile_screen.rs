@@ -58,21 +58,47 @@ fn describe_profile(
     ListEntry::new(profile.name.clone(), note.join("   "))
 }
 
-fn describe_at_limit(at_limit: AtLimit) -> &'static str {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LimitRow {
+    AutoSwitch,
+    Message,
+    SevenDays,
+    FiveHours,
+}
+
+fn list_limit_rows(at_limit: AtLimit) -> &'static [LimitRow] {
+    use LimitRow::{AutoSwitch, FiveHours, Message, SevenDays};
     match at_limit {
-        AtLimit::Stay => "do nothing",
-        AtLimit::Ask => "show a message, you decide",
-        AtLimit::Switch => "open the next one by itself (experimental)",
+        AtLimit::Switch => &[AutoSwitch, SevenDays, FiveHours],
+        AtLimit::Ask => &[AutoSwitch, Message, SevenDays, FiveHours],
+        AtLimit::Stay => &[AutoSwitch, Message],
+    }
+}
+
+fn describe_limit_row(row: LimitRow, profiles: &Profiles) -> ListEntry {
+    let points = profiles.switch_at;
+    let describe_point = |name: &str, percent: u8| {
+        ListEntry::new(format!("  {name} limit"), format!("full at {percent}%"))
+    };
+    match (row, profiles.at_limit) {
+        (LimitRow::AutoSwitch, AtLimit::Switch) => {
+            ListEntry::new("Auto switch", "on, 5 seconds to stop it (experimental)")
+        }
+        (LimitRow::AutoSwitch, _) => ListEntry::new("Auto switch", "off"),
+        (LimitRow::Message, AtLimit::Stay) => ListEntry::new("Limit message", "off"),
+        (LimitRow::Message, _) => ListEntry::new("Limit message", "on, you decide"),
+        (LimitRow::SevenDays, _) => describe_point(SEVEN_DAYS, points.seven_day_percent),
+        (LimitRow::FiveHours, _) => describe_point(FIVE_HOURS, points.five_hour_percent),
     }
 }
 
 fn accept_risk(stage: &mut Stage) -> bool {
     let screen = ListScreen::new(
-        "Change accounts by itself (experimental)",
+        "Auto switch (experimental)",
         vec![
             "Several accounts are fine for work and home. Anthropic's terms do not allow getting around usage limits, and an account that is used for that can be suspended.".to_string(),
-            "The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.".to_string(),
-            "It waits until you open a chat, so a start never changes the account. Your main account goes first when it has room, and a folder with its own account never moves to another one.".to_string(),
+            "When the open account is full, a message counts down 5 seconds and then the next account opens. Click it, or press F2 then C, and auto switch is off until you turn it on again.".to_string(),
+            "Your main account goes first when it has room. A folder with its own account never moves to another one. The launcher never reads, copies or stores a login.".to_string(),
         ],
         vec![
             ListEntry::new("Leave it off", ""),
@@ -108,12 +134,22 @@ fn change_percent(stage: &mut Stage, limit_name: &str, percent: &mut u8) {
     }
 }
 
-fn cycle_at_limit(stage: &mut Stage, profiles: &mut Profiles) {
-    profiles.at_limit = match profiles.at_limit {
-        AtLimit::Ask if accept_risk(stage) => AtLimit::Switch,
-        AtLimit::Ask | AtLimit::Switch => AtLimit::Stay,
-        AtLimit::Stay => AtLimit::Ask,
-    };
+fn change_limit_row(stage: &mut Stage, row: LimitRow, profiles: &mut Profiles) {
+    let points = &mut profiles.switch_at;
+    match (row, profiles.at_limit) {
+        (LimitRow::AutoSwitch, AtLimit::Switch) | (LimitRow::Message, AtLimit::Stay) => {
+            profiles.at_limit = AtLimit::Ask;
+        }
+        (LimitRow::AutoSwitch, _) if accept_risk(stage) => profiles.at_limit = AtLimit::Switch,
+        (LimitRow::AutoSwitch, _) => {}
+        (LimitRow::Message, _) => profiles.at_limit = AtLimit::Stay,
+        (LimitRow::SevenDays, _) => {
+            change_percent(stage, SEVEN_DAYS, &mut points.seven_day_percent);
+        }
+        (LimitRow::FiveHours, _) => {
+            change_percent(stage, FIVE_HOURS, &mut points.five_hour_percent);
+        }
+    }
 }
 
 fn has_own_rule(profiles: &Profiles, folder: &Path, name: &str) -> bool {
@@ -178,20 +214,8 @@ pub(super) fn build_screen(
         "sign in with another Claude account",
     ));
     if has_several {
-        entries.push(ListEntry::new(
-            "At the usage limit",
-            describe_at_limit(profiles.at_limit),
-        ));
-    }
-    if has_several && profiles.at_limit != AtLimit::Stay {
-        let points = profiles.switch_at;
-        for (name, percent) in [
-            (SEVEN_DAYS, points.seven_day_percent),
-            (FIVE_HOURS, points.five_hour_percent),
-        ] {
-            let label = format!("  {name} limit");
-            entries.push(ListEntry::new(label, format!("full at {percent}%")));
-        }
+        let rows = list_limit_rows(profiles.at_limit).iter();
+        entries.extend(rows.map(|row| describe_limit_row(*row, profiles)));
     }
     let rule = chat.map(|chat| describe_folder_rule(profiles, accounts, chat));
     let intro = std::iter::once(
@@ -432,11 +456,9 @@ pub fn show_profiles(
                 page.look_up_logins(stage);
             }
             (ListEnd::Picked(index), None) => {
-                let points = &mut page.profiles.switch_at;
-                match index - accounts.len() {
-                    1 => cycle_at_limit(stage, &mut page.profiles),
-                    2 => change_percent(stage, SEVEN_DAYS, &mut points.seven_day_percent),
-                    _ => change_percent(stage, FIVE_HOURS, &mut points.five_hour_percent),
+                let rows = list_limit_rows(page.profiles.at_limit);
+                if let Some(row) = rows.get(index - accounts.len() - 1) {
+                    change_limit_row(stage, *row, &mut page.profiles);
                 }
                 page.save()?;
             }

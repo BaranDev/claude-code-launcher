@@ -45,7 +45,7 @@ fn find(
         profiles,
         Path::new(active),
         Path::new("Main"),
-        (has_left, true),
+        has_left,
         &read,
     );
     let offer = check.offer?;
@@ -106,13 +106,13 @@ fn the_countdown_runs_for_five_seconds() {
     switch.follow_countdown(at(200));
     assert_eq!(
         read_text(&switch, at(200)),
-        "Main used 100% of its 5 hours. Work has room. It opens in 5."
+        "Main used 100% of its 5 hours. Work opens in 5."
     );
     for step in 1..=9 {
         switch.follow_countdown(at(200 + step * 500));
         switch.take_offer(Some(offer(true)));
     }
-    assert!(read_text(&switch, at(4700)).contains("It opens in 1."));
+    assert!(read_text(&switch, at(4700)).contains("Work opens in 1."));
     assert!(!switch.has_answer());
     switch.follow_countdown(at(5200));
     assert_eq!(switch.take_answer(), Some(SwitchAnswer::Due));
@@ -124,7 +124,7 @@ fn close_to_the_chosen_percentage_it_looks_more_often() {
     let check = |profiles: &Profiles, used: u8| {
         let read = |_: &Path| Some(limits(used));
         let main = Path::new("Main");
-        check_accounts(profiles, main, main, (false, false), &read).is_close
+        check_accounts(profiles, main, main, false, &read).is_close
     };
     assert!(!check(&profiles, 80));
     assert!(check(&profiles, 90));
@@ -147,35 +147,33 @@ fn time_on_another_screen_does_not_count() {
 }
 
 #[test]
-fn staying_hides_the_offer_until_the_limit_is_over() {
+fn pressing_during_the_countdown_stops_auto_switch() {
     let mut switch = AccountSwitch::new(Path::new("launcher"));
     switch.take_offer(Some(offer(true)));
+    let (popup, _) = switch.build_popup(switch.updated).unwrap();
+    assert_eq!(popup.title, "Auto switch");
+    assert_eq!(popup.help, "Click or F2 then c turns this off");
     switch.press();
-    assert!(switch.offer().is_none());
+    assert!(switch.take_stop());
+    assert!(!switch.take_stop());
     assert!(!switch.has_answer());
-    switch.take_offer(Some(offer(true)));
     assert!(switch.offer().is_none());
-    switch.take_offer(None);
+    switch.take_offer(Some(offer(false)));
+    assert!(switch.offer().is_none());
     switch.take_offer(Some(offer(true)));
     assert!(switch.offer().is_some());
 }
 
 #[test]
-fn it_only_changes_accounts_by_itself_after_a_chat_was_opened() {
-    let profiles = two_more(AtLimit::Switch);
-    let read = |dir: &Path| {
-        Some(limits(match dir == Path::new("Main") {
-            true => 99,
-            false => 40,
-        }))
-    };
-    let is_automatic = |has_opened_chat: bool| {
-        let main = Path::new("Main");
-        let check = check_accounts(&profiles, main, main, (false, has_opened_chat), &read);
-        check.offer.unwrap().is_automatic
-    };
-    assert!(!is_automatic(false));
-    assert!(is_automatic(true));
+fn a_refused_message_comes_back_after_the_limit_is_over() {
+    let mut switch = AccountSwitch::new(Path::new("launcher"));
+    switch.take_offer(Some(offer(false)));
+    switch.refuse();
+    switch.take_offer(Some(offer(false)));
+    assert!(switch.offer().is_none());
+    switch.take_offer(None);
+    switch.take_offer(Some(offer(false)));
+    assert!(switch.offer().is_some());
 }
 
 fn notice(reason: Reason, to: &str) -> SwitchOffer {

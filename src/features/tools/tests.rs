@@ -390,7 +390,8 @@ fn the_accounts_page_starts_with_main_and_says_who_is_signed_in() {
             ("Main", "open now   a@x.com"),
             ("Work", "not signed in, Enter signs in"),
             ("Add an account", "sign in with another Claude account"),
-            ("At the usage limit", "show a message, you decide"),
+            ("Auto switch", "off"),
+            ("Limit message", "on, you decide"),
             ("  7 day limit", "full at 99%"),
             ("  5 hour limit", "full at 99%"),
         ]
@@ -400,7 +401,18 @@ fn the_accounts_page_starts_with_main_and_says_who_is_signed_in() {
         ..Profiles::default()
     };
     let screen = build_screen(&quiet, &accounts, Path::new("Main"), None);
-    assert_eq!(screen.entries.len(), 4);
+    assert_eq!(screen.entries.len(), 5);
+    let automatic = Profiles {
+        at_limit: AtLimit::Switch,
+        ..Profiles::default()
+    };
+    let screen = build_screen(&automatic, &accounts, Path::new("Main"), None);
+    let labels: Vec<&str> = screen.entries[3..]
+        .iter()
+        .map(|entry| entry.label.as_str())
+        .collect();
+    assert_eq!(labels, ["Auto switch", "  7 day limit", "  5 hour limit"]);
+    assert!(screen.entries[3].note.starts_with("on, "));
     let alone = build_screen(&profiles, &accounts[..1], Path::new("Main"), None);
     assert_eq!(alone.entries.len(), 2);
 }
