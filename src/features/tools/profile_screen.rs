@@ -11,7 +11,7 @@ use crate::chats::{Chat, find_leaf};
 use crate::features::account_setup::settle_new_account;
 use crate::features::picker::Outcome;
 use crate::features::sign_in::sign_in;
-use crate::profiles::{AtLimit, Profile, Profiles, remember_leaving_at_limit};
+use crate::profiles::{AtLimit, MAIN_NAME, Profile, Profiles, remember_leaving_at_limit};
 
 const TITLE: &str = "Accounts";
 const SEVEN_DAYS: &str = "7 day";
@@ -35,13 +35,19 @@ pub(super) fn describe_login(login: Option<&SignIn>) -> &str {
     }
 }
 
-fn describe_profile(profile: &Profile, login: Option<&SignIn>, active_dir: &Path) -> ListEntry {
-    let mark = match profile.dir == active_dir {
-        true => "open now",
-        false => "",
+fn describe_profile(
+    profile: &Profile,
+    login: Option<&SignIn>,
+    active_dir: &Path,
+    is_main: bool,
+) -> ListEntry {
+    let show = |is_so: bool, mark: &str| match is_so {
+        true => mark.to_string(),
+        false => String::new(),
     };
     let facts = [
-        mark.to_string(),
+        show(is_main && profile.name != MAIN_NAME, "main"),
+        show(profile.dir == active_dir, "open now"),
         describe_login(login).to_string(),
         describe_limits(profile),
     ];
@@ -63,7 +69,7 @@ fn accept_risk(stage: &mut Stage) -> bool {
         vec![
             "Several accounts are fine for work and home. Changing accounts to get around usage limits is a grey area in Anthropic's terms, and an account could be suspended.".to_string(),
             "The launcher only picks the folder a chat starts with. It never reads, copies or stores a login.".to_string(),
-            "Main always goes first when it has room. Open chats stay as they are, and a folder with its own account never moves to another one.".to_string(),
+            "Your main account always goes first when it has room. Open chats stay as they are, and a folder with its own account never moves to another one.".to_string(),
         ],
         vec![
             ListEntry::new("Leave it off", ""),
@@ -116,13 +122,41 @@ fn cycle_at_limit(stage: &mut Stage, profiles: &mut Profiles) {
     };
 }
 
+fn has_own_rule(profiles: &Profiles, folder: &Path, name: &str) -> bool {
+    let mut rules = profiles.folders.iter();
+    rules.any(|rule| rule.folder == folder && rule.profile == name)
+}
+
 fn toggle_folder_rule(profiles: &mut Profiles, chat: &Chat, name: &str) {
     let folder = Path::new(&chat.dir);
-    let is_set = profiles
-        .folders
-        .iter()
-        .any(|rule| rule.folder == folder && rule.profile == name);
+    let is_set = has_own_rule(profiles, folder, name);
     profiles.set_folder_rule(folder, (!is_set).then_some(name));
+}
+
+fn describe_folder_rule(
+    profiles: &Profiles,
+    accounts: &[(Profile, Option<SignIn>)],
+    chat: &Chat,
+) -> String {
+    let leaf = find_leaf(&chat.dir);
+    let folder = Path::new(&chat.dir);
+    let Some(name) = profiles.find_rule_for(folder) else {
+        return format!(
+            "New chats in {leaf} use the account that is open. Press F on an account to always use it there."
+        );
+    };
+    let is_signed_out = accounts.iter().any(|(profile, login)| {
+        profile.name == name && login.as_ref().is_some_and(|login| !login.is_signed_in)
+    });
+    let warning = match is_signed_out {
+        true => ", which is not signed in",
+        false => "",
+    };
+    let way_out = match has_own_rule(profiles, folder, name) {
+        true => format!("Press F on {name} to stop that."),
+        false => "Press F on another account to use that one.".to_string(),
+    };
+    format!("New chats in {leaf} always use {name}{warning}. {way_out}")
 }
 
 pub(super) fn build_screen(
@@ -131,21 +165,31 @@ pub(super) fn build_screen(
     active_dir: &Path,
     chat: Option<&Chat>,
 ) -> ListScreen<'static> {
+    let has_several = accounts.len() > 1;
+    let chat = chat.filter(|_| has_several);
     let mut entries: Vec<ListEntry> = accounts
         .iter()
-        .map(|(profile, login)| describe_profile(profile, login.as_ref(), active_dir))
+        .enumerate()
+        .map(|(index, (profile, login))| {
+            describe_profile(
+                profile,
+                login.as_ref(),
+                active_dir,
+                has_several && index == 0,
+            )
+        })
         .collect();
     entries.push(ListEntry::new(
         "Add an account",
         "sign in with another Claude account",
     ));
-    if accounts.len() > 1 {
+    if has_several {
         entries.push(ListEntry::new(
-            "At the limit",
+            "At the usage limit",
             describe_at_limit(profiles.at_limit),
         ));
     }
-    if accounts.len() > 1 && profiles.at_limit == AtLimit::Switch {
+    if has_several && profiles.at_limit == AtLimit::Switch {
         let points = profiles.switch_at;
         for (name, percent) in [
             (SEVEN_DAYS, points.seven_day_percent),
@@ -155,21 +199,21 @@ pub(super) fn build_screen(
             entries.push(ListEntry::new(label, format!("switch at {percent}%")));
         }
     }
-    let rule = chat.map(|chat| {
-        let leaf = find_leaf(&chat.dir);
-        match profiles.find_rule_for(Path::new(&chat.dir)) {
-            Some(name) => format!("New chats in {leaf} always use {name}."),
-            None => format!("New chats in {leaf} use the account that is open."),
-        }
-    });
-    let intro = std::iter::once("Work and home, each with its own login and chats.".to_string());
-    let mut keys = vec![('l', "sign in"), ('x', "remove")];
-    if chat.is_some() {
-        keys.insert(0, ('f', "this folder"));
-    }
+    let rule = chat.map(|chat| describe_folder_rule(profiles, accounts, chat));
+    let intro = std::iter::once(
+        "Each account has its own login and limits. Your chats show in all of them.".to_string(),
+    );
+    let keys = [
+        (has_several, 'm', "set main"),
+        (true, 'r', "rename"),
+        (chat.is_some(), 'f', "always use here"),
+        (true, 'l', "sign in"),
+        (has_several, 'x', "remove"),
+    ];
+    let keys = keys.into_iter().filter(|(is_useful, ..)| *is_useful);
     ListScreen {
         enter_label: "open",
-        keys,
+        keys: keys.map(|(_, key, label)| (key, label)).collect(),
         ..ListScreen::new(TITLE, intro.chain(rule).collect(), entries)
     }
 }
@@ -217,6 +261,51 @@ impl AccountsPage<'_> {
             .map(|(profile, _)| profile.name)
     }
 
+    fn settle(&self, stage: &mut Stage, profile: &Profile) -> Result<(), String> {
+        if profile.dir == self.main_dir {
+            return Ok(());
+        }
+        let main = self.profiles.find_main_profile(&self.main_dir);
+        settle_new_account(stage, &main, profile)
+    }
+
+    fn set_main(&mut self, (profile, login): &(Profile, Option<SignIn>)) -> Result<(), String> {
+        let name = &profile.name;
+        if login.as_ref().is_some_and(|login| !login.is_signed_in) {
+            self.notice = Some(format!(
+                "{name} is not signed in. Press L to sign in first."
+            ));
+            return Ok(());
+        }
+        let known = self.list_accounts();
+        self.profiles.set_main(name);
+        let all = self.profiles.list_all(&self.main_dir);
+        let find_login = |profile: Profile| {
+            let same = known.iter().find(|(known, _)| known.dir == profile.dir);
+            same.and_then(|(_, login)| login.clone())
+        };
+        self.logins = all.into_iter().map(find_login).collect();
+        let name = self.profiles.find_name_of(&profile.dir);
+        self.notice = Some(format!(
+            "{name} is your main account. The launcher opens with it, and it goes first when another one is at its limit."
+        ));
+        self.save()
+    }
+
+    fn rename(&mut self, stage: &mut Stage, old: &str) -> Result<(), String> {
+        let question = [format!(
+            "A new name for {old}. Its login and chats stay the same."
+        )];
+        let Some(new) = ask_text(stage, "Rename", &question, old) else {
+            return Ok(());
+        };
+        if let Err(problem) = self.profiles.rename(old, &new) {
+            self.notice = Some(format!("{old} keeps its name, {problem}."));
+            return Ok(());
+        }
+        self.save()
+    }
+
     fn sign_in_to(&mut self, stage: &mut Stage, profile: &Profile) -> bool {
         let name = &profile.name;
         let lines = match sign_in(stage, self.launcher_dir, &profile.dir) {
@@ -224,7 +313,7 @@ impl AccountsPage<'_> {
             Ok(login) => match self.find_same_login(&login, &profile.dir) {
                 None => {
                     self.notice = Some(format!("{name} is signed in as {}.", login.email));
-                    if let Err(problem) = settle_new_account(stage, &self.main_dir, profile) {
+                    if let Err(problem) = self.settle(stage, profile) {
                         self.notice = Some(format!("{name} is signed in, but {problem}."));
                     }
                     return true;
@@ -284,7 +373,7 @@ impl AccountsPage<'_> {
     }
 
     fn remove_account(&mut self, index: usize, profile: &Profile) -> Result<(), String> {
-        if index == 0 || profile.dir == self.active_dir {
+        if profile.dir == self.main_dir || profile.dir == self.active_dir {
             self.notice = Some(format!("{} can not go off the list now.", profile.name));
             return Ok(());
         }
@@ -351,6 +440,11 @@ pub fn show_profiles(
                     page.save()?;
                 }
             }
+            (ListEnd::Key('m', _), Some(account)) => {
+                page.set_main(account)?;
+                selected = 0;
+            }
+            (ListEnd::Key('r', _), Some((profile, _))) => page.rename(stage, &profile.name)?,
             (ListEnd::Key('l', _), Some((profile, _))) => {
                 page.sign_in_to(stage, profile);
                 page.look_up_logins(stage);

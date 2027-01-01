@@ -23,7 +23,10 @@ fn set(name: &str, saved_ms: i64, chat_ids: &[&str]) -> TabSet {
 }
 
 fn open_saved_view(launcher: &Path, chats: &[Chat], sets: Vec<TabSet>) -> Picker {
-    let sets = TabSets { sets };
+    let sets = TabSets {
+        sets,
+        ..TabSets::default()
+    };
     sets.save(launcher).unwrap();
     let mut picker = Picker::new();
     picker.is_manager = true;

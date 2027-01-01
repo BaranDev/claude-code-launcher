@@ -3,15 +3,20 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::background::move_to_background;
 use super::bar::{BarTarget, find_bar_target, paint_bar};
 use super::close_box::{CloseAnswer, CloseQuestion, ask_about_chats, show_progress};
-use super::front::{FrontEnd, run_front};
+use super::front::{FrontEnd, NEXT_ACCOUNT_KEY, run_front};
 use super::host::TabHost;
 use super::keys::{TabCommand, TabKey, pick_command_after_starter, pick_direct_command};
 use super::sessions::{list_all_sessions, stop_background_chat};
 use super::tab::TabKind;
 use crate::features::popups::ClickedCard;
 use crate::features::tab_status::hook::TabState;
+use crate::profiles::find_next_account;
 use crate::term::input::{BAR_ROW, Input};
 use crate::term::session::Session;
+
+const HOME_KEYS: &str = "1-9 chat   l list   n waiting   s split   a save   x close   q quit";
+const HOME_KEYS_WITH_ACCOUNT: &str =
+    "1-9 chat   l list   n waiting   s split   a save   c next account   x close   q quit";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HomeStep {
@@ -119,7 +124,8 @@ impl TabHost {
     }
 
     fn take_input_without_tabs(&mut self, input: &Input) -> HomeStep {
-        if self.account_switch.offer().is_none() {
+        let has_other_account = find_next_account(&self.launcher_dir).is_some();
+        if self.account_switch.offer().is_none() && !has_other_account {
             self.is_after_starter = false;
             return HomeStep::NotMine;
         }
@@ -189,10 +195,18 @@ impl TabHost {
             let signals = std::mem::take(&mut tab.live().signals);
             session.write_signals(&signals);
         }
-        let hint = match (self.tabs.is_empty(), self.is_after_starter) {
-            (true, _) => "",
-            (false, true) => "1-9 chat   l list   n waiting   s split   a save   x close   q quit",
-            (false, false) => "F2 menu",
+        let has_other_account = (self.tabs.is_empty() || self.is_after_starter)
+            && find_next_account(&self.launcher_dir).is_some();
+        let hint = match (
+            self.tabs.is_empty(),
+            self.is_after_starter,
+            has_other_account,
+        ) {
+            (true, _, false) => "",
+            (true, true, true) => NEXT_ACCOUNT_KEY,
+            (false, true, true) => HOME_KEYS_WITH_ACCOUNT,
+            (false, true, false) => HOME_KEYS,
+            (_, false, _) => "F2 menu",
         };
         let face = self.build_companion_face(is_away);
         let view = self.view_bar(true, &face, hint);

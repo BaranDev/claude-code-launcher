@@ -189,3 +189,58 @@ fn an_account_over_the_percentage_is_used_only_when_the_open_one_is_stuck() {
     assert_eq!(profiles.pick_with_room(&others, false, &nearly), None);
     assert_eq!(profiles.pick_with_room(&others, true, &nearly), Some(first));
 }
+
+#[test]
+fn the_main_account_comes_first_and_folder_rules_follow_its_name() {
+    let home = tempfile::tempdir().unwrap();
+    let first_dir = home.path().join(".claude");
+    let mut profiles = Profiles::default();
+    profiles.add("Work", home.path()).unwrap();
+    profiles.set_folder_rule(Path::new("/code"), Some("Main"));
+    let names = |profiles: &Profiles| -> Vec<String> {
+        let all = profiles.list_all(&first_dir);
+        all.into_iter().map(|profile| profile.name).collect()
+    };
+    profiles.set_main("Work");
+    assert_eq!(names(&profiles), ["Work", "First account"]);
+    assert_eq!(
+        profiles.find_rule_for(Path::new("/code")),
+        Some("First account")
+    );
+    let launcher = first_dir.join("launcher");
+    profiles.save(&launcher).unwrap();
+    assert_eq!(Profiles::load(&launcher), profiles);
+    profiles.set_main("First account");
+    assert_eq!(names(&profiles), ["Main", "Work"]);
+    assert_eq!(profiles.find_rule_for(Path::new("/code")), Some("Main"));
+    profiles.set_main("Work");
+    profiles.forget("Work");
+    assert_eq!(names(&profiles), ["Main"]);
+    assert_eq!(profiles.find_rule_for(Path::new("/code")), Some("Main"));
+}
+
+#[test]
+fn a_renamed_account_keeps_its_folder_its_rules_and_its_place() {
+    let home = tempfile::tempdir().unwrap();
+    let first_dir = home.path().join(".claude");
+    let mut profiles = Profiles::default();
+    let work = profiles.add("Work", home.path()).unwrap();
+    profiles.set_folder_rule(Path::new("/code"), Some("Work"));
+    profiles.set_main("Work");
+    profiles.rename("Work", " Office ").unwrap();
+    assert_eq!(profiles.find_name_of(&work.dir), "Office");
+    assert_eq!(profiles.find_rule_for(Path::new("/code")), Some("Office"));
+    assert_eq!(profiles.find_main_profile(&first_dir).dir, work.dir);
+    profiles.rename("First account", "Private").unwrap();
+    assert_eq!(profiles.find_name_of(&first_dir), "Private");
+    for taken in ["Private", "office", "Main", "First account", "", "///"] {
+        assert!(
+            profiles.rename("Office", taken).is_err() || taken == "office",
+            "{taken}"
+        );
+    }
+    assert!(profiles.add("Work", home.path()).is_err());
+    profiles.set_main("Private");
+    profiles.rename("Private", "Main").unwrap();
+    assert_eq!(profiles.first_name, None);
+}

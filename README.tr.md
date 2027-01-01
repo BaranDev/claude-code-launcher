@@ -36,7 +36,7 @@ ccl
 - **Geri alma.** Bir klasörde açarsın, sonra dosyalarını istediğin mesajdan önceki haline döndürürsün. Dosyayı bir shell komutu değiştirmiş olsa da çalışır
 - **Limitlerin en üstte.** 5 saatlik ve 7 günlük limitlerini ve ne zaman sıfırlanacaklarını görürsün
 - **Başka bilgisayara taşıma.** Sohbetler, skill'ler ve ayarlar tek dosyaya sığar, giriş bilgilerin dosyaya girmez
-- **İş ve ev hesapları ayrı.** Her birinin kendi girişi, ayarları ve sohbetleri olur
+- **İş ve ev hesapları ayrı.** Her birinin kendi girişi ve ayarları olur. Sohbetlerin hepsinde görünür
 - **Her sohbetin arkasında pixelart.** Beş tema hazır gelir, istersen kendi temanı yaparsın
 
 Her özellik, tuş, komut ve ayar [GUIDE.md](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md) içinde anlatılıyor.

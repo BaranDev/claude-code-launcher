@@ -2,6 +2,9 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use crate::app::{find_launcher_dir, read_active_skin_name};
+use crate::cli_accounts::{
+    list_from_command_line, set_main_from_command_line, switch_from_command_line,
+};
 use crate::cli_tools::{
     pack_from_command_line, search_from_command_line, unpack_from_command_line,
 };
@@ -26,6 +29,9 @@ pub enum Command {
     PackAll(bool, String),
     Unpack(String, bool),
     Search(Vec<String>, bool),
+    ListAccounts,
+    SwitchAccount(Option<String>),
+    SetMainAccount(String),
     Uninstall,
     Update,
     Reset,
@@ -57,6 +63,12 @@ pub fn parse_args(args: &[String]) -> Command {
         }
         ["search", words @ ..] if !words.is_empty() => {
             Command::Search(words.iter().map(ToString::to_string).collect(), false)
+        }
+        ["account"] => Command::ListAccounts,
+        ["account", "switch"] => Command::SwitchAccount(None),
+        ["account", "switch", name @ ..] => Command::SwitchAccount(Some(name.join(" "))),
+        ["account", "main", name @ ..] if !name.is_empty() => {
+            Command::SetMainAccount(name.join(" "))
         }
         ["uninstall"] => Command::Uninstall,
         ["update"] => Command::Update,
@@ -192,6 +204,13 @@ pub fn run_command(command: Command) -> i32 {
         Command::Search(words, is_json) => run_with_launcher_dir(|launcher_dir| {
             search_from_command_line(launcher_dir, &words, is_json)
         }),
+        Command::ListAccounts => run_with_launcher_dir(list_from_command_line),
+        Command::SwitchAccount(name) => run_with_launcher_dir(|launcher_dir| {
+            switch_from_command_line(launcher_dir, name.as_deref())
+        }),
+        Command::SetMainAccount(name) => {
+            run_with_launcher_dir(|launcher_dir| set_main_from_command_line(launcher_dir, &name))
+        }
         Command::Uninstall => run_uninstall(),
         Command::Update => run_update(),
         Command::Reset => run_reset(),
@@ -208,6 +227,9 @@ pub fn run_command(command: Command) -> i32 {
   claude-launcher skin pack <folder> [--force]  pack a skin folder into one file
   claude-launcher skin unpack <name> [--force]  unpack a skin file into a folder
   claude-launcher skin use <name>    switch to a skin
+  claude-launcher account            list your Claude accounts and their limits
+  claude-launcher account switch [name]  switch open launcher windows to another account
+  claude-launcher account main <name>  choose the account the launcher opens with
   claude-launcher update             update to the newest version
   claude-launcher reset              go back to the default settings
   claude-launcher uninstall          remove everything the launcher set up"

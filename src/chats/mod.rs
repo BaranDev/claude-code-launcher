@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crate::color::Rgb;
 use crate::transcript::reader::for_each_message;
 
+pub mod accounts;
 pub mod continued;
 pub mod index;
 pub mod moved;

@@ -3,6 +3,7 @@ pub mod app;
 pub mod canvas;
 pub mod chats;
 pub mod cli;
+pub mod cli_accounts;
 pub mod cli_tools;
 pub mod clipboard;
 pub mod color;

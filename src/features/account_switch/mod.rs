@@ -8,7 +8,11 @@ use crate::account::sign_in::read_usable_limits;
 use crate::app::find_main_claude_dir;
 use crate::features::popups::{Popup, PopupKind};
 use crate::profiles::choose::{FullLimit, is_out_of_room};
-use crate::profiles::{AtLimit, Profile, Profiles, has_left_at_limit};
+use crate::profiles::switch_request::SwitchRequest;
+use crate::profiles::{
+    AtLimit, Profile, Profiles, find_account_name, find_next_account, has_left_at_limit,
+    list_known_accounts,
+};
 
 #[cfg(test)]
 mod tests;
@@ -21,6 +25,7 @@ const CHECK_WHEN_CLOSE: Duration = Duration::from_secs(60);
 pub enum Reason {
     Full(FullLimit),
     HasRoomAgain,
+    Chosen,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +117,8 @@ pub struct AccountSwitch {
     ends: Option<Instant>,
     refused: Option<PathBuf>,
     answer: Option<SwitchAnswer>,
+    requests_at: Instant,
+    seen_request_ms: i64,
 }
 
 fn check_in_background(launcher_dir: &Path, is_forced: bool) -> Receiver<SwitchCheck> {
@@ -145,6 +152,8 @@ impl AccountSwitch {
             ends: None,
             refused: None,
             answer: None,
+            requests_at: now,
+            seen_request_ms: jiff::Timestamp::now().as_millisecond(),
         }
     }
 
@@ -153,7 +162,42 @@ impl AccountSwitch {
         self.is_forced |= is_forced;
     }
 
+    fn choose(&mut self, to: Profile) {
+        self.offer = Some(SwitchOffer {
+            from: find_account_name(&self.launcher_dir),
+            to,
+            reason: Reason::Chosen,
+            is_automatic: false,
+        });
+        self.ends = None;
+        self.answer = Some(SwitchAnswer::Due);
+    }
+
+    fn follow_requests(&mut self) {
+        if Instant::now() < self.requests_at {
+            return;
+        }
+        self.requests_at = Instant::now() + Duration::from_secs(1);
+        let request = SwitchRequest::read(&self.launcher_dir)
+            .filter(|request| request.asked_ms > self.seen_request_ms);
+        let Some(request) = request else {
+            return;
+        };
+        self.seen_request_ms = request.asked_ms;
+        let named = request.dir.as_ref().map(|dir| {
+            let mut known = list_known_accounts().into_iter();
+            known.find(|profile| profile.dir == *dir)
+        });
+        let wanted = named
+            .unwrap_or_else(|| find_next_account(&self.launcher_dir).map(|(_, next)| next))
+            .filter(|profile| profile.dir.join("launcher") != self.launcher_dir);
+        if let Some(wanted) = wanted {
+            self.choose(wanted);
+        }
+    }
+
     pub fn update(&mut self) {
+        self.follow_requests();
         self.follow_check();
         self.follow_countdown(Instant::now());
     }
@@ -182,6 +226,9 @@ impl AccountSwitch {
     }
 
     fn take_offer(&mut self, offer: Option<SwitchOffer>) {
+        if self.answer.is_some() {
+            return;
+        }
         let Some(offer) = offer else {
             self.refused = None;
             self.drop_offer();
@@ -239,6 +286,9 @@ impl AccountSwitch {
 
     pub fn press(&mut self) {
         let Some(offer) = &self.offer else {
+            if let Some((_, next)) = find_next_account(&self.launcher_dir) {
+                self.choose(next);
+            }
             return;
         };
         match offer.is_automatic {
@@ -263,6 +313,7 @@ impl AccountSwitch {
                 format!("{from} used {used}% of its week.")
             }
             Reason::HasRoomAgain => format!("{to} has room again."),
+            Reason::Chosen => return None,
         };
         let left = self.ends.map(|ends| ends.saturating_duration_since(now));
         let next = match left {

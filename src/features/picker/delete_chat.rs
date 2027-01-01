@@ -1,11 +1,13 @@
+use std::path::Path;
+
 use crossterm::event::{KeyCode, KeyEvent};
 
 use super::rows::RowKey;
 use super::saved_tabs::RemoveTarget;
 use super::{Action, Outcome, Picker, is_control_shortcut};
 use crate::chats::Chat;
+use crate::chats::accounts::trash_everywhere;
 use crate::chats::running::is_chat_open;
-use crate::chats::trash::move_to_trash;
 use crate::log::{log_event, shorten_id};
 
 impl Picker {
@@ -54,17 +56,17 @@ impl Picker {
         &mut self,
         index: usize,
         chats: &[Chat],
-        is_open: fn(&Chat, i64) -> bool,
+        is_open: fn(&Chat, &Path, i64) -> bool,
     ) -> Action {
         let Some(chat) = chats.get(index) else {
             return Action::Redraw;
         };
         let now_ms = jiff::Timestamp::now().as_millisecond();
-        if is_open(chat, now_ms) {
+        if is_open(chat, &self.launcher_dir, now_ms) {
             self.show_error("this chat is open, close it first".to_string());
             return Action::Redraw;
         }
-        match move_to_trash(&self.launcher_dir, chat, now_ms) {
+        match trash_everywhere(&self.launcher_dir, chat, now_ms) {
             Ok(()) => {
                 log_event(
                     &self.launcher_dir,

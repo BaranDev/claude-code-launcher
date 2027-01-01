@@ -98,7 +98,7 @@ fn animations_item(has_animations: bool) -> ActionItem {
 fn folder_actions(has_chats: bool) -> Vec<ActionGroup> {
     let leave = match has_chats {
         true => "back",
-        false => "shell",
+        false => "quit",
     };
     vec![
         move_group(),
@@ -134,7 +134,7 @@ fn start_actions(has_animations: bool) -> Vec<ActionGroup> {
                 item("F1", "status"),
                 item("ctrl+q", "close"),
                 bar("ctrl+k", "actions"),
-                bar("esc", "shell"),
+                bar("esc", "quit"),
             ],
         ),
     ]
@@ -213,7 +213,7 @@ fn chats_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
                 new_chat,
                 settings,
                 bar("ctrl+k", "actions"),
-                bar("esc", "shell"),
+                bar("esc", "quit"),
             ],
         ),
         search_group(),
@@ -247,7 +247,7 @@ fn tab_set_actions(picker: &Picker, has_set: bool) -> Vec<ActionGroup> {
                 item("ctrl+q", "close"),
                 bar("ctrl+d", "all chats"),
                 bar("ctrl+k", "actions"),
-                bar("esc", "shell"),
+                bar("esc", "quit"),
             ],
         ),
     ]
@@ -288,7 +288,7 @@ fn directory_actions(picker: &Picker, row: &ListRow) -> Vec<ActionGroup> {
                 item("ctrl+s", "save tabs"),
                 bar("ctrl+d", next_view),
                 bar("ctrl+k", "actions"),
-                bar("esc", "shell"),
+                bar("esc", "quit"),
             ],
         ),
         search_group(),
@@ -357,7 +357,7 @@ fn name_plainly(item: ActionItem) -> ActionItem {
         ("ctrl+q", _) => "close the launcher and its tab",
         ("ctrl+k", _) => "open or close this list",
         ("F1", _) => "check this computer",
-        ("esc", "shell") => "close the launcher",
+        ("esc", "quit") => "close the launcher",
         ("type", _) => "find a chat by its name",
         ("@name", _) => "find in chat names",
         ("@prompt", _) => "find in what you wrote",

@@ -19,6 +19,7 @@ pub struct ClaudeSession {
     pub status: String,
     pub folder: Option<String>,
     pub name: Option<String>,
+    pub account_dir: PathBuf,
 }
 
 impl ClaudeSession {
@@ -55,6 +56,7 @@ pub fn parse_sessions(json: &[u8]) -> Option<Vec<ClaudeSession>> {
                         .unwrap_or_default(),
                     folder: read_text(session, "cwd"),
                     name: read_text(session, "name"),
+                    account_dir: PathBuf::new(),
                 })
             })
             .collect(),
@@ -64,7 +66,11 @@ pub fn parse_sessions(json: &[u8]) -> Option<Vec<ClaudeSession>> {
 pub fn list_sessions(account_dir: &Path) -> Option<Vec<ClaudeSession>> {
     let output = ask_account(account_dir, &["agents", "--json", "--all"])?;
     output.status.success().then_some(())?;
-    parse_sessions(&output.stdout)
+    let mut sessions = parse_sessions(&output.stdout)?;
+    for session in &mut sessions {
+        session.account_dir = account_dir.to_path_buf();
+    }
+    Some(sessions)
 }
 
 fn ask_account(account_dir: &Path, args: &[&str]) -> Option<Output> {
@@ -160,6 +166,11 @@ impl SessionLookup {
                 && chat_ids.contains(&&session.session_id)
         };
         self.find(is_there).is_some()
+    }
+
+    pub fn find_account_of(&self, background_id: &str) -> Option<PathBuf> {
+        let session = self.find(|session| session.background_id.as_deref() == Some(background_id));
+        session.map(|session| session.account_dir)
     }
 
     pub fn find_background(&self, chat_ids: &[&String]) -> Option<ClaudeSession> {

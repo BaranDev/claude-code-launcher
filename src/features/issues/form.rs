@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use crate::log::{
     NEW_ISSUE_URL, build_issue_url, display_home_path, encode_percent, find_log_path,
-    read_recent_log,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -37,8 +36,7 @@ pub fn build_issue_opening(
 }
 
 fn build_bug_opening(launcher_dir: &Path, terminal: &str, skin: &str) -> IssueOpening {
-    let log_lines = read_recent_log(launcher_dir, 200);
-    let url = build_issue_url(VERSION, std::env::consts::OS, terminal, skin, &log_lines);
+    let url = build_issue_url(VERSION, std::env::consts::OS, terminal, skin);
     let log_path = find_log_path(launcher_dir);
     let shown_log = display_home_path(&log_path, std::env::home_dir().as_deref());
     IssueOpening {
@@ -50,7 +48,7 @@ fn build_bug_opening(launcher_dir: &Path, terminal: &str, skin: &str) -> IssueOp
 
 pub fn bug_report_message(shown_log_path: &str) -> String {
     format!(
-        "Opened a bug report in your browser and the log in your text editor. Review the log before you submit. The full log is in {shown_log_path}"
+        "Opened a bug report in your browser and the log in your text editor. The log stays on your computer unless you paste lines from it. It is in {shown_log_path}"
     )
 }
 

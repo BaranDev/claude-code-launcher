@@ -45,11 +45,16 @@ pub enum Window {
 pub struct Footer<'a> {
     pub note: Option<(&'a str, Rgb)>,
     pub keys: &'a str,
+    pub key_rows: usize,
 }
 
 impl<'a> Footer<'a> {
     pub fn with_keys(keys: &'a str) -> Footer<'a> {
-        Footer { note: None, keys }
+        Footer {
+            note: None,
+            keys,
+            key_rows: 1,
+        }
     }
 }
 
@@ -194,6 +199,20 @@ pub fn measure_keys(painter: &Painter, keys: &str) -> usize {
     parts.map(cells).sum::<usize>().saturating_sub(3)
 }
 
+fn wrap_keys(painter: &Painter, keys: &str, width: usize, max_rows: usize) -> Vec<String> {
+    let mut rows = vec![String::new()];
+    for part in keys.split("   ").filter(|part| !part.is_empty()) {
+        let has_row_left = rows.len() < max_rows;
+        let last = rows.last_mut().expect("there is always a row");
+        let joined = format!("{last}   {part}");
+        match has_row_left && measure_keys(painter, &joined) > width {
+            true => rows.push(part.to_string()),
+            false => *last = joined,
+        }
+    }
+    rows
+}
+
 pub fn build_title(painter: &Painter, colors: &Colors, width: usize, title: &str) -> String {
     let mut line = Line::new(painter, width);
     let accent = format!("{}{BOLD}", painter.fg(colors.accent));
@@ -224,14 +243,14 @@ pub fn build_rule(painter: &Painter, colors: &Colors, width: usize, hidden_rows:
     line.finish()
 }
 
-struct CardFoot<'a> {
+struct CardFoot {
     notes: Vec<String>,
     note_color: Rgb,
-    keys: &'a str,
+    key_rows: Vec<String>,
     is_roomy: bool,
 }
 
-impl CardFoot<'_> {
+impl CardFoot {
     fn draw(
         &self,
         screen: &mut Screen,
@@ -239,14 +258,17 @@ impl CardFoot<'_> {
         (box_w, box_h, pad): (usize, usize, usize),
         hidden_rows: usize,
     ) {
-        if self.keys.is_empty() {
+        if self.key_rows.is_empty() {
             return;
         }
         let width = box_w - 2 * pad;
-        let mut line = Line::new(painter, width);
-        push_keys(&mut line, painter, colors, self.keys);
-        screen.put_line(pad, box_h - 2, line);
-        let first_note = box_h - 2 - self.notes.len();
+        let first_keys = box_h - 1 - self.key_rows.len();
+        for (offset, keys) in self.key_rows.iter().enumerate() {
+            let mut line = Line::new(painter, width);
+            push_keys(&mut line, painter, colors, keys);
+            screen.put_line(pad, first_keys + offset, line);
+        }
+        let first_note = first_keys - self.notes.len();
         for (offset, note) in self.notes.iter().enumerate() {
             let mut line = Line::new(painter, width);
             line.push(&painter.fg(self.note_color), note);
@@ -278,10 +300,18 @@ pub fn place_box(
             None => Vec::new(),
         },
         note_color,
-        keys: footer.keys,
+        key_rows: match (footer.keys.is_empty(), is_roomy) {
+            (true, _) => Vec::new(),
+            (false, true) => wrap_keys(painter, footer.keys, width, footer.key_rows),
+            (false, false) => vec![footer.keys.to_string()],
+        },
         is_roomy,
     };
-    let (above, below) = count_chrome_rows(is_roomy, foot.notes.len(), !foot.keys.is_empty());
+    let (above, below) = count_chrome_rows(
+        is_roomy,
+        foot.notes.len() + foot.key_rows.len().saturating_sub(1),
+        !foot.key_rows.is_empty(),
+    );
     let box_h = size.1.min(rows.lines.len() + above + below);
     let window_height = box_h - above - below;
     let start = find_window_start(rows, window, window_height);

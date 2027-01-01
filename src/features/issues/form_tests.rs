@@ -85,6 +85,10 @@ fn every_bug_form_field_is_in_the_url_with_placeholder_text() {
         ),
         ("steps", "1. Open the launcher\n2. ...\n3. ..."),
         ("expected", "Replace this with what you expected instead."),
+        (
+            "logs",
+            "Paste lines from the log here if they help. It opened in your text editor.",
+        ),
     ];
     for (id, text) in placeholders {
         assert!(
@@ -110,17 +114,12 @@ fn every_feature_form_field_is_in_the_url_with_placeholder_text() {
 }
 
 #[test]
-fn the_bug_url_stays_within_the_limit_with_a_huge_log() {
+fn the_bug_url_never_carries_log_lines() {
     let root = tempfile::tempdir().unwrap();
     let launcher = root.path().join("launcher");
-    let lines: Vec<String> = (0..40_000)
-        .map(|index| format!("2026-12-21T14:03:24Z line {index:06} padding padding padding"))
-        .collect();
-    write_launcher_log(&launcher, &lines);
-    let url = bug_url_in(&launcher);
-    assert!(url.len() <= 7000, "{}", url.len());
-    assert!(url.contains(&encode_percent("line 039999")));
-    assert!(!url.contains(&encode_percent("line 000000")));
+    let without_log = bug_url_in(&launcher);
+    write_launcher_log(&launcher, &["2026-12-21T14:03:24Z secret-line".to_string()]);
+    assert_eq!(bug_url_in(&launcher), without_log);
 }
 
 #[test]
@@ -141,7 +140,7 @@ fn the_feature_form_has_its_ids_title_and_label() {
 fn placeholder_text_in_the_urls_is_plain_prose() {
     let root = tempfile::tempdir().unwrap();
     let bug = bug_url_in(&root.path().join("launcher"));
-    let bug_fields = &bug[bug.find("&what=").unwrap()..bug.find("&logs=").unwrap()];
+    let bug_fields = &bug[bug.find("&what=").unwrap()..];
     let feature = build_feature_url("1.1.3");
     let feature_fields = &feature[feature.find("&idea=").unwrap()..];
     for fields in [bug_fields, feature_fields] {

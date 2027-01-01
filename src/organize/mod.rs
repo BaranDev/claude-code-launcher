@@ -1,9 +1,10 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::profiles::{find_shared_dir, list_launcher_dirs};
 use crate::settings::save_toml;
 use serde::{Deserialize, Serialize};
 
@@ -29,18 +30,45 @@ pub struct Group {
 pub struct Organization {
     pub favorite_chats: BTreeSet<String>,
     pub groups: Vec<Group>,
+    pub joined: Vec<PathBuf>,
 }
 
 impl Organization {
     pub fn load(launcher_dir: &Path) -> Organization {
-        fs::read_to_string(launcher_dir.join(FILE_NAME))
-            .ok()
-            .and_then(|text| toml::from_str(&text).ok())
-            .unwrap_or_default()
+        let read = |dir: &Path| -> Organization {
+            fs::read_to_string(dir.join(FILE_NAME))
+                .ok()
+                .and_then(|text| toml::from_str(&text).ok())
+                .unwrap_or_default()
+        };
+        let shared = find_shared_dir(launcher_dir);
+        let mut organization = read(&shared);
+        for other in list_launcher_dirs(launcher_dir) {
+            if other != shared {
+                organization.join_once(&other, read(&other));
+            }
+        }
+        organization
+    }
+
+    pub(crate) fn join_once(&mut self, launcher_dir: &Path, other: Organization) {
+        if self.joined.iter().any(|joined| joined == launcher_dir) {
+            return;
+        }
+        self.joined.push(launcher_dir.to_path_buf());
+        self.favorite_chats.extend(other.favorite_chats);
+        for mut group in other.groups {
+            group.members.retain(|id| self.group_of(id).is_none());
+            let same = self.groups.iter_mut().find(|own| own.name == group.name);
+            match same {
+                Some(own) => own.members.extend(group.members),
+                None => self.groups.push(group),
+            }
+        }
     }
 
     pub fn save(&self, launcher_dir: &Path) -> io::Result<()> {
-        save_toml(launcher_dir, FILE_NAME, self)
+        save_toml(&find_shared_dir(launcher_dir), FILE_NAME, self)
     }
 
     pub fn replace_chat_ids(&mut self, old_ids: &[String], new_id: &str) {

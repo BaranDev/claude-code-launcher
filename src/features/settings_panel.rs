@@ -99,6 +99,7 @@ pub enum SettingsStep {
     CheckUpdates,
     OfferUpdate,
     OpenTutorial,
+    OpenPrivacy,
     OpenWhatsNew,
     StartSkinChat,
     OpenEditor,
@@ -254,7 +255,8 @@ fn change_selected_row(
         | SetupRow::CheckNow
         | SetupRow::Tutorial
         | SetupRow::WhatsNew
-        | SetupRow::ReportIssue => SettingsStep::Stay,
+        | SetupRow::ReportIssue
+        | SetupRow::Privacy => SettingsStep::Stay,
         _ => change_setup_row(state, settings, model, (row, direction)),
     };
     if step == SettingsStep::Redraw {
@@ -275,6 +277,7 @@ fn press_enter_on_row(
         (Some(SetupRow::Tutorial), _) => SettingsStep::OpenTutorial,
         (Some(SetupRow::WhatsNew), _) => SettingsStep::OpenWhatsNew,
         (Some(SetupRow::ReportIssue), _) => SettingsStep::OpenIssues,
+        (Some(SetupRow::Privacy), _) => SettingsStep::OpenPrivacy,
         (Some(SetupRow::Accounts), _) => SettingsStep::OpenTool(HomeTool::Accounts),
         (Some(SetupRow::Skills), _) => SettingsStep::OpenTool(HomeTool::Skills),
         (Some(SetupRow::Transfer), _) => SettingsStep::OpenTool(HomeTool::Transfer),
@@ -460,6 +463,11 @@ pub fn run_settings(
             SettingsStep::OpenTutorial => {
                 open_url(TUTORIAL_URL);
                 state.message = Some("The tutorial opens in your browser.".to_string());
+                needs_draw = true;
+            }
+            SettingsStep::OpenPrivacy => {
+                open_url("https://github.com/BaranDev/claude-code-launcher/blob/main/PRIVACY.md");
+                state.message = Some("The privacy page opens in your browser.".to_string());
                 needs_draw = true;
             }
             SettingsStep::OpenWhatsNew => {

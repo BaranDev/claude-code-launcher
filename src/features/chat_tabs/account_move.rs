@@ -11,7 +11,9 @@ use crate::features::account_switch::AccountSwitch;
 use crate::features::picker::Outcome;
 use crate::features::popups::{Popup, PopupKind};
 use crate::log::log_event;
-use crate::profiles::{AtLimit, Profile, Profiles, copy_chat_to, has_left_at_limit};
+use crate::profiles::{
+    AtLimit, Profile, Profiles, copy_chat_to, has_left_at_limit, list_account_dirs,
+};
 
 thread_local! {
     static CARRIED: RefCell<Option<TabHost>> = const { RefCell::new(None) };
@@ -59,7 +61,7 @@ impl TabHost {
     }
 
     pub(super) fn list_account_dirs(&self) -> Vec<PathBuf> {
-        let mut dirs = vec![self.find_account_dir().to_path_buf()];
+        let mut dirs = list_account_dirs(&self.launcher_dir);
         for tab in &self.tabs {
             if !dirs.contains(&tab.claude_dir) {
                 dirs.push(tab.claude_dir.clone());

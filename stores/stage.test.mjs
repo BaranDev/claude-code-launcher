@@ -26,6 +26,8 @@ test("winget gets three files in the folder of the version", () => {
     assert.ok(path.startsWith("manifests/b/BaranDev/ClaudeCodeLauncher/9.8.7/"));
     assert.match(text, /^PackageVersion: 9\.8\.7$/m);
   }
+  const listing = files["manifests/b/BaranDev/ClaudeCodeLauncher/9.8.7/BaranDev.ClaudeCodeLauncher.locale.en-US.yaml"];
+  assert.match(listing, /^PrivacyUrl: https:\/\/github\.com\/BaranDev\/claude-code-launcher\/blob\/main\/PRIVACY\.md$/m);
 });
 
 test("Chocolatey downloads the exe and checks it", () => {

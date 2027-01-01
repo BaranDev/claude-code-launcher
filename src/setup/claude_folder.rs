@@ -6,7 +6,7 @@ use super::uninstall::{describe_failure, remove_dir_if_present, remove_file_if_p
 use crate::chats::trash::list_trashed_chats;
 use crate::features::tab_status::global::{has_launcher_changes, remove_global_hooks};
 use crate::settings::Settings;
-use crate::skills::search_chats::{find_search_skill, remove_search_skill};
+use crate::skills::text_skill::TextSkill;
 use crate::skin::skill::{list_our_skill_folders, remove_skill};
 
 pub struct ClaudeFolder {
@@ -60,7 +60,8 @@ impl ClaudeFolder {
             count => lines.push(format!("{count} deleted chats you could still bring back")),
         }
         let mut skill_folders = list_our_skill_folders(&self.claude_dir);
-        skill_folders.extend(find_search_skill(&self.claude_dir));
+        let text_skills = TextSkill::ALL.iter();
+        skill_folders.extend(text_skills.filter_map(|skill| skill.find(&self.claude_dir)));
         let skills = skill_folders.iter();
         lines.extend(skills.map(|folder| format!("skill in {}", folder.display())));
         lines
@@ -77,7 +78,8 @@ impl ClaudeFolder {
             errors.extend(removed.err().map(|error| describe_failure(&path, error)));
         }
         errors.extend(remove_skill(&self.claude_dir).err());
-        errors.extend(remove_search_skill(&self.claude_dir).err());
+        let text_skills = TextSkill::ALL.iter();
+        errors.extend(text_skills.filter_map(|skill| skill.remove(&self.claude_dir).err()));
         errors
     }
 

@@ -117,7 +117,7 @@ pub(super) fn answer_account_switch(
         tabs.account_switch.refuse();
         return None;
     }
-    remember_leaving_at_limit(offer.reason != Reason::HasRoomAgain);
+    remember_leaving_at_limit(matches!(offer.reason, Reason::Full(_)));
     log_event(
         &tabs.launcher_dir,
         &format!("profile_switch reason={:?}", offer.reason),

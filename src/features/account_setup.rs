@@ -15,7 +15,11 @@ use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::session::Session;
 
-fn build_settings_screen(name: &str, has_own: bool) -> ListScreen<'static> {
+fn build_settings_screen<'a>(
+    title: &'a str,
+    (name, main): (&str, &str),
+    has_own: bool,
+) -> ListScreen<'a> {
     let own = match has_own {
         true => "leaves them as they are",
         false => "starts with the standard ones",
@@ -23,15 +27,15 @@ fn build_settings_screen(name: &str, has_own: bool) -> ListScreen<'static> {
     ListScreen {
         close_label: "its own settings",
         ..ListScreen::new(
-            "Same settings as Main?",
+            title,
             vec![
                 format!(
-                    "{name} can use the settings you have in Main. That copies your skins, your choices in Ctrl+O and how long chats are kept."
+                    "{name} can use the settings you have in {main}. That copies your skins, your choices in Ctrl+O and how long chats are kept."
                 ),
                 "Claude's own settings, such as permissions, are not copied.".to_string(),
             ],
             vec![
-                ListEntry::new("Same as Main", "copies them once"),
+                ListEntry::new(format!("Same as {main}"), "copies them once"),
                 ListEntry::new("Its own settings", own),
             ],
         )
@@ -40,7 +44,7 @@ fn build_settings_screen(name: &str, has_own: bool) -> ListScreen<'static> {
 
 fn build_keep_screen(names: &str, days: i64) -> ListScreen<'static> {
     ListScreen {
-        close_label: "leave it",
+        close_label: "change nothing",
         ..ListScreen::new(
             "Keep your chats",
             vec![
@@ -51,7 +55,7 @@ fn build_keep_screen(names: &str, days: i64) -> ListScreen<'static> {
             ],
             vec![
                 ListEntry::new("Keep my chats", "changes one number in Claude's settings"),
-                ListEntry::new("Leave it", ""),
+                ListEntry::new("Change nothing", ""),
             ],
         )
     }
@@ -63,14 +67,15 @@ fn ask_to_keep(stage: &mut Stage, names: &str, days: i64) -> bool {
 
 pub fn settle_new_account(
     stage: &mut Stage,
-    main_dir: &Path,
+    main: &Profile,
     profile: &Profile,
 ) -> Result<(), String> {
-    let dir = &profile.dir;
+    let (main_dir, dir) = (&main.dir, &profile.dir);
     if dir == main_dir || is_settled(dir) {
         return Ok(());
     }
-    let screen = build_settings_screen(&profile.name, has_settings(dir));
+    let title = format!("Same settings as {}?", main.name);
+    let screen = build_settings_screen(&title, (&profile.name, &main.name), has_settings(dir));
     let is_same = run_list(stage, &screen, 0) == ListEnd::Picked(0);
     log_event(
         &main_dir.join("launcher"),
@@ -134,7 +139,7 @@ mod tests {
         let painter = Painter::new(ColorMode::TrueColor, true);
         let colors = builtin_skin().colors;
         let screens = [
-            build_settings_screen("Work", false),
+            build_settings_screen("Same settings as Main?", ("Work", "Main"), false),
             build_keep_screen("Work and Shop", LONG_KEEP_DAYS),
         ];
         let place = |screen: &ListScreen, size| {

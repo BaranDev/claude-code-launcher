@@ -26,7 +26,7 @@ body:
     attributes:
       label: Launcher version
       description: Output of `claude-launcher --version`
-      placeholder: claude-launcher 1.2.8
+      placeholder: claude-launcher 1.2.9
     validations:
       required: true
   - type: input
@@ -39,6 +39,6 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Recent launcher log, review before sending
-      description: The newest lines of your local log. Remove anything you do not want to share.
+      label: Lines from the launcher log
+      description: Optional. The log is in ~/.claude/launcher/logs/launcher.log. Remove anything you do not want to share.
       render: shell

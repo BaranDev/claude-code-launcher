@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{AtLimit, MAIN_NAME, Profile, Profiles, SwitchPoints};
+use super::{AtLimit, Profile, Profiles, SwitchPoints};
 use crate::account::limits::{LimitWindow, UsageLimits};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,10 +97,6 @@ impl Profiles {
         others.retain(|profile| profile.dir != active_dir);
         self.pick_with_room(&others, true, read_limits)
     }
-}
-
-pub fn describe_active(name: &str) -> Option<String> {
-    (name != MAIN_NAME).then(|| name.to_string())
 }
 
 pub fn is_out_of_room(limits: &UsageLimits) -> bool {

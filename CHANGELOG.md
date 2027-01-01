@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.9
+### Highlights
+- **Switch accounts and keep all your chats.** Every chat now shows in every account, and the one you open goes on with the account that is open
+### New
+- Your groups, favorites and saved tabs show in every account too
+- Choose your main account. The launcher opens with it
+- Rename your accounts
+- Home shows the name and email of the open account
+- Switch accounts from the terminal with `ccl account switch`
+- New skill `ccl:switch-accounts`. Ask Claude to switch accounts for you
+- A privacy page shows what the launcher reads, keeps and sends. Open it in `Ctrl+O` under **Privacy**
+### Keys
+- `F2` then `C` switch to the next account (Agent manager mode)
+- `M` set your main account (Accounts)
+- `R` rename an account (Accounts)
+- `F` always use this account for new chats in the folder shown at the top (Accounts)
+### Fixes
+- Report a bug no longer puts your log into the GitHub form. It opens in your text editor, and you choose what to paste
+- Accounts warns you when a folder uses an account that is not signed in
+- Clearer words in Accounts, Skills, Transfer and Keep chats
+
 ## 1.2.8
 ### Highlights
 - **Switch between your work and home accounts while your chats keep running.** You sign in right inside the launcher

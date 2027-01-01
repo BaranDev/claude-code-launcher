@@ -73,13 +73,13 @@ export function buildScoopManifest(version, checksums) {
 }
 
 function buildWingetFile(type, version, lines) {
-  return `# yaml-language-server: $schema=https://aka.ms/winget-manifest.${type}.1.12.0.schema.json
+  return `# yaml-language-server: $schema=https://aka.ms/winget-manifest.${type}.1.28.0.schema.json
 
 PackageIdentifier: ${WINGET_ID}
 PackageVersion: ${version}
 ${lines.join("\n")}
 ManifestType: ${type}
-ManifestVersion: 1.12.0
+ManifestVersion: 1.28.0
 `;
 }
 
@@ -104,12 +104,13 @@ export function buildWingetManifests(version, checksums, releaseDate) {
       "Publisher: BaranDev",
       "PublisherUrl: https://github.com/BaranDev",
       `PublisherSupportUrl: ${REPO}/issues`,
+      `PrivacyUrl: ${REPO}/blob/main/PRIVACY.md`,
       "PackageName: Claude Launcher",
       `PackageUrl: ${REPO}`,
       "License: MIT with Attribution",
       `LicenseUrl: ${REPO}/blob/main/LICENSE`,
       `ShortDescription: ${ABOUT}.`,
-      "Description: A session manager for your terminal that warns you before old chats are deleted. Unofficial, not affiliated with Anthropic.",
+      "Description: A session manager for your terminal that warns you before old chats are deleted. Needs Claude Code installed. Unofficial, not affiliated with Anthropic.",
       "Moniker: claude-launcher",
       "Tags:",
       "- claude",

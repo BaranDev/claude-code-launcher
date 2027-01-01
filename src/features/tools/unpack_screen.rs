@@ -149,7 +149,7 @@ fn choose_items(stage: &mut Stage, plan: &UnpackPlan) -> Option<BTreeSet<String>
     loop {
         let mut entries = vec![
             ListEntry::new("Bring it in", "with the choices below"),
-            ListEntry::new("Bring in everything", "I made this file myself"),
+            ListEntry::new("Bring in everything", "only if you made this file yourself"),
         ];
         if !choices.is_empty() {
             entries.push(ListEntry::heading("Enter changes a choice"));

@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::{Chat, find_leaf};
+use crate::profiles::find_shared_dir;
 use crate::settings::save_toml;
 
 const FILE_NAME: &str = "moved-folders.toml";
@@ -17,7 +18,7 @@ struct MovedFolders {
 }
 
 fn load_moved(launcher_dir: &Path) -> MovedFolders {
-    fs::read_to_string(launcher_dir.join(FILE_NAME))
+    fs::read_to_string(find_shared_dir(launcher_dir).join(FILE_NAME))
         .ok()
         .and_then(|text| toml::from_str(&text).ok())
         .unwrap_or_default()
@@ -26,7 +27,7 @@ fn load_moved(launcher_dir: &Path) -> MovedFolders {
 pub fn remember_moved_folder(launcher_dir: &Path, old: &str, new: &str) -> io::Result<()> {
     let mut moved = load_moved(launcher_dir);
     moved.folders.insert(old.to_string(), new.to_string());
-    save_toml(launcher_dir, FILE_NAME, &moved)
+    save_toml(&find_shared_dir(launcher_dir), FILE_NAME, &moved)
 }
 
 pub fn follow_moved_folders(chats: &mut [Chat], launcher_dir: &Path) {

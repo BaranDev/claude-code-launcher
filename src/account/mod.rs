@@ -3,10 +3,13 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use jiff::{Timestamp, Zoned};
+
+use self::sign_in::parse_sign_in;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -148,6 +151,7 @@ pub struct AccountWatch {
     is_usage_wanted: bool,
     expects_limits: bool,
     login_warning: Option<String>,
+    email: Arc<OnceLock<String>>,
     receiver: Option<Receiver<(Option<AccountNews>, Option<String>)>>,
 }
 
@@ -159,6 +163,8 @@ impl AccountWatch {
             true => cache.limits.drop_finished(now_ms),
             false => UsageLimits::default(),
         };
+        let email = Arc::new(OnceLock::new());
+        let found_email = email.clone();
         let (sender, receiver) = mpsc::channel();
         let (launcher_dir, search_path) = (launcher_dir.to_path_buf(), search_path.to_owned());
         thread::spawn(move || {
@@ -167,7 +173,11 @@ impl AccountWatch {
                 let answer = ask_claude(&search_path, args)?.stdout;
                 match args {
                     ["--version"] => remember_version(&answer),
-                    ["auth", "status"] => login_end.set(parse_login_end(&answer)),
+                    ["auth", "status"] => {
+                        login_end.set(parse_login_end(&answer));
+                        let email = parse_sign_in(&answer).map(|login| login.email);
+                        let _ = found_email.set(email.unwrap_or_default());
+                    }
                     _ => {}
                 }
                 Some(answer)
@@ -191,8 +201,13 @@ impl AccountWatch {
             is_usage_wanted,
             expects_limits: is_usage_wanted && expects_limits(&cache, now_ms),
             login_warning: None,
+            email,
             receiver: Some(receiver),
         }
+    }
+
+    pub fn read_email(&self) -> String {
+        self.email.get().cloned().unwrap_or_default()
     }
 
     pub fn is_reading_limits(&self) -> bool {

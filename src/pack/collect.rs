@@ -10,6 +10,7 @@ use super::names;
 use super::secrets::{Strictness, blank_keys};
 use super::{PackContent, PackFile, PackPlan, PackSource, PackWhat};
 use crate::chats::Chat;
+use crate::profiles::{find_shared_dir, list_account_dirs};
 use crate::skills::OUR_SKILLS;
 use crate::skills::plugin::{PLUGIN, is_our_plugin};
 
@@ -210,8 +211,13 @@ fn add_setup(plan: &mut PackPlan, source: &PackSource) {
     add_plugin_lists(plan, claude);
     add_mcp_servers(plan, &source.claude_json);
     let launcher = &source.launcher_dir;
-    for file in ["settings.toml", "groups.toml", "saved-tabs.toml"] {
-        add_file(plan, format!("launcher/{file}"), &launcher.join(file));
+    let shared = find_shared_dir(launcher);
+    for (folder, file) in [
+        (launcher, "settings.toml"),
+        (&shared, "groups.toml"),
+        (&shared, "saved-tabs.toml"),
+    ] {
+        add_file(plan, format!("launcher/{file}"), &folder.join(file));
     }
     add_tree(plan, "launcher/skins", &launcher.join("skins"), 0);
 }
@@ -241,11 +247,11 @@ fn add_chat(plan: &mut PackPlan, chat: &Chat) {
     }
 }
 
-fn add_history(plan: &mut PackPlan, claude_dir: &Path, ids: &HashSet<&str>) {
-    let Ok(file) = fs::File::open(claude_dir.join("history.jsonl")) else {
-        return;
-    };
+fn read_history_of(claude_dir: &Path, ids: &HashSet<&str>) -> Vec<u8> {
     let mut kept = Vec::new();
+    let Ok(file) = fs::File::open(claude_dir.join("history.jsonl")) else {
+        return kept;
+    };
     for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
         let value: Value = serde_json::from_slice(&line).unwrap_or_default();
         let is_wanted = value["sessionId"]
@@ -256,6 +262,14 @@ fn add_history(plan: &mut PackPlan, claude_dir: &Path, ids: &HashSet<&str>) {
             kept.push(b'\n');
         }
     }
+    kept
+}
+
+fn add_history(plan: &mut PackPlan, source: &PackSource, ids: &HashSet<&str>) {
+    let kept: Vec<u8> = list_account_dirs(&source.launcher_dir)
+        .iter()
+        .flat_map(|claude_dir| read_history_of(claude_dir, ids))
+        .collect();
     if !kept.is_empty() {
         add_bytes(plan, names::HISTORY, kept);
     }
@@ -290,7 +304,7 @@ pub fn plan_pack(source: &PackSource, chats: &[Chat], what: &PackWhat) -> PackPl
         .flat_map(|chat| std::iter::once(&chat.id).chain(&chat.previous_ids))
         .map(String::as_str)
         .collect();
-    add_history(&mut plan, &source.claude_dir, &ids);
+    add_history(&mut plan, source, &ids);
     let mut seen = HashSet::new();
     plan.files.retain(|file| seen.insert(file.name.clone()));
     remove_repeats(&mut plan.project_folders);

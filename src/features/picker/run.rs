@@ -6,9 +6,10 @@ use super::panels::{self, PanelsEnd, switch_to_old_view};
 use super::{Action, Outcome, Picker, header_lines_with_limits, render_picker};
 use crate::account::{AccountNews, AccountWatch};
 use crate::chats::Chat;
-use crate::chats::index::{IndexProgress, load_deleted_chats};
+use crate::chats::accounts::{load_deleted_everywhere, mark_expiring_by_account};
+use crate::chats::index::IndexProgress;
 use crate::chats::ready::load_ready_chats;
-use crate::chats::retention::{count_expiring_chats, mark_expiring_chats, read_keep_limit};
+use crate::chats::retention::count_expiring_chats;
 use crate::features::chat_tabs::host::TabHost;
 use crate::features::chat_wrap::look::{EDGE_REPEAT, is_due};
 use crate::features::claude_update::{ClaudeUpdateEnd, ask_for_claude_update};
@@ -74,20 +75,12 @@ fn describe_expiring(chats: &[Chat]) -> Option<String> {
 }
 
 pub(super) fn refresh_expiring(chats: &mut [Chat], launcher_dir: &Path) {
-    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
-    let keep_days = read_keep_limit(claude_dir).days;
-    mark_expiring_chats(chats, keep_days, jiff::Timestamp::now().as_millisecond());
+    mark_expiring_by_account(chats, launcher_dir, jiff::Timestamp::now().as_millisecond());
 }
 
 pub(super) fn reload_chats(chats: &mut Vec<Chat>, launcher_dir: &Path) {
-    let claude_dir = launcher_dir.parent().unwrap_or(launcher_dir);
     let cache_dir = launcher_dir.join("cache");
-    *chats = load_ready_chats(
-        claude_dir,
-        launcher_dir,
-        &cache_dir,
-        &IndexProgress::default(),
-    );
+    *chats = load_ready_chats(launcher_dir, &cache_dir, &IndexProgress::default());
 }
 
 pub fn load_header_images(
@@ -117,6 +110,7 @@ fn view_limits(
         waiting,
         is_manager: settings.new_view,
         chats_bytes: 0,
+        email: account.read_email(),
     }
 }
 
@@ -472,9 +466,7 @@ pub fn run_picker(
             Action::OpenDeleted => {
                 needs_draw = true;
                 picker.message = None;
-                let claude_dir = status.launcher_dir.parent().unwrap_or(status.launcher_dir);
-                let cache_dir = status.launcher_dir.join("cache");
-                let mut deleted = load_deleted_chats(claude_dir, &cache_dir, status.launcher_dir);
+                let mut deleted = load_deleted_everywhere(status.launcher_dir);
                 if deleted.is_empty() {
                     picker.show_notice("No deleted chats.");
                     continue;
@@ -485,6 +477,7 @@ pub fn run_picker(
                     waiting: None,
                     is_manager: settings.new_view,
                     chats_bytes: shown_bytes,
+                    email: account.read_email(),
                 };
                 let end = run_deleted_view(
                     session,

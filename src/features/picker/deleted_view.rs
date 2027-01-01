@@ -5,7 +5,7 @@ use super::render::is_list_sliding;
 use super::run::{draw_picker_actions, queue_area};
 use super::{Action, Outcome, Picker, render_picker};
 use crate::chats::Chat;
-use crate::chats::trash::restore_from_trash;
+use crate::chats::accounts::restore_everywhere;
 use crate::features::popups::{PopupChange, Popups};
 use crate::log::{log_event, shorten_id};
 use crate::settings::Settings;
@@ -55,7 +55,7 @@ impl Picker {
     }
 
     fn restore_chat(&mut self, index: usize, chat: &Chat) -> Action {
-        match restore_from_trash(&self.launcher_dir, &chat.id) {
+        match restore_everywhere(&self.launcher_dir, chat) {
             Ok(()) => {
                 log_event(
                     &self.launcher_dir,

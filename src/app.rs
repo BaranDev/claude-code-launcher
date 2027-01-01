@@ -34,8 +34,7 @@ use crate::features::whats_new::once::show_whats_new_once;
 use crate::log::log_event;
 use crate::organize::SavedChat;
 use crate::pack::remove_old_backups;
-use crate::profiles::choose::describe_active;
-use crate::profiles::{Profiles, find_chosen_dir};
+use crate::profiles::{Profiles, find_chosen_dir, list_launcher_dirs, use_config_dir};
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
@@ -76,6 +75,16 @@ pub fn find_main_claude_dir() -> Option<PathBuf> {
     choose_claude_dir(read_env("CLAUDE_CONFIG_DIR"), find_home_dir())
 }
 
+pub fn open_main_account() {
+    let Some(first_dir) = find_main_claude_dir() else {
+        return;
+    };
+    let main = Profiles::load(&first_dir.join("launcher")).find_main_profile(&first_dir);
+    if main.dir != first_dir && main.dir.is_dir() {
+        use_config_dir(Some(main.dir));
+    }
+}
+
 fn find_folders() -> Option<Folders> {
     let claude = find_chosen_dir().or_else(find_main_claude_dir)?;
     let launcher = claude.join("launcher");
@@ -98,7 +107,7 @@ fn build_greeting_name(folders: &Folders) -> String {
     let name = find_display_name();
     let profile = find_main_claude_dir().and_then(|main| {
         let profiles = Profiles::load(&main.join("launcher"));
-        describe_active(&profiles.find_name_of(&folders.claude))
+        (!profiles.others.is_empty()).then(|| profiles.find_name_of(&folders.claude))
     });
     match profile {
         Some(profile) => format!("{name} ({profile})"),
@@ -118,13 +127,12 @@ fn keep_private(_launcher_dir: &Path) {}
 
 fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiver<Vec<Chat>> {
     let (sender, receiver) = mpsc::channel();
-    let claude_dir = folders.claude.clone();
     let cache_dir = folders.cache.clone();
     let launcher_dir = folders.launcher.clone();
     thread::spawn(move || {
         keep_private(&launcher_dir);
         let started = Instant::now();
-        let chats = load_ready_chats(&claude_dir, &launcher_dir, &cache_dir, &progress);
+        let chats = load_ready_chats(&launcher_dir, &cache_dir, &progress);
         log_event(
             &launcher_dir,
             &format!(
@@ -136,7 +144,9 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
         );
         let _ = sender.send(chats);
         let now_ms = jiff::Timestamp::now().as_millisecond();
-        empty_old_trash(&launcher_dir, now_ms);
+        for known in list_launcher_dirs(&launcher_dir) {
+            empty_old_trash(&known, now_ms);
+        }
         remove_old_backups(&launcher_dir, now_ms);
         trim_old_copies(&launcher_dir);
         remove_leftovers(&launcher_dir);

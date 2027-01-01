@@ -50,6 +50,7 @@ use crate::features::actions::ActionsBox;
 use crate::features::popups::PopupKind;
 use crate::log::{log_event, shorten_id};
 use crate::organize::{Organization, TabSets};
+use crate::profiles::list_account_dirs;
 use crate::search::scopes::find_scope;
 use crate::search::{Hit, Searcher, parse_query};
 use crate::settings::PAGE_SIZES;
@@ -201,8 +202,8 @@ pub(super) fn is_control_shortcut(key: &KeyEvent) -> bool {
 
 impl Picker {
     pub(super) fn measure_chats(&self) {
-        let claude_dir = self.launcher_dir.parent().unwrap_or(&self.launcher_dir);
-        self.total_size.measure(claude_dir);
+        self.total_size
+            .measure(list_account_dirs(&self.launcher_dir));
     }
 }
 

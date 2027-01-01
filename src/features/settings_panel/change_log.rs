@@ -42,7 +42,8 @@ fn describe_setting_change(
         | SetupRow::CheckNow
         | SetupRow::Tutorial
         | SetupRow::WhatsNew
-        | SetupRow::ReportIssue => return None,
+        | SetupRow::ReportIssue
+        | SetupRow::Privacy => return None,
     };
     Some(change)
 }

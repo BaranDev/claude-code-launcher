@@ -189,3 +189,32 @@ fn renaming_a_group_trims_the_new_name() {
     organization.rename_group(&group_id, "  new  ");
     assert_eq!(organization.groups[0].name, "new");
 }
+
+#[test]
+fn groups_of_another_account_join_once() {
+    let group = |name: &str, members: &[&str]| Group {
+        id: name.to_string(),
+        name: name.to_string(),
+        members: members.iter().map(|id| id.to_string()).collect(),
+        is_favorite: false,
+    };
+    let mut own = Organization {
+        groups: vec![group("Shop", &["a"])],
+        ..Organization::default()
+    };
+    let other = Organization {
+        favorite_chats: ["b".to_string()].into(),
+        groups: vec![group("Shop", &["a", "b"]), group("Game", &["c"])],
+        ..Organization::default()
+    };
+    let launcher = std::path::Path::new("/work/launcher");
+    own.join_once(launcher, other.clone());
+    assert_eq!(
+        own.groups,
+        [group("Shop", &["a", "b"]), group("Game", &["c"])]
+    );
+    assert!(own.favorite_chats.contains("b"));
+    own.groups.clear();
+    own.join_once(launcher, other);
+    assert!(own.groups.is_empty());
+}

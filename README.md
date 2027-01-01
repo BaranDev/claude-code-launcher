@@ -36,7 +36,7 @@ New here? [Watch the tutorial video](https://github.com/BaranDev/claude-code-lau
 - **Undo.** Turn it on for a folder, then go back to how your files were before any message, also when a shell command changed them
 - **Your limits at the top.** See your 5 hour and 7 day limits and when they reset
 - **Transfer to another computer.** Chats, skills and settings in one file, your login stays out
-- **Work and home accounts.** Each one with its own login, settings and chats
+- **Work and home accounts.** Each one with its own login and settings. Your chats show in all of them
 - **Pixel art behind every chat.** Five skins, or make your own
 
 [GUIDE.md](https://github.com/BaranDev/claude-code-launcher/blob/main/GUIDE.md) explains every feature, key, command and setting.

@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -12,9 +12,14 @@ impl TotalSize {
         self.0.load(Ordering::Relaxed)
     }
 
-    pub fn measure(&self, claude_dir: &Path) {
-        let (size, projects) = (self.0.clone(), claude_dir.join("projects"));
-        thread::spawn(move || size.store(measure_dir(&projects), Ordering::Relaxed));
+    pub fn measure(&self, claude_dirs: Vec<PathBuf>) {
+        let size = self.0.clone();
+        thread::spawn(move || {
+            let all = claude_dirs
+                .iter()
+                .map(|dir| measure_dir(&dir.join("projects")));
+            size.store(all.sum(), Ordering::Relaxed);
+        });
     }
 }
 
@@ -47,7 +52,7 @@ mod tests {
         fs::write(claude.path().join("history.jsonl"), "not a chat").unwrap();
         let size = TotalSize::default();
         assert_eq!(size.read(), 0);
-        size.measure(claude.path());
+        size.measure(vec![claude.path().to_path_buf()]);
         let started = Instant::now();
         while size.read() == 0 && started.elapsed() < Duration::from_secs(20) {
             thread::sleep(Duration::from_millis(5));

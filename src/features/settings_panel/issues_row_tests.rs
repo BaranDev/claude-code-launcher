@@ -69,10 +69,14 @@ fn rendered_panel(model: &SetupModel) -> Vec<String> {
 }
 
 #[test]
-fn the_issues_row_is_last_in_the_help_group() {
+fn the_help_group_ends_with_the_issues_and_privacy_rows() {
     let root = tempfile::tempdir().unwrap();
     let model = SetupModel::open(env_in(root.path()), &Settings::default(), false);
-    assert_eq!(model.list_panel_rows().last(), Some(&SetupRow::ReportIssue));
+    assert!(
+        model
+            .list_panel_rows()
+            .ends_with(&[SetupRow::ReportIssue, SetupRow::Privacy])
+    );
     let rows = rendered_panel(&model);
     let heading = rows.iter().position(|row| row.contains("HELP")).unwrap();
     assert!(rows[heading + 3].contains("Report a bug"), "{rows:?}");

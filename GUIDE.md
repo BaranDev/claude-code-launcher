@@ -62,7 +62,7 @@ Every chat you open gets a tab in a row at the top, and keeps working while you 
 | --- | --- |
 | Alt+0 | Home |
 | Alt+1 to Alt+9 | A chat |
-| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `c` answer the message about switching accounts, `x` close, `q` quit |
+| F2, then a key | `h` Home, `1` to `9` a chat, `l` a list of all open chats, Left and Right to switch, `n` the next chat that needs you, `s` split the screen with up to four chats, `o` the next side, `a` save all open tabs, `c` switch to the next account, or answer the message about switching, `x` close, `q` quit |
 | F2 twice | Sends one F2 to the chat |
 
 When the row is full, a counter such as `+3` shows how many chats did not fit. It gets a mark when one of them needs you. Click it to pick from all open chats.
@@ -105,12 +105,13 @@ Copies stay on your computer for 14 days, up to 2 GB. If your last project alone
 
 A skill teaches Claude one job. **Skills** in Ctrl+O lists every skill you have, from your own folder, the current project and your plugins, with what each one does. Press `f` to find one. Copy a name, paste it into a chat, done. You can also open the file of a skill and read what it tells Claude.
 
-Two skills come with the launcher. Add or remove them in the same list.
+Three skills come with the launcher. Add or remove them in the same list.
 
 | Skill | What it does |
 | --- | --- |
 | `ccl:create-ccl-skin` | Makes a launcher skin with you, in a short chat |
 | `ccl:search-chats` | Lets you ask Claude what you said or decided in an older chat |
+| `ccl:switch-accounts` | Switches to another of your accounts when you ask Claude for it |
 
 ### Transfer to another computer with one file
 
@@ -122,13 +123,15 @@ At the end you get a list of what is left to do. Sign in to Claude, fill in the 
 
 ### Several accounts, side by side
 
-**Accounts** in Ctrl+O gives each account its own login, settings and chats, for work and home. The first one is Main, and every account shows the mail it is signed in with. Pick **Add an account**, type a name, and your browser opens for the login. Then choose **Same as Main** to copy your skins, your choices in Ctrl+O and how long chats are kept, or **Its own settings** to start with the standard ones. Claude's own settings, such as permissions, are not copied. Pick an account in the list to open it.
+**Accounts** in Ctrl+O gives each account its own login and settings, for work and home. Your chats, groups, favorites and saved tabs show in all of them. The first one is Main, and every account shows the mail it is signed in with. Pick **Add an account**, type a name, and your browser opens for the login. Then choose **Same as Main** to copy your skins, your choices in Ctrl+O and how long chats are kept, or **Its own settings** to start with the standard ones. Claude's own settings, such as permissions, are not copied. Pick an account in the list to open it.
 
-Press `f` to make new chats in the folder of the chat you had selected always use one account. `l` signs in again, also when a login ended. `x` takes an account off the list, and its files stay on your computer.
+The line at the top names the folder of the chat you had selected. Press `f` on an account to make new chats in that folder always use it, and `f` again to stop. `m` makes an account your main one. The launcher opens with it, and it goes first when another one is at its limit. `r` gives an account a new name. `l` signs in again, also when a login ended. `x` takes an account off the list, and its files stay on your computer.
 
-Changing the account never touches your open chats. They keep running with the account they started with, and new chats use the one you opened.
+Changing the account never touches your open chats. They keep running with the account they started with, and new chats use the one you opened. A chat you open from the list goes on with the account that is open. The launcher copies it into the folder of that account first, so Claude in that account reads what is in it. So do not open a work chat with your home account if it has to stay at work.
 
-With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **At the limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. You choose when, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%. Main always goes first when it has room, and you go back to it when its limit is over.
+Press F2 then `c` to switch to the next account. In a terminal, `ccl account` lists your accounts and `ccl account switch` changes the one in your open launcher windows. Undo copies, skins and settings stay with each account.
+
+With two accounts or more, a message at the top right tells you when the open one is at its usage limit and which one is next. Press F2 then `c`, or click it. **At the usage limit** can also open the next one by itself, after a countdown of 5 seconds that you can stop with the same keys. You choose when, from 0 to 100% of the 7 day limit and of the 5 hour limit. Both start at 99%. Your main account always goes first when it has room, and you go back to it when its limit is over.
 
 A chat that stops because its account is out of usage goes on in the account that is open now, in the same tab. If it has a message you did not send, it stays where it is.
 
@@ -142,13 +145,13 @@ A small creature lives on Home and in the tab row. It naps when nothing runs and
 
 ## Safe by design
 
-The launcher is a small program that runs on your computer. Here is what it reads, writes and sends, so you can check it yourself.
+The launcher is a small program that runs on your computer. Here is what it reads, writes and sends, so you can check it yourself. The short version is the [privacy page](https://github.com/BaranDev/claude-code-launcher/blob/main/PRIVACY.md).
 
 **Reads** your chat history in `~/.claude`, the `history.jsonl` file and the chat transcripts under `projects`, plus its own folder `~/.claude/launcher/`. It reads `~/.claude/settings.json` when it adds or removes its hooks, to see how long Claude Code keeps your chats, and to pick a matching light or dark theme for them. If your company manages Claude Code, it also reads the company settings for how long chats are kept. **Skills** and **Transfer** read your skills, plugins, memory, `CLAUDE.md` and the MCP servers in `~/.claude.json`, and only when you open them.
 
 **Writes** its own files under `~/.claude/launcher/`, such as settings, skins, saved tabs, the picture cache, the chat index, the last update check, your last known limits, the day of the last login pop-up, the folders you moved, the chats to open again after an update and the log. Renaming a chat adds a title line to that chat's transcript. Deleting a chat moves it to `~/.claude/launcher/trash/`, and it is removed for good after 30 days. Keeping chats longer sets `cleanupPeriodDays` in `~/.claude/settings.json`, only when you say so, and never to a lower number. Tab status hooks go into `~/.claude/settings.json` after a copy is kept as `settings.json.launcher-backup`, and turning the setting off takes them out again. The welcome screen can also add the `ccl` command, and on Windows a Windows Terminal profile and a user PATH entry. Those rows start switched on. Nothing is added before you press Enter, and Esc skips all of it.
 
-Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file or a saved chat goes to the place you see on the screen. Opening a transfer file adds to `~/.claude`, and to `~/.claude.json` for MCP servers you take, and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. On every start the launcher removes what its own updates left behind, such as old copies of the program, folders npm could not delete, and half written files older than a day. The two skills from the launcher go to `~/.claude/skills/ccl/`. An account is a folder such as `~/.claude-work`. After you sign in to a new one, the launcher marks Claude's first questions as answered in its `.claude.json`, so Claude does not ask for the login a second time. A chat that stopped at a limit and goes on in another account is copied into that account's folder. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
+Features you turn on or start write more. Undo keeps copies of the folders you turned it on for under `~/.claude/launcher/undo/`. A transfer file or a saved chat goes to the place you see on the screen. Opening a transfer file adds to `~/.claude`, and to `~/.claude.json` for MCP servers you take, and keeps a copy of everything it replaces in `~/.claude/launcher/backup/` for 30 days. On every start the launcher removes what its own updates left behind, such as old copies of the program, folders npm could not delete, and half written files older than a day. The skills from the launcher go to `~/.claude/skills/ccl/`. An account is a folder such as `~/.claude-work`. After you sign in to a new one, the launcher marks Claude's first questions as answered in its `.claude.json`, so Claude does not ask for the login a second time. A chat you open with another account, or one that stopped at a limit and goes on there, is copied into that account's folder. Deleting a chat deletes its copies too. Sending a message from Home or moving a chat to the background types into that chat for you, and only after a check that its message box is empty.
 
 **Sends** nothing about you. The only network calls the launcher makes on its own are these.
 
@@ -161,7 +164,7 @@ Things you start yourself also use the network, such as **Look for an update now
 
 **No telemetry.** The launcher has no analytics, crash reporting or tracking. Claude Code still talks to Anthropic when you chat, and the launcher does not change that.
 
-**The log stays on your computer.** `~/.claude/launcher/logs/launcher.log` notes events such as starts, settings changes and update checks. It never holds your prompts, chat titles, or the names of groups and saved tabs. The newest lines go into a bug report form only when you open one, and the form reaches GitHub only when you submit it.
+**The log stays on your computer.** `~/.claude/launcher/logs/launcher.log` notes events such as starts, settings changes and update checks. It never holds your prompts, chat titles, or the names of groups and saved tabs. A bug report opens the log in your text editor, and it stays there unless you paste lines from it into the form.
 
 **Open source, built in public.** The code and the MIT license with attribution are public. CI runs the tests on Linux, Windows and macOS for every pull request into a release branch and before each release. Release binaries are built by GitHub Actions from a tagged commit.
 
@@ -325,7 +328,7 @@ Press Ctrl+O. Enter or Space changes a row, and Left and Right go through its ch
 | Show in the Windows Terminal menu | Adds or removes the **Claude Launcher** profile. Windows only | Your choice on the welcome screen |
 | Look for updates | The check in the background | On |
 
-The other rows look for an update now, play the tutorial video, show what's new in every version, and report a bug or ask for a feature.
+The other rows look for an update now, play the tutorial video, show what's new in every version, report a bug or ask for a feature, and open the privacy page.
 
 ## Tab status
 
@@ -386,6 +389,9 @@ ccl skin check my-skin
 | --- | --- |
 | `ccl` | Open the launcher |
 | `ccl update` | Update to the newest release |
+| `ccl account` | List your accounts and their limits |
+| `ccl account switch [name]` | Switch your open launcher windows to another account, or to the next one |
+| `ccl account main <name>` | Choose the account the launcher opens with |
 | `ccl reset` | Go back to the default settings |
 | `ccl uninstall` | Remove everything the launcher set up |
 | `ccl search <words> [--json]` | Search inside every chat |
@@ -420,7 +426,7 @@ Run `ccl uninstall` before you remove the package. It lists what it found and as
 
 - the launcher hooks in `~/.claude/settings.json`, the `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` entry if the launcher added it, and `settings.json.launcher-backup`
 - `~/.claude/launcher/` with your settings, skins, saved tabs, cache, undo copies and the deleted chats you could still bring back
-- the skills `ccl:create-ccl-skin` and `ccl:search-chats`, if you added them
+- the skills `ccl:create-ccl-skin`, `ccl:search-chats` and `ccl:switch-accounts`, if you added them
 - the same files in every other account folder, such as `~/.claude-work`. The chats and the login in there stay
 - the Windows Terminal profile
 - the `claude-launcher` and `ccl` copies from the welcome screen or a one-liner, and on Windows their folder and its PATH entry. The rest of your PATH stays as it is
@@ -457,7 +463,7 @@ For a matching tab bar, add this theme to your Windows Terminal `settings.json` 
 
 The launcher keeps a short log of what you do in `~/.claude/launcher/logs/launcher.log`. It notes when the launcher starts, how long the chat index takes and which settings you change. It never writes your prompts, chat titles, names of groups or saved tabs, file contents or tokens, and paths in your home folder show as `~`. The log stops at about 512 KB and the older half moves to `launcher.log.1`.
 
-To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or ask for a feature and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal, skin and the newest log lines, so read them before you submit. The whole log opens in your text editor next to it. To attach it, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
+To report a bug or ask for a feature, press Ctrl+O, move to Report a bug or ask for a feature and press Enter. Choose Report a bug or Request a feature and press Enter again. Your browser opens the matching GitHub form with every field filled in with placeholder text to replace. The bug form also has your version, OS, terminal and skin, and GitHub receives those when the page opens. Nothing is posted until you submit. The log opens in your text editor next to it. It is not in the form, so paste the lines that help. To attach the whole log, drag `~/.claude/launcher/logs/launcher.log` into the issue. The message after the form opens names that file too.
 
 ## How it works
 

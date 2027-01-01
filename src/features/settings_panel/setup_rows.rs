@@ -36,6 +36,7 @@ pub enum SetupRow {
     Tutorial,
     WhatsNew,
     ReportIssue,
+    Privacy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +104,7 @@ pub fn find_row_name(row: SetupRow) -> &'static str {
         SetupRow::Tutorial => "Tutorial video",
         SetupRow::WhatsNew => "What's new",
         SetupRow::ReportIssue => "Report a bug or ask for a feature",
+        SetupRow::Privacy => "Privacy",
     }
 }
 
@@ -118,7 +120,9 @@ pub fn find_group_name(row: SetupRow) -> &'static str {
         SetupRow::Ccl | SetupRow::Profile | SetupRow::AutoUpdate | SetupRow::CheckNow => {
             "THIS COMPUTER"
         }
-        SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue => "HELP",
+        SetupRow::Tutorial | SetupRow::WhatsNew | SetupRow::ReportIssue | SetupRow::Privacy => {
+            "HELP"
+        }
     }
 }
 
@@ -134,7 +138,9 @@ pub fn find_default_hint(row: SetupRow) -> &'static str {
         SetupRow::ChatsPerPage => "How many chats the list shows at once.",
         SetupRow::KeepChats => "Claude deletes chats you have not used for this long.",
         SetupRow::UsageLimits => "How much of your 5 hours and your week is used, at the top.",
-        SetupRow::Accounts => "Work and home, each with its own login, settings and chats.",
+        SetupRow::Accounts => {
+            "Each one has its own login and limits. Your chats show in all of them."
+        }
         SetupRow::Skills => "What Claude can do, and how to add more.",
         SetupRow::Transfer => "Your chats, skills and settings in one file.",
         SetupRow::NewView => {
@@ -147,7 +153,10 @@ pub fn find_default_hint(row: SetupRow) -> &'static str {
         SetupRow::CheckNow => "Asks right now if there is a newer version.",
         SetupRow::Tutorial => "How Agent manager mode works. Opens in your browser.",
         SetupRow::WhatsNew => "What changed in every version.",
-        SetupRow::ReportIssue => "Opens a form in your browser.",
+        SetupRow::ReportIssue => "Opens a GitHub form with your version and system filled in.",
+        SetupRow::Privacy => {
+            "No personal data is collected. Opens the privacy page in your browser."
+        }
     }
 }
 
@@ -241,6 +250,7 @@ impl SetupModel {
             SetupRow::Tutorial,
             SetupRow::WhatsNew,
             SetupRow::ReportIssue,
+            SetupRow::Privacy,
         ]
         .into_iter()
         .filter(|row| match row {
@@ -275,7 +285,8 @@ impl SetupModel {
             | SetupRow::CheckNow
             | SetupRow::Tutorial
             | SetupRow::WhatsNew
-            | SetupRow::ReportIssue => false,
+            | SetupRow::ReportIssue
+            | SetupRow::Privacy => false,
         }
     }
 
@@ -315,7 +326,8 @@ impl SetupModel {
             | SetupRow::Transfer
             | SetupRow::Tutorial
             | SetupRow::WhatsNew
-            | SetupRow::ReportIssue => RowValue::Button,
+            | SetupRow::ReportIssue
+            | SetupRow::Privacy => RowValue::Button,
             SetupRow::Animations
             | SetupRow::ChatSkin
             | SetupRow::ChatsPerPage

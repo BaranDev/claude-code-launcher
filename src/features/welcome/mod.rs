@@ -106,7 +106,8 @@ impl WelcomeScreen {
             | SetupRow::CheckNow
             | SetupRow::Tutorial
             | SetupRow::WhatsNew
-            | SetupRow::ReportIssue => self.model.change_row(row, direction),
+            | SetupRow::ReportIssue
+            | SetupRow::Privacy => self.model.change_row(row, direction),
         };
         match is_changed {
             true => WelcomeStep::Redraw,
@@ -179,6 +180,7 @@ pub fn place_welcome_box(
     let footer_text = find_footer_text(painter);
     let hint = find_row_hint(&source, &screen.rows, screen.selected);
     let footer = Footer {
+        key_rows: 1,
         note: Some(match &screen.message {
             Some(message) => (message, colors.accent),
             None => (&hint, colors.text),

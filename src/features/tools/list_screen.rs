@@ -168,7 +168,10 @@ pub fn place_list(
         title,
         &rows,
         Window::Follow,
-        &Footer::with_keys(&bar),
+        &Footer {
+            key_rows: 2,
+            ..Footer::with_keys(&bar)
+        },
     )
 }
 
