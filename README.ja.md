@@ -25,7 +25,7 @@ ccl
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="全プロジェクトのClaudeセッションを1つの一覧に表示"></a>
 </video>
 
-はじめての方は[チュートリアル動画](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md)をご覧ください。1分で見られます。アプリとドキュメントは、今のところ英語のみです。
+はじめての方は[チュートリアル動画](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md)をご覧ください。基本は1分で、機能ごとの短い動画もあります。アプリとドキュメントは、今のところ英語のみです。
 
 ## できること
 

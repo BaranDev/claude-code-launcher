@@ -25,7 +25,7 @@ ccl
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Every Claude chat from every project in one list"></a>
 </video>
 
-New here? [Watch the tutorial video](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). It takes a minute.
+New here? [Watch the tutorials](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). One minute for the basics, then a short film for each feature.
 
 ## What you get
 

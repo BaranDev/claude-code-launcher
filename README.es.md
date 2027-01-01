@@ -25,7 +25,7 @@ ccl
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Todos los chats de Claude de todos los proyectos en una sola lista"></a>
 </video>
 
-¿Es tu primera vez? [Mira el video tutorial](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). Dura un minuto. Por ahora la app y las guías están en inglés.
+¿Es tu primera vez? [Mira los tutoriales](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). Un minuto para lo básico y un video corto para cada función. Por ahora la app y las guías están en inglés.
 
 ## Qué ofrece
 

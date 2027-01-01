@@ -25,7 +25,7 @@ ccl
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="모든 프로젝트의 Claude 대화를 모은 하나의 목록"></a>
 </video>
 
-처음이신가요? [튜토리얼 영상](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md)을 보세요. 1분이면 됩니다. 앱과 가이드는 아직 영어로만 제공합니다.
+처음이신가요? [튜토리얼 영상](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md)을 보세요. 기본은 1분이면 되고, 기능마다 짧은 영상도 있습니다. 앱과 가이드는 아직 영어로만 제공합니다.
 
 ## 주요 기능
 

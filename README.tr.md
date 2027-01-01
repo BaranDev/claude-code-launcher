@@ -25,7 +25,7 @@ ccl
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="Bütün projelerdeki Claude sohbetleri tek listede"></a>
 </video>
 
-İlk kez mi kullanıyorsun? [Eğitim videosu](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md) bir dakika sürer. Uygulama ve rehberler şimdilik İngilizce.
+İlk kez mi kullanıyorsun? [Eğitim videolarını izle](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md). Temelleri bir dakikada öğrenirsin, her özelliğin de kısa bir videosu var. Uygulama ve rehberler şimdilik İngilizce.
 
 ## Neler var
 

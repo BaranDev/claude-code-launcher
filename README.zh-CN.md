@@ -25,7 +25,7 @@ ccl
   <a href="https://github.com/BaranDev/claude-code-launcher"><img src="https://raw.githubusercontent.com/BaranDev/claude-code-launcher/main/assets/preview.png" alt="所有项目的 Claude 会话都在一个列表里"></a>
 </video>
 
-第一次用？[看看教程视频](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md)，一分钟就够。应用和文档目前只有英文版。
+第一次用？[看看教程视频](https://github.com/BaranDev/claude-code-launcher/blob/main/TUTORIAL.md)，一分钟学会基本用法，每个功能还有一段短片。应用和文档目前只有英文版。
 
 ## 功能
 
