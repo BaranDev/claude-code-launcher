@@ -11,6 +11,7 @@ use crate::settings::save_toml;
 
 pub mod choose;
 pub mod own_settings;
+pub mod shared_setup;
 pub mod switch_request;
 
 #[cfg(test)]
@@ -69,6 +70,8 @@ pub struct Profiles {
     pub first_name: Option<String>,
     pub last_chosen: Option<PathBuf>,
     pub switch_at: SwitchPoints,
+    pub same_setup: Vec<PathBuf>,
+    pub own_setup: Vec<PathBuf>,
     pub others: Vec<Profile>,
     pub folders: Vec<FolderRule>,
 }
@@ -77,7 +80,7 @@ pub fn find_chosen_dir() -> Option<PathBuf> {
     CHOSEN_DIR.read().ok()?.clone()
 }
 
-fn find_first_dir() -> Option<PathBuf> {
+pub fn find_first_dir() -> Option<PathBuf> {
     let here = find_main_claude_dir()?;
     let usual = find_home_dir().map(|home| home.join(".claude"));
     let knows_here = |usual: &PathBuf| {
@@ -169,6 +172,10 @@ pub fn remember_choice(dir: &Path) -> Result<(), String> {
     change_saved(|profiles| profiles.last_chosen = Some(dir.to_path_buf()))
 }
 
+pub fn remember_setup_choice(dir: &Path, is_shared: bool) -> Result<(), String> {
+    change_saved(|profiles| profiles.set_shares_setup(dir, is_shared))
+}
+
 pub fn turn_off_auto_switch() -> Result<(), String> {
     change_saved(Profiles::stop_auto_switch)
 }
@@ -238,6 +245,20 @@ impl Profiles {
         let is_last = |profile: &Profile| self.last_chosen.as_ref() == Some(&profile.dir);
         let place = all.iter().position(is_last).unwrap_or(0);
         all.swap_remove(place)
+    }
+
+    pub fn shares_setup(&self, dir: &Path) -> Option<bool> {
+        let has = |list: &[PathBuf]| list.iter().any(|known| known == dir);
+        (has(&self.same_setup) || has(&self.own_setup)).then(|| has(&self.same_setup))
+    }
+
+    pub fn set_shares_setup(&mut self, dir: &Path, is_shared: bool) {
+        self.same_setup.retain(|known| known != dir);
+        self.own_setup.retain(|known| known != dir);
+        match is_shared {
+            true => self.same_setup.push(dir.to_path_buf()),
+            false => self.own_setup.push(dir.to_path_buf()),
+        }
     }
 
     fn stop_auto_switch(&mut self) {

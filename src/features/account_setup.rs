@@ -10,10 +10,34 @@ use crate::profiles::own_settings::{
     copy_settings, has_settings, is_settled, list_accounts_to_protect, loses_old_chats,
     mark_settled, start_own_settings,
 };
-use crate::profiles::{Profile, Profiles};
+use crate::profiles::shared_setup::refresh_shared_setup;
+use crate::profiles::{Profile, Profiles, find_first_dir, remember_setup_choice};
 use crate::skin::Colors;
 use crate::term::Painter;
 use crate::term::session::Session;
+
+fn describe_setup(name: &str) -> String {
+    format!(
+        "Claude works the same in {name} too, with your status line, permissions, hooks, plugins, skills, rules, MCP servers and trusted folders. Changes follow when you switch. Your logins stay apart."
+    )
+}
+
+fn build_share_screen<'a>(title: &'a str, (name, main): (&str, &str)) -> ListScreen<'a> {
+    ListScreen {
+        close_label: "ask next time",
+        ..ListScreen::new(
+            title,
+            vec![
+                describe_setup(name),
+                format!("What you already changed in {name} stays. Nothing changes in {main}."),
+            ],
+            vec![
+                ListEntry::new(format!("Same as {main}"), "nothing to set up again"),
+                ListEntry::new("Its own setup", "leaves it as it is"),
+            ],
+        )
+    }
+}
 
 fn build_settings_screen<'a>(
     title: &'a str,
@@ -30,12 +54,12 @@ fn build_settings_screen<'a>(
             title,
             vec![
                 format!(
-                    "{name} can use the settings you have in {main}. That copies your skins, your choices in Ctrl+O and how long chats are kept."
+                    "{name} can use everything you have in {main}. That copies your skins, your choices in Ctrl+O and how long chats are kept."
                 ),
-                "Claude's own settings, such as permissions, are not copied.".to_string(),
+                describe_setup(name),
             ],
             vec![
-                ListEntry::new(format!("Same as {main}"), "copies them once"),
+                ListEntry::new(format!("Same as {main}"), "and the same Claude setup"),
                 ListEntry::new("Its own settings", own),
             ],
         )
@@ -69,10 +93,10 @@ pub fn settle_new_account(
     stage: &mut Stage,
     main: &Profile,
     profile: &Profile,
-) -> Result<(), String> {
+) -> Result<Option<bool>, String> {
     let (main_dir, dir) = (&main.dir, &profile.dir);
     if dir == main_dir || is_settled(dir) {
-        return Ok(());
+        return Ok(None);
     }
     let title = format!("Same settings as {}?", main.name);
     let screen = build_settings_screen(&title, (&profile.name, &main.name), has_settings(dir));
@@ -82,13 +106,43 @@ pub fn settle_new_account(
         &format!("account_settings same={is_same}"),
     );
     if is_same {
-        return copy_settings(main_dir, dir);
+        return copy_settings(main_dir, dir).map(|()| Some(true));
     }
     start_own_settings(main_dir, dir)?;
-    match loses_old_chats(dir) && ask_to_keep(stage, &profile.name, LONG_KEEP_DAYS) {
-        true => raise_keep_days(dir, LONG_KEEP_DAYS),
-        false => Ok(()),
+    if loses_old_chats(dir) && ask_to_keep(stage, &profile.name, LONG_KEEP_DAYS) {
+        raise_keep_days(dir, LONG_KEEP_DAYS)?;
     }
+    Ok(Some(false))
+}
+
+pub fn ask_to_share_setup_once(
+    session: &mut Session,
+    (colors, painter): (&Colors, &Painter),
+    launcher_dir: &Path,
+) -> Option<String> {
+    let (first, dir) = (find_first_dir()?, launcher_dir.parent()?);
+    let profiles = Profiles::load(&first.join("launcher"));
+    let is_other = profiles.others.iter().any(|profile| profile.dir == dir);
+    if first == dir || !is_other || profiles.shares_setup(dir).is_some() {
+        return None;
+    }
+    let (name, main) = (profiles.find_name_of(dir), profiles.find_name_of(&first));
+    let title = format!("Same Claude setup as {main}?");
+    let mut stage = Stage {
+        session,
+        colors,
+        painter,
+        path: String::new(),
+    };
+    let end = run_list(&mut stage, &build_share_screen(&title, (&name, &main)), 0);
+    let ListEnd::Picked(index) = end else {
+        return None;
+    };
+    if let Err(problem) = remember_setup_choice(dir, index == 0) {
+        return Some(format!("claude-launcher: {problem}"));
+    }
+    refresh_shared_setup(dir);
+    None
 }
 
 pub fn protect_other_accounts_once(
@@ -141,6 +195,7 @@ mod tests {
         let screens = [
             build_settings_screen("Same settings as Main?", ("Work", "Main"), false),
             build_keep_screen("Work and Shop", LONG_KEEP_DAYS),
+            build_share_screen("Same Claude setup as Main?", ("Work", "Main")),
         ];
         let place = |screen: &ListScreen, size| {
             place_list(screen, screen.title, 0, size, &colors, &painter).rows

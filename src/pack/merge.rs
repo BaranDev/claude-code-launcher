@@ -163,7 +163,7 @@ pub(super) fn compare_servers(
     changes
 }
 
-pub(super) fn set_key(root: &mut Value, path: &[String], value: Value) -> bool {
+pub(crate) fn set_key(root: &mut Value, path: &[String], value: Value) -> bool {
     let Some((last, parents)) = path.split_last() else {
         return false;
     };
@@ -181,7 +181,7 @@ pub(super) fn set_key(root: &mut Value, path: &[String], value: Value) -> bool {
     true
 }
 
-pub(super) fn read_local_json(path: &Path) -> Result<Value, String> {
+pub(crate) fn read_local_json(path: &Path) -> Result<Value, String> {
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {

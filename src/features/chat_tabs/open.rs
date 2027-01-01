@@ -16,6 +16,7 @@ use crate::features::tab_status::write_chat_tab_hooks;
 use crate::launch::{ChatCommand, find_claude, prepare_chat};
 use crate::log::log_event;
 use crate::profiles::find_config_env;
+use crate::profiles::shared_setup::find_plugins_env;
 use crate::settings::{Settings, TabStatus};
 use crate::skin::Skin;
 use crate::term::{Caps, ColorMode};
@@ -68,6 +69,9 @@ fn use_account(command: &mut CommandBuilder, account_dir: &Path) {
     match find_config_env(account_dir) {
         Some(dir) => command.env("CLAUDE_CONFIG_DIR", dir),
         None => command.env_remove("CLAUDE_CONFIG_DIR"),
+    }
+    if let Some(plugins) = find_plugins_env(account_dir) {
+        command.env("CLAUDE_CODE_PLUGIN_CACHE_DIR", plugins);
     }
 }
 

@@ -225,6 +225,7 @@ pub(super) fn build_screen(
         (has_several, 'm', "set main"),
         (true, 'r', "rename"),
         (chat.is_some(), 'f', "always use here"),
+        (has_several, 's', "share setup"),
         (true, 'l', "sign in"),
         (has_several, 'x', "remove"),
     ];
@@ -279,12 +280,15 @@ impl AccountsPage<'_> {
             .map(|(profile, _)| profile.name)
     }
 
-    fn settle(&self, stage: &mut Stage, profile: &Profile) -> Result<(), String> {
+    fn settle(&mut self, stage: &mut Stage, profile: &Profile) -> Result<(), String> {
         if profile.dir == self.main_dir {
             return Ok(());
         }
         let main = self.profiles.find_main_profile(&self.main_dir);
-        settle_new_account(stage, &main, profile)
+        if let Some(is_shared) = settle_new_account(stage, &main, profile)? {
+            self.profiles.set_shares_setup(&profile.dir, is_shared);
+        }
+        Ok(())
     }
 
     fn set_main(&mut self, (profile, login): &(Profile, Option<SignIn>)) -> Result<(), String> {
@@ -307,6 +311,24 @@ impl AccountsPage<'_> {
         self.notice = Some(format!(
             "{name} is your main account. It goes first when another one is at its limit."
         ));
+        self.save()
+    }
+
+    fn toggle_shared_setup(&mut self, profile: &Profile) -> Result<(), String> {
+        let first = self.profiles.find_name_of(&self.main_dir);
+        let name = &profile.name;
+        if profile.dir == self.main_dir {
+            self.notice = Some(format!("The other accounts can use the setup of {name}."));
+            return Ok(());
+        }
+        let is_shared = self.profiles.shares_setup(&profile.dir) != Some(true);
+        self.profiles.set_shares_setup(&profile.dir, is_shared);
+        self.notice = Some(match is_shared {
+            true => format!(
+                "{name} uses the Claude setup of {first} the next time you open it. Your logins stay apart."
+            ),
+            false => format!("{name} keeps what it has now and no longer follows {first}."),
+        });
         self.save()
     }
 
@@ -472,6 +494,7 @@ pub fn show_profiles(
                 page.set_main(account)?;
                 selected = 0;
             }
+            (ListEnd::Key('s', _), Some((profile, _))) => page.toggle_shared_setup(profile)?,
             (ListEnd::Key('r', _), Some((profile, _))) => page.rename(stage, &profile.name)?,
             (ListEnd::Key('l', _), Some((profile, _))) => {
                 page.sign_in_to(stage, profile);
