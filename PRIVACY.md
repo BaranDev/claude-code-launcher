@@ -32,7 +32,7 @@ Its own files are in `~/.claude/launcher/`.
 | Copies of what a transfer replaced | 30 days |
 | Undo copies of your project folders, only if you turn Undo on | Until you remove them |
 
-If you use several accounts, a chat you open with another account is copied into the folder of that account. Transfer files and saved chats go where you choose to save them. Deleted chats, transfer copies and undo copies are removed by the launcher or by `ccl uninstall`.
+If you use several accounts, a chat you open with another account is copied into the folder of that account. If you share your Claude setup with an account, its folder also gets your Claude settings, `CLAUDE.md`, MCP servers with their keys, and the list of folders you trust. Logins are never copied. Transfer files and saved chats go where you choose to save them. Deleted chats, transfer copies and undo copies are removed by the launcher or by `ccl uninstall`.
 
 **These files are not encrypted.** Claude Code does not encrypt its chats either. Anyone who can open your files can read them. A transfer file can hold whole chats, so keep it private.
 

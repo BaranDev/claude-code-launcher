@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.10
+### Highlights
+- **Switch accounts without setting up Claude again.** Your status line, permissions, hooks, plugins, skills, rules, MCP servers and trusted folders come along. The launcher asks once for each account, and your logins stay apart
+### New
+- Changes you make in your first account follow when you switch. What you changed in the other account stays
+### Keys
+- `S` share your Claude setup with an account, or stop (Accounts)
+### Fixes
+- Claude no longer asks again if you trust a folder after you switch accounts, once you share your setup
+
 ## 1.2.9
 ### Highlights
 - **Switch accounts and keep all your chats.** Every chat now shows in every account, and the one you open goes on with the account that is open
