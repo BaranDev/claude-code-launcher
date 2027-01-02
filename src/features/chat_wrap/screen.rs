@@ -251,7 +251,7 @@ impl ChatScreen {
 
 fn size_of(cols: u16, rows: u16) -> Size {
     Size {
-        cols: cols.max(1) as usize,
+        cols: cols.max(2) as usize,
         rows: rows.max(1) as usize,
     }
 }

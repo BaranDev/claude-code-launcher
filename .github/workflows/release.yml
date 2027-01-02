@@ -85,7 +85,15 @@ jobs:
         run: cargo build --release --locked --target ${{ matrix.target }}
       - name: Name the binary
         shell: bash
-        run: cp "target/${{ matrix.target }}/release/claude-launcher${{ matrix.extension }}" "claude-launcher-${{ matrix.target }}${{ matrix.extension }}"
+        run: |
+          binary="target/${{ matrix.target }}/release/claude-launcher${{ matrix.extension }}"
+          status=0
+          LC_ALL=C grep -aqF -e VCRUNTIME140 -e api-ms-win-crt "$binary" || status=$?
+          if [ "$status" != 1 ]; then
+            echo "The program needs the Visual C++ runtime, a clean Windows does not have it"
+            exit 1
+          fi
+          cp "$binary" "claude-launcher-${{ matrix.target }}${{ matrix.extension }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: claude-launcher-${{ matrix.target }}

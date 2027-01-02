@@ -208,13 +208,15 @@ fn refresh_entry(index: &mut IndexFile, id: &str, transcript: &Path) {
         read_transcript_tail(transcript),
         stat_transcript(transcript),
     ) else {
-        index.entries.remove(id);
+        if !transcript.exists() {
+            index.entries.remove(id);
+        }
         return;
     };
     let Some(entry) = index.entries.get_mut(id) else {
         return;
     };
-    entry.tail_title = tail.title;
+    entry.tail_title = tail.title.or(entry.tail_title.take());
     entry.branch = tail.branch;
     entry.model = tail.model;
     entry.continued_in = tail.continued_in;

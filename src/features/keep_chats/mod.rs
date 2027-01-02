@@ -3,10 +3,10 @@ use std::path::Path;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::chats::Chat;
+use crate::chats::accounts::mark_expiring_by_account;
 use crate::chats::index::load_deleted_chats;
 use crate::chats::retention::{
-    KeepSource, LONG_KEEP_DAYS, count_expiring_chats, mark_expiring_chats, raise_keep_days,
-    read_keep_limit,
+    KeepSource, LONG_KEEP_DAYS, count_expiring_chats, raise_keep_days, read_keep_limit,
 };
 use crate::features::actions::{ActionGroup, ActionItem, describe_bar, list_bar_items};
 use crate::features::ask_box::ask_in_box;
@@ -142,11 +142,8 @@ pub fn apply_answer(
         if let Err(reason) = raise_keep_days(claude_dir, LONG_KEEP_DAYS) {
             return Some(format!("claude-launcher: could not keep chats, {reason}"));
         }
-        mark_expiring_chats(
-            chats,
-            LONG_KEEP_DAYS,
-            jiff::Timestamp::now().as_millisecond(),
-        );
+        let now_ms = jiff::Timestamp::now().as_millisecond();
+        mark_expiring_by_account(chats, launcher_dir, now_ms);
     }
     log_event(launcher_dir, &format!("keep_chats {answer:?}"));
     settings.keep_prompt_done = true;

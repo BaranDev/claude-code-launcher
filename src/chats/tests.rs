@@ -145,6 +145,7 @@ fn formats() {
     assert_eq!(pretty_model("claude-sonnet-4-6-20250101"), "Sonnet 4.6");
     assert_eq!(pretty_model("claude-sonnet-4-6[1m]"), "Sonnet 4.6");
     assert_eq!(pretty_model("claude-opus-4-1m"), "Opus 4.1");
+    assert_eq!(pretty_model("claude-sonnet-4-20250514"), "Sonnet 4");
     assert_eq!(pretty_model("gpt"), "gpt");
     assert_eq!(format_age(100_000, 90_000), "now");
     assert_eq!(format_age(3 * 3_600_000 + 1, 0), "3h");

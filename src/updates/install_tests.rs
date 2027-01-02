@@ -67,6 +67,18 @@ fn a_failed_install_never_offers_a_restart() {
     assert_eq!(updates.find_offer(), None);
 }
 
+#[test]
+fn a_second_yes_waits_for_the_install_that_runs() {
+    let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let mut updates = BackgroundInstall::default();
+    for root in [&first, &second] {
+        std::fs::write(root.path().join("updating.lock"), "").unwrap();
+        updates.start(plan(root.path(), InstallKind::Npm));
+    }
+    assert!(wait_for_result(&mut updates).is_err());
+    assert_eq!(std::fs::read_dir(second.path()).unwrap().count(), 1);
+}
+
 #[cfg(unix)]
 mod with_programs {
     use super::*;

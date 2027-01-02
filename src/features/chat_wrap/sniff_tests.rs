@@ -131,3 +131,12 @@ fn scrollback_clear_passes_through_verbatim() {
     assert_eq!(sniffer.scan(b"a\x1b[3Jb"), vec![b"\x1b[3J".to_vec()]);
     assert!(sniffer.scan(b"\x1b[2J\x1b[J\x1b[1J").is_empty());
 }
+
+#[test]
+fn a_big_copy_is_passed_on() {
+    let copy = format!("\x1b]52;c;{}\x07", "QUJD".repeat(200_000));
+    assert_eq!(
+        OutputSniffer::new().scan(copy.as_bytes()),
+        [copy.as_bytes()]
+    );
+}

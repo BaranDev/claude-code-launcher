@@ -570,3 +570,43 @@ fn folders_are_translated_between_systems() {
     );
     assert_eq!(encode_folder("D:\\git clones\\İ_1"), "D--git-clones---1");
 }
+
+#[test]
+fn a_long_name_is_never_cut_inside_a_letter() {
+    let name = format!("claude/rules/{}\u{15f}.md", "a".repeat(86));
+    let mut archive = Vec::new();
+    super::tar::append_entry(&mut archive, &name, 1, &mut &b"x"[..]).unwrap();
+    let mut input = &archive[..];
+    let pax = super::tar::read_header(&mut input).unwrap().unwrap();
+    let values = super::tar::read_pax_values(&mut input, pax.size).unwrap();
+    assert_eq!(values.path.as_deref(), Some(name.as_str()));
+    let short = super::tar::read_header(&mut input).unwrap().unwrap();
+    assert!(name.starts_with(&short.name), "{}", short.name);
+}
+
+#[test]
+fn a_key_in_a_header_is_left_out_and_other_text_stays() {
+    let key = "k1".repeat(8);
+    let scrub =
+        |text: &str| super::secrets::scrub_text(text, super::secrets::Strictness::AnyRandomText);
+    for (text, cleaned) in [
+        ("X-API-Key: {key}", "X-API-Key: "),
+        ("X-API-Key:{key}", "X-API-Key:"),
+        ("X-Auth-Token: plainword", "X-Auth-Token: "),
+        ("Authorization: token {key}", "Authorization: token "),
+        ("Authorization: Basic {key}", "Authorization: Basic "),
+        ("Authorization:Bearer {key}", "Authorization:Bearer "),
+    ] {
+        assert_eq!(scrub(&text.replace("{key}", &key)), cleaned);
+    }
+    for text in [
+        "X-API-Key: ${KEY}",
+        "Bash(gh auth token:*)",
+        "jq '{tokens: .total}'",
+        "read:org tokens:write",
+        "http://secret-store:6379/0",
+        "Accept: application/json",
+    ] {
+        assert_eq!(scrub(text), text);
+    }
+}

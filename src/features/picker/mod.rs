@@ -196,7 +196,7 @@ impl Feature for Picker {
     }
 }
 
-pub(super) fn is_control_shortcut(key: &KeyEvent) -> bool {
+pub(crate) fn is_control_shortcut(key: &KeyEvent) -> bool {
     key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT)
 }
 

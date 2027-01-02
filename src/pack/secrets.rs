@@ -85,16 +85,44 @@ fn remove_url_login(word: &str) -> Option<String> {
 #[derive(Default)]
 struct WordState {
     is_value_next: bool,
+    is_header_open: bool,
     last_name: String,
 }
 
+fn is_scheme(word: &str) -> bool {
+    ["bearer", "basic", "token"]
+        .iter()
+        .any(|scheme| word.eq_ignore_ascii_case(scheme))
+}
+
+fn split_secret_header(word: &str) -> Option<(&str, &str)> {
+    word.split_once(':')
+        .filter(|(name, _)| is_secret_name(name))
+}
+
+fn is_header_key(value: &str) -> bool {
+    let has_digit = value.bytes().any(|byte| byte.is_ascii_digit());
+    (value.len() >= 6 && has_digit) || value.len() >= 16
+}
+
 fn clean_word(word: &str, state: &mut WordState, strictness: Strictness) -> String {
-    let must_blank = state.is_value_next && !word.starts_with('-') && !is_variable_reference(word);
-    let is_scheme = word.eq_ignore_ascii_case("bearer") || word.eq_ignore_ascii_case("basic");
-    state.is_value_next = is_secret_flag(word) || word.eq_ignore_ascii_case("bearer");
+    let is_header_value =
+        state.is_header_open && word.starts_with(|first: char| first.is_ascii_alphanumeric());
+    let must_blank = (state.is_value_next || is_header_value)
+        && !word.starts_with('-')
+        && !is_variable_reference(word);
+    let (name, value) = split_secret_header(word).unwrap_or_default();
+    state.is_header_open = !name.is_empty() && value.is_empty();
+    state.is_value_next = is_secret_flag(word)
+        || word.eq_ignore_ascii_case("bearer")
+        || is_scheme(value)
+        || (must_blank && is_scheme(word));
     state.last_name = word.to_string();
-    if must_blank && !is_scheme {
+    if must_blank && !is_scheme(word) {
         return String::new();
+    }
+    if is_header_key(value) && !is_variable_reference(value) {
+        return format!("{name}:");
     }
     if let Some(cleaned) = remove_url_login(word) {
         return cleaned;

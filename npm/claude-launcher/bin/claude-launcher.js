@@ -81,6 +81,14 @@ function restartAfterUpdate(binary, args) {
   });
 }
 
+async function restartUntilClosed(binary, args) {
+  let status = 11;
+  while (status === 11) {
+    status = await restartAfterUpdate(binary, args);
+  }
+  return status;
+}
+
 function isRunningFromNpx() {
   return __dirname.includes("_npx");
 }
@@ -119,7 +127,7 @@ function main() {
   if (result.status !== 11) {
     process.exit(result.status ?? 1);
   }
-  restartAfterUpdate(binary, args)
+  restartUntilClosed(binary, args)
     .then((code) => process.exit(code))
     .catch(failRestart);
 }

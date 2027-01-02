@@ -157,15 +157,21 @@ test("restart falls back to the old version when npx cannot start", async () => 
   assert.deepEqual(restart.calls, [["old"]]);
 });
 
-test("restart starts the old version when the registry check fails", async () => {
-  const restart = makeRestart({
-    fetchLatest: async () => {
-      throw new Error("offline");
-    },
+for (const [isNpx, calls] of [
+  [false, [["install", "latest"], ["updated"]]],
+  [true, [["npx", "latest"]]],
+]) {
+  test(`restart leaves the version to npm when the registry check fails (isNpx ${isNpx})`, async () => {
+    const restart = makeRestart({
+      isNpx,
+      fetchLatest: async () => {
+        throw new Error("the proxy refused");
+      },
+    });
+    await restart.run();
+    assert.deepEqual(restart.calls, calls);
   });
-  assert.equal(await restart.run(), 23);
-  assert.deepEqual(restart.calls, [["old"]]);
-});
+}
 
 test("restart prints the install error and starts the old version when npm fails", async () => {
   const restart = makeRestart({

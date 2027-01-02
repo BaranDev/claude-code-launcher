@@ -358,6 +358,7 @@ impl Profiles {
     }
 }
 
+#[derive(PartialEq)]
 enum Relation {
     TargetIsNewer,
     TargetIsOlder,
@@ -384,6 +385,22 @@ fn compare_transcripts(source: &Path, target: &Path) -> io::Result<Relation> {
     }
 }
 
+fn copy_helper_files(from: &Path, to: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(from)?.flatten() {
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_helper_files(&entry.path(), &target)?;
+            continue;
+        }
+        let known_length = fs::metadata(&target).ok().map(|known| known.len());
+        if known_length < Some(entry.metadata()?.len()) {
+            fs::create_dir_all(to)?;
+            fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn copy_chat_to(transcript: &Path, profile: &Profile) -> Result<(), String> {
     let describe = |error: io::Error| format!("could not copy the chat, {error}");
     let (Some(file), Some(folder)) = (
@@ -394,18 +411,19 @@ pub fn copy_chat_to(transcript: &Path, profile: &Profile) -> Result<(), String> 
     };
     let target_dir = profile.dir.join("projects").join(folder);
     let target = target_dir.join(file);
-    if target.is_file() {
-        let relation = compare_transcripts(transcript, &target).map_err(describe)?;
-        match relation {
-            Relation::TargetIsNewer => return Ok(()),
-            Relation::TargetIsOlder => {}
-            Relation::Different => {
-                return Err(format!(
-                    "this chat went on in {} too, open it there",
-                    profile.name
-                ));
-            }
-        }
+    let relation = match target.is_file() {
+        true => compare_transcripts(transcript, &target).map_err(describe)?,
+        false => Relation::TargetIsOlder,
+    };
+    if relation == Relation::Different {
+        return Err(format!(
+            "this chat went on in {} too, open it there",
+            profile.name
+        ));
+    }
+    let _ = copy_helper_files(&transcript.with_extension(""), &target.with_extension(""));
+    if relation == Relation::TargetIsNewer {
+        return Ok(());
     }
     fs::create_dir_all(&target_dir).map_err(describe)?;
     fs::copy(transcript, target).map(|_| ()).map_err(describe)

@@ -1,5 +1,3 @@
-$ErrorActionPreference = "Stop"
-
 function Get-ReleaseSettings {
     $base = $env:CLAUDE_LAUNCHER_BASE_URL
     if (-not $base) { $base = "https://github.com/BaranDev/claude-code-launcher/releases/latest/download" }
@@ -121,6 +119,7 @@ function Add-ToUserPath($settings) {
 }
 
 function Install-Launcher {
+    $ErrorActionPreference = "Stop"
     $settings = Get-ReleaseSettings
     $work = Join-Path $env:TEMP ("claude-launcher." + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $work | Out-Null

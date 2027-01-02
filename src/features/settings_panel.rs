@@ -448,7 +448,7 @@ pub fn run_settings(
                 if pending.is_none() {
                     let kind = updates.kind;
                     let launcher_dir = context.launcher_dir.to_path_buf();
-                    pending = Some(begin_check(&mut state, launcher_dir, move || {
+                    pending = Some(begin_check(&mut state, launcher_dir, kind, move || {
                         fetch_latest_for(kind)
                     }));
                 }

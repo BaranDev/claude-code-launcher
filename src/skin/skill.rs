@@ -6,6 +6,7 @@ use super::render_reference;
 use crate::skills::plugin::{
     drop_empty_plugin, find_our_skill_dir, prepare_plugin, write_our_file,
 };
+use crate::text::quote_for_powershell;
 
 pub const SKILL_VERSION: &str = "6";
 
@@ -70,10 +71,6 @@ fn read_state_of(folder: &Path) -> SkillState {
 
 fn quote_for_sh(path: &str) -> String {
     format!("'{}'", path.replace('\'', "'\\''"))
-}
-
-fn quote_for_powershell(path: &str) -> String {
-    format!("'{}'", path.replace('\'', "''"))
 }
 
 pub fn render_skill(launcher_exe: &Path) -> String {

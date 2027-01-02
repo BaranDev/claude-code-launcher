@@ -13,6 +13,24 @@ pub fn list_layer_types() -> &'static [&'static str] {
     &LAYER_TYPE_NAMES
 }
 
+pub fn write_default_layers(table: &mut Table) {
+    if table.contains_key("layer") {
+        return;
+    }
+    let layers = [
+        "sky",
+        "stars",
+        "meteors",
+        "sun",
+        "mountains",
+        "horizon",
+        "grid",
+        "title",
+    ]
+    .map(|name| Table::from_iter([("type".to_string(), Value::from(name))]));
+    table.insert("layer".to_string(), Value::from(layers.to_vec()));
+}
+
 fn read_layer_items(doc: &mut EditorDoc) -> Option<&mut Vec<Value>> {
     doc.table.get_mut("layer")?.as_array_mut()
 }

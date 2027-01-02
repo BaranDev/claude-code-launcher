@@ -167,6 +167,24 @@ fn broken_settings_json_without_our_hooks_is_left_alone() {
 }
 
 #[test]
+fn hooks_in_settings_that_cannot_be_read_are_reported() {
+    let root = TempDir::new().unwrap();
+    let targets = make_targets(root.path(), true);
+    let settings = targets.claude_dir.join("settings.json");
+    write_global_hooks(&targets.claude_dir, HOOK).unwrap();
+    let with_hooks = fs::read_to_string(&settings).unwrap();
+    write(&settings, &format!("{with_hooks} oops"));
+    let removal = targets.remove_leftovers(&|_| Ok(()));
+    assert_eq!(removal.errors.len(), 1, "{:?}", removal.errors);
+    assert!(removal.errors[0].contains("hooks stayed"));
+    write(&settings, &format!("\u{feff}{with_hooks}"));
+    let removal = targets.remove_leftovers(&|_| Ok(()));
+    assert!(removal.errors.is_empty(), "{:?}", removal.errors);
+    let left = fs::read_to_string(&settings).unwrap();
+    assert!(!left.contains("claude-launcher"), "{left}");
+}
+
+#[test]
 fn unix_bin_folder_keeps_files_that_are_not_ours() {
     let root = TempDir::new().unwrap();
     let targets = make_targets(root.path(), false);

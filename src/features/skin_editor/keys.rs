@@ -12,6 +12,7 @@ use super::rows::{Row, count_layers, find_selected_row, list_rows};
 use super::sections::{SAVE_SECTION, SCENE_SECTION, list_sections};
 use super::state::{EditorState, Pane};
 use super::view_fields::format_input_text;
+use crate::features::picker::is_control_shortcut;
 use crate::skin::{Field, FieldKind};
 
 pub use super::state::EditorStep;
@@ -202,7 +203,7 @@ fn handle_input_key(state: &mut EditorState, doc: &mut EditorDoc, key: KeyEvent)
         KeyCode::Backspace => edit_input(state, |input| {
             input.pop();
         }),
-        KeyCode::Char(glyph) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+        KeyCode::Char(glyph) if !is_control_shortcut(&key) => {
             edit_input(state, |input| input.push(glyph))
         }
         _ => return EditorStep::Stay,

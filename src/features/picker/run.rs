@@ -313,7 +313,10 @@ pub fn run_picker(
         }
         needs_draw = false;
         session.keep_edge_color();
-        let news = account.poll();
+        let news = match picker.is_asking() {
+            true => None,
+            false => account.poll(),
+        };
         if let Some(warning) = account.take_login_warning() {
             tabs.popups.show(Popup::new(PopupKind::Attention, &warning));
         }

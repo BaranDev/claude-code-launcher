@@ -36,6 +36,9 @@ pub struct BackgroundInstall {
 
 impl BackgroundInstall {
     pub fn start(&mut self, plan: InstallPlan) {
+        if self.running.is_some() {
+            return;
+        }
         let (sender, receiver) = mpsc::channel();
         self.running = Some((plan.latest.clone(), receiver));
         thread::spawn(move || {

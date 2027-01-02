@@ -69,10 +69,11 @@ impl ClaudeFolder {
 
     pub fn remove_settings_and_skills(&self) -> Vec<String> {
         let mut errors = Vec::new();
-        if self.has_hooks() {
-            let removed = remove_global_hooks(&self.claude_dir, self.should_remove_title_env);
-            errors.extend(removed.err());
-        }
+        let removed = remove_global_hooks(&self.claude_dir, self.should_remove_title_env);
+        let settings = fs::read_to_string(self.claude_dir.join("settings.json"));
+        let may_have_hooks = settings.is_ok_and(|text| text.contains("claude-launcher"));
+        let problem = removed.err().filter(|_| may_have_hooks);
+        errors.extend(problem.map(|reason| format!("the tab status hooks stayed, {reason}")));
         for path in self.find_settings_side_files() {
             let removed = remove_file_if_present(&path);
             errors.extend(removed.err().map(|error| describe_failure(&path, error)));

@@ -120,6 +120,26 @@ fn a_chat_is_copied_and_a_longer_copy_is_kept() {
 }
 
 #[test]
+fn the_helper_files_of_a_chat_move_with_it() {
+    let home = tempfile::tempdir().unwrap();
+    let work = Profiles::default().add("Work", home.path()).unwrap();
+    let project = home.path().join("projects").join("D--app");
+    let helpers = project.join("abc").join("subagents");
+    fs::create_dir_all(&helpers).unwrap();
+    let transcript = project.join("abc.jsonl");
+    fs::write(&transcript, "one\n").unwrap();
+    fs::write(helpers.join("agent-1.jsonl"), "first\n").unwrap();
+    fs::write(helpers.join("agent-2.jsonl"), "second\n").unwrap();
+    let copies = work.dir.join("projects/D--app/abc/subagents");
+    fs::create_dir_all(&copies).unwrap();
+    fs::write(copies.join("agent-2.jsonl"), "second\nlonger here\n").unwrap();
+    copy_chat_to(&transcript, &work).unwrap();
+    let read = |name: &str| fs::read_to_string(copies.join(name)).unwrap();
+    assert_eq!(read("agent-1.jsonl"), "first\n");
+    assert_eq!(read("agent-2.jsonl"), "second\nlonger here\n");
+}
+
+#[test]
 fn an_account_is_full_at_the_chosen_percentages() {
     let window = |used_percent| {
         Some(LimitWindow {

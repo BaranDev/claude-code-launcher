@@ -2,6 +2,7 @@ use std::sync::mpsc;
 
 use super::SettingsState;
 use super::updates_rows::{begin_check, describe_check, finish_check};
+use crate::setup::update::InstallKind;
 
 #[test]
 fn a_newer_version_asks_for_enter() {
@@ -36,7 +37,7 @@ fn begin_check_shows_the_waiting_message_and_runs_the_fetch() {
         found_update: Some("9.9.9".to_string()),
         ..SettingsState::default()
     };
-    let receiver = begin_check(&mut state, dir.path().to_path_buf(), || {
+    let receiver = begin_check(&mut state, dir.path().into(), InstallKind::Npm, || {
         Ok("2.0.0".to_string())
     });
     assert_eq!(state.message.as_deref(), Some("Checking for updates..."));

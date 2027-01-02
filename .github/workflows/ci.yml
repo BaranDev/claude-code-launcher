@@ -120,6 +120,12 @@ jobs:
       - name: Build the npm packages
         run: |
           cargo build --release --locked
+          status=0
+          LC_ALL=C grep -aqF -e VCRUNTIME140 -e api-ms-win-crt "target/release/${{ matrix.program }}" || status=$?
+          if [ "$status" != 1 ]; then
+            echo "The program needs the Visual C++ runtime, a clean Windows does not have it"
+            exit 1
+          fi
           mkdir dist
           for target in x86_64-pc-windows-msvc.exe x86_64-unknown-linux-musl aarch64-apple-darwin x86_64-apple-darwin; do
             cp "target/release/${{ matrix.program }}" "dist/claude-launcher-$target"

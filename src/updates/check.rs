@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::log::log_event;
-use crate::setup::update::is_newer;
+use crate::setup::update::{InstallKind, is_newer};
 
 const CACHE_FILE: &str = "update-check.json";
 
@@ -16,6 +16,8 @@ const CACHE_FILE: &str = "update-check.json";
 pub struct UpdateCache {
     pub checked_at: u64,
     pub latest: String,
+    #[serde(default)]
+    pub source: String,
 }
 
 pub fn read_cache(launcher_dir: &Path) -> Option<UpdateCache> {
@@ -35,8 +37,8 @@ pub fn write_cache(launcher_dir: &Path, cache: &UpdateCache) -> io::Result<()> {
     renamed
 }
 
-pub fn is_cache_fresh(cache: &UpdateCache, now: u64) -> bool {
-    cache.checked_at <= now && now - cache.checked_at < 10_800
+pub fn is_cache_fresh(cache: &UpdateCache, source: &str, now: u64) -> bool {
+    cache.source == source && cache.checked_at <= now && now - cache.checked_at < 10_800
 }
 
 pub fn is_check_allowed(is_setting_on: bool, env: &dyn Fn(&str) -> Option<String>) -> bool {
@@ -56,12 +58,15 @@ fn read_clock_seconds() -> u64 {
 
 pub fn start_update_check(
     launcher_dir: PathBuf,
+    kind: InstallKind,
     is_forced: bool,
     fetch: impl FnOnce() -> Result<String, String> + Send + 'static,
 ) -> Receiver<Result<String, String>> {
     let (sender, receiver) = mpsc::channel();
     let now = read_clock_seconds();
-    let fresh = read_cache(&launcher_dir).filter(|cache| !is_forced && is_cache_fresh(cache, now));
+    let source = format!("{kind:?}");
+    let fresh =
+        read_cache(&launcher_dir).filter(|cache| !is_forced && is_cache_fresh(cache, &source, now));
     if let Some(cache) = fresh {
         let _ = sender.send(Ok(cache.latest));
         return receiver;
@@ -73,6 +78,7 @@ pub fn start_update_check(
             let cache = UpdateCache {
                 checked_at: now,
                 latest: latest.clone(),
+                source,
             };
             let _ = write_cache(&launcher_dir, &cache);
         }

@@ -3,10 +3,13 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use toml::{Table, Value};
 
-use super::model::Texts;
-use super::sections_model::{Companion, Glyphs, IntroColors, Motion, TabMarks, TerminalLook};
+use super::model::{Colors, Texts};
+use super::sections_model::{
+    Companion, Glyphs, IntroColors, Motion, TabMarks, TerminalLook, TerminalScheme,
+};
 use super::{SkinIssue, cap_list, fix_number, issue, join_path, read_section, report_unknown_keys};
 use crate::color::Rgb;
+use crate::setup::profile::derive_scheme;
 use crate::text;
 
 const LINE_MAX: usize = 60;
@@ -209,7 +212,14 @@ fn tidy_title_lines(title: &mut String, issues: &mut Vec<SkinIssue>) {
             format!("more than {TITLE_LINES_MAX} lines, the extra lines are cut off"),
         ));
     }
-    let kept: Vec<&str> = filled.into_iter().take(TITLE_LINES_MAX).collect();
+    let mut kept: Vec<String> = filled
+        .into_iter()
+        .take(TITLE_LINES_MAX)
+        .map(str::to_string)
+        .collect();
+    for line in &mut kept {
+        fix_text(line, 24, "text.title", issues);
+    }
     *title = kept.join("\n");
 }
 
@@ -430,15 +440,42 @@ pub(super) fn read_intro_colors(table: &Table, issues: &mut Vec<SkinIssue>) -> I
     colors
 }
 
-pub(super) fn read_terminal(table: &Table, issues: &mut Vec<SkinIssue>) -> TerminalLook {
+fn read_scheme(
+    given: &Value,
+    colors: &Colors,
+    issues: &mut Vec<SkinIssue>,
+) -> Option<TerminalScheme> {
+    let path = "terminal.scheme";
+    let Some(given) = given.as_table() else {
+        issues.push(issue(
+            path,
+            "expected a [terminal.scheme] table".to_string(),
+        ));
+        return None;
+    };
+    report_unknown_keys(given, path, SCHEME_KEYS, issues);
+    let mut scheme = Table::try_from(derive_scheme(colors)).ok()?;
+    for (name, color) in given {
+        match color.clone().try_into::<Rgb>() {
+            Ok(_) => {
+                scheme.insert(name.clone(), color.clone());
+            }
+            Err(error) => issues.push(issue(&join_path(path, name), error.message().to_string())),
+        }
+    }
+    scheme.try_into().ok()
+}
+
+pub(super) fn read_terminal(
+    table: &Table,
+    colors: &Colors,
+    issues: &mut Vec<SkinIssue>,
+) -> TerminalLook {
     let mut look: TerminalLook = read_section(table, "terminal", TERMINAL_KEYS, issues);
-    if let Some(scheme) = table
+    look.scheme = table
         .get("terminal")
         .and_then(|section| section.get("scheme"))
-        .and_then(|scheme| scheme.as_table())
-    {
-        report_unknown_keys(scheme, "terminal.scheme", SCHEME_KEYS, issues);
-    }
+        .and_then(|scheme| read_scheme(scheme, colors, issues));
     let defaults = TerminalLook::default();
     fix_file_name(&mut look.icon);
     fix_file_name(&mut look.background);

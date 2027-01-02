@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent};
 use toml::Value;
 
 use super::doc::{EditorDoc, read_value};
@@ -9,6 +9,7 @@ use super::import::import_picture;
 use super::rows::{Row, find_selected_row};
 use super::state::{EditorState, EditorStep};
 use crate::features::picker::folders::{locate_typed, normalize_typed, trim_typed};
+use crate::features::picker::is_control_shortcut;
 
 fn is_png_name(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".png")
@@ -130,7 +131,7 @@ pub fn handle_import_key(
         KeyCode::Backspace => edit_import_input(state, |typed| {
             typed.pop();
         }),
-        KeyCode::Char(glyph) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+        KeyCode::Char(glyph) if !is_control_shortcut(&key) => {
             edit_import_input(state, |typed| typed.push(glyph))
         }
         _ => return EditorStep::Stay,

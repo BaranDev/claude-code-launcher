@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::color::Rgb;
 
@@ -179,7 +179,7 @@ impl Motion {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalScheme {
     pub background: Rgb,
     pub foreground: Rgb,
@@ -213,6 +213,7 @@ pub struct TerminalLook {
     pub acrylic: bool,
     pub font: String,
     pub font_size: u8,
+    #[serde(skip)]
     pub scheme: Option<TerminalScheme>,
 }
 

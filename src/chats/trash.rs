@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::{Chat, find_leaf, is_safe_chat_id};
+use crate::profiles::own_settings::copy_folder;
 use crate::settings::save_toml;
 
 pub const TRASH_DAYS: i64 = 30;
@@ -52,14 +53,37 @@ fn find_trash_dir(launcher_dir: &Path, id: &str) -> PathBuf {
     launcher_dir.join("trash").join(id)
 }
 
+fn move_to_other_drive(from: &Path, to: &Path) -> io::Result<()> {
+    if from.is_dir() {
+        copy_folder(from, to).inspect_err(|_| {
+            let _ = fs::remove_dir_all(to);
+        })?;
+        let _ = fs::remove_dir_all(from);
+        return Ok(());
+    }
+    let moved = fs::copy(from, to).and_then(|_| fs::remove_file(from));
+    moved.inspect_err(|_| {
+        let _ = fs::remove_file(to);
+    })
+}
+
+fn move_path(from: &Path, to: &Path) -> io::Result<()> {
+    match fs::rename(from, to) {
+        Err(error) if error.kind() == io::ErrorKind::CrossesDevices => {
+            move_to_other_drive(from, to)
+        }
+        moved => moved,
+    }
+}
+
 fn move_pair(from: &Path, to: &Path) -> io::Result<()> {
     let (from_logs, to_logs) = (from.with_extension(""), to.with_extension(""));
-    fs::rename(from, to)?;
+    move_path(from, to)?;
     if !from_logs.is_dir() {
         return Ok(());
     }
-    fs::rename(&from_logs, &to_logs).inspect_err(|_| {
-        let _ = fs::rename(to, from);
+    move_path(&from_logs, &to_logs).inspect_err(|_| {
+        let _ = move_path(to, from);
     })
 }
 
@@ -89,14 +113,19 @@ pub fn move_to_trash(launcher_dir: &Path, chat: &Chat, now_ms: i64) -> io::Resul
         older_parts: chat.previous_transcripts.clone(),
     };
     let parts = note.list_parts(&folder);
-    if parts.iter().any(|part| part.copy.exists()) {
-        return Err(io::Error::other("a deleted copy already exists"));
+    let earlier = find_trash_dir(launcher_dir, &format!("{}-{now_ms}", chat.id));
+    let has_earlier = parts.iter().any(|part| part.copy.exists());
+    if has_earlier {
+        fs::rename(&folder, &earlier)?;
     }
     fs::create_dir_all(&folder)?;
     save_toml(&folder, NOTE, &note)?;
     move_parts_to_trash(&parts).inspect_err(|_| {
         let _ = fs::remove_file(folder.join(NOTE));
         let _ = fs::remove_dir(&folder);
+        if has_earlier {
+            let _ = fs::rename(&earlier, &folder);
+        }
     })
 }
 
@@ -221,6 +250,37 @@ mod tests {
     fn find_title(launcher_dir: &Path) -> Option<String> {
         let chat = list_trashed_chats(launcher_dir).pop()?;
         Some(chat.title)
+    }
+
+    #[test]
+    fn a_chat_that_came_back_can_be_deleted_again() {
+        let desk = set_up();
+        let (launcher, transcript) = (desk.root.path().join("launcher"), &desk.chat.transcript);
+        move_to_trash(&launcher, &desk.chat, DAY_MS).unwrap();
+        fs::write(transcript, "the chat and more").unwrap();
+        move_to_trash(&launcher, &desk.chat, 2 * DAY_MS).unwrap();
+        assert!(!transcript.exists());
+        assert_eq!(list_trashed_chats(&launcher).len(), 1);
+        let earlier = launcher.join("trash").join(format!("abc-1-{}", 2 * DAY_MS));
+        let kept = fs::read_to_string(earlier.join("abc-1.jsonl")).unwrap();
+        assert_eq!(kept, "the chat");
+        restore_from_trash(&launcher, "abc-1").unwrap();
+        assert_eq!(fs::read_to_string(transcript).unwrap(), "the chat and more");
+        empty_old_trash(&launcher, (TRASH_DAYS + 3) * DAY_MS);
+        assert!(!earlier.exists());
+    }
+
+    #[test]
+    fn a_move_to_another_drive_leaves_nothing_behind() {
+        let desk = set_up();
+        let (from, to) = (&desk.chat.transcript, desk.root.path().join("moved.jsonl"));
+        move_to_other_drive(from, &to).unwrap();
+        move_to_other_drive(&from.with_extension(""), &to.with_extension("")).unwrap();
+        assert!(!from.exists() && !from.with_extension("").exists());
+        assert_eq!(fs::read_to_string(&to).unwrap(), "the chat");
+        let log = to.with_extension("").join("subagents").join("x");
+        assert_eq!(fs::read_to_string(log).unwrap(), "log");
+        assert!(move_to_other_drive(from, &desk.root.path().join("none")).is_err());
     }
 
     fn add_older_part(desk: &mut Desk) -> PathBuf {

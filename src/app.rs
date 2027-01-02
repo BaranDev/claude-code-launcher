@@ -35,7 +35,9 @@ use crate::log::log_event;
 use crate::organize::SavedChat;
 use crate::pack::remove_old_backups;
 use crate::profiles::shared_setup::refresh_shared_setup;
-use crate::profiles::{Profiles, find_chosen_dir, list_launcher_dirs, use_config_dir};
+use crate::profiles::{
+    Profiles, find_chosen_dir, find_first_dir, list_launcher_dirs, use_config_dir,
+};
 use crate::scene::ImageSet;
 use crate::settings::{Settings, TabStatus, describe_save_failure};
 use crate::setup::apply_skin::{apply_skin_quietly, needs_apply};
@@ -77,9 +79,15 @@ pub fn find_main_claude_dir() -> Option<PathBuf> {
 }
 
 pub fn open_last_account() {
-    let Some(first_dir) = find_main_claude_dir() else {
+    let (Some(first_dir), Some(asked_dir)) = (find_first_dir(), find_main_claude_dir()) else {
         return;
     };
+    if asked_dir != first_dir {
+        unsafe { std::env::remove_var("CLAUDE_CONFIG_DIR") };
+        refresh_shared_setup(&asked_dir);
+        use_config_dir(Some(asked_dir));
+        return;
+    }
     let last = Profiles::load(&first_dir.join("launcher")).find_last_chosen(&first_dir);
     if last.dir != first_dir && last.dir.is_dir() {
         refresh_shared_setup(&last.dir);
@@ -148,9 +156,9 @@ fn start_chat_loading(folders: &Folders, progress: Arc<IndexProgress>) -> Receiv
         let now_ms = jiff::Timestamp::now().as_millisecond();
         for known in list_launcher_dirs(&launcher_dir) {
             empty_old_trash(&known, now_ms);
+            remove_old_backups(&known, now_ms);
+            trim_old_copies(&known);
         }
-        remove_old_backups(&launcher_dir, now_ms);
-        trim_old_copies(&launcher_dir);
         remove_leftovers(&launcher_dir);
     });
     receiver
