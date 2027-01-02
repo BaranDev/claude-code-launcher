@@ -120,7 +120,9 @@ jobs:
       - name: Build the npm packages
         run: |
           cargo build --release --locked
-          if grep -aqi -e vcruntime140 -e api-ms-win-crt "target/release/${{ matrix.program }}"; then
+          status=0
+          LC_ALL=C grep -aqF -e VCRUNTIME140 -e api-ms-win-crt "target/release/${{ matrix.program }}" || status=$?
+          if [ "$status" != 1 ]; then
             echo "The program needs the Visual C++ runtime, a clean Windows does not have it"
             exit 1
           fi

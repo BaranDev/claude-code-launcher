@@ -87,7 +87,9 @@ jobs:
         shell: bash
         run: |
           binary="target/${{ matrix.target }}/release/claude-launcher${{ matrix.extension }}"
-          if grep -aqi -e vcruntime140 -e api-ms-win-crt "$binary"; then
+          status=0
+          LC_ALL=C grep -aqF -e VCRUNTIME140 -e api-ms-win-crt "$binary" || status=$?
+          if [ "$status" != 1 ]; then
             echo "The program needs the Visual C++ runtime, a clean Windows does not have it"
             exit 1
           fi
