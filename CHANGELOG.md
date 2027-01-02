@@ -5,10 +5,10 @@
 - **Starts on every Windows PC.** The launcher no longer needs the Visual C++ runtime, which a fresh Windows does not have
 - **Transfer leaves out more keys.** Short keys in the headers of your MCP servers stay out of the file too. A Transfer file you made before can still hold one, so make a new one
 ### Fixes
-- Text pasted from a web page into the search of your chats no longer closes the launcher
+- A special space, like one copied from a web page, no longer closes the launcher when it lands in the search
 - After `/clear` or `/resume` in a tab, the launcher follows the new chat when you switch accounts or open it from the list
 - Opening a Transfer file in your second account keeps your groups, favorites and saved tabs
-- Transfer files with very long file names open again
+- Transfer files with long file names and letters like `ş` open again
 - Search all chats finds `İstanbul` when you type `istanbul`
 - A chat stays in the list when its file could not be read for a moment, and keeps the name you gave it
 - Deleting works when your chats are on another drive, and when a deleted chat came back
@@ -27,6 +27,7 @@
 - Updating with `npx` works behind a proxy, and a second yes no longer shows an error
 - The installer keeps your own `ccl` script and your PowerShell settings
 - Uninstall tells you when it could not remove the tab status from your Claude settings
+- Folders with a curly apostrophe in the name, very narrow terminals and skills after a Homebrew update on Linux work
 
 ## 1.2.10
 ### Highlights
