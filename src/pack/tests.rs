@@ -586,17 +586,18 @@ fn a_long_name_is_never_cut_inside_a_letter() {
 
 #[test]
 fn a_key_in_a_header_is_left_out_and_other_text_stays() {
+    let key = "k1".repeat(8);
     let scrub =
         |text: &str| super::secrets::scrub_text(text, super::secrets::Strictness::AnyRandomText);
     for (text, cleaned) in [
-        ("X-API-Key: 9f8e7d6c5b4a3210", "X-API-Key: "),
-        ("X-API-Key:9f8e7d6c5b4a3210", "X-API-Key:"),
+        ("X-API-Key: {key}", "X-API-Key: "),
+        ("X-API-Key:{key}", "X-API-Key:"),
         ("X-Auth-Token: plainword", "X-Auth-Token: "),
-        ("Authorization: token abc123def", "Authorization: token "),
-        ("Authorization: Basic abc123def", "Authorization: Basic "),
-        ("Authorization:Bearer abc123def", "Authorization:Bearer "),
+        ("Authorization: token {key}", "Authorization: token "),
+        ("Authorization: Basic {key}", "Authorization: Basic "),
+        ("Authorization:Bearer {key}", "Authorization:Bearer "),
     ] {
-        assert_eq!(scrub(text), cleaned);
+        assert_eq!(scrub(&text.replace("{key}", &key)), cleaned);
     }
     for text in [
         "X-API-Key: ${KEY}",
