@@ -92,9 +92,9 @@ fn resize_does_not_report_lines_as_scrolled_out() {
 #[test]
 fn zero_size_is_clamped() {
     let mut screen = ChatScreen::new(0, 0);
-    assert_eq!(screen.size(), (1, 1));
+    assert_eq!(screen.size(), (2, 1));
     screen.resize(0, 0);
-    assert_eq!(screen.size(), (1, 1));
+    assert_eq!(screen.size(), (2, 1));
 }
 
 #[test]
@@ -139,4 +139,11 @@ fn resize_on_alt_screen_does_not_leak_into_history() {
     screen.resize(10, 2);
     screen.feed(b"\x1b[?1049l");
     assert!(screen.take_scrolled_out().is_empty());
+}
+
+#[test]
+fn a_wide_letter_fits_on_the_narrowest_screen() {
+    let mut screen = ChatScreen::new(1, 3);
+    screen.feed("\u{6f22}\u{1f600}".as_bytes());
+    assert!(screen.cell(0, 0).is_wide);
 }

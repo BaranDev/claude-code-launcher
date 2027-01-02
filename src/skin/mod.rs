@@ -227,10 +227,11 @@ pub(super) fn read_skin_table(table: &Table, dir: Option<PathBuf>) -> (Skin, Vec
             sections::OUTRO_TEXT_KEYS,
             &mut issues,
         ),
-        terminal: sections::read_terminal(table, &mut issues),
+        terminal: TerminalLook::default(),
         images: BTreeMap::new(),
         dir,
     };
+    skin.terminal = sections::read_terminal(table, &skin.colors, &mut issues);
     skin.colors.notifications = notification::read_notifications(table, &mut issues);
     (skin, issues)
 }

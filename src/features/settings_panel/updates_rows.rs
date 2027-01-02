@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use super::SettingsState;
-use crate::setup::update::is_newer;
+use crate::setup::update::{InstallKind, is_newer};
 use crate::updates::check::start_update_check;
 
 pub struct CheckOutcome {
@@ -30,11 +30,12 @@ pub fn describe_check(result: &Result<String, String>, current: &str) -> CheckOu
 pub fn begin_check(
     state: &mut SettingsState,
     launcher_dir: PathBuf,
+    kind: InstallKind,
     fetch: impl FnOnce() -> Result<String, String> + Send + 'static,
 ) -> Receiver<Result<String, String>> {
     state.message = Some("Checking for updates...".to_string());
     state.found_update = None;
-    start_update_check(launcher_dir, true, fetch)
+    start_update_check(launcher_dir, kind, true, fetch)
 }
 
 pub fn finish_check(

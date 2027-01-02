@@ -1,9 +1,10 @@
 use super::doc::{EditorDoc, read_value};
 use super::layers::{
     add_layer, duplicate_layer, list_layer_types, move_layer, remove_layer, set_layer_value,
+    write_default_layers,
 };
 use super::start::{StartingPoint, open_doc};
-use crate::skin::{LAYER_TYPE_NAMES, list_layer_fields};
+use crate::skin::{LAYER_TYPE_NAMES, list_layer_fields, parse_skin};
 
 fn open_blank() -> EditorDoc {
     let launcher = tempfile::tempdir().unwrap();
@@ -142,4 +143,15 @@ fn layer_field_edit_validates_per_type() {
         read_value(&doc, "layers.0.frames").unwrap().as_integer(),
         Some(1)
     );
+}
+
+#[test]
+fn a_skin_without_layers_opens_with_the_default_scene() {
+    let mut table = toml::Table::new();
+    write_default_layers(&mut table);
+    let shown = parse_skin(&toml::to_string(&table).unwrap(), None);
+    assert_eq!(shown, parse_skin("", None));
+    table.insert("layer".to_string(), toml::Value::Array(Vec::new()));
+    write_default_layers(&mut table);
+    assert!(table["layer"].as_array().unwrap().is_empty());
 }

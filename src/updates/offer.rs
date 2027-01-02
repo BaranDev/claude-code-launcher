@@ -56,7 +56,7 @@ impl UpdateSession {
         if !is_allowed {
             return UpdateSession::idle(kind);
         }
-        let receiver = start_update_check(launcher_dir.to_path_buf(), false, move || {
+        let receiver = start_update_check(launcher_dir.to_path_buf(), kind, false, move || {
             fetch_latest_for(kind)
         });
         UpdateSession::with_receiver(kind, receiver)

@@ -20,10 +20,10 @@ fn sum_header(header: &[u8; BLOCK]) -> u64 {
         .sum()
 }
 
-fn write_header(out: &mut impl Write, name: &[u8], size: u64, kind: u8) -> io::Result<()> {
+fn write_header(out: &mut impl Write, name: &str, size: u64, kind: u8) -> io::Result<()> {
     let mut header = [0u8; BLOCK];
-    let length = name.len().min(100);
-    header[..length].copy_from_slice(&name[..length]);
+    let length = name.floor_char_boundary(100);
+    header[..length].copy_from_slice(&name.as_bytes()[..length]);
     write_octal(&mut header[100..108], 0o600);
     write_octal(&mut header[108..116], 0);
     write_octal(&mut header[116..124], 0);
@@ -65,7 +65,7 @@ fn write_pax_header(out: &mut impl Write, name: &str, size: u64) -> io::Result<(
     if records.is_empty() {
         return Ok(());
     }
-    write_header(out, b"pax", records.len() as u64, b'x')?;
+    write_header(out, "pax", records.len() as u64, b'x')?;
     out.write_all(records.as_bytes())?;
     write_padding(out, records.len() as u64)
 }
@@ -77,7 +77,7 @@ pub(super) fn append_entry(
     content: &mut impl Read,
 ) -> io::Result<()> {
     write_pax_header(out, name, size)?;
-    write_header(out, name.as_bytes(), size, b'0')?;
+    write_header(out, name, size, b'0')?;
     let copied = io::copy(&mut content.take(size), out)?;
     if copied != size {
         return Err(io::Error::other("a file changed while it was read"));
@@ -101,9 +101,13 @@ pub(super) struct PaxValues {
     pub size: Option<u64>,
 }
 
-fn read_text_field(field: &[u8]) -> Option<String> {
+fn cut_at_zero(field: &[u8]) -> &[u8] {
     let end = field.iter().position(|byte| *byte == 0);
-    String::from_utf8(field[..end.unwrap_or(field.len())].to_vec()).ok()
+    &field[..end.unwrap_or(field.len())]
+}
+
+fn read_text_field(field: &[u8]) -> Option<String> {
+    String::from_utf8(cut_at_zero(field).to_vec()).ok()
 }
 
 fn read_octal(field: &[u8]) -> Option<u64> {
@@ -124,7 +128,7 @@ pub(super) fn read_header(input: &mut impl Read) -> io::Result<Option<Header>> {
     if read_octal(&block[148..156]) != Some(sum_header(&block)) {
         return Err(damaged());
     }
-    let short_name = read_text_field(&block[..100]).ok_or_else(damaged)?;
+    let short_name = String::from_utf8_lossy(cut_at_zero(&block[..100])).into_owned();
     let prefix = read_text_field(&block[345..500]).ok_or_else(damaged)?;
     let name = match prefix.is_empty() {
         true => short_name,

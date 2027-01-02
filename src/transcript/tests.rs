@@ -322,3 +322,32 @@ fn times_a_search_over_200_mb() {
         println!("{words:?} {} found in {:?}", found.len(), start.elapsed());
     }
 }
+
+#[test]
+fn every_kind_of_i_finds_every_other_kind() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("chat.jsonl");
+    let texts = [
+        "trip to \u{130}stanbul",
+        "k\u{131}rm\u{131}z\u{131}",
+        "i\u{307}zmir",
+        "MINI",
+    ];
+    let lines: Vec<String> = texts
+        .iter()
+        .map(|text| {
+            serde_json::json!({"type": "user", "uuid": text, "message": {"role": "user", "content": text}})
+                .to_string()
+        })
+        .collect();
+    std::fs::write(&path, lines.join("\n")).unwrap();
+    let chats = [chat("a", 1, path)];
+    for (word, text) in ["istanbul", "kirmizi", "\u{130}zmir", "m\u{131}n\u{131}"]
+        .iter()
+        .zip(texts)
+    {
+        let found = search(&chats, &[word], 5);
+        let snippets: Vec<&str> = found.iter().map(|hit| hit.snippet.as_str()).collect();
+        assert_eq!(snippets, [text], "{word}");
+    }
+}

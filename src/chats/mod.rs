@@ -107,18 +107,15 @@ fn parse_model_family(model: &str) -> Option<String> {
     let mut parts = model.strip_prefix("claude-")?.split('-');
     let family = parts.next()?;
     let major = parts.next()?;
-    let minor = parts.next()?;
-    let minor_digits = leading_digits(minor);
+    let minor = Some(leading_digits(parts.next()?)).filter(|digits| digits.len() <= 2);
     let is_family = !family.is_empty() && family.bytes().all(|byte| byte.is_ascii_lowercase());
-    if !is_family || !is_digits(major) || minor_digits.is_empty() {
+    if !is_family || !is_digits(major) || minor.is_some_and(str::is_empty) {
         return None;
     }
     let mut letters = family.chars();
     let first = letters.next()?.to_ascii_uppercase();
-    Some(format!(
-        "{first}{} {major}.{minor_digits}",
-        letters.as_str()
-    ))
+    let minor = minor.map_or_else(String::new, |digits| format!(".{digits}"));
+    Some(format!("{first}{} {major}{minor}", letters.as_str()))
 }
 
 fn leading_digits(text: &str) -> &str {

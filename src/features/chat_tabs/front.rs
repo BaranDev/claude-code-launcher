@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use super::bar::{BarTarget, find_bar_target, paint_bar, pick_split_color};
 use super::host::{TabHost, read_terminal_size};
 use super::keys::{KeyFilter, MouseReport, Piece, TabCommand};
-use super::panes::{build_empty_frame, copy_frame, cut_backdrop, draw_rules};
+use super::panes::{HeldPane, build_empty_frame, copy_frame, cut_backdrop, draw_rules};
 use super::tab::TabKind;
 use crate::color::{Rgb, average_edges};
 use crate::features::chat_wrap::look::{EDGE_REPEAT, build_backdrop, build_edge_sequence, is_due};
@@ -18,6 +18,7 @@ use crate::features::chat_wrap::raw_input::{InputForwarder, enter_raw_input};
 use crate::features::chat_wrap::render::{Frame, paint_frame, write_frame_diff};
 use crate::features::chat_wrap::screen::ChatScreen;
 use crate::features::chat_wrap::session::DroppingTerminal;
+use crate::features::chat_wrap::sniff::InputModes;
 use crate::features::popups::ClickedCard;
 use crate::profiles::find_next_account;
 use crate::term::session::open_console_device;
@@ -70,6 +71,7 @@ struct Front<'a> {
     face: String,
     is_dirty: bool,
     last_frame: Option<Instant>,
+    held_pane: HeldPane,
 }
 
 pub fn run_front(host: &mut TabHost) -> io::Result<FrontEnd> {
@@ -115,6 +117,7 @@ impl<'a> Front<'a> {
             face: String::new(),
             is_dirty: true,
             last_frame: None,
+            held_pane: HeldPane::default(),
         }
     }
 
@@ -182,10 +185,7 @@ impl<'a> Front<'a> {
     }
 
     fn take_mouse(&mut self, report: MouseReport) -> Option<FrontEnd> {
-        let (col, row) = (
-            usize::from(report.col.max(1)) - 1,
-            usize::from(report.row.max(1)) - 1,
-        );
+        let (col, row) = report.find_cell();
         let is_click = report.is_press && report.button == 0;
         let target = find_bar_target(&self.zones, col).filter(|_| row == 0);
         if is_click && !matches!(target, Some(BarTarget::Key(_))) {
@@ -197,14 +197,11 @@ impl<'a> Front<'a> {
                 ClickedCard::Pinned => self.answer_switch(),
             };
         }
-        if row == 0 {
+        let pane = self.held_pane.follow(&self.host.list_panes(), report);
+        if row == 0 && pane.is_none() {
             return self.show_target(target.filter(|_| is_click)?);
         }
-        let (id, pane) = self
-            .host
-            .list_panes()
-            .into_iter()
-            .find(|(_, pane)| pane.contains(col, row))?;
+        let (id, pane) = pane?;
         if is_click && self.host.selected != Some(id) {
             self.host.select(id);
             self.is_dirty = true;
@@ -214,12 +211,7 @@ impl<'a> Front<'a> {
         if !wants_mouse || tab.exit.is_some() {
             return None;
         }
-        let moved = MouseReport {
-            col: (col - pane.x + 1) as u16,
-            row: (row - pane.y + 1) as u16,
-            ..report
-        };
-        tab.send(&moved.encode());
+        tab.send(&report.move_into(pane).encode());
         None
     }
 
@@ -448,7 +440,10 @@ impl<'a> Front<'a> {
         let wanted = selected
             .filter(|tab| tab.exit.is_none())
             .map(|tab| tab.live().modes().clone())
-            .unwrap_or_default();
+            .unwrap_or_else(|| InputModes {
+                mouse_modes: [1000, 1006].into(),
+                ..InputModes::default()
+            });
         let mut out = Vec::new();
         self.modes.sync(&wanted, true, &mut out);
         self.out.write_all(&out)

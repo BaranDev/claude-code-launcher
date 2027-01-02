@@ -1,6 +1,7 @@
 use super::schema_tests::FULL_SAMPLE;
 use super::*;
 use crate::color::Rgb;
+use crate::setup::profile::derive_scheme;
 
 fn find_issue<'a>(issues: &'a [SkinIssue], path: &str) -> &'a SkinIssue {
     issues
@@ -142,10 +143,26 @@ fn partial_intro_texts_keep_the_other_defaults() {
 }
 
 #[test]
-fn incomplete_scheme_is_dropped_with_an_issue() {
-    let (skin, issues) = parse_skin("[terminal.scheme]\nred = \"#FF0000\"\n", None);
-    assert_eq!(skin.terminal.scheme, None);
-    find_issue(&issues, "terminal.scheme");
+fn missing_scheme_colors_come_from_the_skin_colors() {
+    let text = "[colors]\naccent = \"#010203\"\n\
+                [terminal.scheme]\nred = \"#FF0000\"\nblue = \"sea\"\n";
+    let (skin, issues) = parse_skin(text, None);
+    let expected = TerminalScheme {
+        red: Rgb(255, 0, 0),
+        ..derive_scheme(&skin.colors)
+    };
+    assert_eq!(expected.cursor, Rgb(1, 2, 3));
+    assert_eq!(skin.terminal.scheme, Some(expected));
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    find_issue(&issues, "terminal.scheme.blue");
+}
+
+#[test]
+fn a_long_title_line_is_cut() {
+    let text = format!("[text]\ntitle = \"{}\\nSHORT\"\n", "A".repeat(60));
+    let (skin, issues) = parse_skin(&text, None);
+    assert_eq!(skin.text.title, format!("{}\nSHORT", "A".repeat(24)));
+    find_issue(&issues, "text.title");
 }
 
 #[test]

@@ -92,9 +92,8 @@ fn a_chat_that_cannot_be_deleted_everywhere_stays_everywhere() {
     let launcher_dirs = [main.join("launcher"), work.join("launcher")];
     let newest = write_copy(&main, "a", "one two", 1);
     let older = write_copy(&work, "a", "one", 50);
-    let blocked = work.join("launcher").join("trash").join("a");
-    fs::create_dir_all(&blocked).unwrap();
-    fs::write(blocked.join("a.jsonl"), "deleted before").unwrap();
+    fs::create_dir_all(work.join("launcher")).unwrap();
+    fs::write(work.join("launcher").join("trash"), "in the way").unwrap();
     let shown = Chat {
         transcript: newest.clone(),
         ..chat("a", 10, "start")

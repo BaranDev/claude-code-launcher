@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.2.11
+### Highlights
+- **Starts on every Windows PC.** The launcher no longer needs the Visual C++ runtime, which a fresh Windows does not have
+- **Transfer leaves out more keys.** Short keys in the headers of your MCP servers stay out of the file too. A Transfer file you made before can still hold one, so make a new one
+### Fixes
+- Text pasted from a web page into the search of your chats no longer closes the launcher
+- After `/clear` or `/resume` in a tab, the launcher follows the new chat when you switch accounts or open it from the list
+- Opening a Transfer file in your second account keeps your groups, favorites and saved tabs
+- Transfer files with very long file names open again
+- Search all chats finds `İstanbul` when you type `istanbul`
+- A chat stays in the list when its file could not be read for a moment, and keeps the name you gave it
+- Deleting works when your chats are on another drive, and when a deleted chat came back
+- The work of subagents moves along when a chat goes on in another account
+- Accounts and auto switch work when you start the launcher from a chat of your second account
+- The warning about chats Claude deletes soon stays for your other accounts, and old backups are cleaned up in all of them
+- A delete or create question stays until you answer it
+- You can click the tab bar while a chat that ended is shown
+- Selecting text in a chat works when you let go of the mouse outside of it
+- Copying a very long answer works
+- Pasting over a slow connection no longer blocks the `F2` keys
+- The skin editor takes letters typed with `AltGr`, shows the layers of the default scene and accepts PNGs with any file name
+- Colors you set for the terminal show, and the missing ones come from your skin
+- Title lines of a skin are cut after 24 letters
+- Older Claude models show their right name
+- Updating with `npx` works behind a proxy, and a second yes no longer shows an error
+- The installer keeps your own `ccl` script and your PowerShell settings
+- Uninstall tells you when it could not remove the tab status from your Claude settings
+
 ## 1.2.10
 ### Highlights
 - **Switch accounts and keep everything.** Every chat now shows in every account, and the one you open goes on with the account that is open. Your status line, permissions, hooks, plugins, skills, rules, MCP servers and trusted folders can come along too. The launcher asks once for each account, and your logins stay apart

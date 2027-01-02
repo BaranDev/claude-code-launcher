@@ -14,6 +14,7 @@ use super::merge::{
 use super::open::{read_manifest, read_small_entry, walk_pack};
 use super::{Manifest, PackSource, names};
 use crate::organize::{Organization, TabSets};
+use crate::profiles::find_shared_dir;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -89,6 +90,9 @@ impl<'a> Unpacker<'a> {
         let (root, rest) = name.split_once('/')?;
         match root {
             "claude" => Some(join_name(&self.source.claude_dir, rest)),
+            "launcher" if [names::GROUPS, names::SAVED_TABS].contains(&name) => {
+                Some(find_shared_dir(&self.source.launcher_dir).join(rest))
+            }
             "launcher" => Some(join_name(&self.source.launcher_dir, rest)),
             _ => None,
         }

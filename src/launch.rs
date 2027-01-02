@@ -29,6 +29,15 @@ pub fn find_own_exe() -> io::Result<PathBuf> {
     Ok(OWN_EXE.get_or_init(|| exe).clone())
 }
 
+pub fn find_lasting_exe(exe: PathBuf) -> PathBuf {
+    let cellar = exe.ancestors().find(|folder| folder.ends_with("Cellar"));
+    let linked = cellar
+        .and_then(Path::parent)
+        .zip(exe.file_name())
+        .map(|(prefix, name)| prefix.join("bin").join(name));
+    linked.filter(|linked| linked.is_file()).unwrap_or(exe)
+}
+
 pub fn find_on_path(
     search_path: &OsStr,
     names: &[&str],
@@ -278,6 +287,21 @@ pub fn start_picked_chat(outcome: Outcome) -> LaunchEnd {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_homebrew_program_is_named_by_its_lasting_link() {
+        let root = tempfile::tempdir().unwrap();
+        let versioned = root
+            .path()
+            .join("Cellar/claude-code-launcher/1.2.4/bin/ccl");
+        assert_eq!(find_lasting_exe(versioned.clone()), versioned);
+        let link = root.path().join("bin").join("ccl");
+        std::fs::create_dir(root.path().join("bin")).unwrap();
+        std::fs::write(&link, "").unwrap();
+        assert_eq!(find_lasting_exe(versioned), link);
+        let plain = root.path().join("apps").join("ccl");
+        assert_eq!(find_lasting_exe(plain.clone()), plain);
+    }
 
     #[test]
     fn resume_with_hooks_passes_settings_first() {

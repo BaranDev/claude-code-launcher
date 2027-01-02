@@ -181,8 +181,8 @@ impl TabHost {
     }
 
     pub fn open_chat(&mut self, outcome: &Outcome, chats: &[Chat]) -> Result<u64, String> {
-        let is_known = find_picked_chat(outcome, chats).is_some();
-        let has_fresh_list = is_known && self.has_unnamed_chat();
+        let has_fresh_list =
+            find_picked_chat(outcome, chats).is_some_and(|chat| self.find_tab_of(chat).is_none());
         if has_fresh_list {
             self.learn_from_sessions_now();
         }

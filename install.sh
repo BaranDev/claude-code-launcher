@@ -48,9 +48,9 @@ verify_files() {
 is_foreign() {
   [ -e "$1" ] || [ -L "$1" ] || return 1
   case "$(readlink "$1")" in
-    claude-launcher | */claude-launcher) return 1 ;;
+    claude-launcher | */claude-launcher | */@barandev/claude-launcher/*) return 1 ;;
   esac
-  ! grep -qs "claude-launcher" "$1"
+  ! grep -qs "claude-launcher ccl shim" "$1"
 }
 
 place_files() {

@@ -146,6 +146,37 @@ fn tab_completes_png_paths() {
 }
 
 #[test]
+fn a_picture_gets_a_name_the_saved_skin_accepts() {
+    let folder = tempfile::tempdir().unwrap();
+    let bytes = encode_solid(4, 4, [255, 0, 0, 255]);
+    let mut doc = open_test_doc();
+    for (name, key) in [("dot", "dot.png"), ("a..b.PNG", "a-b.PNG")] {
+        let file = write_picture(folder.path(), name, &bytes);
+        import_picture(&mut doc, "logo.file", &file, 1).unwrap();
+        assert_eq!(read_value(&doc, "logo.file").unwrap().as_str(), Some(key));
+    }
+}
+
+#[test]
+fn letters_typed_with_altgr_arrive() {
+    let altgr = |letter| {
+        KeyEvent::new(
+            KeyCode::Char(letter),
+            KeyModifiers::CONTROL | KeyModifiers::ALT,
+        )
+    };
+    let mut doc = open_test_doc();
+    let mut state = EditorState::new(tempfile::tempdir().unwrap().keep());
+    state.input = Some(String::new());
+    handle_editor_key(&mut state, &mut doc, altgr('#'));
+    assert_eq!(state.input.as_deref(), Some("#"));
+    state.input = None;
+    state.import_path = Some("D:".to_string());
+    handle_editor_key(&mut state, &mut doc, altgr('\\'));
+    assert_eq!(state.import_path.as_deref(), Some("D:\\"));
+}
+
+#[test]
 fn enter_type_enter_imports_into_the_logo_field() {
     let folder = tempfile::tempdir().unwrap();
     let file = write_picture(

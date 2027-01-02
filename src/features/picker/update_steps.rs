@@ -59,6 +59,9 @@ fn describe_installed(version: &str, is_in_profile: bool) -> String {
 }
 
 fn report_result(picker: &mut Picker, tabs: &TabHost, updates: &mut UpdateSession) {
+    if picker.is_asking() {
+        return;
+    }
     match updates.install.poll() {
         Some(Ok(version)) if !tabs.can_restart() => {
             picker.show_notice(&describe_installed(&version, find_chosen_dir().is_some()));
@@ -101,7 +104,11 @@ pub(super) fn follow_install(
 mod tests {
     use super::*;
     use crate::features::picker::tests::sample_chats;
+    use crate::setup::update::InstallKind;
+    use crate::skin::builtin_skin;
     use crate::term::input::Input;
+    use crate::term::{ColorMode, Painter};
+    use crate::updates::install::InstallPlan;
     use crossterm::event::{KeyCode, KeyEvent};
 
     #[test]
@@ -114,6 +121,37 @@ mod tests {
         let letter = Input::Key(KeyEvent::from(KeyCode::Char('a')));
         picker.handle(letter, &chats, &layout, std::path::Path::new("/"));
         assert!(picker.is_busy());
+    }
+
+    #[test]
+    fn a_question_stays_until_it_is_answered() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("updating.lock"), "").unwrap();
+        let painter = Painter::new(ColorMode::TrueColor, true);
+        let tabs = TabHost::new(root.path(), &builtin_skin(), painter);
+        let (_sender, receiver) = std::sync::mpsc::channel();
+        let mut updates = UpdateSession::with_receiver(InstallKind::Npm, receiver);
+        updates.install.start(InstallPlan {
+            kind: InstallKind::Npm,
+            exe: root.path().join("claude-launcher"),
+            latest: "9.9.9".to_string(),
+            launcher_dir: root.path().to_path_buf(),
+        });
+        let mut picker = Picker::new();
+        picker.create_target = Some(root.path().join("new"));
+        let wait = std::time::Duration::from_millis(300);
+        std::thread::sleep(wait);
+        report_result(&mut picker, &tabs, &mut updates);
+        assert!(picker.is_asking() && picker.message.is_none());
+        picker.create_target = None;
+        for _ in 0..50 {
+            report_result(&mut picker, &tabs, &mut updates);
+            if picker.message.is_some() {
+                return;
+            }
+            std::thread::sleep(wait);
+        }
+        panic!("the result was never shown");
     }
 
     #[test]

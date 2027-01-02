@@ -5,6 +5,7 @@ use std::path::Path;
 use toml::{Table, Value};
 
 use super::doc::EditorDoc;
+use super::layers::write_default_layers;
 use crate::skin::{
     BUILTIN_LOGO_PNG, BUILTIN_SKIN_TOML, Skin, check_new_skin_name, find_builtin_skin_bytes,
     load_skin_package_bytes, read_pictures, resolve_skin_path, try_load_skin,
@@ -106,6 +107,7 @@ pub fn open_doc(
         StartingPoint::Blank => read_blank_source()?,
     };
     table.insert("name".to_string(), Value::String(name.to_string()));
+    write_default_layers(&mut table);
     Ok(EditorDoc {
         name: name.to_string(),
         table,

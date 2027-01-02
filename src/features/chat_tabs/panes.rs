@@ -1,9 +1,38 @@
+use super::keys::MouseReport;
 use crate::color::Rgb;
 use crate::features::chat_wrap::render::{Frame, PaintedCell};
 use crate::features::chat_wrap::screen::CellText;
 use crate::ui::Rect;
 
 pub const MOST_PANES: usize = 4;
+
+#[derive(Default)]
+pub struct HeldPane(Option<u64>);
+
+impl HeldPane {
+    pub fn follow(&mut self, panes: &[(u64, Rect)], report: MouseReport) -> Option<(u64, Rect)> {
+        let (col, row) = report.find_cell();
+        let under_pointer = panes
+            .iter()
+            .find(|(_, pane)| pane.contains(col, row))
+            .copied();
+        let is_drag = report.button & 32 != 0 && report.button & 3 != 3;
+        let is_button = report.button & (32 | 64) == 0;
+        let held = match (report.is_press, is_drag) {
+            (false, _) => self.0.take(),
+            (true, true) => self.0,
+            (true, false) => None,
+        };
+        if report.is_press && is_button {
+            self.0 = under_pointer.map(|(id, _)| id);
+        }
+        panes
+            .iter()
+            .find(|(id, _)| Some(*id) == held)
+            .copied()
+            .or(under_pointer)
+    }
+}
 
 fn split_columns(area: Rect) -> [Rect; 2] {
     let left = area.w.saturating_sub(1) / 2;

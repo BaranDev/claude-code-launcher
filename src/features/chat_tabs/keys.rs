@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use crate::ui::Rect;
+
 const ESC: u8 = 0x1b;
 const PASTE_START: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
@@ -39,6 +41,25 @@ pub struct MouseReport {
 }
 
 impl MouseReport {
+    pub fn find_cell(&self) -> (usize, usize) {
+        (
+            usize::from(self.col.max(1)) - 1,
+            usize::from(self.row.max(1)) - 1,
+        )
+    }
+
+    pub fn move_into(self, pane: Rect) -> MouseReport {
+        let (col, row) = self.find_cell();
+        let fit = |at: usize, start: usize, length: usize| {
+            at.saturating_sub(start).min(length.saturating_sub(1)) as u16 + 1
+        };
+        MouseReport {
+            col: fit(col, pane.x, pane.w),
+            row: fit(row, pane.y, pane.h),
+            ..self
+        }
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         let suffix = if self.is_press { 'M' } else { 'm' };
         format!("\x1b[<{};{};{}{suffix}", self.button, self.col, self.row).into_bytes()
@@ -147,7 +168,7 @@ impl KeyFilter {
         let is_stale = self
             .waiting_since
             .is_some_and(|since| since.elapsed() >= Duration::from_millis(30));
-        if !is_stale {
+        if !is_stale || self.is_pasting {
             return Vec::new();
         }
         self.waiting_since = None;

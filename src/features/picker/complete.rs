@@ -19,9 +19,13 @@ pub(super) fn find_byte_at(query: &str, char_index: usize) -> usize {
 }
 
 fn find_word_start(query: &str, before: usize) -> usize {
-    query[..before]
-        .rfind(char::is_whitespace)
-        .map_or(0, |space| space + 1)
+    let typed: usize = query[..before]
+        .chars()
+        .rev()
+        .take_while(|letter| !letter.is_whitespace())
+        .map(char::len_utf8)
+        .sum();
+    before - typed
 }
 
 fn find_word_end(query: &str, from: usize) -> usize {
@@ -135,6 +139,15 @@ mod tests {
         let found = at_end("@").unwrap();
         assert_eq!(tokens(&found), vec!["@name", "@prompt", "@folder"]);
         assert_eq!((found.start, found.end, found.selected), (0, 1, 0));
+    }
+
+    #[test]
+    fn every_kind_of_space_ends_a_word() {
+        for space in [' ', '\u{a0}', '\u{3000}'] {
+            assert_eq!(at_end(&format!("\u{15f}{space}b")), None);
+            let found = at_end(&format!("\u{15f}{space}@p")).unwrap();
+            assert_eq!(tokens(&found), vec!["@prompt"]);
+        }
     }
 
     #[test]

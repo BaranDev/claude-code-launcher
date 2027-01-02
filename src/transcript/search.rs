@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::reader::{Joiner, Message, Role, ToolUse, for_each_line, parse_part};
 use crate::chats::Chat;
+use crate::text::fold_case;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
@@ -81,7 +82,7 @@ pub fn search_chats(
 fn build_query(words: &[String]) -> Option<Query> {
     let words: Vec<String> = words
         .iter()
-        .map(|word| word.trim().to_lowercase())
+        .map(|word| fold_case(word.trim()))
         .filter(|word| !word.is_empty())
         .collect();
     let longest_plain = words
@@ -250,10 +251,12 @@ fn contains_bytes(line: &[u8], part: &str) -> bool {
 }
 
 fn contains_ignoring_case(line: &[u8], needle: &str) -> bool {
-    if !needle.is_ascii() {
-        return String::from_utf8_lossy(line)
-            .to_lowercase()
-            .contains(needle);
+    let has_other_i = || {
+        line.windows(2)
+            .any(|pair| matches!(pair, [0xc4, 0xb0 | 0xb1] | [0xcc, 0x87]))
+    };
+    if !needle.is_ascii() || (needle.contains('i') && has_other_i()) {
+        return fold_case(&String::from_utf8_lossy(line)).contains(needle);
     }
     let needle = needle.as_bytes();
     let Some(last_start) = line.len().checked_sub(needle.len()) else {
@@ -279,12 +282,15 @@ fn contains_ignoring_case(line: &[u8], needle: &str) -> bool {
 }
 
 fn has_all_words(text: &str, words: &[String]) -> bool {
-    let lower = text.to_lowercase();
+    let lower = fold_case(text);
     words.iter().all(|word| lower.contains(word.as_str()))
 }
 
 fn lower_letter(letter: char) -> char {
-    letter.to_lowercase().next().unwrap_or(letter)
+    match letter {
+        '\u{131}' => 'i',
+        _ => letter.to_lowercase().next().unwrap_or(letter),
+    }
 }
 
 fn cut_snippet(text: &str, words: &[String]) -> String {

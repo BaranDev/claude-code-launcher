@@ -34,7 +34,7 @@ pub(super) fn visit(
     if tabs.visit_chats(session) == VisitEnd::Quit {
         return TabsStep::Leave(Outcome::Quit);
     }
-    tabs.refresh_sessions();
+    tabs.look_up_sessions();
     reload_chats(chats, launcher_dir);
     picker.measure_chats();
     refresh_expiring(chats, launcher_dir);

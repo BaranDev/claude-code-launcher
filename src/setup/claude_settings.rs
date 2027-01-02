@@ -14,7 +14,7 @@ pub fn read_user_settings(path: &Path) -> Result<Option<Value>, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(format!("could not read {}: {error}", path.display())),
     };
-    serde_json::from_str(&text)
+    serde_json::from_str(text.trim_start_matches('\u{feff}'))
         .map(Some)
         .map_err(|error| format!("could not parse {}: {error}", path.display()))
 }

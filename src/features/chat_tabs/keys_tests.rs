@@ -1,4 +1,8 @@
 use super::keys::{KeyFilter, MouseReport, Piece, TabCommand};
+use super::panes::{HeldPane, place_panes};
+use crate::ui::Rect;
+use std::thread::sleep;
+use std::time::Duration;
 
 fn feed(bytes: &[u8]) -> Vec<Piece> {
     KeyFilter::default().feed(bytes)
@@ -180,4 +184,46 @@ fn text_wrapped_by_the_windows_console_is_unwrapped() {
     }
     assert_eq!(String::from_utf8(passed).unwrap(), paste);
     assert_eq!(filter.feed(b"\x1b2"), command(TabCommand::Show(1)));
+}
+
+#[test]
+fn a_paste_ends_even_when_its_end_mark_arrives_in_two_parts() {
+    let mut filter = KeyFilter::default();
+    filter.feed(b"\x1b[200~hello\x1b[20");
+    sleep(Duration::from_millis(40));
+    assert!(filter.release_stale().is_empty());
+    assert_eq!(filter.feed(b"1~"), pass(b"\x1b[201~"));
+    assert_eq!(filter.feed(b"\x1b2"), command(TabCommand::Show(1)));
+}
+
+#[test]
+fn a_drag_stays_with_the_pane_it_started_in() {
+    let area = Rect {
+        x: 0,
+        y: 1,
+        w: 101,
+        h: 20,
+    };
+    let places = place_panes(2, area);
+    let panes = [(7, places[0]), (8, places[1])];
+    let report = |button, col, row, is_press| MouseReport {
+        button,
+        col,
+        row,
+        is_press,
+    };
+    let mut held = HeldPane::default();
+    let mut follow = |report: MouseReport| {
+        held.follow(&panes, report).map(|(id, pane)| {
+            let moved = report.move_into(pane);
+            (id, moved.col, moved.row)
+        })
+    };
+    assert_eq!(follow(report(0, 60, 5, true)), Some((8, 9, 4)));
+    assert_eq!(follow(report(32, 40, 1, true)), Some((8, 1, 1)));
+    assert_eq!(follow(report(0, 40, 1, false)), Some((8, 1, 1)));
+    assert_eq!(follow(report(0, 40, 1, false)), None);
+    assert_eq!(follow(report(0, 51, 5, true)), None);
+    assert_eq!(follow(report(35, 10, 5, true)), Some((7, 10, 4)));
+    assert_eq!(follow(report(64, 60, 2, true)), Some((8, 9, 1)));
 }

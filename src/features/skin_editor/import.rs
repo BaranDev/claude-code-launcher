@@ -13,6 +13,14 @@ fn read_file_name(file: &Path) -> Result<String, String> {
         .ok_or_else(|| format!("{} is not a file", file.display()))
 }
 
+fn build_picture_name(name: &str) -> String {
+    let plain = name.replace(['/', '\\', ':'], "-").replace("..", "-");
+    match plain.to_ascii_lowercase().ends_with(".png") {
+        true => plain,
+        false => format!("{plain}.png"),
+    }
+}
+
 fn build_numbered_name(name: &str, number: usize) -> String {
     match (number, name.rsplit_once('.')) {
         (1, _) => name.to_string(),
@@ -44,7 +52,7 @@ pub fn import_picture(
     let name = read_file_name(file)?;
     let bytes = read_png_bytes(file)?;
     let sprite = load_sprite_bytes(&name, &bytes, frames)?;
-    let key = pick_image_key(&doc.images, &name, &bytes);
+    let key = pick_image_key(&doc.images, &build_picture_name(&name), &bytes);
     let mut table = doc.table.clone();
     put_path(&mut table, field_path, Value::String(key.clone()))?;
     doc.table = table;

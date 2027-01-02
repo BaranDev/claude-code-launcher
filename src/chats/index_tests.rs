@@ -421,3 +421,33 @@ fn a_chat_sent_to_the_background_shows_once() {
         assert_eq!(chats[0].previous_ids, vec![old.clone()]);
     }
 }
+
+#[test]
+fn a_chat_stays_when_its_file_cannot_be_read_for_a_moment() {
+    let claude = fixture(1);
+    let id = session_id(1);
+    let transcript = transcript_path(claude.path(), &id);
+    let entry = IndexEntry {
+        tail_title: Some("My name".to_string()),
+        transcript_size: 7,
+        ..IndexEntry::default()
+    };
+    let mut index = IndexFile {
+        version: 1,
+        has_continued_links: true,
+        history_offset: 0,
+        entries: [(id.clone(), entry)].into(),
+    };
+    fs::remove_file(&transcript).unwrap();
+    fs::create_dir(&transcript).unwrap();
+    refresh_entry(&mut index, &id, &transcript);
+    assert_eq!(index.entries[&id].transcript_size, 7);
+    fs::remove_dir(&transcript).unwrap();
+    fs::write(&transcript, "{}\n").unwrap();
+    refresh_entry(&mut index, &id, &transcript);
+    assert_eq!(index.entries[&id].transcript_size, 3);
+    assert_eq!(index.entries[&id].tail_title.as_deref(), Some("My name"));
+    fs::remove_file(&transcript).unwrap();
+    refresh_entry(&mut index, &id, &transcript);
+    assert!(index.entries.is_empty());
+}

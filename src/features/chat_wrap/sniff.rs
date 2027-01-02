@@ -139,7 +139,11 @@ impl OutputSniffer {
     }
 
     fn push_osc_byte(&mut self, byte: u8) {
-        if self.osc.len() >= 64 * 1024 {
+        let limit = match self.osc.starts_with(b"\x1b]52;") {
+            true => 8 * 1024 * 1024,
+            false => 64 * 1024,
+        };
+        if self.osc.len() >= limit {
             self.osc_overflowed = true;
             return;
         }

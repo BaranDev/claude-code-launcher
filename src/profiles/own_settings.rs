@@ -10,7 +10,7 @@ use crate::settings::Settings;
 #[path = "own_settings_tests.rs"]
 mod tests;
 
-fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
+pub fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)?.flatten() {
         let target = to.join(entry.file_name());

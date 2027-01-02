@@ -258,12 +258,6 @@ impl TabHost {
         self.learn_from_sessions();
     }
 
-    pub(super) fn has_unnamed_chat(&self) -> bool {
-        self.tabs
-            .iter()
-            .any(|tab| tab.exit.is_none() && tab.start.chat_id.is_none())
-    }
-
     fn learn_from_sessions(&mut self) {
         for tab in &mut self.tabs {
             let found = match tab.start.kind {

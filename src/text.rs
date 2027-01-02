@@ -126,6 +126,17 @@ pub fn fold_char(c: char) -> char {
     }
 }
 
+pub fn quote_for_powershell(text: &str) -> String {
+    let doubled: String = text
+        .chars()
+        .flat_map(|letter| {
+            let is_quote = matches!(letter, '\'' | '\u{2018}'..='\u{201b}');
+            std::iter::repeat_n(letter, if is_quote { 2 } else { 1 })
+        })
+        .collect();
+    format!("'{doubled}'")
+}
+
 pub fn fold_case(s: &str) -> String {
     let mut folded = String::with_capacity(s.len());
     let mut previous_was_i = false;
@@ -189,6 +200,12 @@ pub fn is_format_char(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_kind_of_single_quote_is_doubled_for_powershell() {
+        let quoted = quote_for_powershell("C:\\it's \u{2019}here\u{2018}");
+        assert_eq!(quoted, "'C:\\it''s \u{2019}\u{2019}here\u{2018}\u{2018}'");
+    }
 
     #[test]
     fn keep_path_end_keeps_the_end_and_fits() {

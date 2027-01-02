@@ -394,6 +394,76 @@ fn claude_config_dir_moves_the_claude_folder() {
     );
 }
 
+fn add_second_account(fixture: &Fixture) -> PathBuf {
+    let work = fixture.root.join("work account");
+    fs::create_dir_all(work.join("launcher")).unwrap();
+    let first = fixture.home().join(".claude/launcher");
+    fs::copy(
+        first.join("settings.toml"),
+        work.join("launcher/settings.toml"),
+    )
+    .unwrap();
+    let accounts = format!("own_setup = [{work:?}]\n[[others]]\nname = \"Work\"\ndir = {work:?}\n");
+    fs::write(first.join("profiles.toml"), accounts).unwrap();
+    fs::copy(
+        fixture.home().join(".claude/settings.json"),
+        work.join("settings.json"),
+    )
+    .unwrap();
+    work
+}
+
+#[test]
+fn a_shell_of_a_second_account_opens_that_account() {
+    let fixture = Fixture::new();
+    let work = add_second_account(&fixture);
+    let (text, _) = fixture.run(
+        &[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE],
+        &[("CLAUDE_CONFIG_DIR", work.to_str().unwrap())],
+    );
+    assert!(
+        is_shown(&text, "Tester (Work)"),
+        "{}",
+        describe_tail(text.as_bytes())
+    );
+}
+
+#[test]
+fn a_transfer_opened_in_a_second_account_keeps_the_groups() {
+    let fixture = Fixture::new();
+    let first = fixture.home().join(".claude/launcher/groups.toml");
+    fs::write(
+        &first,
+        "[[groups]]\nid = \"g1\"\nname = \"Shop\"\nmembers = [\"a\"]\n",
+    )
+    .unwrap();
+    let work = add_second_account(&fixture);
+    let pack = fixture.root.join("setup.cclpack");
+    let transfer = |action: &str, account: Option<&Path>| {
+        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_claude-launcher"));
+        command.args([action, pack.to_str().unwrap()]);
+        command.env("HOME", fixture.home());
+        command.env("PATH", fixture.root.join("bin"));
+        command.env_remove("CLAUDE_CONFIG_DIR");
+        command.envs(account.map(|dir| ("CLAUDE_CONFIG_DIR", dir)));
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+    };
+    transfer("pack", None);
+    fs::write(
+        &first,
+        "[[groups]]\nid = \"g2\"\nname = \"Mine\"\nmembers = [\"b\"]\n",
+    )
+    .unwrap();
+    transfer("unpack", Some(&work));
+    let groups = fs::read_to_string(&first).unwrap();
+    assert!(
+        groups.contains("Shop") && groups.contains("Mine"),
+        "{groups}"
+    );
+    assert!(!work.join("launcher/groups.toml").exists());
+}
+
 #[test]
 fn details_pane_is_rendered() {
     let (text, _) = run(&[INTRO_KEY, (PICKER_DRAWN, ENTER), BACK_AND_LEAVE], &[]);
@@ -1062,7 +1132,7 @@ fn install_from_npm(fixture: &Fixture, seconds: u32) {
         .as_secs();
     fs::write(
         fixture.home().join(".claude/launcher/update-check.json"),
-        format!(r#"{{"checked_at":{now},"latest":"9.9.9"}}"#),
+        format!(r#"{{"checked_at":{now},"latest":"9.9.9","source":"Npm"}}"#),
     )
     .unwrap();
 }

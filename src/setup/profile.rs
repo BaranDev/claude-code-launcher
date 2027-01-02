@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 use crate::color::Rgb;
 use crate::skin::terminal_pictures::find_picture_problem;
 use crate::skin::{Colors, Skin, TerminalLook, TerminalScheme};
+use crate::text::quote_for_powershell;
 
 pub fn build_launch_expression(exe: &Path) -> String {
-    format!("& '{}'", exe.display().to_string().replace('\'', "''"))
+    format!("& {}", quote_for_powershell(&exe.to_string_lossy()))
 }
 
 fn format_hex(color: Rgb) -> String {

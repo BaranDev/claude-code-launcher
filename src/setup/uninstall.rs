@@ -8,6 +8,7 @@ use crate::setup::ccl_npm::{find_npm_bin_dir, is_written_shim, list_shim_names};
 use crate::setup::claude_folder::{ClaudeFolder, list_other_folders};
 use crate::setup::profile::{find_fragment_path, remove_profile};
 use crate::skin::skill::{SkillState, find_skill_dir, read_skill_state};
+use crate::text::quote_for_powershell;
 
 pub struct Targets {
     pub is_windows: bool,
@@ -217,16 +218,15 @@ impl Targets {
     }
 }
 
-fn quote_for_powershell(path: &Path) -> String {
-    format!("'{}'", path.display().to_string().replace('\'', "''"))
-}
-
 pub fn build_cleanup_script(pid: u32, busy: &[PathBuf], install_dir: &Path) -> String {
-    let files: Vec<String> = busy.iter().map(|path| quote_for_powershell(path)).collect();
+    let files: Vec<String> = busy
+        .iter()
+        .map(|path| quote_for_powershell(&path.to_string_lossy()))
+        .collect();
     format!(
         "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; Remove-Item -LiteralPath {} -Force -ErrorAction SilentlyContinue; try {{ [IO.Directory]::Delete({}) }} catch {{}}",
         files.join(","),
-        quote_for_powershell(install_dir)
+        quote_for_powershell(&install_dir.to_string_lossy())
     )
 }
 

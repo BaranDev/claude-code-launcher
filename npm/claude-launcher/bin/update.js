@@ -70,7 +70,7 @@ async function findNewerVersion({ current, fetchLatest }) {
     const latest = await fetchLatest();
     return isNewer(latest, current) ? latest : null;
   } catch {
-    return null;
+    return "latest";
   }
 }
 

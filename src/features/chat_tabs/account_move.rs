@@ -139,6 +139,7 @@ impl TabHost {
     }
 
     fn reopen_in_open_account(&mut self, id: u64) -> Result<(), String> {
+        self.learn_from_sessions_now();
         let tab = self.find(id).ok_or("the tab is gone")?;
         let (name, dir) = (tab.find_name(), tab.start.folder.clone());
         let chat_id = tab

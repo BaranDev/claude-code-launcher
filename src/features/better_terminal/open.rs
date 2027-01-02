@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::launch::find_on_path;
+use crate::text::quote_for_powershell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WeakTerminal {
@@ -112,10 +113,6 @@ pub fn find_better_terminal(os: &str, env: Env, search_path: &OsStr) -> Option<B
     }
 }
 
-fn quote_for_powershell(path: &Path) -> String {
-    format!("'{}'", path.display().to_string().replace('\'', "''"))
-}
-
 fn quote_for_sh(path: &Path) -> String {
     format!("'{}'", path.display().to_string().replace('\'', "'\\''"))
 }
@@ -132,7 +129,7 @@ fn list_windows_args(start: &Start) -> Vec<OsString> {
     };
     let line = format!(
         "& {}; if ($LASTEXITCODE -eq 10) {{ exit 0 }}",
-        quote_for_powershell(start.launcher)
+        quote_for_powershell(&start.launcher.to_string_lossy())
     );
     args.push(shell.into());
     args.extend(["-NoLogo", "-NoExit", "-Command"].map(OsString::from));
